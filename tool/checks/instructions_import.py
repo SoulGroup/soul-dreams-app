@@ -6,7 +6,7 @@
 # (`A.md`, `U-read.md`, `_limits.md` and so on, any plain .md name) and
 # settings table (`steps.json`, named by --settings) are copied into
 # server/instructions/ under their own names, which becomes exactly that;
-# docs/, the four documents, fingerprinted and not copied (a draft is not
+# docs/, the five documents, fingerprinted and not copied (a draft is not
 # a filed copy); and review/, which is left out: never read, copied or
 # fingerprinted, and counted only (C159-I item 10: not run until
 # Interpretation has reviewed it). FINGERPRINTS.txt records the zip, every
@@ -37,7 +37,7 @@ TO_COPY = 'instructions'
 TO_RECORD = 'docs'
 TO_LEAVE = 'review'
 SECTIONS = (TO_COPY, TO_RECORD, TO_LEAVE)
-DOCUMENTS = 4
+DOCUMENTS = 5
 MEMBER_LIMIT = 1024 * 1024
 TOTAL_LIMIT = 8 * 1024 * 1024
 COUNT_LIMIT = 256
@@ -192,7 +192,7 @@ def sort_out(members, settings):
     if table is None:
         raise Refused('no-settings')
     if len(documents) != DOCUMENTS:
-        raise Refused('documents-not-four')
+        raise Refused('documents-not-five')
     files[settings] = table
     return files, documents
 
