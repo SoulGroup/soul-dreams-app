@@ -129,20 +129,28 @@ final class Journal {
   /// Keeps [readings] in night [id], which is then read (D155 item 2), with
   /// the [opening] they were read with (D164 item 2) and their calls'
   /// [usage] where kept (head's message 34); a night already read keeps its
-  /// first. Returns whether the night was there.
+  /// first. An opening or calls not given are the ones already kept in the
+  /// night, never erased. Returns whether the night was there.
   Future<bool> keepReadings(String id, List<Reading> readings, {Opening? opening, List<ModelUsage>? usage}) =>
       _store.update(
-          id, (n) => n.readings == null ? n.withOpening(opening).withReadings(readings, usage: usage) : n);
+          id,
+          (n) => n.readings == null
+              ? n.withOpening(opening ?? n.opening).withReadings(readings, usage: usage ?? n.usage)
+              : n);
 
   /// Keeps [opening] in unread night [id] (D164 item 2), null to drop it,
   /// with the calls' [usage] where kept; with [dreams], the mirror is
   /// confirmed: the night's told dreams become [dreams], its waiting
-  /// recordings after them in their order. A read night keeps the opening
-  /// it was read with. Returns whether the night was there.
+  /// recordings after them in their order, a blank one kept by no one and a
+  /// night left with nothing gone (P10). A read night keeps the opening it
+  /// was read with. Returns whether the night was there.
   Future<bool> keepOpening(String id, Opening? opening, {List<ModelUsage>? usage, List<String>? dreams}) =>
       _store.update(id, (n) {
         if (n.readings != null) return n;
-        final entries = dreams == null ? n.entries : [for (final d in dreams) Told(d), ...n.entries.whereType<Waiting>()];
+        final entries = dreams == null
+            ? n.entries
+            : [for (final d in dreams) if (!isEmptyText(d)) Told(d), ...n.entries.whereType<Waiting>()];
+        if (entries.isEmpty) return null;
         return n.withEntries(entries).withOpening(opening, usage: usage);
       });
 
