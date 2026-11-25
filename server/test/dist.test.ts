@@ -6,9 +6,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const CODE = new URL('../dist/src/', import.meta.url);
+const SOURCE = new URL('../instructions/', import.meta.url);
 
 test('the compiled files, the marker and the instructions, nothing else', () => {
   const files = readdirSync(CODE, { recursive: true }).map(String).sort();
+  const shipped = readdirSync(SOURCE).map((name) => `instructions/${name}`);
   assert.deepEqual(files, [
     'beta-key.js',
     'door.js',
@@ -18,7 +20,6 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
     'hosts.js',
     'instructions',
     'instructions.js',
-    'instructions/AWAITING-INSTRUCTIONS.md',
     'jpeg.js',
     'models.js',
     'opening.js',
@@ -29,9 +30,11 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
     'reading.js',
     'safe-log.js',
     'soniox.js',
+    'steps-table.js',
     'steps.js',
     'turns.js',
-  ]);
+    ...shipped,
+  ].sort());
 });
 
 test('the marker makes the code a module', () => {
@@ -55,6 +58,8 @@ test("imports: its own, Node's, and the two AWS clients", () => {
   assert.deepEqual([...outside].sort(), ['@aws-sdk/client-s3', '@aws-sdk/client-ssm', 'node:crypto', 'node:fs']);
 });
 
-test('the instructions folder is copied whole, the placeholder empty', () => {
-  assert.equal(readFileSync(new URL('instructions/AWAITING-INSTRUCTIONS.md', CODE), 'utf8'), '');
+test('the instructions folder is copied whole, byte for byte', () => {
+  for (const name of readdirSync(SOURCE)) {
+    assert.deepEqual(readFileSync(new URL(`instructions/${name}`, CODE)), readFileSync(new URL(name, SOURCE)), name);
+  }
 });

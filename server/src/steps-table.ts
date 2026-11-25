@@ -1,0 +1,94 @@
+// Draft 2's settings table (head's messages 35 and 36): steps.json, which the
+// owner's intake copies beside the instruction files. One entry per step of
+// the practice: its instruction file, its check step, the model and the
+// reasoning budget it has in each of the two setups, and its output cap. The
+// table is loaded strictly: anything it does not say plainly is an error,
+// whose message is a code and never a word of the table (R3). Nothing here
+// calls a model (MODELS_LIVE is false) or hands a file to one: which of the
+// interface's steps each entry belongs to waits for the orchestration (the
+// plan's question 30).
+import { readFileSync } from 'node:fs';
+
+/** The table's file name in the instructions folder. */
+export const TABLE = 'steps.json';
+
+/** The models the table may name; each gets its caller in part three. */
+export const CLAUDE_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
+export type ClaudeModel = (typeof CLAUDE_MODELS)[number];
+
+const ROLES = ['data', 'compose', 'check'] as const;
+export type Role = (typeof ROLES)[number];
+
+export interface StepSetting {
+  readonly model: ClaudeModel;
+  readonly thinkingBudget: number;
+}
+
+export interface TableStep {
+  readonly id: string;
+  readonly role: Role;
+  readonly system: string;
+  readonly checkStep: string | null;
+  readonly setups: Readonly<{ A: StepSetting; B: StepSetting }>;
+  readonly maxOutputTokens: number;
+  readonly cohort0: boolean;
+}
+
+const ID = /^[A-Z](-[a-z]+)?$/;
+const FILE = /^[A-Za-z0-9_-]+\.md$/;
+
+function bad(): never {
+  throw new Error('steps-table');
+}
+
+const record = (v: unknown): Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : bad();
+
+const whole = (v: unknown, least: number): number => (Number.isInteger(v) && (v as number) >= least ? (v as number) : bad());
+
+function settingOf(v: unknown): StepSetting {
+  const s = record(v);
+  const model = (CLAUDE_MODELS as readonly unknown[]).includes(s['model']) ? (s['model'] as ClaudeModel) : bad();
+  return { model, thinkingBudget: whole(s['thinking_budget'], 0) };
+}
+
+/** The steps of [text], checked whole. */
+export function parseTable(text: string): readonly TableStep[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return bad();
+  }
+  const list = record(parsed)['steps'];
+  if (!Array.isArray(list)) return bad();
+  const steps = list.map((v): TableStep => {
+    const s = record(v);
+    const id = typeof s['id'] === 'string' && ID.test(s['id']) ? s['id'] : bad();
+    const role = (ROLES as readonly unknown[]).includes(s['role']) ? (s['role'] as Role) : bad();
+    const system = typeof s['system'] === 'string' && FILE.test(s['system']) ? s['system'] : bad();
+    const check = s['check_step'];
+    const checkStep = check === null ? null : typeof check === 'string' ? check : bad();
+    if (typeof s['cohort_0'] !== 'boolean') return bad();
+    return {
+      id,
+      role,
+      system,
+      checkStep,
+      setups: { A: settingOf(s['setup_A']), B: settingOf(s['setup_B']) },
+      maxOutputTokens: whole(s['max_output_tokens'], 1),
+      cohort0: s['cohort_0'],
+    };
+  });
+  const roles = new Map(steps.map((s) => [s.id, s.role]));
+  if (roles.size !== steps.length) return bad();
+  for (const s of steps) {
+    if (s.checkStep !== null && (s.role === 'check' || roles.get(s.checkStep) !== 'check')) return bad();
+  }
+  return Object.freeze(steps);
+}
+
+/** The table in [dir], the instructions folder; a missing file is an error. */
+export function readTable(dir: URL): readonly TableStep[] {
+  return parseTable(readFileSync(new URL(TABLE, dir), 'utf8'));
+}

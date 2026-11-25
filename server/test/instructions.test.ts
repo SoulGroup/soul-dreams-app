@@ -17,11 +17,17 @@ const folder = (files: Record<string, string>): URL => {
   return pathToFileURL(`${dir}/`);
 };
 
-test('the folder holds only the placeholder, and it is empty', () => {
+// Draft 2 is in the folder (the owner's intake): its .md files, the settings
+// table beside them and the fingerprints; the placeholder is gone.
+test('the folder holds the intake: no placeholder, the table, the fingerprints', () => {
   const here = new URL('../instructions/', import.meta.url);
-  assert.deepEqual(readdirSync(here), [PLACEHOLDER]);
-  assert.equal(readFileSync(new URL(PLACEHOLDER, here), 'utf8'), '');
-  assert.deepEqual(readInstructions(here), []);
+  const names = readdirSync(here);
+  assert.ok(!names.includes(PLACEHOLDER));
+  assert.ok(names.includes(FINGERPRINTS) && names.includes('steps.json'));
+  const read = readInstructions(here).map((i) => i.name);
+  assert.deepEqual(read, names.filter((n) => n.endsWith('.md')).sort());
+  assert.ok(read.length > 0 && !read.includes('steps.json'));
+  for (const i of readInstructions(here)) assert.equal(i.text, readFileSync(new URL(i.name, here), 'utf8'));
 });
 
 test('every .md file but the placeholder, in name order, unchanged', () => {
@@ -38,10 +44,10 @@ test('no folder: an error, never an empty set of instructions', () => {
 
 // The draft mark (head's message 35 c): the intake's fingerprints say
 // whether the instructions are a draft or the approved filing.
-test('no fingerprints: the instructions are awaited', () => {
+test('no fingerprints: the instructions are awaited; Draft 2 is a draft', () => {
   assert.deepEqual(INSTRUCTIONS_STATUSES, ['awaiting', 'draft', 'approved']);
   assert.equal(FINGERPRINTS, 'FINGERPRINTS.txt');
-  assert.equal(instructionsStatus(new URL('../instructions/', import.meta.url)), 'awaiting');
+  assert.equal(instructionsStatus(new URL('../instructions/', import.meta.url)), 'draft');
   assert.equal(instructionsStatus(folder({ 'A.md': 'x' })), 'awaiting');
 });
 
