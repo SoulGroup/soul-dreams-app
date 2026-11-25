@@ -1,0 +1,966 @@
+{
+ "draft": "model-work Draft 2, English, Cohort 0",
+ "language": "en",
+ "setups": {
+  "A": "every step on Opus 5.5 (checks included, as the head asked)",
+  "B": "Sonnet 5.5 with capped reasoning; Haiku 5.5 for A, B, C, W, X and every check"
+ },
+ "caching": "fixed text first, the dreamer's words last; no cache breakpoint ever after a dreamer's word; kept lines never sent",
+ "steps": [
+  {
+   "id": "A",
+   "name": "split detection",
+   "document": "opening",
+   "role": "data",
+   "system": "A.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "recordings (after filler rule)"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 200,
+   "runs": "Start Interpretation",
+   "on_failure": "no split; nothing shown",
+   "cohort_0": true
+  },
+  {
+   "id": "B",
+   "name": "mirror utterance to edit plan",
+   "document": "opening",
+   "role": "data",
+   "system": "B.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "dreams as shown",
+     "utterance (after filler rule)"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 400,
+   "runs": "each utterance at the mirror",
+   "on_failure": "nothing applied; utterance stays the dreamer's, unplaced (edit record only)",
+   "cohort_0": true
+  },
+  {
+   "id": "C",
+   "name": "image inventory",
+   "document": "opening",
+   "role": "data",
+   "system": "C.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "confirmed account, capture layer"
+    ]
+   },
+   "check_step": "C-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 600,
+   "runs": "after Looks right",
+   "on_failure": "composed again once; then 'inventory unknown' (never a count of zero)",
+   "cohort_0": true
+  },
+  {
+   "id": "C-check",
+   "name": "inventory check",
+   "document": "opening",
+   "role": "check",
+   "system": "C-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "account",
+     "list"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 200,
+   "runs": "after C",
+   "on_failure": "",
+   "cohort_0": true
+  },
+  {
+   "id": "D",
+   "name": "six free lines: W1, W3, W4, MP21, MP22, W17",
+   "document": "opening+close",
+   "role": "compose",
+   "system": "D.md",
+   "inserts_at_build": [
+    "TECH·3 English (founder-lists-for-technology.md)",
+    "register Must/Never: W1, W3, W4, MP·21, MP·22, W17",
+    "Draft 8 items 1, 3, 4 Must/Fails if",
+    "The Close items 7, 8, 9 Must/Fails if"
+   ],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "language"
+    ]
+   },
+   "check_step": "D-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 500,
+   "runs": "Start Interpretation, beside A",
+   "on_failure": "that line's register stand-in; others stand",
+   "cohort_0": true
+  },
+  {
+   "id": "D-check",
+   "name": "free lines check",
+   "document": "opening+close",
+   "role": "check",
+   "system": "D-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "six lines with jobs and rules (rules filled from D's own inserts)",
+     "W1_tonight"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 400,
+   "runs": "after D",
+   "on_failure": "",
+   "cohort_0": true
+  },
+  {
+   "id": "E",
+   "name": "one question turn",
+   "document": "opening",
+   "role": "compose",
+   "system": "E.md",
+   "inserts_at_build": [
+    "TECH·3 English (founder-lists-for-technology.md)"
+   ],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "account with provenance",
+     "inventory",
+     "shape",
+     "stood-out status, text and images",
+     "earlier turns",
+     "last answer"
+    ]
+   },
+   "check_step": "E-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 1024
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 1024
+   },
+   "max_output_tokens": 500,
+   "runs": "each turn",
+   "on_failure": "composed again once; then questions end, stop reason 'composition_failed'",
+   "cohort_0": true
+  },
+  {
+   "id": "E-check",
+   "name": "question check",
+   "document": "opening",
+   "role": "check",
+   "system": "E-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "question, kind, anchor span and its source (and the question it answered, if an answer)",
+     "previous turn"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 200,
+   "runs": "after E",
+   "on_failure": "",
+   "cohort_0": true
+  },
+  {
+   "id": "F",
+   "name": "asked-about-dream and thanks on the stood-out and stance answers",
+   "document": "opening",
+   "role": "data",
+   "system": "F.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "stood-out answer (if text)",
+     "stance answer (if text)"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 200,
+   "runs": "after the stance answer, or at Interpret Now",
+   "on_failure": "nothing detected; recorded 'unjudged'",
+   "cohort_0": true
+  },
+  {
+   "id": "G",
+   "name": "markers",
+   "document": "opening",
+   "role": "data",
+   "system": "G.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "account with provenance",
+     "inventory",
+     "answers with anchors",
+     "stood-out answer",
+     "association flags (rule-derived)"
+    ]
+   },
+   "check_step": "G-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 1024
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 1024
+   },
+   "max_output_tokens": 900,
+   "runs": "after the asking, or at Interpret Now",
+   "on_failure": "composed again once; then no markers, score 1+asking, failure recorded, no W7 that night",
+   "cohort_0": true
+  },
+  {
+   "id": "G-check",
+   "name": "markers check",
+   "document": "opening",
+   "role": "check",
+   "system": "G-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "markers with evidence"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 300,
+   "runs": "after G",
+   "on_failure": "",
+   "cohort_0": true
+  },
+  {
+   "id": "I",
+   "name": "bridge line, or hold",
+   "document": "opening",
+   "role": "compose",
+   "system": "I.md",
+   "inserts_at_build": [
+    "TECH·3 English (founder-lists-for-technology.md)",
+    "register W5 Must/Never",
+    "Draft 8 item 5 Must/Fails if"
+   ],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "image word",
+     "the dreamer's sentences about it (account; answers anchored on it)",
+     "other images"
+    ]
+   },
+   "check_step": "I-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 200,
+   "runs": "after the chain",
+   "on_failure": "register W5 stand-in with the word; if the check says should_hold, held back silently",
+   "cohort_0": true
+  },
+  {
+   "id": "I-check",
+   "name": "bridge check",
+   "document": "opening",
+   "role": "check",
+   "system": "I-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "line",
+     "image word",
+     "sentences",
+     "rules"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 200,
+   "runs": "after I",
+   "on_failure": "",
+   "cohort_0": true
+  },
+  {
+   "id": "J",
+   "name": "thanks line AI·10",
+   "document": "opening+close",
+   "role": "compose",
+   "system": "J.md",
+   "inserts_at_build": [
+    "TECH·3 English (founder-lists-for-technology.md)",
+    "register AI·10 Must/Never"
+   ],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "language"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 120,
+   "runs": "first thanks of the night",
+   "on_failure": "AI·10 stand-in",
+   "cohort_0": true
+  },
+  {
+   "id": "K",
+   "name": "purchase on dream material",
+   "document": "lens-practice",
+   "role": "data",
+   "system": "K.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [
+     "each admitted lens: label (founder's twelve) + section 5 question and condition; cache breakpoint after"
+    ],
+    "dynamic_tail": [
+     "candidates with words and markers (evidence only where verbatim in the account)",
+     "canonical account"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 1024
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 1024
+   },
+   "max_output_tokens": 1200,
+   "runs": "after the chain",
+   "on_failure": "composed again once; then the failed reading (C4-P·6)",
+   "cohort_0": true
+  },
+  {
+   "id": "L",
+   "name": "concentration line W8/W9",
+   "document": "lens-practice",
+   "role": "compose",
+   "system": "L.md",
+   "inserts_at_build": [
+    "TECH·3 English (founder-lists-for-technology.md)",
+    "register W8, W9 Must/Never",
+    "Lens Practice §15.1, §15.13"
+   ],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "form",
+     "image word(s)",
+     "other images"
+    ]
+   },
+   "check_step": "L-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 150,
+   "runs": "after K, before the bridge shows",
+   "on_failure": "register stand-in with the words",
+   "cohort_0": true
+  },
+  {
+   "id": "L-check",
+   "name": "concentration line check",
+   "document": "lens-practice",
+   "role": "check",
+   "system": "L-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "line",
+     "form",
+     "words",
+     "rules"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 200,
+   "runs": "after L",
+   "on_failure": "",
+   "cohort_0": true
+  },
+  {
+   "id": "M",
+   "name": "purchase through waking material",
+   "document": "lens-practice",
+   "role": "data",
+   "system": "M.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": []
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 300,
+   "runs": "not run in Cohort 0",
+   "on_failure": "",
+   "cohort_0": false,
+   "note": "C156-I ruling 10: a tradition whose only purchase is waking material is not offered in Cohort 0; K's needs_not_told non-empty means not chosen. M.md is not shipped."
+  },
+  {
+   "id": "N",
+   "name": "one reading or its decline",
+   "document": "lens-practice",
+   "role": "compose",
+   "system": "N.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [
+     "this lens: sections 3, 4, 5, 6, 11 (never 7, no passages); cache breakpoint after"
+    ],
+    "dynamic_tail": [
+     "paragraph budget and second-paragraph dream",
+     "chosen image with marker",
+     "unresolved images per dream (evidence only where verbatim in the account)",
+     "canonical account; late tellings marked",
+     "kept words: only with Life Context on AND N-kept-words reviewed (not in Draft 2)"
+    ]
+   },
+   "check_step": "N-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 2048
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 2048
+   },
+   "max_output_tokens": 900,
+   "runs": "after the budget, one per selected lens, in parallel",
+   "on_failure": "span failure: composed again once with the error named, then not offered; decline failure: next tradition with purchase, else empty slot",
+   "cohort_0": true
+  },
+  {
+   "id": "N-check",
+   "name": "reading check",
+   "document": "lens-practice",
+   "role": "check",
+   "system": "N-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "block",
+     "rules"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 300,
+   "runs": "after N, and again after O amends a block",
+   "on_failure": "",
+   "cohort_0": true
+  },
+  {
+   "id": "O",
+   "name": "divergence",
+   "document": "lens-practice",
+   "role": "compose",
+   "system": "O.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "this block",
+     "other shown blocks with labels",
+     "chosen image word"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 250,
+   "runs": "after every block passes N-check",
+   "on_failure": "block stands without the sentence",
+   "cohort_0": true
+  },
+  {
+   "id": "P",
+   "name": "the arc",
+   "document": "lens-practice",
+   "role": "compose",
+   "system": "P.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [
+     "the arc's lens: sections 3, 4, 5, 6, 11; cache breakpoint after"
+    ],
+    "dynamic_tail": [
+     "tonight's dream material in full",
+     "readings shown"
+    ]
+   },
+   "check_step": "P-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 2048
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 2048
+   },
+   "max_output_tokens": 700,
+   "runs": "multi-dream night, a lens with a night account whose reading was shown; never on the all-declines night",
+   "on_failure": "composed again once; then no arc, nothing said",
+   "cohort_0": true
+  },
+  {
+   "id": "P-check",
+   "name": "arc check",
+   "document": "lens-practice",
+   "role": "check",
+   "system": "P-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "arc",
+     "rules"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 300,
+   "runs": "after P",
+   "on_failure": "",
+   "cohort_0": true
+  },
+  {
+   "id": "Q",
+   "name": "the press",
+   "document": "lens-practice",
+   "role": "compose",
+   "system": "Q.md",
+   "inserts_at_build": [
+    "TECH·5 English with C156-I item 31 additions",
+    "Q-vectors.md (one line, chosen by the night's seed)"
+   ],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "readings shown and the arc",
+     "stance answer",
+     "asking answer"
+    ]
+   },
+   "check_step": "Q-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 2048
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 2048
+   },
+   "max_output_tokens": 300,
+   "runs": "after P; never on the all-declines night",
+   "on_failure": "composed again once; then not shown, failure recorded with the press's audit",
+   "cohort_0": true
+  },
+  {
+   "id": "Q-check",
+   "name": "press check",
+   "document": "lens-practice",
+   "role": "check",
+   "system": "Q-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "press",
+     "rules"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 200,
+   "runs": "after Q",
+   "on_failure": "",
+   "cohort_0": true
+  },
+  {
+   "id": "U-read",
+   "name": "reflection, read night",
+   "document": "close",
+   "role": "compose",
+   "system": "U-read.md",
+   "inserts_at_build": [
+    "TECH·3 English",
+    "TECH·4 English"
+   ],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "account; late tellings marked",
+     "readings shown (never declines), fresh seeded order per call",
+     "marked sentence ids",
+     "arc",
+     "series question",
+     "response writes, start write marked",
+     "sites already quoted in this budget (source + id/span only)"
+    ]
+   },
+   "check_step": "U-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 1024
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 1024
+   },
+   "max_output_tokens": 400,
+   "runs": "each deliberate hand-over, up to three in the close",
+   "on_failure": "closed-set stand-in from quotes passing every quote check, response quote first, at most five and 120 words; with no passing response quote, W22",
+   "cohort_0": true
+  },
+  {
+   "id": "U-unread",
+   "name": "reflection, unread night",
+   "document": "close",
+   "role": "compose",
+   "system": "U-unread.md",
+   "inserts_at_build": [
+    "TECH·3 English",
+    "TECH·4 English"
+   ],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "account",
+     "writes since, start write marked",
+     "sites already quoted in this budget"
+    ]
+   },
+   "check_step": "U-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 1024
+   },
+   "setup_B": {
+    "model": "claude-sonnet-5-5",
+    "thinking_budget": 1024
+   },
+   "max_output_tokens": 400,
+   "runs": "each deliberate hand-over before the night is read, up to three",
+   "on_failure": "as U-read, with the unread night's where-phrases",
+   "cohort_0": true
+  },
+  {
+   "id": "U-check",
+   "name": "reflection check",
+   "document": "close",
+   "role": "check",
+   "system": "U-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "paragraph with quotations delimited",
+     "each quotation's verified source",
+     "U's rules as given"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 200,
+   "runs": "after U",
+   "on_failure": "",
+   "cohort_0": true
+  },
+  {
+   "id": "W",
+   "name": "image anchor, capture layer only",
+   "document": "recurrence",
+   "role": "data",
+   "system": "W.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "capture layer only"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 500,
+   "runs": "when tonight is read, beside G",
+   "on_failure": "composed again once; then no anchor, no series question (the one silence)",
+   "cohort_0": true
+  },
+  {
+   "id": "X",
+   "name": "series question frame W18",
+   "document": "recurrence",
+   "role": "compose",
+   "system": "X.md",
+   "inserts_at_build": [
+    "TECH·3 English (founder-lists-for-technology.md)",
+    "TECH·8 English with REC-4 additions",
+    "register W18 Must/Never"
+   ],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [
+     "the speaker's DECLARES row account, from the recurring-image pass document"
+    ],
+    "dynamic_tail": [
+     "the word as spelled tonight"
+    ]
+   },
+   "check_step": "X-check",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 150,
+   "runs": "after the press, when a word and a speaker exist",
+   "on_failure": "composed again once; then silent, recorded 'no question'",
+   "cohort_0": true,
+   "note": "setup B puts X on Haiku as Head of Technology proposed (message 12); it is a composed practice turn with no stand-in, so Interpretation may say otherwise."
+  },
+  {
+   "id": "X-check",
+   "name": "frame check",
+   "document": "recurrence",
+   "role": "check",
+   "system": "X-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "question",
+     "rules"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "thinking_budget": 0
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "thinking_budget": 0
+   },
+   "max_output_tokens": 200,
+   "runs": "after X",
+   "on_failure": "",
+   "cohort_0": true
+  }
+ ]
+}
