@@ -1,6 +1,6 @@
 # Status — SoulDreams app
 
-Last updated: 2026-11-25, in branch `painting` (the readings' plumbing, part two: the night's personal painting, D162; built and tested, the owner's storage rehearsal, key move, deploy and by-eye check next), by Claude Code.
+Last updated: 2026-11-25, in branch `interpretation-flow` (the interpretation journey, part one: the opening, D164; with Draft 2 of the model's instructions taken in as a draft, head's messages 35 and 36; built and tested, the owner's deploy (Task 9) and the one sitting of rehearsal and by-eye check (Task 10, D167) next), by Claude Code.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -13,6 +13,31 @@ ruling D20 of 2026-11-09 for branch 2 is listed in `docs/plans/scaffold-2-app.md
 rulings given during each branch are listed in this file, one line each, under "Rulings during branch N".
 
 ## Current branch
+
+`interpretation-flow`, part one: the opening (D164; plan `docs/plans/interpretation-flow.md`). In SoulDreams Dev,
+Start Interpretation opens the night's interpretation (`interpretation_page.dart`): the mirror (AI·7 while our
+server's `POST /mirror` prepares it; the mirror's line C125-I·3 as its stand-in, W6 on a night of several dreams, each
+dream in its box with its tag MP·34 in the app's look; move up, merge, move down, and a scissor beside a dream being
+edited, their spoken names the handles `[MP·35]` and `[MP·17]`; "Looks right", MP·16, waiting while a box is
+blank), then the opening's turns from `POST /opening` in the filed order (what stood out, the questions, the stance,
+the asking, the bridge; AI·1, AI·2, AI·3 while waiting), answered by typing or by voice (Soniox, no audio kept),
+Interpret Now (W2) as a control above the field and as the last words of an answer; then the readings as before.
+The stand-ins (head's message 33): the mirror hands each dream back word for word; the opening gives W1's, W3's,
+W4's and W5's stand-in lines (W5's image `[STAND-IN · image]`) and two questions, `[STAND-IN · question 1]` and
+`[STAND-IN · question 2]`, reading only the turns' kinds. The night's file is version 4 (D164 item 2; docs/workflow.md
+(c)): `opening`, kept while it runs (Back pauses; Start Interpretation resumes exactly there) and beside the
+readings once read, shown on the read night's page between its dreams and MP·20 (the Questions jump). Life Context
+gets each answer when the readings are kept (D134: nothing while Off). A failure shows C4-P·6 alone and keeps
+nothing of the session but the mirror's corrections. A dream whose words arrive while the mirror is open is kept
+after the corrected ones (D166). Draft 2 of the model's instructions (head's messages 35 and 36) came in by the
+owner's `tool/import_instructions.sh` (commit `0bf5c8d`): a DRAFT in `server/instructions/` (the step files, the
+settings table `steps.json`, `FINGERPRINTS.txt`, which G2 proves), its five documents fingerprinted and not copied,
+its `review/` folder left out (not run until Interpretation reviews it, C159-I item 10); G10 guards the lens
+sections. The server loads the table strictly (`steps-table.ts`, 31 entries: each step's file, check step, two setups
+and output cap); the interface's steps (`steps.ts`, `LETTERS`, still empty) and `SETUPS` do not yet map onto its
+entries (question 30); `MODELS_LIVE` is false (D164 item 3: every step answers with its stand-in); the
+instructions' status is logged as a number. The close is part two, the Bedrock adapter part three. `painting` is
+merged (`main` at `33abaca`).
 
 `painting` (D162; plan `docs/plans/painting.md`): the readings' plumbing, part two, the night's personal painting
 (D143, D145, D146, D123). In SoulDreams Dev, while Night images is Personal, a read night with no painting of its own
@@ -75,8 +100,13 @@ merge (this entry records it).
 
 - `c19p-import` (merged): it changes no storage. Before `readings-plumbing`'s merged build, and `painting`'s, reach
   the Cohort 0 app, the owner's safety export (docs/workflow.md (c) item 4).
-- `painting`: the owner's storage rehearsal (plan Task 3), the key move and the deploy (Tasks 7 and 8), the by-eye
-  check (Task 9), the full mutation runs (D126), then the merge, the owner's. The night's image controls in its menu
+- `interpretation-flow`: the deploy (Task 9), then one sitting (Task 10, D167): invented nights put on from `main`,
+  the finished branch installed over them, the by-eye check; the full mutation runs (Task 11, D126), then the merge,
+  the owner's. The storage change reaches the Cohort 0 app only after the owner's safety export (docs/workflow.md (c)
+  item 4); the Cohort 0 app has no journal (D167). Draft 2's intake is done; what is left of its addendum is the
+  mapping of its 31 entries onto the interface's steps (question 30). Then part two, the close, and part three, the
+  Bedrock adapter.
+- `painting` (merged, `33abaca`). The night's image controls in its menu
   (MP·78 to MP·80) are a later branch (D162 item 5); the scenery written by the readings' model comes with its
   instructions (D143, R7).
 - `life-context` (merged): the owner's by-eye review passed (plan Task 7, with D133 and D134; VoiceOver waits for
@@ -120,8 +150,9 @@ merge (this entry records it).
 - The fonts (D49 a): Tangerine, Sorts Mill Goudy, Inter (Regular and SemiBold, the 18pt statics), Nunito (Regular,
   Italic) and Habibi, static TTFs with their OFL licences in `app/assets/fonts/`, each listed in `fingerprints.txt`
   (G2), declared in `pubspec.yaml`. The owner's download; never fetched at run time (R10).
-- The journal's store (D49 b, c), with no screen yet: `app/lib/journal/`. One JSON file per night, format version 3
-  (versions 1 and 2 still read; D93 Q2: a dream is told in words or a recording waiting, `{"waiting", "from"}`;
+- The journal's store (D49 b, c), with no screen yet: `app/lib/journal/`. One JSON file per night, format version 4
+  (versions 1 to 3 still read; D164 item 2: `opening`, null, or `{"mirror", "turns", "now"}`, each turn
+  `{"kind", "line", "image", "answer"}`, `usage` beside it too; D93 Q2: a dream is told in words or a recording waiting, `{"waiting", "from"}`;
   D155 item 2: `readings`, null while unread, else one to three `{"lens", "text"}`; head's message 34: `usage`,
   each model call's `{"step", "model", "input", "output", "cacheRead", "cacheWrite", "cost"}`, beside the readings
   only, where the build keeps them),
@@ -465,6 +496,12 @@ merge (this entry records it).
   2.1147.0 (D42 Q1, Q14), and `@aws-sdk/client-ssm` and `@aws-sdk/client-s3` at the owner's version, for their types only: the Lambda runtime
   carries its own SDK, and the Lambda's code folder holds no package (D71 Q13 a). The owner installs them; Claude Code's settings deny every install, and it runs `npm ci
   --offline` only through `check_all.sh` (D42 Q13).
+- `server/src/`: the opening (D164): POST `/mirror` (`{lang, dreams}`, the mirror step, 200 `{dreams, usage}`) and
+  POST `/opening` (`{lang, dreams, turns, kept?}`, the opening step choosing within the order in `turns.ts`, 200
+  `{next, usage}`), both with the beta key; `/reading` also takes `turns`. Steps `mirror`, `opening`, `readings`,
+  `checks`, `scenery`, `recurrence`; each given only its own letter's instruction file (`steps.ts`); `SETUPS` A and
+  B, `ACTIVE`, `MODELS_LIVE` false (the stand-ins answer every step); `instructionsStatus` logged once per cold start
+  (0 awaiting, 1 draft, 2 approved).
 - `server/src/`: the readings (head's message 33): POST `/reading` with the beta key and a JSON body of `lang`
   (`en` or `sv`), `dreams` (one or more non-blank strings) and, optionally, `kept` (strings), at most 262,144
   characters, gets 200 `{readings, usage}` from the readings step (`reading.ts`): its prompt the instructions first
@@ -584,6 +621,14 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   fingerprint files by exact path (D57 Q11, D58).
 - G2 also proves every file in `app/assets/paintings/` against its `fingerprints.txt`, armed or not; G0 knows that
   file by exact path (D147).
+- G2 also proves `server/instructions/` against its `FINGERPRINTS.txt` (a DRAFT or APPROVED line, the zip's hash,
+  every file listed), or, before the intake, that it holds only the empty placeholder, and that nothing sits in a
+  subfolder but `lenses/`; G0 knows that file by exact path; G4 exempts the folder; G10, the lens guard, allows only the
+  `## ` headings of sections 3, 4, 5, 6 and 11 in `server/instructions/lenses/` (head's messages 33 and 35; C155-I
+  item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
+  with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
+  refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
+  guard mutation checks; 944 app tests, 1003 app rows; 249 server tests, 282 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -1986,6 +2031,45 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   before any build a real dreamer uses paints. The owner's "Q3" names the BFL account's balance, which is the plan's question 10 (its question 3
   is when a painting is asked for; both take their leans): the balance is kept small, with no automatic top-up,
   until the spending counter comes.
+
+## Rulings during interpretation-flow
+
+- `painting` merged by the owner (`33abaca`).
+- D164 (owner, the brainstorm): (1) split if large: first the opening (the mirror and the questions, the answers by
+  typing or voice, kept in the night), then the close, then the Bedrock connection; (2) the answers kept in the night
+  (a storage change under (c), with the owner's phone rehearsal), feeding Life Context as sentences written outside
+  the dream (C159-I item 1), honouring Off; (3) the Bedrock adapter (Claude Opus 5.5 via the EU inference profile,
+  eu-north-1) behind the one interface, tested against a fake, switched off until AWS grants access (one setting),
+  retention mode "none" and the SCP's allowed actions respected; (4) anything unclear about the opening or the
+  close: a numbered question with a lean. D91 and D126 apply; the owner checks by eye only.
+- The head's message 35 (2026-11-24): Draft 2 of the model's instructions (the Model Work worker's), due 2026-11-26
+  as a zip of documents and one instruction file per step (English only, by step letter, each check model's as
+  `A-check` and so on), with a per-step settings table for setups A and B; straight to the build, a DRAFT until
+  Interpretation's review (2026-11-27) and the approved filing replace it; the painting's scenery composed only from
+  closed word lists the founder fills.
+- The head's message 36 (2026-11-25): Draft 2 arrived (`instructions/`, `review/`, `docs/`; `steps.json` is the
+  settings table). Take `instructions/` only, through the checked copy; `review/` (Z, Z-check, Y, Y-check,
+  N-kept-words) not copied and not run until Interpretation reviews it (C159-I item 10), so Life Context's kept words
+  never reach a reading and the painting stays curated; `docs/` fingerprinted, not copied; caching off until AWS
+  answers on retention mode "none"; the three-model test plan and the known-bad fixtures for every model check
+  (C156-I §4) are planned as part three.
+- D165 (owner): all 28 of the plan's Part 4 questions take their leans (question 2's conflict between O11 and
+  main-path goes to the head; question 1: the Opening and Close documents are imported before part two). D166: question
+  29, `keepOpening` uses the dreams the mirror was built from, and told dreams added since are kept after the
+  corrected ones (Task 6). D167: Task 5's rehearsal is folded into Task 10 (one sitting); Dev holds only invented
+  nights and the Cohort 0 app has no journal. The intake refused its first run (the zip holds five documents, not
+  four, `documents-not-four`, nothing written); the intake was changed to take five, and its commit staged the deleted
+  placeholder first (stage, then check `--staged`).
+- Decided under D91, after Opus reviews: the intake refuses more than 256 members or 8 MiB, names that differ only
+  in case or Unicode form, a document name with a control or format character, and the placeholder's name, and G2
+  refuses any subfolder of `server/instructions/` but `lenses/`; `keepReadings` keeps an opening and calls already
+  kept (an opening still at its mirror is dropped), and `keepOpening` leaves no night with no dream (P10).
+- Question 30 (for the head, with a lean): Draft 2's 31 entries are each their own call with their own file, so they
+  do not map onto the interface's six steps (question 19's stop). Lean: the interface's steps become the entries'
+  ids when the orchestration is built (part three); `LETTERS` stays empty and no file is handed to a model until
+  then. Banked notes of the reviews: some keep calls throw `ArgumentError` instead of returning; `keepOpening` on a
+  read night silently ignores its input; turn order and a bridge with both a line and an image are not checked when
+  a night is decoded; a mirror resumed after a dream arrived while the app was shut counts that dream as built-from.
 
 ## Documents as last imported
 
