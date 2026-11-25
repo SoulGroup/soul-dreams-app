@@ -143,17 +143,38 @@ final class Journal {
   /// with the calls' [usage] where kept; with [dreams], the mirror is
   /// confirmed: the night's told dreams become [dreams], its waiting
   /// recordings after them in their order, a blank one kept by no one and a
-  /// night left with nothing gone (P10). A read night keeps the opening it
-  /// was read with. Returns whether the night was there.
-  Future<bool> keepOpening(String id, Opening? opening, {List<ModelUsage>? usage, List<String>? dreams}) =>
+  /// night left with nothing gone (P10). [was] is the told dreams the mirror
+  /// was built from: a told dream in the night that is not one of them
+  /// arrived since (a recording's words, D166), and is kept after the
+  /// corrected dreams, before the recordings still waiting. A read night
+  /// keeps the opening it was read with. Returns whether the night was
+  /// there.
+  Future<bool> keepOpening(String id, Opening? opening,
+          {List<ModelUsage>? usage, List<String>? dreams, List<String>? was}) =>
       _store.update(id, (n) {
         if (n.readings != null) return n;
         final entries = dreams == null
             ? n.entries
-            : [for (final d in dreams) if (!isEmptyText(d)) Told(d), ...n.entries.whereType<Waiting>()];
+            : [
+                for (final d in dreams)
+                  if (!isEmptyText(d)) Told(d),
+                ..._arrived(n.entries, was),
+                ...n.entries.whereType<Waiting>(),
+              ];
         if (entries.isEmpty) return null;
         return n.withEntries(entries).withOpening(opening, usage: usage);
       });
+
+  // The told dreams of [entries] that are not among [was], each of [was]
+  // counted once: what arrived since the mirror was built.
+  static List<Told> _arrived(List<Dream> entries, List<String>? was) {
+    if (was == null) return const [];
+    final left = [...was];
+    return [
+      for (final t in entries.whereType<Told>())
+        if (!left.remove(t.text)) t,
+    ];
+  }
 
   /// Night [id]'s personal painting, or null while it has none (D162).
   Future<Uint8List?> painting(String id) => _store.painting(id);

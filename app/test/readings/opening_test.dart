@@ -1,0 +1,535 @@
+// The opening, in plain Dart (D164 items 1 and 2; main-path.md, The Mirror
+// and The Opening): the mirror asked of our server and corrected, each turn
+// asked and answered, Interpret Now, the readings with the opening's turns,
+// the answers kept in the night and given to Life Context; a failure keeps
+// only the dreams as corrected (C127-I I4; handover §5). Every word here is
+// a placeholder or an invented night's (R2).
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:souldreams/core/safe_log.dart';
+import 'package:souldreams/journal/journal.dart';
+import 'package:souldreams/journal/journal_store.dart';
+import 'package:souldreams/journal/night.dart';
+import 'package:souldreams/life_context/life_context.dart';
+import 'package:souldreams/readings/opening.dart';
+import 'package:souldreams/readings/readings.dart';
+import 'package:souldreams/settings/consents.dart';
+import 'package:souldreams/settings/settings.dart';
+import 'package:souldreams/settings/settings_controller.dart';
+import 'package:souldreams/words/lines.g.dart' show Lang;
+
+import '../fixtures.dart';
+import '../journal/memory_journal_files.dart';
+import '../journal/zones.dart';
+import 'readings_test.dart' show FakeServer;
+
+/// One model call's counts, made up for the tests.
+const mirrorCall = {'step': 'mirror', 'model': 'stand-in', 'input': 0, 'output': 0, 'cacheRead': 0, 'cacheWrite': 0, 'cost': 0};
+const openingCall = {'step': 'opening', 'model': 'stand-in', 'input': 0, 'output': 0, 'cacheRead': 0, 'cacheWrite': 0, 'cost': 0};
+
+void main() {
+  final beta = 'Ab0' * 16;
+
+  late List<String> lines;
+  setUp(() {
+    JournalStore.newQueueForTests();
+    lines = [];
+    final sink = SafeLog.sink;
+    SafeLog.sink = lines.add;
+    addTearDown(() => SafeLog.sink = sink);
+  });
+
+  Future<int> failure(Future<void> f) async {
+    try {
+      await f;
+    } on ReadingFailure catch (e) {
+      return e.status;
+    }
+    fail('no failure');
+  }
+
+  final asked = Opening(turns: [
+    Turn(TurnKind.stoodOut, answer: '[stood out]'),
+    Turn(TurnKind.question, line: '[question]'),
+  ]);
+
+  group('the requests', () {
+    test("the mirror's: the night's language and dreams in words", () {
+      final n = nightsFromFixtures()[3];
+      final night = n.withEntries([...n.entries, Waiting('e' * 32)]);
+      expect(mirrorRequest(night), {'lang': 'sv', 'dreams': n.dreams});
+    });
+
+    test("a turn's: the dreams, the turns answered, kept when given", () {
+      final n = nightsFromFixtures()[0].withOpening(asked);
+      final turns = [
+        {'kind': 'stoodOut', 'line': null, 'image': null, 'answer': '[stood out]'},
+      ];
+      expect(openingRequest(n, null), {'lang': 'en', 'dreams': n.dreams, 'turns': turns});
+      expect(openingRequest(n, ['a']), {'lang': 'en', 'dreams': n.dreams, 'turns': turns, 'kept': ['a']});
+    });
+
+    test("the readings': the turns answered, only with an opening", () {
+      final n = nightsFromFixtures()[0];
+      expect(requestOf(n, null).containsKey('turns'), isFalse);
+      expect(requestOf(n.withOpening(asked), null)['turns'], [
+        {'kind': 'stoodOut', 'line': null, 'image': null, 'answer': '[stood out]'},
+      ]);
+      expect(requestOf(n.withOpening(Opening()), null)['turns'], isEmpty);
+    });
+  });
+
+  group('our server', () {
+    late FakeServer server;
+    setUp(() async {
+      server = await FakeServer.start();
+      addTearDown(server.stop);
+    });
+
+    test('POST /mirror: the beta key; the dreams read back, counted', () async {
+      server.reply = jsonEncode({'dreams': ['[a]', '[b]'], 'usage': [mirrorCall]});
+      final body = {'lang': 'sv', 'dreams': ['[a]', '[b]']};
+      final answer = await postMirror(server.url, beta, body);
+      expect(answer.dreams, ['[a]', '[b]']);
+      expect(answer.usage, [ModelUsage.fromJson(mirrorCall)]);
+      final r = server.requests.single;
+      expect((r.method, r.path), ('POST', '/mirror'));
+      expect(jsonDecode(r.body), body);
+      expect(r.headers['authorization'], ['Bearer $beta']);
+    });
+
+    test('a mirror that is not one whole dream for each: -1', () async {
+      for (final reply in [
+        {'dreams': ['[a]'], 'usage': []},
+        {'dreams': ['[a]', ''], 'usage': []},
+        {'dreams': ['[a]', 7], 'usage': []},
+        {'dreams': ['[a]', '[b]', '[c]'], 'usage': []},
+        {'dreams': ['[a]', '[b]']},
+        {'dreams': ['[a]', '[b]'], 'usage': [], 'extra': 1},
+        {'dreams': ['[a]', '[b]'], 'usage': [{...mirrorCall, 'cost': -1}]},
+      ]) {
+        server.reply = jsonEncode(reply);
+        expect(await failure(postMirror(server.url, beta, {'dreams': ['[a]', '[b]']})), -1, reason: '$reply');
+      }
+      server.status = 502;
+      expect(await failure(postMirror(server.url, beta, {'dreams': ['[a]']})), 502);
+    });
+
+    test('POST /opening: the next turn, or the readings', () async {
+      Future<Next> next(Map<String, Object?> n) async {
+        server.reply = jsonEncode({'next': n, 'usage': [openingCall]});
+        final answer = await postOpening(server.url, beta, {});
+        expect(answer.usage, [ModelUsage.fromJson(openingCall)]);
+        return answer.next;
+      }
+
+      expect(await next({'kind': 'stoodOut', 'line': null, 'image': null}), Turn(TurnKind.stoodOut));
+      expect(await next({'kind': 'question', 'line': '[q]', 'image': null}), Turn(TurnKind.question, line: '[q]'));
+      expect(await next({'kind': 'bridge', 'line': null, 'image': '[i]'}), Turn(TurnKind.bridge, image: '[i]'));
+      expect(await next({'kind': 'readings', 'line': null, 'image': null}), isNull);
+      expect(server.requests.last.path, '/opening');
+    });
+
+    test('a next turn that is not one whole turn: -1', () async {
+      for (final n in [
+        {'kind': 'question', 'line': null, 'image': null},
+        {'kind': 'bridge', 'line': null, 'image': null},
+        {'kind': 'stance', 'line': null, 'image': '[i]'},
+        {'kind': 'press', 'line': null, 'image': null},
+        {'kind': 'readings', 'line': '[x]', 'image': null},
+        {'kind': 'stance', 'line': '', 'image': null},
+        {'kind': 'stance', 'line': null},
+        {'kind': 'stance', 'line': null, 'image': null, 'answer': '[a]'},
+      ]) {
+        server.reply = jsonEncode({'next': n, 'usage': []});
+        expect(await failure(postOpening(server.url, beta, {})), -1, reason: '$n');
+      }
+      server.reply = jsonEncode({'next': {'kind': 'stance', 'line': null, 'image': null}});
+      expect(await failure(postOpening(server.url, beta, {})), -1);
+      server.reply = jsonEncode({'next': {'kind': 'stance', 'line': null, 'image': null}, 'usage': [], 'extra': 1});
+      expect(await failure(postOpening(server.url, beta, {})), -1);
+    });
+
+    test("Dev's own: our server, with a well-shaped beta key", () async {
+      server.reply = jsonEncode({'dreams': ['[a]'], 'usage': [mirrorCall]});
+      final kept = liveOpening(betaKey: beta, server: '${server.url}', keepUsage: true);
+      final one = {'dreams': ['[a]']};
+      expect((await kept.mirror(one)).usage, hasLength(1));
+      expect((await liveOpening(betaKey: beta, server: '${server.url}').mirror(one)).usage, isNull);
+      expect(await failure(liveOpening(betaKey: 'short', server: '${server.url}').mirror({})), -2);
+      expect(await failure(liveOpening(betaKey: beta, server: '').next({})), -2);
+      expect(server.requests, hasLength(2));
+    });
+  });
+
+  group('Interpret Now, said (TECH·2)', () {
+    test('said alone, in any case, with a full stop: nothing kept', () {
+      for (final said in ['Interpret Now', 'interpret now.', ' INTERPRET NOW! ', 'Interpret now…']) {
+        expect(interpretNowIn(said, Lang.en), (rest: '', now: true), reason: said);
+      }
+    });
+
+    test('said last: the answer before it kept, word for word', () {
+      expect(interpretNowIn('[a]. Interpret now', Lang.en), (rest: '[a].', now: true));
+      expect(interpretNowIn('[a], interpret now!', Lang.en), (rest: '[a]', now: true));
+      expect(interpretNowIn('[a]\ninterpret now', Lang.en), (rest: '[a]', now: true));
+    });
+
+    test('anywhere else, or inside a word: not said', () {
+      for (final said in ['reinterpret now', 'interpret now [a]', 'xinterpret now', 'interpret', '']) {
+        expect(interpretNowIn(said, Lang.en), (rest: said, now: false), reason: said);
+      }
+    });
+
+    test("in the night's own language only", () {
+      expect(interpretNowIn('[a] tyd nu', Lang.sv), (rest: '[a]', now: true));
+      expect(interpretNowIn('interpret now', Lang.sv).now, isFalse);
+      expect(interpretNowIn('tyd nu', Lang.en).now, isFalse);
+    });
+  });
+
+  group('a session', () {
+    late Journal journal;
+    late List<Night> nights;
+    late List<(String, Map<String, Object?>)> sent;
+    late List<(String, String)> captured;
+    late List<Turn?> script;
+    late Object? fails;
+    final mirrorUsage = [ModelUsage.fromJson(mirrorCall)!];
+    final openingUsage = [ModelUsage.fromJson(openingCall)!];
+    final readings = [Reading(0, '[one]')];
+    late JournalStore store;
+
+    setUp(() async {
+      store = await JournalStore.open(MemoryJournalFiles());
+      journal = Journal(store, zone: const FixedZone(1), random: Random(4));
+      nights = nightsFromFixtures();
+      for (final n in nights) {
+        await store.save(n);
+      }
+      sent = [];
+      captured = [];
+      fails = null;
+      script = [
+        Turn(TurnKind.stoodOut),
+        Turn(TurnKind.question, line: '[q]'),
+        Turn(TurnKind.bridge, image: '[i]'),
+        null,
+      ];
+    });
+
+    Session session(Night n, {Set<String> failing = const {}}) {
+      Future<T> step<T>(String path, Map<String, Object?> body, T Function() answer) async {
+        sent.add((path, body));
+        if (failing.contains(path)) throw fails ?? const ReadingFailure(502);
+        return answer();
+      }
+
+      return Session(
+        journal: journal,
+        id: n.id,
+        send: OpeningSend(
+          mirror: (body) => step('mirror', body, () => (
+            dreams: [for (final d in body['dreams']! as List<Object?>) '[mirrored] $d'],
+            usage: mirrorUsage,
+          )),
+          next: (body) => step('opening', body, () => (next: script.removeAt(0), usage: openingUsage)),
+        ),
+        reader: Reader((body) => step('reading', body, () => (readings: readings, usage: null)), () async => null),
+        capture: (night, text) async {
+          captured.add((night, text));
+          return 1;
+        },
+      );
+    }
+
+    Future<Night> kept(Night n) async => (await journal.night(n.id))!;
+
+    test('Start: the mirror asked, kept as read back, with its calls', () async {
+      final s = session(nights[3]);
+      await s.start();
+      expect(s.stage, Stage.mirror);
+      expect(sent.single.$1, 'mirror');
+      expect(sent.single.$2, mirrorRequest(nights[3]));
+      final mirror = [for (final d in nights[3].dreams) '[mirrored] $d'];
+      expect(s.mirror, mirror);
+      expect((await kept(nights[3])).opening, Opening(mirror: mirror));
+      expect((await kept(nights[3])).usage, mirrorUsage);
+      expect((await kept(nights[3])).dreams, nights[3].dreams);
+    });
+
+    test('left at the mirror: resumed exactly, nothing asked again', () async {
+      await session(nights[3]).start();
+      final again = session(nights[3]);
+      await again.start();
+      expect(again.stage, Stage.mirror);
+      expect(sent, hasLength(1));
+      expect(again.mirror, hasLength(3));
+    });
+
+    test('move up, move down, merge and split: each kept at once', () async {
+      final s = session(nights[3]);
+      await s.start();
+      final [a, b, c] = s.mirror;
+      await s.moveDown(0);
+      expect(s.mirror, [b, a, c]);
+      await s.moveUp(2);
+      expect(s.mirror, [b, c, a]);
+      await s.merge(0);
+      expect(s.mirror, ['$b\n$c', a]);
+      expect(await s.split(0, b.length), isTrue);
+      expect(s.mirror, [b, c, a]);
+      expect((await kept(nights[3])).opening!.mirror, [b, c, a]);
+      await s.moveUp(0);
+      await s.moveDown(2);
+      await s.merge(2);
+      expect(s.mirror, [b, c, a]);
+    });
+
+    test('a split that leaves a part blank does nothing', () async {
+      final s = session(nights[3]);
+      await s.start();
+      final before = [...s.mirror];
+      expect(await s.split(0, 0), isFalse);
+      expect(await s.split(0, before[0].length), isFalse);
+      expect(s.mirror, before);
+    });
+
+    test('an emptied box stays on screen, unkept; Looks right waits', () async {
+      final s = session(nights[3]);
+      await s.start();
+      final before = [...s.mirror];
+      await s.edit(1, '[edited]');
+      expect((await kept(nights[3])).opening!.mirror, [before[0], '[edited]', before[2]]);
+      await s.edit(1, ' ');
+      expect(s.mirror[1], ' ');
+      expect((await kept(nights[3])).opening!.mirror, [before[0], '[edited]', before[2]]);
+      expect(await s.looksRight(), isFalse);
+      expect(s.stage, Stage.mirror);
+      expect(sent, hasLength(1));
+    });
+
+    test('Looks right: the dreams as corrected, then the first turn', () async {
+      final s = session(nights[3]);
+      await s.start();
+      await s.edit(0, '[edited]');
+      expect(await s.looksRight(), isTrue);
+      final night = await kept(nights[3]);
+      expect(night.dreams, ['[edited]', ...s.mirror.skip(1)]);
+      expect(night.opening, Opening(turns: [Turn(TurnKind.stoodOut)]));
+      expect(night.usage, [...mirrorUsage, ...openingUsage]);
+      expect(s.stage, Stage.turn);
+      expect(sent.last.$1, 'opening');
+      expect(sent.last.$2, openingRequest(night.withOpening(Opening()), null));
+    });
+
+    test('each answer kept, then the next turn asked with it', () async {
+      final s = session(nights[0]);
+      await s.start();
+      await s.looksRight();
+      expect(await s.answer('[stood out]'), isTrue);
+      final night = await kept(nights[0]);
+      expect(night.opening!.turns, [
+        Turn(TurnKind.stoodOut, answer: '[stood out]'),
+        Turn(TurnKind.question, line: '[q]'),
+      ]);
+      expect((sent.last.$2['turns']! as List).single, {'kind': 'stoodOut', 'line': null, 'image': null, 'answer': '[stood out]'});
+      expect(await s.answer('  '), isFalse);
+      expect(sent, hasLength(3));
+    });
+
+    test('the questions end: read, kept whole, the answers to Life Context', () async {
+      final s = session(nights[0]);
+      await s.start();
+      await s.looksRight();
+      await s.answer('[stood out]');
+      await s.answer('[answer]');
+      await s.answer('[bridge]');
+      expect(s.stage, Stage.read);
+      final night = await kept(nights[0]);
+      expect(night.readings, readings);
+      final opening = Opening(turns: [
+        Turn(TurnKind.stoodOut, answer: '[stood out]'),
+        Turn(TurnKind.question, line: '[q]', answer: '[answer]'),
+        Turn(TurnKind.bridge, image: '[i]', answer: '[bridge]'),
+      ]);
+      expect(night.opening, opening);
+      expect(night.usage, [...mirrorUsage, ...openingUsage, ...openingUsage, ...openingUsage, ...openingUsage]);
+      expect(sent.last.$1, 'reading');
+      expect(sent.last.$2, requestOf(night, null));
+      expect(captured, [(night.id, '[stood out]'), (night.id, '[answer]'), (night.id, '[bridge]')]);
+      expect(lines.last, 'readingRead 1');
+    });
+
+    test('Interpret Now said last: the rest kept, then the readings', () async {
+      final s = session(nights[0]);
+      await s.start();
+      await s.looksRight();
+      expect(await s.answer('[stood out], interpret now'), isTrue);
+      expect(s.stage, Stage.read);
+      final night = await kept(nights[0]);
+      expect(night.opening, Opening(turns: [Turn(TurnKind.stoodOut, answer: '[stood out]')], now: true));
+      expect([for (final (path, _) in sent) path], ['mirror', 'opening', 'reading']);
+      expect(captured, [(night.id, '[stood out]')]);
+    });
+
+    test('Interpret Now pressed: what is typed kept first, then the readings', () async {
+      final s = session(nights[0]);
+      await s.start();
+      await s.looksRight();
+      await s.interpretNow('[typed]');
+      expect(s.stage, Stage.read);
+      expect((await kept(nights[0])).opening!.turns.single.answer, '[typed]');
+    });
+
+    test('Interpret Now pressed with nothing typed: the turn unanswered', () async {
+      final s = session(nights[0]);
+      await s.start();
+      await s.looksRight();
+      await s.answer('[stood out]');
+      await s.interpretNow(' ');
+      expect(s.stage, Stage.read);
+      final opening = (await kept(nights[0])).opening!;
+      expect(opening.turns.last, Turn(TurnKind.question, line: '[q]'));
+      expect(opening.now, isTrue);
+      expect(captured.map((c) => c.$2), ['[stood out]']);
+    });
+
+    test('a failure anywhere: only the dreams as corrected stay', () async {
+      for (final (path, at) in [('mirror', 0), ('opening', 1), ('reading', 2)]) {
+        lines.clear();
+        script = [Turn(TurnKind.stoodOut), null];
+        final s = session(nights[at], failing: {path});
+        await s.start();
+        if (s.stage == Stage.mirror) {
+          await s.edit(0, '[edited]');
+          await s.looksRight();
+        }
+        if (s.stage == Stage.turn) await s.answer('[a]');
+        expect(s.stage, Stage.failed, reason: path);
+        final night = await kept(nights[at]);
+        expect(night.opening, isNull, reason: path);
+        expect(night.usage, isNull, reason: path);
+        expect(night.readings, isNull, reason: path);
+        expect(night.dreams.first, path == 'mirror' ? nights[at].dreams.first : '[edited]');
+        expect(lines, [path == 'reading' ? 'readingFailed 502' : 'openingFailed ${at == 0 ? 0 : 1} 502']);
+      }
+      expect(captured, isEmpty);
+    });
+
+    test('a failure that is not the server: -3', () async {
+      fails = StateError('invented failure text');
+      final s = session(nights[0], failing: {'mirror'});
+      await s.start();
+      expect(lines, ['openingFailed 0 -3']);
+    });
+
+    test('left with a turn answered: the next asked on return', () async {
+      await journal.keepOpening(nights[0].id, Opening(turns: [Turn(TurnKind.stoodOut, answer: '[a]')]));
+      final s = session(nights[0]);
+      await s.start();
+      expect(s.stage, Stage.turn);
+      expect(sent.single.$1, 'opening');
+    });
+
+    test('left waiting for an answer: resumed there, nothing asked', () async {
+      await journal.keepOpening(nights[0].id, asked);
+      final s = session(nights[0]);
+      await s.start();
+      expect(s.stage, Stage.turn);
+      expect(s.opening, asked);
+      expect(sent, isEmpty);
+    });
+
+    test('left after Interpret Now: the readings asked on return', () async {
+      await journal.keepOpening(nights[0].id, Opening(turns: [Turn(TurnKind.stoodOut)], now: true));
+      final s = session(nights[0]);
+      await s.start();
+      expect(s.stage, Stage.read);
+      expect(sent.single.$1, 'reading');
+    });
+
+    test('a read night, or with no dream in words: nothing sent', () async {
+      await journal.keepReadings(nights[0].id, readings);
+      final read = session(nights[0]);
+      await read.start();
+      expect(read.stage, Stage.read);
+      // A night holding only a recording still waiting: no dream in words.
+      for (var i = nights[1].entries.length - 1; i > 0; i--) {
+        await journal.editDream(nights[1].id, i, '');
+      }
+      await journal.editDream(nights[1].id, 0, '', waiting: [Waiting('e' * 32)]);
+      final empty = session(nights[1]);
+      await empty.start();
+      expect(empty.stage, Stage.nothing);
+      expect(sent, isEmpty);
+    });
+
+    test('a night deleted meanwhile: gone, nothing made again', () async {
+      final s = session(nights[0]);
+      await s.start();
+      await journal.delete(nights[0].id);
+      await s.looksRight();
+      expect(s.stage, Stage.gone);
+      expect(await journal.night(nights[0].id), isNull);
+    });
+
+    // D166 (Q29): words that arrive while the mirror is open are not lost.
+    test('a dream that arrived meanwhile is kept after the corrected ones', () async {
+      final s = session(nights[0]);
+      await s.start();
+      await store.update(nights[0].id, (n) => n.withEntries([...n.entries, const Told('[arrived]')]));
+      await s.looksRight();
+      expect((await journal.night(nights[0].id))!.dreams, [...s.mirror, '[arrived]']);
+    });
+
+    // C159-I item 1; D164 item 2; D134: the answers, sentence by
+    // sentence, while Life Context is On; nothing while it is Off.
+    for (final on in [true, false]) {
+      test('Life Context ${on ? 'On' : 'Off'}: answers kept or not', () async {
+        final settings = SettingsController(
+          journal,
+          consents: Consents.answered({Consent.readings: true, Consent.lifeContext: on}, DateTime.utc(2026, 11, 22)),
+          settings: Settings(),
+        );
+        final life = LifeContext(journal, settings);
+        final waking = invented('two-dreams-en').waking.first;
+        final asks = <Map<String, Object?>>[];
+        final s = Session(
+          journal: journal,
+          id: nights[0].id,
+          send: OpeningSend(
+            mirror: (body) async => (dreams: nights[0].dreams, usage: null),
+            next: (body) async {
+              asks.add(body);
+              return (next: script.removeAt(0), usage: null);
+            },
+          ),
+          reader: Reader((body) async => (readings: readings, usage: null), () => keptFor(life)),
+          capture: life.capture,
+        );
+        script = [Turn(TurnKind.stoodOut), null];
+        await s.start();
+        await s.looksRight();
+        await s.answer(waking.text);
+        expect(s.stage, Stage.read);
+        expect([for (final k in await journal.kept()) k.text], on ? waking.sentences : isEmpty);
+        expect(asks.first.containsKey('kept'), on);
+      });
+    }
+
+    test('the waiting label names what is asked', () async {
+      final waits = <Wait?>[];
+      final s = session(nights[0]);
+      s.addListener(() => waits.add(s.wait));
+      await s.start();
+      await s.looksRight();
+      await s.answer('[a]');
+      await s.interpretNow('');
+      expect(waits.toSet().whereType<Wait>().toList(), [Wait.mirror, Wait.first, Wait.next, Wait.readings]);
+      expect(s.wait, isNull);
+    });
+  });
+}

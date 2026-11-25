@@ -41,13 +41,24 @@ final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
 const _readingKeys = {'lens', 'text'};
 const _answerKeys = {'readings', 'usage'};
 
-/// The request for [night]: its language and its dreams in words, and
+/// The request for [night]: its language and its dreams in words, with
+/// its opening's turns answered when it has an opening (D164 item 2), and
 /// [kept] only when given (Life Context on).
 Map<String, Object?> requestOf(Night night, List<String>? kept) => {
   'lang': night.lang.name,
   'dreams': night.dreams,
+  'turns': ?switch (night.opening) {
+    null => null,
+    final o => turnsOf(o),
+  },
   'kept': ?kept,
 };
+
+/// [opening]'s answered turns, as a request holds them.
+List<Map<String, Object?>> turnsOf(Opening opening) => [
+  for (final t in opening.turns)
+    if (t.answer != null) t.toJson(),
+];
 
 // The answer in [json], or null when it is not one to three whole readings
 // and a list of whole calls.
@@ -71,14 +82,19 @@ NightAnswer? _answerOf(Object? json) {
 }
 
 /// Sends [body] to [server]'s /reading; completes with the answer (200).
-Future<NightAnswer> postReading(Uri server, String betaKey, Map<String, Object?> body) async {
+Future<NightAnswer> postReading(Uri server, String betaKey, Map<String, Object?> body) async =>
+    _answerOf(await postJson(server, 'reading', betaKey, body)) ?? (throw const ReadingFailure(-1));
+
+/// Sends [body] to [path] on [server] with the beta key; completes with
+/// the answer's JSON (200). Not 200: its status; no answer: 0; not JSON: -1.
+Future<Object?> postJson(Uri server, String path, String betaKey, Map<String, Object?> body) async {
   final client = HttpClient()
     ..userAgent = null
     ..connectionTimeout = _wait;
   final String answer;
   try {
     final bytes = utf8.encode(jsonEncode(body));
-    final request = await client.postUrl(server.resolve('reading')).timeout(_wait);
+    final request = await client.postUrl(server.resolve(path)).timeout(_wait);
     request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $betaKey');
     request.headers.contentType = ContentType.json;
     request.contentLength = bytes.length;
@@ -97,13 +113,11 @@ Future<NightAnswer> postReading(Uri server, String betaKey, Map<String, Object?>
   } finally {
     client.close(force: true);
   }
-  final Object? json;
   try {
-    json = jsonDecode(answer);
+    return jsonDecode(answer);
   } on FormatException {
     throw const ReadingFailure(-1);
   }
-  return _answerOf(json) ?? (throw const ReadingFailure(-1));
 }
 
 /// SoulDreams Dev's own: our server, with the build's beta key; with no
@@ -136,6 +150,9 @@ final class Reader {
   final Future<List<String>?> Function() _kept;
 
   Future<NightAnswer> read(Night night) async => _send(requestOf(night, await _kept()));
+
+  /// What Life Context gives at this moment (D134).
+  Future<List<String>?> kept() => _kept();
 }
 
 /// What one Start Interpretation did.

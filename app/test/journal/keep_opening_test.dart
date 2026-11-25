@@ -64,6 +64,41 @@ void main() {
     });
   });
 
+  // D166 (Q29): the mirror is confirmed against the dreams it was built
+  // from; a told dream that arrived since is kept after the corrected ones.
+  group('keepOpening, the mirror built from [was]', () {
+    Future<(Journal, String)> holding(List<Dream> entries) async {
+      final store = await JournalStore.open(MemoryJournalFiles());
+      final n = nights[3].withEntries(entries);
+      await store.save(n);
+      return (Journal(store, zone: const FixedZone(1), random: Random(4)), n.id);
+    }
+
+    test('a dream that arrived since stays after the corrected ones', () async {
+      final (j, id) = await holding([const Told('[a]'), const Told('[t]')]);
+      expect(await j.keepOpening(id, opening, dreams: ['[a2]'], was: ['[a]']), isTrue);
+      expect((await j.night(id))!.entries, [const Told('[a2]'), const Told('[t]')]);
+    });
+
+    test('and before the recordings still waiting', () async {
+      final (j, id) = await holding([const Told('[a]'), const Told('[t]'), Waiting('e' * 32)]);
+      await j.keepOpening(id, opening, dreams: ['[a2]'], was: ['[a]']);
+      expect((await j.night(id))!.entries, [const Told('[a2]'), const Told('[t]'), Waiting('e' * 32)]);
+    });
+
+    test('words equal to a built-from dream count once each', () async {
+      final (j, id) = await holding([const Told('[x]'), const Told('[x]')]);
+      await j.keepOpening(id, opening, dreams: ['[y]'], was: ['[x]']);
+      expect((await j.night(id))!.dreams, ['[y]', '[x]']);
+    });
+
+    test('a built-from dream the dreamer edited away is not an arrival', () async {
+      final (j, id) = await holding([const Told('[a]'), const Told('[b]')]);
+      await j.keepOpening(id, opening, dreams: ['[ab]'], was: ['[a]', '[b]']);
+      expect((await j.night(id))!.dreams, ['[ab]']);
+    });
+  });
+
   group('keepOpening with the mirror confirmed', () {
     test('no dream left: the night is gone (P10)', () async {
       expect(await journal.keepOpening(nights[1].id, opening, dreams: []), isTrue);

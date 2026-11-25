@@ -134,6 +134,12 @@ enum LogEvent {
   readingFailed,
   readingKeepFailed,
 
+  /// The opening (D164): a step that failed, the mirror (0) or a turn (1),
+  /// with the server's status as a reading's; the opening that could not be
+  /// kept in the night.
+  openingFailed,
+  openingKeepFailed,
+
   /// A night's personal painting or its count of failed tries, left by a
   /// night whose file is gone, removed when the journal opens (D162 item 3).
   paintingSwept,

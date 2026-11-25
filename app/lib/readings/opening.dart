@@ -1,0 +1,371 @@
+// The opening, in plain Dart (D164 items 1 and 2; main-path.md, The Mirror
+// and The Opening). Start Interpretation asks our server's /mirror for the
+// read-back of the night's dreams; the dreamer corrects it (move up, move
+// down, merge, split, edit), each change kept in the night, so that leaving
+// resumes exactly where it was (C128-I item 4). "Looks right" makes the
+// mirror the night's dreams (its waiting recordings after them) and asks
+// /opening for the first turn; each answer is kept and the next turn asked,
+// in the order our server keeps (O12), until it answers "readings" or the
+// dreamer chooses Interpret Now (pressed, or said alone or last in an
+// answer, TECH·2). The readings are asked with the turns answered; then the
+// readings, the opening and every call's counts are kept together, and each
+// answer goes to Life Context, which keeps nothing while Off (C159-I item 1;
+// D134). A failure anywhere keeps only the dreams as corrected: the opening
+// and its counts are dropped and the night stays unread (C127-I I4;
+// handover §5). Nothing of a night is logged: a failure logs its step and
+// status (R3). SoulDreams Dev only; until the instructions come, our server
+// answers with its stand-in.
+import 'package:flutter/foundation.dart';
+
+import '../core/hosts.dart';
+import '../core/safe_log.dart';
+import '../journal/journal.dart';
+import '../journal/night.dart';
+import '../words/lines.g.dart';
+import 'readings.dart';
+
+/// The mirror's answer: the dreams read back, and the call's counts where
+/// kept.
+typedef MirrorAnswer = ({List<String> dreams, List<ModelUsage>? usage});
+
+/// The next turn: one to ask, or null for the readings.
+typedef Next = Turn?;
+
+/// A turn's answer: the next turn, and the call's counts where kept.
+typedef NextAnswer = ({Next next, List<ModelUsage>? usage});
+
+/// What the opening sends our server: the mirror, and each turn.
+final class OpeningSend {
+  const OpeningSend({required this.mirror, required this.next});
+
+  final Future<MirrorAnswer> Function(Map<String, Object?> body) mirror;
+  final Future<NextAnswer> Function(Map<String, Object?> body) next;
+}
+
+const _mirrorKeys = {'dreams', 'usage'};
+const _nextKeys = {'next', 'usage'};
+const _turnKeys = {'kind', 'line', 'image'};
+final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
+
+/// The mirror's request: the night's language and its dreams in words.
+Map<String, Object?> mirrorRequest(Night night) => {'lang': night.lang.name, 'dreams': night.dreams};
+
+/// A turn's request: the dreams, the turns answered, and [kept] only when
+/// given (Life Context on).
+Map<String, Object?> openingRequest(Night night, List<String>? kept) => {
+  'lang': night.lang.name,
+  'dreams': night.dreams,
+  'turns': turnsOf(night.opening ?? Opening()),
+  'kept': ?kept,
+};
+
+List<ModelUsage>? _calls(Object? x) {
+  if (x is! List<Object?>) return null;
+  final usage = [for (final c in x) ModelUsage.fromJson(c)];
+  return usage.contains(null) ? null : usage.cast<ModelUsage>();
+}
+
+/// Sends [body] to [server]'s /mirror; completes with the read-back, one
+/// whole dream for each sent.
+Future<MirrorAnswer> postMirror(Uri server, String betaKey, Map<String, Object?> body) async {
+  final json = await postJson(server, 'mirror', betaKey, body);
+  final sent = body['dreams'];
+  if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _mirrorKeys)) throw const ReadingFailure(-1);
+  final dreams = json['dreams'];
+  final usage = _calls(json['usage']);
+  if (usage == null || dreams is! List<Object?> || sent is! List<Object?> || dreams.length != sent.length) {
+    throw const ReadingFailure(-1);
+  }
+  if (dreams.any((d) => d is! String || d.trim().isEmpty)) throw const ReadingFailure(-1);
+  return (dreams: dreams.cast<String>(), usage: usage);
+}
+
+// The next turn in [x], or (null,) for the readings; null when it is
+// neither.
+(Next,)? _nextOf(Object? x) {
+  if (x is! Map<String, Object?> || !setEquals(x.keys.toSet(), _turnKeys)) return null;
+  if (x case {'kind': final String kind, 'line': final String? line, 'image': final String? image}) {
+    if (kind == 'readings') return line == null && image == null ? (null,) : null;
+    final k = TurnKind.values.where((v) => v.name == kind).firstOrNull;
+    if (k == null) return null;
+    try {
+      return (Turn(k, line: line, image: image),);
+    } on ArgumentError {
+      return null;
+    }
+  }
+  return null;
+}
+
+/// Sends [body] to [server]'s /opening; completes with the next turn.
+Future<NextAnswer> postOpening(Uri server, String betaKey, Map<String, Object?> body) async {
+  final json = await postJson(server, 'opening', betaKey, body);
+  if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _nextKeys)) throw const ReadingFailure(-1);
+  final next = _nextOf(json['next']);
+  final usage = _calls(json['usage']);
+  if (next == null || usage == null) throw const ReadingFailure(-1);
+  return (next: next.$1, usage: usage);
+}
+
+/// SoulDreams Dev's own: our server, with the build's beta key; with no
+/// server or a beta key not of its shape, every step fails (-2). The calls'
+/// counts are kept only when [keepUsage] (head's message 34).
+OpeningSend liveOpening({required String betaKey, String server = Hosts.server, bool keepUsage = false}) {
+  final on = server.isNotEmpty && _betaShape.hasMatch(betaKey);
+  Uri at() => on ? Uri.parse(server) : throw const ReadingFailure(-2);
+  return OpeningSend(
+    mirror: (body) async {
+      final a = await postMirror(at(), betaKey, body);
+      return (dreams: a.dreams, usage: keepUsage ? a.usage : null);
+    },
+    next: (body) async {
+      final a = await postOpening(at(), betaKey, body);
+      return (next: a.next, usage: keepUsage ? a.usage : null);
+    },
+  );
+}
+
+final _after = RegExp(r'[\s.!?…]+$');
+final _before = RegExp(r'[\s,;:–—-]+$');
+final _wordEnd = RegExp(r'[\p{L}\p{N}]$', unicode: true);
+
+/// [text] without Interpret Now (W2's words in [lang]) said alone or as
+/// its very last words, and whether it was said (main-path.md, The
+/// Opening; TECH·2). Any case; a full stop, a question or exclamation mark
+/// or an ellipsis after it, and a comma or dash before it, go with it; the
+/// rest is kept word for word.
+({String rest, bool now}) interpretNowIn(String text, Lang lang) {
+  final said = text.replaceFirst(_after, '');
+  final words = Lines.W2.text(lang).toLowerCase();
+  if (!said.toLowerCase().endsWith(words)) return (rest: text, now: false);
+  final before = said.substring(0, said.length - words.length);
+  if (_wordEnd.hasMatch(before)) return (rest: text, now: false);
+  return (rest: before.replaceFirst(_before, '').trim(), now: true);
+}
+
+/// Where a session stands.
+enum Stage { idle, waiting, mirror, turn, read, failed, nothing, gone }
+
+/// What a session waits for, so its label can say (AI·7, AI·1, AI·2, AI·3).
+enum Wait { mirror, first, next, readings }
+
+List<ModelUsage>? _plus(List<ModelUsage>? had, List<ModelUsage>? more) => more == null ? had : [...?had, ...more];
+
+/// One night's interpretation, from Start Interpretation to its readings.
+final class Session extends ChangeNotifier {
+  Session({required this.journal, required this.id, required this.send, required this.reader, this.capture});
+
+  final Journal journal;
+  final OpeningSend send;
+
+  /// The readings' reader, which also gives what Life Context keeps.
+  final Reader reader;
+
+  /// Life Context's capture (C159-I item 1), which keeps nothing while Off.
+  final Future<int> Function(String night, String text)? capture;
+
+  /// The night's id.
+  final String id;
+
+  Stage _stage = Stage.idle;
+  Wait? _wait;
+  Night? _night;
+  List<String> _mirror = const [];
+  // The told dreams the mirror was built from, when the session opened.
+  List<String> _was = const [];
+
+  Stage get stage => _stage;
+
+  /// While [stage] is waiting, what for.
+  Wait? get wait => _wait;
+
+  /// The night as last kept.
+  Night? get night => _night;
+
+  /// The opening as last kept.
+  Opening? get opening => _night?.opening;
+
+  /// The mirror as on screen: a box emptied by an edit is held here only.
+  List<String> get mirror => List.unmodifiable(_mirror);
+
+  void _to(Stage stage, [Wait? wait]) {
+    _stage = stage;
+    _wait = wait;
+    notifyListeners();
+  }
+
+  /// Opens the session where the night left it.
+  Future<void> start() async {
+    final n = _night = await journal.night(id);
+    if (n == null) return _to(Stage.gone);
+    _was = n.dreams;
+    if (n.readings != null) return _to(Stage.read);
+    final o = n.opening;
+    if (o == null) {
+      if (n.dreams.isEmpty) return _to(Stage.nothing);
+      return _askMirror(n);
+    }
+    if (o.mirror case final mirror?) {
+      _mirror = [...mirror];
+      return _to(Stage.mirror);
+    }
+    if (o.now) return _read();
+    return o.waiting ? _to(Stage.turn) : _askNext();
+  }
+
+  Future<void> _askMirror(Night n) async {
+    _to(Stage.waiting, Wait.mirror);
+    final MirrorAnswer answer;
+    try {
+      answer = await send.mirror(mirrorRequest(n));
+    } on Object catch (e) {
+      return _fail(LogEvent.openingFailed, [0, e is ReadingFailure ? e.status : -3]);
+    }
+    _mirror = [...answer.dreams];
+    if (await _keep(Opening(mirror: answer.dreams), _plus(n.usage, answer.usage))) _to(Stage.mirror);
+  }
+
+  // Keeps [opening] and [usage] in the night, and [dreams] with them. False
+  // when the night is gone or could not be kept (the stage says which).
+  Future<bool> _keep(Opening? opening, List<ModelUsage>? usage, {List<String>? dreams, List<String>? was}) async {
+    final bool there;
+    try {
+      there = await journal.keepOpening(id, opening, usage: usage, dreams: dreams, was: was);
+      _night = await journal.night(id);
+    } on Object {
+      SafeLog.event(LogEvent.openingKeepFailed);
+      _to(Stage.failed);
+      return false;
+    }
+    if (!there || _night == null) {
+      _to(Stage.gone);
+      return false;
+    }
+    return true;
+  }
+
+  // A change at the mirror, kept unless a box is blank.
+  Future<void> _change(List<String> mirror) async {
+    if (_stage != Stage.mirror) return;
+    _mirror = mirror;
+    notifyListeners();
+    if (mirror.any((d) => d.trim().isEmpty)) return;
+    await _keep(Opening(mirror: mirror), _night?.usage);
+  }
+
+  /// Moves dream [i] up one place.
+  Future<void> moveUp(int i) async {
+    if (i <= 0 || i >= _mirror.length) return;
+    await _change([..._mirror]..insert(i - 1, _mirror[i])..removeAt(i + 1));
+  }
+
+  /// Moves dream [i] down one place.
+  Future<void> moveDown(int i) async {
+    if (i < 0 || i >= _mirror.length - 1) return;
+    await _change([..._mirror]..insert(i + 2, _mirror[i])..removeAt(i));
+  }
+
+  /// Merges dream [i] with the one after it, a line break between.
+  Future<void> merge(int i) async {
+    if (i < 0 || i >= _mirror.length - 1) return;
+    await _change([..._mirror]..replaceRange(i, i + 2, [[_mirror[i], _mirror[i + 1]].join('\n')]));
+  }
+
+  /// Splits dream [i] at [at]; false when either part would be blank.
+  Future<bool> split(int i, int at) async {
+    if (i < 0 || i >= _mirror.length || at < 0 || at > _mirror[i].length) return false;
+    final first = _mirror[i].substring(0, at).trim();
+    final second = _mirror[i].substring(at).trim();
+    if (first.isEmpty || second.isEmpty) return false;
+    await _change([..._mirror]..replaceRange(i, i + 1, [first, second]));
+    return true;
+  }
+
+  /// Dream [i] as the dreamer edited it.
+  Future<void> edit(int i, String text) async {
+    if (i < 0 || i >= _mirror.length) return;
+    await _change([..._mirror]..[i] = text);
+  }
+
+  /// "Looks right": the mirror becomes the night's dreams, then the first
+  /// turn is asked. False while a box is blank.
+  Future<bool> looksRight() async {
+    if (_stage != Stage.mirror || _mirror.any((d) => d.trim().isEmpty)) return false;
+    if (!await _keep(Opening(), _night?.usage, dreams: _mirror, was: _was)) return true;
+    await _askNext();
+    return true;
+  }
+
+  Future<void> _askNext() async {
+    final n = _night!;
+    final o = n.opening ?? Opening();
+    _to(Stage.waiting, o.turns.isEmpty ? Wait.first : Wait.next);
+    final NextAnswer answer;
+    try {
+      answer = await send.next(openingRequest(n, await reader.kept()));
+    } on Object catch (e) {
+      return _fail(LogEvent.openingFailed, [1, e is ReadingFailure ? e.status : -3]);
+    }
+    final next = answer.next;
+    if (next == null) {
+      if (await _keep(o, _plus(n.usage, answer.usage))) await _read();
+      return;
+    }
+    if (await _keep(Opening(turns: [...o.turns, next]), _plus(n.usage, answer.usage))) _to(Stage.turn);
+  }
+
+  /// The dreamer's answer to the turn asked: false when it is blank. Said
+  /// with Interpret Now, the rest is kept and the readings follow.
+  Future<bool> answer(String text) async {
+    if (_stage != Stage.turn) return false;
+    final (:rest, :now) = interpretNowIn(text, _night!.lang);
+    if (!now && rest.trim().isEmpty) return false;
+    await _answered(rest, now: now);
+    return true;
+  }
+
+  /// Interpret Now, pressed: what is [typed] is kept as the answer first.
+  Future<void> interpretNow([String typed = '']) async {
+    if (_stage != Stage.turn) return;
+    await _answered(interpretNowIn(typed, _night!.lang).rest, now: true);
+  }
+
+  Future<void> _answered(String rest, {required bool now}) async {
+    final o = _night!.opening!;
+    final turns = [...o.turns];
+    if (rest.trim().isNotEmpty) turns.last = turns.last.withAnswer(rest);
+    if (!await _keep(Opening(turns: turns, now: now), _night!.usage)) return;
+    return now ? _read() : _askNext();
+  }
+
+  Future<void> _read() async {
+    final n = _night!;
+    _to(Stage.waiting, Wait.readings);
+    final NightAnswer answer;
+    try {
+      answer = await reader.read(n);
+    } on Object catch (e) {
+      return _fail(LogEvent.readingFailed, [e is ReadingFailure ? e.status : -3]);
+    }
+    final bool there;
+    try {
+      there = await journal.keepReadings(id, answer.readings, opening: n.opening, usage: _plus(n.usage, answer.usage));
+      _night = await journal.night(id);
+    } on Object {
+      SafeLog.event(LogEvent.readingKeepFailed);
+      return _to(Stage.failed);
+    }
+    if (!there || _night == null) return _to(Stage.gone);
+    for (final t in n.opening?.turns ?? const <Turn>[]) {
+      if (t.answer case final words?) await capture?.call(id, words);
+    }
+    SafeLog.event(LogEvent.readingRead, [answer.readings.length]);
+    _to(Stage.read);
+  }
+
+  // A failed step: only the dreams as corrected stay (C127-I I4).
+  Future<void> _fail(LogEvent code, List<num> numbers) async {
+    SafeLog.event(code, numbers);
+    if (await _keep(null, null)) _to(Stage.failed);
+  }
+}
