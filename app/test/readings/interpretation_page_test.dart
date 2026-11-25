@@ -288,6 +288,62 @@ void main() {
     expect((await h.journal.night(n.id))!.opening!.turns.single.answer, isNull);
   });
 
+  // D91 review of the opening's flow: a sent answer ends the recording and
+  // nothing it hears later reaches the field; Back while recording is quiet.
+  testWidgets('sent while recording: the microphone stops, the next field is empty', (tester) async {
+    final mic = SilentMicrophone();
+    final link = MemoryLink();
+    await open(tester,
+        recording: Recording(on: true, microphone: mic, key: () async => 'k', connect: (_) async => link));
+    await mirror(tester);
+    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pump();
+    await next(tester, Turn(TurnKind.stoodOut));
+    await tester.tap(find.byKey(InterpretationPage.micKey));
+    await tester.pump();
+    await tester.pump();
+    link.reply(reply(done: ['[spoken'], shown: [' words]']));
+    await tester.pump();
+    await tester.showKeyboard(find.byKey(InterpretationPage.fieldKey));
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    await next(tester, Turn(TurnKind.question, line: '[q]'));
+    expect(mic.running, isFalse);
+    expect(tester.widget<TextField>(find.byKey(InterpretationPage.fieldKey)).controller!.text, '');
+    expect((await h.journal.night(n.id))!.opening!.turns.first.answer, '[spoken words]');
+  });
+
+  testWidgets('Back while recording: nothing written to the field gone', (tester) async {
+    final mic = SilentMicrophone();
+    final link = MemoryLink();
+    await open(tester,
+        recording: Recording(on: true, microphone: mic, key: () async => 'k', connect: (_) async => link));
+    await mirror(tester);
+    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pump();
+    await next(tester, Turn(TurnKind.stoodOut));
+    await tester.tap(find.byKey(InterpretationPage.micKey));
+    await tester.pump();
+    await tester.pump();
+    link.reply(reply(done: ['[spoken'], shown: [' words]']));
+    await tester.pump();
+    await tester.tap(find.byKey(BackControl.buttonKey));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(mic.running, isFalse);
+    expect(find.byType(InterpretationPage), findsNothing);
+  });
+
+  testWidgets('Back while the mirror is asked: its answer is dropped', (tester) async {
+    await open(tester);
+    await tester.tap(find.byKey(BackControl.buttonKey));
+    await tester.pumpAndSettle();
+    server.answer((dreams: n.dreams, usage: null));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect((await h.journal.night(n.id))!.opening, isNull);
+  });
+
   testWidgets('no microphone in a build that does not record', (tester) async {
     await open(tester);
     await mirror(tester);

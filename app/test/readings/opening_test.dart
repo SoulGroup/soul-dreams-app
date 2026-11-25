@@ -4,6 +4,7 @@
 // the answers kept in the night and given to Life Context; a failure keeps
 // only the dreams as corrected (C127-I I4; handover §5). Every word here is
 // a placeholder or an invented night's (R2).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -236,9 +237,13 @@ void main() {
       ];
     });
 
+    // When set, every step waits for it before it answers.
+    Completer<void>? gate;
+
     Session session(Night n, {Set<String> failing = const {}}) {
       Future<T> step<T>(String path, Map<String, Object?> body, T Function() answer) async {
         sent.add((path, body));
+        if (gate case final g?) await g.future;
         if (failing.contains(path)) throw fails ?? const ReadingFailure(502);
         return answer();
       }
@@ -513,6 +518,84 @@ void main() {
       await s.looksRight();
       expect(s.stage, Stage.gone);
       expect(await journal.night(nights[0].id), isNull);
+    });
+
+    // D91 review of the opening's flow: one tap is one send, and a session
+    // whose page is gone keeps and captures nothing.
+    test('Looks right twice: the dreams once, the first turn once', () async {
+      final s = session(nights[3]);
+      await s.start();
+      final built = s.mirror;
+      await Future.wait([s.looksRight(), s.looksRight()]);
+      expect((await kept(nights[3])).dreams, built);
+      expect(sent.where((e) => e.$1 == 'opening'), hasLength(1));
+    });
+
+    test('an answer and Interpret Now together: one answer, no readings', () async {
+      final s = session(nights[3]);
+      await s.start();
+      await s.looksRight();
+      await Future.wait([s.answer('[a]'), s.interpretNow('[b]')]);
+      expect(sent.where((e) => e.$1 == 'reading'), isEmpty);
+      expect((await kept(nights[3])).opening!.turns.first.answer, '[a]');
+    });
+
+    test('a session closed while it waits keeps and captures nothing', () async {
+      final s = session(nights[3]);
+      await s.start();
+      await s.looksRight();
+      gate = Completer<void>();
+      final done = s.interpretNow('[a]');
+      await pumpEventQueue();
+      s.dispose();
+      gate!.complete();
+      await done;
+      expect((await kept(nights[3])).readings, isNull);
+      expect(captured, isEmpty);
+    });
+
+    test('Interpret Now and an answer together: the readings asked once', () async {
+      final s = session(nights[3]);
+      await s.start();
+      await s.looksRight();
+      await Future.wait([s.interpretNow('[b]'), s.answer('[a]')]);
+      expect(sent.where((e) => e.$1 == 'reading'), hasLength(1));
+      expect((await kept(nights[3])).opening!.turns.first.answer, '[b]');
+    });
+
+    test('an edit while Looks right is kept is not kept', () async {
+      final s = session(nights[3]);
+      await s.start();
+      final built = s.mirror;
+      final done = s.looksRight();
+      await s.edit(0, '[late edit]');
+      await done;
+      expect(s.mirror, built);
+      expect((await kept(nights[3])).dreams, built);
+      expect((await kept(nights[3])).opening!.mirror, isNull);
+    });
+
+    test('a session closed while the mirror is asked keeps nothing', () async {
+      final s = session(nights[3]);
+      gate = Completer<void>();
+      final started = s.start();
+      await pumpEventQueue();
+      s.dispose();
+      gate!.complete();
+      await started;
+      expect((await kept(nights[3])).opening, isNull);
+    });
+
+    test('a session closed at a turn keeps nothing of it', () async {
+      final s = session(nights[3]);
+      await s.start();
+      gate = Completer<void>();
+      final done = s.looksRight();
+      await pumpEventQueue();
+      s.dispose();
+      gate!.complete();
+      await done;
+      expect((await kept(nights[3])).opening!.turns, isEmpty);
     });
 
     // D166 (Q29): words that arrive while the mirror is open are not lost.

@@ -105,6 +105,9 @@ class _InterpretationPageState extends State<InterpretationPage> {
   RecordingSession? _heard;
   String _before = '';
   String _finals = '';
+  // Which recording's words may still reach the field: a sent answer or a
+  // closed page ends it, and what it hears after that is nobody's.
+  int _voiceGen = 0;
 
   // A recording for answers: the same microphone and key, nothing kept.
   Recording? get _voice => switch (widget.recording) {
@@ -128,6 +131,8 @@ class _InterpretationPageState extends State<InterpretationPage> {
   @override
   void dispose() {
     _session.removeListener(_changed);
+    _session.dispose();
+    _voiceGen++;
     unawaited(_heard?.cancel());
     for (final c in _boxes) {
       c.dispose();
@@ -188,12 +193,24 @@ class _InterpretationPageState extends State<InterpretationPage> {
     await _session.split(i, at.baseOffset);
   }
 
+  // Ends the recording for good: the words it still hears are dropped.
+  Future<void> _stopVoice() async {
+    _voiceGen++;
+    final session = _heard;
+    if (session == null) return;
+    _heard = null;
+    if (mounted) setState(() {});
+    await session.cancel();
+  }
+
   Future<void> _send([String? _]) async {
+    await _stopVoice();
     final text = _answer.text;
     if (await _session.answer(text)) _answer.clear();
   }
 
   Future<void> _now() async {
+    await _stopVoice();
     final text = _answer.text;
     _answer.clear();
     await _session.interpretNow(text);
@@ -208,17 +225,20 @@ class _InterpretationPageState extends State<InterpretationPage> {
     if (voice == null) return;
     _before = _answer.text;
     _finals = '';
+    final mine = ++_voiceGen;
     final session = RecordingSession(
       voice,
       onHeard: (done, shown) {
+        if (!mounted || mine != _voiceGen) return;
         _finals += done;
         _answer.text = _before + _finals + shown;
       },
       onLevel: (_) {},
       onStopping: () {},
       onEnded: () {
+        if (!mounted || mine != _voiceGen) return;
         _answer.text = _before + _finals;
-        if (mounted) setState(() => _heard = null);
+        setState(() => _heard = null);
       },
     );
     setState(() => _heard = session);

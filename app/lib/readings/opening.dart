@@ -187,6 +187,13 @@ final class Session extends ChangeNotifier {
   List<String> _mirror = const [];
   // The told dreams the mirror was built from, when the session opened.
   List<String> _was = const [];
+  // One tap is one send: set before the first await of Looks right, an
+  // answer or Interpret Now, so a second one meanwhile does nothing.
+  bool _busy = false;
+  // The page is gone (Back): what a request still in flight brings is
+  // dropped, never kept, captured or shown; the next session starts again
+  // from what is kept (D91 review of the opening's flow).
+  bool _closed = false;
 
   Stage get stage => _stage;
 
@@ -202,7 +209,23 @@ final class Session extends ChangeNotifier {
   /// The mirror as on screen: a box emptied by an edit is held here only.
   List<String> get mirror => List.unmodifiable(_mirror);
 
+  @override
+  void dispose() {
+    _closed = true;
+    super.dispose();
+  }
+
+  Future<void> _once(Future<void> Function() step) async {
+    _busy = true;
+    try {
+      await step();
+    } finally {
+      _busy = false;
+    }
+  }
+
   void _to(Stage stage, [Wait? wait]) {
+    if (_closed) return;
     _stage = stage;
     _wait = wait;
     notifyListeners();
@@ -235,6 +258,7 @@ final class Session extends ChangeNotifier {
     } on Object catch (e) {
       return _fail(LogEvent.openingFailed, [0, e is ReadingFailure ? e.status : -3]);
     }
+    if (_closed) return;
     _mirror = [...answer.dreams];
     if (await _keep(Opening(mirror: answer.dreams), _plus(n.usage, answer.usage))) _to(Stage.mirror);
   }
@@ -260,7 +284,7 @@ final class Session extends ChangeNotifier {
 
   // A change at the mirror, kept unless a box is blank.
   Future<void> _change(List<String> mirror) async {
-    if (_stage != Stage.mirror) return;
+    if (_stage != Stage.mirror || _busy) return;
     _mirror = mirror;
     notifyListeners();
     if (mirror.any((d) => d.trim().isEmpty)) return;
@@ -304,9 +328,11 @@ final class Session extends ChangeNotifier {
   /// "Looks right": the mirror becomes the night's dreams, then the first
   /// turn is asked. False while a box is blank.
   Future<bool> looksRight() async {
-    if (_stage != Stage.mirror || _mirror.any((d) => d.trim().isEmpty)) return false;
-    if (!await _keep(Opening(), _night?.usage, dreams: _mirror, was: _was)) return true;
-    await _askNext();
+    if (_busy || _stage != Stage.mirror || _mirror.any((d) => d.trim().isEmpty)) return false;
+    await _once(() async {
+      if (!await _keep(Opening(), _night?.usage, dreams: _mirror, was: _was)) return;
+      await _askNext();
+    });
     return true;
   }
 
@@ -320,6 +346,7 @@ final class Session extends ChangeNotifier {
     } on Object catch (e) {
       return _fail(LogEvent.openingFailed, [1, e is ReadingFailure ? e.status : -3]);
     }
+    if (_closed) return;
     final next = answer.next;
     if (next == null) {
       if (await _keep(o, _plus(n.usage, answer.usage))) await _read();
@@ -331,17 +358,17 @@ final class Session extends ChangeNotifier {
   /// The dreamer's answer to the turn asked: false when it is blank. Said
   /// with Interpret Now, the rest is kept and the readings follow.
   Future<bool> answer(String text) async {
-    if (_stage != Stage.turn) return false;
+    if (_busy || _stage != Stage.turn) return false;
     final (:rest, :now) = interpretNowIn(text, _night!.lang);
     if (!now && rest.trim().isEmpty) return false;
-    await _answered(rest, now: now);
+    await _once(() => _answered(rest, now: now));
     return true;
   }
 
   /// Interpret Now, pressed: what is [typed] is kept as the answer first.
   Future<void> interpretNow([String typed = '']) async {
-    if (_stage != Stage.turn) return;
-    await _answered(interpretNowIn(typed, _night!.lang).rest, now: true);
+    if (_busy || _stage != Stage.turn) return;
+    await _once(() => _answered(interpretNowIn(typed, _night!.lang).rest, now: true));
   }
 
   Future<void> _answered(String rest, {required bool now}) async {
@@ -361,6 +388,7 @@ final class Session extends ChangeNotifier {
     } on Object catch (e) {
       return _fail(LogEvent.readingFailed, [e is ReadingFailure ? e.status : -3]);
     }
+    if (_closed) return;
     final bool there;
     try {
       there = await journal.keepReadings(id, answer.readings, opening: n.opening, usage: _plus(n.usage, answer.usage));
@@ -379,6 +407,7 @@ final class Session extends ChangeNotifier {
 
   // A failed step: only the dreams as corrected stay (C127-I I4).
   Future<void> _fail(LogEvent code, List<num> numbers) async {
+    if (_closed) return;
     SafeLog.event(code, numbers);
     if (await _keep(null, null)) _to(Stage.failed);
   }
