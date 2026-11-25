@@ -1,0 +1,219 @@
+# The intake of the model's instructions (head's messages 35 and 36). The
+# owner runs it, through tool/import_instructions.sh, on the zip the head
+# sends, with the sha256 the head's message gives: Claude Code never reads
+# the zip (R6; R7). The zip holds three folders (Draft 2's layout; one
+# wrapping folder around them is allowed): instructions/, whose step files
+# (`A.md`, `U-read.md`, `_limits.md` and so on, any plain .md name) and
+# settings table (`steps.json`, named by --settings) are copied into
+# server/instructions/ under their own names, which becomes exactly that;
+# docs/, the four documents, fingerprinted and not copied (a draft is not
+# a filed copy); and review/, which is left out: never read, copied or
+# fingerprinted, and counted only (C159-I item 10: not run until
+# Interpretation has reviewed it). FINGERPRINTS.txt records the zip, every
+# file and every document, and says DRAFT until the approved filing
+# replaces it; G2 proves the folder against it. On any doubt it refuses
+# and writes nothing. It prints codes and counts, never a file's content
+# or name.
+# Usage: instructions_import.py --zip PATH --sha HEX --label LABEL --settings NAME
+# Exit 0 done, 1 refused, 2 internal error.
+import io
+import os
+import re
+import sys
+import unicodedata
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+from guardlib import INSTRUCTION_PRINTS, INSTRUCTIONS, report, sha256  # noqa: E402
+from importer import TOP, Refused, git, on_main, write_atomic  # noqa: E402
+
+FILE_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*\.md')
+TABLE_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*\.(md|json)')
+HEX = re.compile(r'[0-9a-f]{64}')
+TO_COPY = 'instructions'
+TO_RECORD = 'docs'
+TO_LEAVE = 'review'
+SECTIONS = (TO_COPY, TO_RECORD, TO_LEAVE)
+DOCUMENTS = 4
+MEMBER_LIMIT = 1024 * 1024
+ZIP_LIMIT = 16 * 1024 * 1024
+HEADER = ("# The model's instructions, as the owner's intake copied them"
+          ' (tool/import_instructions.sh).\n')
+DRAFT = ('# DRAFT: %s (not approved; the approved filing replaces it).'
+         + ' Never edited by hand.\n')
+KEYS = ('--zip', '--sha', '--label', '--settings')
+# What a zip made by macOS's Finder adds beside the files: skipped by name,
+# never read, copied or fingerprinted.
+FINDER_FOLDER = '__MACOSX'
+FINDER_FILE = '.DS_Store'
+
+
+def check_args(digest, label, settings):
+    if not HEX.fullmatch(digest):
+        raise Refused('bad-hash')
+    if (not label or label != label.strip()
+            or any(unicodedata.category(c) in ('Cc', 'Zl', 'Zp') for c in label)):
+        raise Refused('bad-label')
+    if not TABLE_NAME.fullmatch(settings):
+        raise Refused('bad-settings-name')
+
+
+def read_zip(path, digest):
+    if not os.path.isfile(path):
+        raise Refused('no-zip')
+    if os.path.getsize(path) > ZIP_LIMIT:
+        raise Refused('too-large')
+    with open(path, 'rb') as f:
+        data = f.read()
+    if sha256(data) != digest:
+        raise Refused('hash-mismatch')
+    return data
+
+
+def entries_of(data):
+    # Every member that is not the Finder's, its path checked: nothing
+    # that could land outside the folder, and no symbolic link.
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        infos = z.infolist()
+    except (zipfile.BadZipFile, ValueError):
+        raise Refused('not-a-zip')
+    entries = []
+    for info in infos:
+        name = info.filename
+        if name.startswith('/') or '\\' in name or '\0' in name:
+            raise Refused('bad-member-path')
+        folder = name.endswith('/')
+        parts = name[:-1].split('/') if folder else name.split('/')
+        if any(p in ('', '.', '..') for p in parts):
+            raise Refused('bad-member-path')
+        if parts[0] == FINDER_FOLDER or parts[-1] == FINDER_FILE:
+            continue  # what macOS's Finder adds: skipped by name, never read
+        if (info.external_attr >> 16) & 0o170000 == 0o120000:
+            raise Refused('symlink')
+        entries.append((info, parts, folder))
+    return z, entries
+
+
+def members_of(data):
+    # The files of the folders to copy and to record, by folder and base
+    # name, and the count of those left out, which are never read. One
+    # wrapping folder at most, and each file one level below a folder.
+    z, entries = entries_of(data)
+    firsts = {parts[0] for _, parts, _ in entries}
+    wrapped = (len(firsts) == 1 and not firsts & set(SECTIONS)
+               and all(len(parts) > 1 or folder for _, parts, folder in entries))
+    out = {TO_COPY: {}, TO_RECORD: {}}
+    seen = set()
+    left_out = 0
+    for info, parts, folder in entries:
+        if wrapped:
+            parts = parts[1:]
+            if not parts:
+                continue
+        if (not folder and len(parts) == 1) or len(parts) > 2 or (folder and len(parts) > 1):
+            raise Refused('nested')
+        if folder:
+            continue
+        section, base = parts
+        if section not in SECTIONS:
+            raise Refused('unexpected-member')
+        if (section, base) in seen:
+            raise Refused('duplicate-member')
+        seen.add((section, base))
+        if section == TO_LEAVE:
+            left_out += 1
+            continue
+        if info.file_size > MEMBER_LIMIT:
+            raise Refused('too-large')
+        try:
+            body = z.read(info)
+        except Exception:
+            raise Refused('not-a-zip')
+        if len(body) > MEMBER_LIMIT:
+            raise Refused('too-large')
+        if b'\0' in body:
+            raise Refused('not-text')
+        try:
+            body.decode('utf-8')
+        except UnicodeDecodeError:
+            raise Refused('not-text')
+        out[section][base] = body
+    return out, left_out
+
+
+def sort_out(members, settings):
+    files, documents, table = {}, {}, None
+    for base, body in members[TO_COPY].items():
+        if base == settings:
+            table = body
+        elif FILE_NAME.fullmatch(base):
+            files[base] = body
+        else:
+            raise Refused('unexpected-member')
+    for base, body in members[TO_RECORD].items():
+        if base.endswith('.md') and not base.startswith('.'):
+            documents[base] = body
+        else:
+            raise Refused('unexpected-member')
+    if not files:
+        raise Refused('no-instructions')
+    if table is None:
+        raise Refused('no-settings')
+    if len(documents) != DOCUMENTS:
+        raise Refused('documents-not-four')
+    files[settings] = table
+    return files, documents
+
+
+def prints_text(label, digest, files, documents):
+    lines = [HEADER, DRAFT % label, 'zip %s\n' % digest]
+    lines += ['%s  %s\n' % (sha256(files[n]), n) for n in sorted(files)]
+    lines += ['document %s  %s\n' % (sha256(documents[n]), n) for n in sorted(documents)]
+    return ''.join(lines).encode('utf-8')
+
+
+def run(path, digest, label, settings):
+    check_args(digest, label, settings)
+    if git(TOP, 'rev-parse', '--git-dir') is None:
+        raise Refused('app-not-a-repository')
+    if on_main():
+        raise Refused('on-main')
+    data = read_zip(path, digest)
+    members, left_out = members_of(data)
+    files, documents = sort_out(members, settings)
+    folder = os.path.join(TOP, INSTRUCTIONS)
+    for name in sorted(files):
+        write_atomic(INSTRUCTIONS + name, files[name])
+    write_atomic(INSTRUCTION_PRINTS, prints_text(label, digest, files, documents))
+    keep = set(files) | {os.path.basename(INSTRUCTION_PRINTS)}
+    for name in os.listdir(folder):
+        full = os.path.join(folder, name)
+        if name not in keep and os.path.isfile(full) and not os.path.islink(full):
+            os.unlink(full)
+    report('instructions: copied %d files, recorded %d documents, skipped %d review files'
+           % (len(files), len(documents), left_out))
+    return 0
+
+
+def main(argv):
+    if len(argv) != 8 or tuple(argv[0::2]) != KEYS:
+        report('instructions: refused usage')
+        return 1
+    try:
+        run(argv[1], argv[3], argv[5], argv[7])
+    except Refused as e:
+        report('instructions: refused ' + e.code)
+        return 1
+    report('instructions: review git status, then commit')
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Exception as e:  # never print a message: it could quote a file
+        report('instructions: internal error ' + type(e).__name__)
+        sys.exit(2)

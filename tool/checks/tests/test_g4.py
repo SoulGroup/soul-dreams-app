@@ -33,6 +33,11 @@ class G4(GuardTest):
         # D32 Q18: G1 proves these are the generator's output.
         self.passed({'app/ios/Flutter/words.g.xcconfig': 'WORDS_MIC_USAGE = %s\n' % sentence(15)})
 
+    # Head's message 35: the instructions folder, whatever its files' kind.
+    def test_instructions_folder_exempt(self):
+        self.passed({'server/instructions/settings.json': '{"a": "%s"}\n' % sentence(30)})
+        self.refused({'server/settings.json': '{"a": "%s"}\n' % sentence(12)}, 'long-literal')
+
     def test_hand_written_xcconfig_refused(self):
         self.refused({'app/ios/Flutter/founder.xcconfig': 'X = %s\n' % sentence(12)},
                      'long-literal')

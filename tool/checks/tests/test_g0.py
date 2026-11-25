@@ -35,6 +35,12 @@ class G0(GuardTest):
         self.refused({'app/assets/paintings/notes.txt': 'x\n'}, 'unknown-kind')
         self.refused({'app/assets/paintings/01.jpg': b'no nul byte'}, 'unknown-kind')
 
+    # Head's message 35: the instructions' fingerprints, by exact path.
+    def test_instruction_fingerprints_known_by_path_only(self):
+        self.passed({'server/instructions/FINGERPRINTS.txt': 'x\n',
+                     'server/instructions/A.md': 'x\n'})
+        self.refused({'server/instructions/notes.txt': 'x\n'}, 'unknown-kind')
+
     def test_a_font_is_binary(self):
         self.passed({'app/assets/fonts/A-Regular.ttf': b'\x00\x01font'})
 

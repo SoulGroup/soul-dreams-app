@@ -48,6 +48,14 @@ SCREEN_PRINTS = 'docs/reference/screens/fingerprints.txt'
 # that one .txt file here, and a painting is binary.
 PAINTINGS = 'app/assets/paintings/'
 PAINTING_PRINTS = 'app/assets/paintings/fingerprints.txt'
+# The model's instructions (head's message 35): the owner's intake copies
+# them here and lists each in INSTRUCTION_PRINTS, which G2 proves; G0
+# knows that one .txt file. Until then the folder holds only the empty
+# placeholder. The lens files the model is given sit in LENSES (G10).
+INSTRUCTIONS = 'server/instructions/'
+INSTRUCTION_PRINTS = 'server/instructions/FINGERPRINTS.txt'
+INSTRUCTION_PLACEHOLDER = 'server/instructions/AWAITING-INSTRUCTIONS.md'
+LENSES = 'server/instructions/lenses/'
 
 CODE_EXT = {'.dart': 'dart', '.ts': 'ts', '.js': 'ts', '.mjs': 'ts', '.cjs': 'ts',
             '.swift': 'swift', '.py': 'py', '.sh': 'sh'}

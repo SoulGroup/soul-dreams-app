@@ -10,10 +10,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import guardlib  # noqa: E402
 import g0_kinds, g1_words, g2_copies, g3_literals, g4_invented, g5_logging  # noqa: E402
-import g6_identifiers, g7_secrets, g8_export, g9_hosts  # noqa: E402
+import g6_identifiers, g7_secrets, g8_export, g9_hosts, g10_lenses  # noqa: E402
 
 GUARDS = [g0_kinds, g1_words, g2_copies, g3_literals, g4_invented, g5_logging,
-          g6_identifiers, g7_secrets, g8_export, g9_hosts]
+          g6_identifiers, g7_secrets, g8_export, g9_hosts, g10_lenses]
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 

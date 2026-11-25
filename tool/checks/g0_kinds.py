@@ -8,11 +8,12 @@
 # known in the fonts folder only (the licences and the fingerprints);
 # D57 Q11: and the pending lines' fingerprint, by exact path; D58: and
 # the screenshots' fingerprints, by exact path; D147: and the night
-# paintings' fingerprints, by exact path.
+# paintings' fingerprints, by exact path; head's message 35: and the
+# model's instructions' fingerprints, by exact path.
 import posixpath
 
-from guardlib import (FONTS, LOCKFILES, MARKER, PAINTING_PRINTS, PENDING_FINGERPRINT, SCREEN_PRINTS,
-                      SOURCES, STRINGS_EN, STRINGS_SV, Finding)
+from guardlib import (FONTS, INSTRUCTION_PRINTS, LOCKFILES, MARKER, PAINTING_PRINTS, PENDING_FINGERPRINT,
+                      SCREEN_PRINTS, SOURCES, STRINGS_EN, STRINGS_SV, Finding)
 
 CODE = 'G0'
 NAME = 'file kinds'
@@ -22,8 +23,10 @@ UNSCANNED_NAMES = ('.gitignore',) + LOCKFILES
 # The pending lines' fingerprint, by exact path: G1 proves it (D57 Q11).
 # The screenshots' fingerprints, by exact path: G2 proves them (D58).
 # The paintings' fingerprints, by exact path: G2 proves them (D147).
+# The instructions' fingerprints, by exact path: G2 proves them (head's
+# message 35).
 UNSCANNED_PATHS = (SOURCES, MARKER, STRINGS_EN, STRINGS_SV, PENDING_FINGERPRINT, SCREEN_PRINTS,
-                   PAINTING_PRINTS)
+                   PAINTING_PRINTS, INSTRUCTION_PRINTS)
 
 
 def known(src, path):

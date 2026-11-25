@@ -6,9 +6,16 @@
 # The fonts (D49 a), the screenshots (D58) and the night paintings
 # (D147), armed or not: every file
 # in each folder is listed in its fingerprints file with its sha256, and
-# matches it.
-from guardlib import (CSV, FINGERPRINT, FINGERPRINTS, FONTS, LISTS, MARKER, PAINTING_PRINTS,
-                      PAINTINGS, SCREEN_PRINTS, SCREENS, SOURCES, Finding, parse_sources, sha256)
+# matches it. The model's instructions (head's message 35), armed or not:
+# with no INSTRUCTION_PRINTS the folder holds only the empty placeholder;
+# with it, every file at the folder's top is listed with its sha256 and
+# matches it, nothing listed is missing, the placeholder is gone, and its
+# second line says DRAFT or APPROVED. The lens files below it are G10's.
+import re
+
+from guardlib import (CSV, FINGERPRINT, FINGERPRINTS, FONTS, INSTRUCTION_PLACEHOLDER, INSTRUCTION_PRINTS,
+                      INSTRUCTIONS, LISTS, MARKER, PAINTING_PRINTS, PAINTINGS, SCREEN_PRINTS, SCREENS,
+                      SOURCES, Finding, parse_sources, sha256)
 
 CODE = 'G2'
 NAME = 'copies'
@@ -46,6 +53,50 @@ def fingerprint_findings(src, folder, prints, what):
     return findings
 
 
+INSTRUCTION_HEAD = "# The model's instructions, as the owner's intake copied them"
+INSTRUCTION_STATUS = re.compile(r'^# (DRAFT|APPROVED): \S.*$')
+INSTRUCTION_ZIP = re.compile(r'^zip [0-9a-f]{64}$')
+INSTRUCTION_DOCUMENT = re.compile(r'^document [0-9a-f]{64}  \S.*$')
+
+
+def instruction_findings(src):
+    files = [p for p in src.paths if p.startswith(INSTRUCTIONS) and '/' not in p[len(INSTRUCTIONS):]
+             and p != INSTRUCTION_PRINTS]
+    if not src.has(INSTRUCTION_PRINTS):
+        findings = []
+        for path in files:
+            if path != INSTRUCTION_PLACEHOLDER:
+                findings.append(Finding(path, 0, 'instructions-unfingerprinted'))
+            elif src.read(path) != b'':
+                findings.append(Finding(path, 0, 'placeholder-not-empty'))
+        return findings
+    lines = (src.text(INSTRUCTION_PRINTS) or '').split('\n')
+    findings = []
+    if (len(lines) < 3 or not lines[0].startswith(INSTRUCTION_HEAD)
+            or not INSTRUCTION_STATUS.match(lines[1]) or not INSTRUCTION_ZIP.match(lines[2])):
+        findings.append(Finding(INSTRUCTION_PRINTS, 1, 'instructions-fingerprints-malformed'))
+    listed = {}
+    for n, line in enumerate(lines[3:], 4):
+        if not line or INSTRUCTION_DOCUMENT.match(line):
+            continue
+        m = FINGERPRINT.match(line)
+        if not m or INSTRUCTIONS + m.group(2) in listed:
+            findings.append(Finding(INSTRUCTION_PRINTS, n, 'instructions-fingerprints-malformed'))
+            continue
+        listed[INSTRUCTIONS + m.group(2)] = m.group(1)
+    for path in files:
+        if path == INSTRUCTION_PLACEHOLDER:
+            findings.append(Finding(path, 0, 'placeholder-with-instructions'))
+        elif path not in listed:
+            findings.append(Finding(path, 0, 'instruction-unlisted'))
+        elif listed[path] != sha256(src.read(path) or b''):
+            findings.append(Finding(path, 0, 'instruction-hash-mismatch'))
+    for path in sorted(listed):
+        if not src.has(path):
+            findings.append(Finding(path, 0, 'instruction-missing'))
+    return findings
+
+
 def font_findings(src):
     return fingerprint_findings(src, FONTS, FINGERPRINTS, 'font')
 
@@ -55,6 +106,7 @@ def check(src):
     refused += font_findings(src)
     refused += fingerprint_findings(src, SCREENS, SCREEN_PRINTS, 'screen')
     refused += fingerprint_findings(src, PAINTINGS, PAINTING_PRINTS, 'painting')
+    refused += instruction_findings(src)
     in_dir = [p for p in src.paths if p.startswith(DIR)]
     if src.has(MARKER):
         if in_dir:
