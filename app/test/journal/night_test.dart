@@ -221,9 +221,9 @@ void main() {
     expect(built == Opening(mirror: ['[one]', '[two]'], built: ['[a]', '[c]']), isFalse);
     expect(built.hashCode == Opening(mirror: ['[one]', '[two]'], built: ['[a]', '[b]']).hashCode, isTrue);
     expect(() => built.built!.add('x'), throwsUnsupportedError);
-    for (final bad in <List<String>>[[], [''], [' ']]) {
-      expect(() => Opening(mirror: ['[one]'], built: bad), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'built')));
-    }
+    expect(() => Opening(mirror: ['[one]'], built: []), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'built')));
+    // The dreams as the night holds them, even a blank one already on disk.
+    expect(Opening(mirror: ['[one]'], built: ['', '[a]']).built, ['', '[a]']);
     expect(() => Opening(built: ['[a]']), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'built')));
   });
 
@@ -308,7 +308,6 @@ void main() {
       o(['[x]']),
       o([turn, turn], now: 'yes'),
       {...o([], mirror: ['[x]']), 'built': []},
-      {...o([], mirror: ['[x]']), 'built': ['']},
       {...o([], mirror: ['[x]']), 'built': [7]},
       {...o([], mirror: ['[x]']), 'built': '[b]'},
       {...o([turn]), 'built': ['[b]']},

@@ -298,6 +298,15 @@ void main() {
       expect((await kept(nights[3])).opening!.built, nights[3].dreams);
     });
 
+    test('a night holding a blank dream still opens its mirror', () async {
+      final blank = nights[3].withEntries([const Told(''), ...nights[3].entries]);
+      await store.save(blank);
+      final s = session(blank);
+      await s.start();
+      expect(s.stage, Stage.mirror);
+      expect((await kept(blank)).opening!.built, blank.dreams);
+    });
+
     test('a dream that arrived before a resume is kept after them', () async {
       await session(nights[3]).start();
       await store.update(nights[3].id, (n) => n.withEntries([...n.entries, const Told('[arrived]')]));

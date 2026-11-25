@@ -251,7 +251,7 @@ final class Opening {
     if (mirror != null && (mirror.isEmpty || mirror.any(_blank) || turns.isNotEmpty || now)) {
       throw ArgumentError('mirror');
     }
-    if (built != null && (mirror == null || built.isEmpty || built.any(_blank))) {
+    if (built != null && (mirror == null || built.isEmpty)) {
       throw ArgumentError('built');
     }
     for (var i = 0; i < turns.length - 1; i++) {
