@@ -34,6 +34,7 @@ test('the events are these', () => {
     'paintingGiven',
     'paintingRefused',
     'paintingFailed',
+    'instructionsStatus',
   ]);
 });
 

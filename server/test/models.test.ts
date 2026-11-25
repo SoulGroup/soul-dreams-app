@@ -5,11 +5,15 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import {
+  ACTIVE,
   type Caller,
   MODELS,
+  MODELS_LIVE,
   PRICES,
   PROMPT_CACHING,
   SETUP,
+  SETUPS,
+  STAND_INS,
   STAND_IN_SCENERY,
   STAND_IN_TEXT,
   STEPS,
@@ -35,13 +39,43 @@ afterEach(() => {
 const prompt = { fixed: ['instructions'], words: '{"dreams":["a"]}' };
 
 test('the steps, and one setting naming each step its model', () => {
-  assert.deepEqual(STEPS, ['opening', 'readings', 'checks', 'scenery', 'recurrence']);
+  assert.deepEqual(STEPS, ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence']);
   assert.deepEqual(MODELS, ['stand-in', 'stand-in-scenery']);
   assert.deepEqual(Object.keys(SETUP), [...STEPS]);
   for (const step of STEPS) {
     assert.deepEqual(SETUP[step], { model: step === 'scenery' ? 'stand-in-scenery' : 'stand-in' });
   }
   assert.ok(Object.isFrozen(SETUP));
+});
+
+test('setups A and B; A in force; both stand-ins for now', () => {
+  assert.deepEqual(Object.keys(SETUPS), ['A', 'B']);
+  assert.equal(ACTIVE, 'A');
+  assert.equal(SETUP, SETUPS.A);
+  assert.deepEqual(SETUPS.B, SETUPS.A);
+  assert.ok(Object.isFrozen(SETUPS) && Object.isFrozen(SETUPS.B));
+});
+
+test('the models are switched off: every step has its stand-in', () => {
+  assert.equal(MODELS_LIVE, false);
+  assert.deepEqual(Object.keys(STAND_INS), [...STEPS]);
+  for (const step of STEPS) assert.equal(STAND_INS[step], step === 'scenery' ? 'stand-in-scenery' : 'stand-in');
+  assert.ok(Object.isFrozen(STAND_INS));
+});
+
+test("while off, a call goes to its step's stand-in", async () => {
+  const seen: string[] = [];
+  const named = (name: string): Caller => async () => {
+    seen.push(name);
+    return { text: 'x', usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
+  };
+  const callers = { 'stand-in': named('stand-in'), 'stand-in-scenery': named('scenery') };
+  const setup = { ...SETUP, readings: { model: 'stand-in-scenery' as const } };
+  const off = await callModel('readings', prompt, { setup, callers, caching: false, live: false });
+  const on = await callModel('readings', prompt, { setup, callers, caching: false, live: true });
+  assert.deepEqual(seen, ['stand-in', 'scenery']);
+  assert.equal(off.call.model, 'stand-in');
+  assert.equal(on.call.model, 'stand-in-scenery');
 });
 
 test('prompt caching is off until confirmed', () => {
@@ -55,7 +89,7 @@ test("a call goes to its step's model, prompt and caching switch", async () => {
     return { text: 'x', usage: { input: 10, output: 2, cacheRead: 3, cacheWrite: 4 } };
   };
   const setup = { ...SETUP, readings: { model: 'stand-in' as const, reasoningCap: 64 } };
-  const answer = await callModel('readings', prompt, { setup, callers: { 'stand-in': caller, 'stand-in-scenery': standInSceneryCaller }, caching: false });
+  const answer = await callModel('readings', prompt, { setup, callers: { 'stand-in': caller, 'stand-in-scenery': standInSceneryCaller }, caching: false, live: true });
   assert.deepEqual(seen, [[{ model: 'stand-in', reasoningCap: 64 }, prompt, false]]);
   assert.deepEqual(answer, {
     text: 'x',
@@ -65,8 +99,8 @@ test("a call goes to its step's model, prompt and caching switch", async () => {
 
 test('each call logs its step, model, tokens and cost, numbers only', async () => {
   const caller: Caller = async () => ({ text: 'never logged', usage: { input: 7, output: 5, cacheRead: 1, cacheWrite: 2 } });
-  await callModel('scenery', prompt, { setup: SETUP, callers: { 'stand-in': standInCaller, 'stand-in-scenery': caller }, caching: false });
-  assert.deepEqual(lines, ['modelUsage 3 1 7 5 1 2 0']);
+  await callModel('scenery', prompt, { setup: SETUP, callers: { 'stand-in': standInCaller, 'stand-in-scenery': caller }, caching: false, live: false });
+  assert.deepEqual(lines, ['modelUsage 4 1 7 5 1 2 0']);
 });
 
 test('the cost: each count at its price, in millionths', () => {
@@ -81,7 +115,7 @@ test("a model failing: the call fails, nothing logged", async () => {
     throw new Error('invented failure text');
   };
   await assert.rejects(
-    callModel('readings', prompt, { setup: SETUP, callers: { 'stand-in': caller, 'stand-in-scenery': caller }, caching: false }),
+    callModel('readings', prompt, { setup: SETUP, callers: { 'stand-in': caller, 'stand-in-scenery': caller }, caching: false, live: false }),
   );
   assert.deepEqual(lines, []);
 });

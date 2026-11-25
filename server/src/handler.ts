@@ -3,26 +3,39 @@
 // (door.ts), wired to Parameter Store, to Soniox, to the feedback bucket,
 // to the models through their one interface (models.ts): each step's model
 // from SETUP, its caller from [callers] (the stand-ins' until Claude's
-// come), handed the instructions read once from the folder beside the code;
+// come; all switched off until the models are live), handed the
+// instructions read once from the folder beside the code, each step only
+// its own letter's (steps.ts), the status logged once;
 // and to Black Forest Labs for the painting ([send], [clock]). What it
 // decides is in door.ts, feedback.ts, reading.ts, painting.ts and models.ts.
 import { makeDoor } from './door.ts';
 import { FEEDBACK_BUCKET_VARIABLE } from './feedback.ts';
 import { makeFeedbackStore, putToS3, type Put } from './feedback-store.ts';
-import { type Instruction, INSTRUCTIONS, readInstructions } from './instructions.ts';
+import {
+  type Instruction,
+  INSTRUCTIONS,
+  INSTRUCTIONS_STATUSES,
+  type InstructionsStatus,
+  instructionsStatus,
+  readInstructions,
+} from './instructions.ts';
 import { readParameter } from './parameters.ts';
 import {
   type Caller,
   callModel,
   type ModelName,
+  MODELS_LIVE,
   PROMPT_CACHING,
   SETUP,
+  type Step,
   standInCaller,
   standInSceneryCaller,
 } from './models.ts';
 import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } from './painting.ts';
 import { type Ask, readNight } from './reading.ts';
+import { safeLog } from './safe-log.ts';
 import { requestTemporaryKey } from './soniox.ts';
+import { LETTERS, instructionsFor } from './steps.ts';
 
 /** The door, wired: [env] names the feedback bucket, [put] sends to it. */
 export function wire(
@@ -33,14 +46,24 @@ export function wire(
   instructions: () => readonly Instruction[] = () => readInstructions(INSTRUCTIONS),
   send: BflSend = fetchSend,
   clock: Clock = realClock,
+  letters: Readonly<Partial<Record<string, Step>>> = LETTERS,
+  status: () => InstructionsStatus = () => instructionsStatus(INSTRUCTIONS),
 ) {
   let held: readonly Instruction[] | undefined;
-  const ask: Ask = (step, prompt) => callModel(step, prompt, { setup: SETUP, callers, caching: PROMPT_CACHING });
+  const all = (): readonly Instruction[] => {
+    if (held === undefined) {
+      held = instructions();
+      safeLog('instructionsStatus', [INSTRUCTIONS_STATUSES.indexOf(status())]);
+    }
+    return held;
+  };
+  const ask: Ask = (step, prompt) =>
+    callModel(step, prompt, { setup: SETUP, callers, caching: PROMPT_CACHING, live: MODELS_LIVE });
   return makeDoor({
     readParameter: read,
     temporaryKey: (projectKey) => requestTemporaryKey(projectKey),
     keepFeedback: makeFeedbackStore(env[FEEDBACK_BUCKET_VARIABLE] ?? '', put),
-    readNight: (request) => readNight((held ??= instructions()), request, ask),
+    readNight: (request) => readNight(instructionsFor('readings', all(), letters), request, ask),
     paintNight: (bflKey) => paintNight(ask, (scene) => paint(send, bflKey, clock, scene)),
     now: () => new Date(),
   });

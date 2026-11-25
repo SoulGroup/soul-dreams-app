@@ -32,6 +32,10 @@ export const LOG_EVENTS = [
   'paintingGiven',
   'paintingRefused',
   'paintingFailed',
+  // The instructions' status, once a cold start reads them (head's message
+  // 35 c): its place in INSTRUCTIONS_STATUSES (0 awaiting, 1 draft, 2
+  // approved).
+  'instructionsStatus',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

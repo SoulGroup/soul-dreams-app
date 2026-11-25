@@ -5,11 +5,15 @@
 // cost are counted and logged as numbers only, never a word (R3). A prompt is
 // fixed text first (the instructions) and the dreamer's words last, so only
 // fixed text could ever be cached; prompt caching stays off until AWS's own
-// pages say it fits retention mode none (C3-T 2d).
+// pages say it fits retention mode none (C3-T 2d). Two setups, A and B,
+// each naming every step's model (head's message 35: Draft 2's settings
+// table, filled at the intake); one names the setup in force. The models
+// stay switched off (D164 item 3, one setting) until AWS grants access and
+// their caller exists: while off, every step calls its stand-in.
 import { safeLog } from './safe-log.ts';
 
-/** The steps that call a model. Only the readings' is built. */
-export const STEPS = ['opening', 'readings', 'checks', 'scenery', 'recurrence'] as const;
+/** The steps that call a model: the mirror, the opening, the readings, the checks, the scenery, recurrence. */
+export const STEPS = ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence'] as const;
 export type Step = (typeof STEPS)[number];
 
 /** The models with a caller: the stand-ins'. Claude's are added with their caller. */
@@ -24,14 +28,30 @@ export interface ModelChoice {
 
 export type Setup = Readonly<Record<Step, ModelChoice>>;
 
-/** The one setting: the model for each step. */
-export const SETUP: Setup = Object.freeze({
-  opening: { model: 'stand-in' },
-  readings: { model: 'stand-in' },
-  checks: { model: 'stand-in' },
-  scenery: { model: 'stand-in-scenery' },
-  recurrence: { model: 'stand-in' },
+/** Each step's stand-in: what every step calls while the models are off. */
+export const STAND_INS: Readonly<Record<Step, ModelName>> = Object.freeze({
+  mirror: 'stand-in',
+  opening: 'stand-in',
+  readings: 'stand-in',
+  checks: 'stand-in',
+  scenery: 'stand-in-scenery',
+  recurrence: 'stand-in',
 });
+
+const standIns = (): Setup =>
+  Object.freeze(Object.fromEntries(STEPS.map((step) => [step, Object.freeze({ model: STAND_INS[step] })])) as Setup);
+
+/** The two setups of Draft 2's settings table (head's message 35); the stand-ins until the intake fills them. */
+export const SETUPS: Readonly<Record<'A' | 'B', Setup>> = Object.freeze({ A: standIns(), B: standIns() });
+
+/** The setup in force. */
+export const ACTIVE: 'A' | 'B' = 'A';
+
+/** The one setting: the model for each step. */
+export const SETUP: Setup = SETUPS[ACTIVE];
+
+/** Off until AWS grants access and the models' caller exists (D164 item 3). */
+export const MODELS_LIVE = false;
 
 /** Off until AWS's pages confirm caching fits retention mode none. */
 export const PROMPT_CACHING = false;
@@ -86,11 +106,13 @@ export interface CallDeps {
   readonly setup: Setup;
   readonly callers: Readonly<Record<ModelName, Caller>>;
   readonly caching: boolean;
+  /** Whether the setup's models are called; else each step's stand-in. */
+  readonly live: boolean;
 }
 
 /** Asks [step]'s model; logs the call's counts and cost, numbers only. */
 export async function callModel(step: Step, prompt: Prompt, deps: CallDeps): Promise<{ text: string; call: Call }> {
-  const choice = deps.setup[step];
+  const choice: ModelChoice = deps.live ? deps.setup[step] : { model: STAND_INS[step] };
   const answer = await deps.callers[choice.model](choice, prompt, deps.caching);
   const { input, output, cacheRead, cacheWrite } = answer.usage;
   const cost = costOf(PRICES[choice.model], answer.usage);

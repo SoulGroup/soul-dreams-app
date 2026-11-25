@@ -28,6 +28,7 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
     'reading.js',
     'safe-log.js',
     'soniox.js',
+    'steps.js',
   ]);
 });
 

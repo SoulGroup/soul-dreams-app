@@ -103,9 +103,21 @@ test("a reading goes to its step's model with the folder's instructions", async 
     seen.push([choice, prompt, cache]);
     return { text: JSON.stringify({ readings: [{ lens: 1, text: '[x]' }] }), usage: { input: 3, output: 2, cacheRead: 0, cacheWrite: 0 } };
   };
-  const door = wire({}, async () => {}, async () => KEY, { 'stand-in': caller, 'stand-in-scenery': standInSceneryCaller }, () => [
-    { name: 'a.md', text: 'b' },
-  ]);
+  const door = wire(
+    {},
+    async () => {},
+    async () => KEY,
+    { 'stand-in': caller, 'stand-in-scenery': standInSceneryCaller },
+    () => [
+      { name: 'O.md', text: 'not the readings' },
+      { name: 'R.md', text: 'b' },
+      { name: 'R-check.md', text: 'the check' },
+    ],
+    undefined,
+    undefined,
+    { O: 'opening', R: 'readings' },
+    () => 'draft',
+  );
   const reply = await door({
     rawPath: '/reading',
     headers: { authorization: `Bearer ${KEY}` },
@@ -119,7 +131,7 @@ test("a reading goes to its step's model with the folder's instructions", async 
   });
   const night = JSON.stringify({ lang: 'en', dreams: ['A red door.'], kept: [] });
   assert.deepEqual(seen, [[{ model: 'stand-in' }, { fixed: ['b'], words: night }, false]]);
-  assert.deepEqual(lines, ['modelUsage 1 0 3 2 0 0 0', 'readingGiven 1']);
+  assert.deepEqual(lines, ['instructionsStatus 1', 'modelUsage 2 0 3 2 0 0 0', 'readingGiven 1']);
 });
 
 test('the handler reads with the stand-in, and the instructions once', async () => {
@@ -138,6 +150,7 @@ test('the handler reads with the stand-in, and the instructions once', async () 
   const first = await send();
   await send();
   assert.equal(reads, 1);
+  assert.equal(lines.filter((l) => l.startsWith('instructionsStatus')).join(), 'instructionsStatus 0');
   assert.deepEqual(JSON.parse(first.body ?? '').readings, STAND_IN_READINGS);
   assert.equal(JSON.parse(STAND_IN_TEXT).readings.length, 3);
 });
@@ -171,5 +184,5 @@ test("a painting: the scenery stand-in's scene, BFL's key, the tagged JPEG", asy
   assert.deepEqual(read, ['/souldreams/beta-key', BFL_KEY_PARAMETER]);
   assert.equal(posted[0]?.prompt, promptOf(STAND_IN_SCENERY));
   assert.deepEqual(posted.map((p) => p.key), ['invented-bfl-key', 'invented-bfl-key', undefined]);
-  assert.deepEqual(lines, ['modelUsage 3 1 0 0 0 0 0', 'paintingGiven 14000']);
+  assert.deepEqual(lines, ['modelUsage 4 1 0 0 0 0 0', 'paintingGiven 14000']);
 });
