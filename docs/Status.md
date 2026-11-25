@@ -151,7 +151,7 @@ merge (this entry records it).
   Italic) and Habibi, static TTFs with their OFL licences in `app/assets/fonts/`, each listed in `fingerprints.txt`
   (G2), declared in `pubspec.yaml`. The owner's download; never fetched at run time (R10).
 - The journal's store (D49 b, c), with no screen yet: `app/lib/journal/`. One JSON file per night, format version 4
-  (versions 1 to 3 still read; D164 item 2: `opening`, null, or `{"mirror", "turns", "now"}`, each turn
+  (versions 1 to 3 still read; D164 item 2: `opening`, null, or `{"mirror", "built", "turns", "now"}`, each turn
   `{"kind", "line", "image", "answer"}`, `usage` beside it too; D93 Q2: a dream is told in words or a recording waiting, `{"waiting", "from"}`;
   D155 item 2: `readings`, null while unread, else one to three `{"lens", "text"}`; head's message 34: `usage`,
   each model call's `{"step", "model", "input", "output", "cacheRead", "cacheWrite", "cost"}`, beside the readings
@@ -628,7 +628,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 957 app tests, 1016 app rows; 249 server tests, 282 server rows.
+  guard mutation checks; 961 app tests, 1026 app rows; 249 server tests, 282 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2071,12 +2071,12 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   do not map onto the interface's six steps (question 19's stop). Lean: the interface's steps become the entries'
   ids when the orchestration is built (part three); `LETTERS` stays empty and no file is handed to a model until
   then.
-- Question 31 (for the owner, a storage change, with a lean): D166 keeps a dream that arrives while the mirror is
-  open, but a session resumed at a kept mirror takes the dreams it finds as the ones the mirror was built from, so a
-  dream that arrived between the first session and the resume is replaced at "Looks right". Lean: `Opening` keeps the
-  built-from dreams beside `mirror` (one more field in the night file's version 4, written by the same change,
-  docs/workflow.md (c)), done before Task 10's sitting so it ships with the one storage change; otherwise it stays
-  banked. Banked notes of the reviews: some keep calls throw `ArgumentError` instead of returning; `keepOpening` on a
+- D168 (owner): question 31 yes, and question 30 on the lean above (it goes to the head). A session resumed at a
+  kept mirror used to take the dreams it found as the ones the mirror was built from, so a dream that arrived between
+  the first session and the resume was replaced at "Looks right". `Opening` now keeps the built-from dreams beside
+  `mirror` (`built`, one more field in the night file's version 4, written whenever the mirror is, read as none when a
+  version-4 file has no such key; docs/workflow.md (c), before Task 10's sitting so it ships with the one storage
+  change). Banked notes of the reviews: some keep calls throw `ArgumentError` instead of returning; `keepOpening` on a
   read night silently ignores its input; turn order and a bridge with both a line and an image are not checked when
   a night is decoded; `Stage.gone` and `Stage.nothing` show a blank page with only Back; the readings arriving but
   not kept leave the opening in the night, so the readings are asked again on return; if Life Context's capture

@@ -276,7 +276,7 @@ void main() {
       expect(sent.single.$2, mirrorRequest(nights[3]));
       final mirror = [for (final d in nights[3].dreams) '[mirrored] $d'];
       expect(s.mirror, mirror);
-      expect((await kept(nights[3])).opening, Opening(mirror: mirror));
+      expect((await kept(nights[3])).opening, Opening(mirror: mirror, built: nights[3].dreams));
       expect((await kept(nights[3])).usage, mirrorUsage);
       expect((await kept(nights[3])).dreams, nights[3].dreams);
     });
@@ -288,6 +288,23 @@ void main() {
       expect(again.stage, Stage.mirror);
       expect(sent, hasLength(1));
       expect(again.mirror, hasLength(3));
+    });
+
+    // D168 (Q31): the dreams the mirror was built from are kept with it.
+    test('the built-from dreams stay through a change at the mirror', () async {
+      final s = session(nights[3]);
+      await s.start();
+      await s.moveDown(0);
+      expect((await kept(nights[3])).opening!.built, nights[3].dreams);
+    });
+
+    test('a dream that arrived before a resume is kept after them', () async {
+      await session(nights[3]).start();
+      await store.update(nights[3].id, (n) => n.withEntries([...n.entries, const Told('[arrived]')]));
+      final again = session(nights[3]);
+      await again.start();
+      await again.looksRight();
+      expect((await kept(nights[3])).dreams, [...again.mirror, '[arrived]']);
     });
 
     test('move up, move down, merge and split: each kept at once', () async {

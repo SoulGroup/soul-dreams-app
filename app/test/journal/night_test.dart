@@ -180,6 +180,7 @@ void main() {
     final n = nightsFromFixtures().first.withOpening(opening(answered: false), usage: [call()]);
     expect(fields(n)['opening'], {
       'mirror': null,
+      'built': null,
       'turns': [
         {'kind': 'stoodOut', 'line': null, 'image': null, 'answer': '[stood out]'},
         {'kind': 'question', 'line': '[question]', 'image': null, 'answer': '[answer]'},
@@ -199,13 +200,40 @@ void main() {
   test('the mirror being corrected is kept, and only before any turn', () {
     final mirror = Opening(mirror: ['[one]', '[two]']);
     final n = nightsFromFixtures().first.withOpening(mirror);
-    expect(fields(n)['opening'], {'mirror': ['[one]', '[two]'], 'turns': <Object?>[], 'now': false});
+    expect(fields(n)['opening'], {'mirror': ['[one]', '[two]'], 'built': null, 'turns': <Object?>[], 'now': false});
     expect(decodeNight(encodeNight(n)), n);
     expect(() => Opening(mirror: ['[one]'], turns: [Turn(TurnKind.stoodOut)]),
         throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'mirror')));
     expect(() => Opening(mirror: []), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'mirror')));
     expect(() => Opening(mirror: [' ']), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'mirror')));
     expect(() => Opening(mirror: ['[one]'], now: true), throwsArgumentError);
+  });
+
+  // D168 (Q31): the dreams the mirror was built from, kept beside it.
+  test('the mirror keeps its built-from dreams through its file', () {
+    final built = Opening(mirror: ['[one]', '[two]'], built: ['[a]', '[b]']);
+    final n = nightsFromFixtures().first.withOpening(built);
+    expect(fields(n)['opening'], {'mirror': ['[one]', '[two]'], 'built': ['[a]', '[b]'], 'turns': <Object?>[], 'now': false});
+    final read = decodeNight(encodeNight(n))!;
+    expect(read, n);
+    expect(read.opening!.built, ['[a]', '[b]']);
+    expect(built == Opening(mirror: ['[one]', '[two]']), isFalse);
+    expect(built == Opening(mirror: ['[one]', '[two]'], built: ['[a]', '[c]']), isFalse);
+    expect(built.hashCode == Opening(mirror: ['[one]', '[two]'], built: ['[a]', '[b]']).hashCode, isTrue);
+    expect(() => built.built!.add('x'), throwsUnsupportedError);
+    for (final bad in <List<String>>[[], [''], [' ']]) {
+      expect(() => Opening(mirror: ['[one]'], built: bad), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'built')));
+    }
+    expect(() => Opening(built: ['[a]']), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'built')));
+  });
+
+  test('a version-4 opening written before the field reads whole, with none', () {
+    final good = fields(nightsFromFixtures().first);
+    final x = {'mirror': ['[x]'], 'turns': <Object?>[], 'now': false};
+    final read = decodeNight(bytesOf({...good, 'opening': x}))!;
+    expect(read.opening, Opening(mirror: ['[x]']));
+    expect(read.opening!.built, isNull);
+    expect(fields(read)['opening'], {...x, 'built': null});
   });
 
   test('a read night keeps its opening beside its readings', () {
@@ -279,12 +307,20 @@ void main() {
       o([{...turn, 'answer': null}, turn]),
       o(['[x]']),
       o([turn, turn], now: 'yes'),
+      {...o([], mirror: ['[x]']), 'built': []},
+      {...o([], mirror: ['[x]']), 'built': ['']},
+      {...o([], mirror: ['[x]']), 'built': [7]},
+      {...o([], mirror: ['[x]']), 'built': '[b]'},
+      {...o([turn]), 'built': ['[b]']},
+      {...o([]), 'built': ['[b]']},
     ].indexed) {
       expect(decodeNight(bytesOf({...good, 'opening': x})), isNull, reason: 'case $i');
     }
     expect(decodeNight(bytesOf({...good, 'opening': o([turn])}))!.opening, Opening(turns: [Turn(TurnKind.stoodOut, answer: '[a]')]));
     final read = fields(nightsFromFixtures().first.withReadings(readings));
     expect(decodeNight(bytesOf({...read, 'opening': o([], mirror: ['[x]'])})), isNull);
+    expect(decodeNight(bytesOf({...good, 'opening': {...o([], mirror: ['[x]']), 'built': ['[b]']}}))!.opening,
+        Opening(mirror: ['[x]'], built: ['[b]']));
   });
 
   test('a read night keeps its readings, in order, through its file', () {

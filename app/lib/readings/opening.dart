@@ -236,7 +236,7 @@ final class Session extends ChangeNotifier {
     final n = _night = await journal.night(id);
     if (_closed) return;
     if (n == null) return _to(Stage.gone);
-    _was = n.dreams;
+    _was = n.opening?.built ?? n.dreams;
     if (n.readings != null) return _to(Stage.read);
     final o = n.opening;
     if (o == null) {
@@ -261,7 +261,7 @@ final class Session extends ChangeNotifier {
     }
     if (_closed) return;
     _mirror = [...answer.dreams];
-    if (await _keep(Opening(mirror: answer.dreams), _plus(n.usage, answer.usage))) _to(Stage.mirror);
+    if (await _keep(Opening(mirror: answer.dreams, built: n.dreams), _plus(n.usage, answer.usage))) _to(Stage.mirror);
   }
 
   // Keeps [opening] and [usage] in the night, and [dreams] with them. False
@@ -290,7 +290,7 @@ final class Session extends ChangeNotifier {
     _mirror = mirror;
     notifyListeners();
     if (mirror.any((d) => d.trim().isEmpty)) return;
-    await _keep(Opening(mirror: mirror), _night?.usage);
+    await _keep(Opening(mirror: mirror, built: _night?.opening?.built), _night?.usage);
   }
 
   /// Moves dream [i] up one place.

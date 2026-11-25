@@ -9,7 +9,9 @@
 // (head's message 34), in the builds that keep them, else null. Version 4
 // (D164 item 2): the night holds its opening (the mirror being corrected,
 // then each turn asked and the dreamer's answer to it), null before Start
-// Interpretation and after a failed one; the calls may sit beside an
+// Interpretation and after a failed one, and, while the mirror is open, the
+// told dreams it was built from (D168; a version-4 file without them still
+// reads); the calls may sit beside an
 // opening as well as beside readings. Version 1 to 3 files still read,
 // with no opening, as they were, and are written as version 4 when next
 // saved.
@@ -38,7 +40,7 @@ const _keys = {'version', 'id', 'firstRecorded', 'date', 'closes', 'lang', 'name
 const _readKeys = {..._keys, 'readings', 'usage'};
 const _openingKeys = {..._readKeys, 'opening'};
 const _readingKeys = {'lens', 'text'};
-const _openKeys = {'mirror', 'turns', 'now'};
+const _openKeys = {'mirror', 'built', 'turns', 'now'};
 const _turnKeys = {'kind', 'line', 'image', 'answer'};
 const _usageKeys = {'step', 'model', 'input', 'output', 'cacheRead', 'cacheWrite', 'cost'};
 
@@ -237,13 +239,20 @@ final class Turn {
 /// A night's opening (D164 item 2): while the mirror is corrected, its
 /// [mirror], the read-back as it stands, and no turn; once "Looks right",
 /// [mirror] is null and [turns] holds every turn asked, only the last
-/// waiting for its answer. [now]: Interpret Now was chosen.
+/// waiting for its answer. [now]: Interpret Now was chosen. [built], only
+/// beside a [mirror] (D168): the told dreams the mirror was built from, so a
+/// dream that arrives while it is open, or before it is resumed, is told
+/// from the ones it was built from; null in a file written before the field.
 final class Opening {
-  Opening({List<String>? mirror, List<Turn> turns = const [], this.now = false})
+  Opening({List<String>? mirror, List<String>? built, List<Turn> turns = const [], this.now = false})
       : mirror = mirror == null ? null : List.unmodifiable(mirror),
+        built = built == null ? null : List.unmodifiable(built),
         turns = List.unmodifiable(turns) {
     if (mirror != null && (mirror.isEmpty || mirror.any(_blank) || turns.isNotEmpty || now)) {
       throw ArgumentError('mirror');
+    }
+    if (built != null && (mirror == null || built.isEmpty || built.any(_blank))) {
+      throw ArgumentError('built');
     }
     for (var i = 0; i < turns.length - 1; i++) {
       if (turns[i].answer == null) throw ArgumentError('turns');
@@ -251,6 +260,7 @@ final class Opening {
   }
 
   final List<String>? mirror;
+  final List<String>? built;
   final List<Turn> turns;
   final bool now;
 
@@ -259,6 +269,7 @@ final class Opening {
 
   Map<String, Object?> toJson() => {
     'mirror': mirror,
+    'built': built,
     'turns': [for (final t in turns) t.toJson()],
     'now': now,
   };
@@ -267,12 +278,17 @@ final class Opening {
   bool operator ==(Object other) =>
       other is Opening &&
       listEquals(other.mirror, mirror) &&
+      listEquals(other.built, built) &&
       listEquals(other.turns, turns) &&
       other.now == now;
 
   @override
-  int get hashCode =>
-      Object.hash(switch (mirror) { null => null, final m => Object.hashAll(m) }, Object.hashAll(turns), now);
+  int get hashCode => Object.hash(
+        switch (mirror) { null => null, final m => Object.hashAll(m) },
+        switch (built) { null => null, final b => Object.hashAll(b) },
+        Object.hashAll(turns),
+        now,
+      );
 }
 
 final class Night {
@@ -483,13 +499,23 @@ Turn? _turnOf(Object? x) {
 // whole opening, or a read night's held at its mirror.
 (Opening?,)? _openingOf(Object? x, bool read) {
   if (x == null) return (null,);
-  if (x is! Map<String, Object?> || !setEquals(x.keys.toSet(), _openKeys)) return null;
+  // `built` may be missing: a file written before D168 still reads whole.
+  if (x is! Map<String, Object?> || !x.keys.every(_openKeys.contains)) return null;
   if (x case {'mirror': final List<Object?>? mirror, 'turns': final List<Object?> list, 'now': final bool now}) {
+    final built = x['built'];
+    if (built != null && (built is! List<Object?> || built.any((b) => b is! String))) return null;
     if (mirror != null && (read || mirror.any((m) => m is! String))) return null;
     final turns = [for (final t in list) _turnOf(t)];
     if (turns.contains(null)) return null;
     try {
-      return (Opening(mirror: mirror?.cast<String>(), turns: turns.cast<Turn>(), now: now),);
+      return (
+        Opening(
+          mirror: mirror?.cast<String>(),
+          built: (built as List<Object?>?)?.cast<String>(),
+          turns: turns.cast<Turn>(),
+          now: now,
+        ),
+      );
     } on ArgumentError {
       return null;
     }
