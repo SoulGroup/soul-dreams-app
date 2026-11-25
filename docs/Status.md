@@ -628,7 +628,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 962 app tests, 1026 app rows; 249 server tests, 282 server rows.
+  guard mutation checks; 965 app tests, 1028 app rows; 249 server tests, 282 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2079,12 +2079,12 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   change). `built` holds the told dreams exactly as the night has them (a blank one already on disk included). A
   version-4 file written before the field falls back to the dreams found at resume; none exists outside this
   branch's builds.
-- Question 32 (for the owner, with a lean): a dreamer who edits a told dream on the night page while the mirror is
-  paused, then resumes and taps "Looks right", ends with both the mirror's version and the edit (the edit counts as
-  a dream that arrived). Lean: a resumed session whose night's told dreams are no longer the ones the mirror was built
-  from asks the mirror again from the current dreams (the mirror's corrections are lost, no word is); the other
-  choice is to keep both, as now. It changes what a dreamer sees, so it waits for the answer. Banked notes of the
-  reviews: some keep calls throw `ArgumentError` instead of returning; `keepOpening` on a
+- D169 (owner): question 32 on the lean. A dreamer who edits a told dream on the night page while the mirror is
+  paused (or whose recording's words arrive meanwhile) used to end with both the mirror's version and the edit. A
+  resumed session whose night's told dreams are no longer the ones the mirror was built from now asks the mirror
+  again from the current dreams (the mirror's corrections are lost, no word is); a kept mirror with no built-from
+  dreams (a file written before the field) resumes as it is. A dream that arrives while one session stays open is
+  still kept after the corrected ones (D166). Banked notes of the reviews: some keep calls throw `ArgumentError` instead of returning; `keepOpening` on a
   read night silently ignores its input; turn order and a bridge with both a line and an image are not checked when
   a night is decoded; `Stage.gone` and `Stage.nothing` show a blank page with only Back; the readings arriving but
   not kept leave the opening in the night, so the readings are asked again on return; if Life Context's capture

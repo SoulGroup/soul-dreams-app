@@ -307,13 +307,46 @@ void main() {
       expect((await kept(blank)).opening!.built, blank.dreams);
     });
 
-    test('a dream that arrived before a resume is kept after them', () async {
+    // D169 (Q32): a mirror whose dreams changed since it was built is asked
+    // again from the current dreams: its corrections are lost, no word is.
+    test('a dream that arrived meanwhile is in the new mirror', () async {
       await session(nights[3]).start();
       await store.update(nights[3].id, (n) => n.withEntries([...n.entries, const Told('[arrived]')]));
       final again = session(nights[3]);
       await again.start();
+      expect(again.stage, Stage.mirror);
+      expect(again.mirror.last, '[mirrored] [arrived]');
+      expect(sent.where((e) => e.$1 == 'mirror'), hasLength(2));
       await again.looksRight();
-      expect((await kept(nights[3])).dreams, [...again.mirror, '[arrived]']);
+      expect((await kept(nights[3])).dreams, again.mirror);
+    });
+
+    test('an edited dream: the mirror is asked again from it', () async {
+      await session(nights[3]).start();
+      await store.update(nights[3].id, (n) => n.withEntries(['[edited]', ...n.dreams.skip(1)].map(Told.new).toList()));
+      final again = session(nights[3]);
+      await again.start();
+      expect(again.mirror.first, '[mirrored] [edited]');
+      expect((await kept(nights[3])).opening!.built, (await kept(nights[3])).dreams);
+      expect((await kept(nights[3])).usage, hasLength(2));
+    });
+
+    test('a mirror with no built-from dreams is resumed as it is', () async {
+      await store.update(nights[3].id, (n) => n.withOpening(Opening(mirror: ['[kept]'])));
+      final s = session(nights[3]);
+      await s.start();
+      expect(s.stage, Stage.mirror);
+      expect(s.mirror, ['[kept]']);
+      expect(sent, isEmpty);
+    });
+
+    test('a mirror whose dreams are all gone: nothing to read', () async {
+      await session(nights[3]).start();
+      await store.update(nights[3].id, (n) => n.withEntries([Waiting('e' * 32)]));
+      final again = session(nights[3]);
+      await again.start();
+      expect(again.stage, Stage.nothing);
+      expect(sent.where((e) => e.$1 == 'mirror'), hasLength(1));
     });
 
     test('move up, move down, merge and split: each kept at once', () async {

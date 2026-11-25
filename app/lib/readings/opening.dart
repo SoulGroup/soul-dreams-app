@@ -236,7 +236,7 @@ final class Session extends ChangeNotifier {
     final n = _night = await journal.night(id);
     if (_closed) return;
     if (n == null) return _to(Stage.gone);
-    _was = n.opening?.built ?? n.dreams;
+    _was = n.dreams;
     if (n.readings != null) return _to(Stage.read);
     final o = n.opening;
     if (o == null) {
@@ -244,6 +244,11 @@ final class Session extends ChangeNotifier {
       return _askMirror(n);
     }
     if (o.mirror case final mirror?) {
+      // The dreams changed since the mirror was built (D169): it is asked
+      // again from the current ones; its corrections are lost, no word is.
+      if (o.built case final built? when !listEquals(built, n.dreams)) {
+        return n.dreams.isEmpty ? _to(Stage.nothing) : _askMirror(n);
+      }
       _mirror = [...mirror];
       return _to(Stage.mirror);
     }
