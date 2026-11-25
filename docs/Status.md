@@ -628,7 +628,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 944 app tests, 1003 app rows; 249 server tests, 282 server rows.
+  guard mutation checks; 954 app tests, 1013 app rows; 249 server tests, 282 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2063,13 +2063,23 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
 - Decided under D91, after Opus reviews: the intake refuses more than 256 members or 8 MiB, names that differ only
   in case or Unicode form, a document name with a control or format character, and the placeholder's name, and G2
   refuses any subfolder of `server/instructions/` but `lenses/`; `keepReadings` keeps an opening and calls already
-  kept (an opening still at its mirror is dropped), and `keepOpening` leaves no night with no dream (P10).
+  kept (an opening still at its mirror is dropped), and `keepOpening` leaves no night with no dream (P10); in the
+  session, one tap is one send (a second Looks right, answer or Interpret Now meanwhile does nothing, nor a mirror
+  edit), a session whose page is gone (Back) keeps, captures and shows nothing of what a request still in flight
+  brings, and a sent answer ends the recording and drops what it still hears.
 - Question 30 (for the head, with a lean): Draft 2's 31 entries are each their own call with their own file, so they
   do not map onto the interface's six steps (question 19's stop). Lean: the interface's steps become the entries'
   ids when the orchestration is built (part three); `LETTERS` stays empty and no file is handed to a model until
-  then. Banked notes of the reviews: some keep calls throw `ArgumentError` instead of returning; `keepOpening` on a
+  then.
+- Question 31 (for the owner, a storage change, with a lean): D166 keeps a dream that arrives while the mirror is
+  open, but a session resumed at a kept mirror takes the dreams it finds as the ones the mirror was built from, so a
+  dream that arrived between the first session and the resume is replaced at "Looks right". Lean: `Opening` keeps the
+  built-from dreams beside `mirror` (one more field in the night file's version 4, written by the same change,
+  docs/workflow.md (c)), done before Task 10's sitting so it ships with the one storage change; otherwise it stays
+  banked. Banked notes of the reviews: some keep calls throw `ArgumentError` instead of returning; `keepOpening` on a
   read night silently ignores its input; turn order and a bridge with both a line and an image are not checked when
-  a night is decoded; a mirror resumed after a dream arrived while the app was shut counts that dream as built-from.
+  a night is decoded; `Stage.gone` and `Stage.nothing` show a blank page with only Back; the readings arriving but
+  not kept leave the opening in the night, so the readings are asked again on return.
 
 ## Documents as last imported
 
