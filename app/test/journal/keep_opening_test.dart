@@ -46,6 +46,15 @@ void main() {
       expect(read.usage, first);
     });
 
+    test('a mirror opening is not carried into a read night', () async {
+      await journal.keepOpening(nights[0].id, Opening(mirror: ['[a]']), usage: first);
+      expect(await journal.keepReadings(nights[0].id, readings), isTrue);
+      final read = (await journal.night(nights[0].id))!;
+      expect(read.readings, readings);
+      expect(read.opening, isNull);
+      expect(read.usage, first);
+    });
+
     test('takes the opening and the calls it is given instead', () async {
       await journal.keepOpening(nights[0].id, opening, usage: first);
       await journal.keepReadings(nights[0].id, readings, opening: other, usage: second);

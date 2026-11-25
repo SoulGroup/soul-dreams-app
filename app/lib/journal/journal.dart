@@ -130,12 +130,13 @@ final class Journal {
   /// the [opening] they were read with (D164 item 2) and their calls'
   /// [usage] where kept (head's message 34); a night already read keeps its
   /// first. An opening or calls not given are the ones already kept in the
-  /// night, never erased. Returns whether the night was there.
+  /// night, never erased; an opening still at its mirror is no part of a read
+  /// night and is dropped. Returns whether the night was there.
   Future<bool> keepReadings(String id, List<Reading> readings, {Opening? opening, List<ModelUsage>? usage}) =>
       _store.update(
           id,
           (n) => n.readings == null
-              ? n.withOpening(opening ?? n.opening).withReadings(readings, usage: usage ?? n.usage)
+              ? n.withOpening(opening ?? (n.opening?.mirror == null ? n.opening : null)).withReadings(readings, usage: usage ?? n.usage)
               : n);
 
   /// Keeps [opening] in unread night [id] (D164 item 2), null to drop it,
