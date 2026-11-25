@@ -299,6 +299,27 @@ class Intake(unittest.TestCase):
         files = members()
         files['instructions/a.md'] = b'x\n'
         self.refused('duplicate-member', make_zip(files))
+        files = {'instructions/a.md': b'x\n'}
+        files.update(members())
+        self.refused('duplicate-member', make_zip(files))
+
+    def test_unicode_twin_document_names_refused(self):
+        files = members()
+        files['docs/Å.md'] = b'x\n'
+        files['docs/Å.md'] = b'x\n'
+        self.refused('duplicate-member', make_zip(files))
+
+    def test_prose_document_names_pass(self):
+        files = members()
+        del files['docs/Doc four.md']
+        files["docs/Founder's notes (v2).md"] = b'x\n'
+        files['docs/Interpretation – Draft 2.md'] = b'x\n'
+        files['docs/Svenska åäö.md'] = b'x\n'
+        del files['docs/Doc three.md']
+        del files['docs/Doc two.md']
+        rc, out = self.intake(self.put_zip(make_zip(files)))
+        self.assertEqual(rc, 0, out)
+        self.assertIn('recorded 4 documents', out)
 
     def test_too_many_members_refused(self):
         files = members()
@@ -311,7 +332,8 @@ class Intake(unittest.TestCase):
         self.refused('too-large', make_zip(files))
 
     def test_document_names_checked(self):
-        for name in ('docs/ lead.md', 'docs/a\nb.md', 'docs/.hidden.md', 'docs/a\tb.md'):
+        for name in ('docs/ lead.md', 'docs/a\nb.md', 'docs/.hidden.md', 'docs/a\tb.md',
+                     'docs/a .md', 'docs/a b.md', 'docs/a​b.md', 'docs/.md', 'docs/ x.md'):
             files = members()
             files[name] = b'x\n'
             self.refused('unexpected-member', make_zip(files))

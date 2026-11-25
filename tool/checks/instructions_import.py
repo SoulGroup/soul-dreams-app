@@ -31,7 +31,6 @@ from importer import TOP, Refused, git, on_main, write_atomic  # noqa: E402
 
 FILE_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*\.md')
 TABLE_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*\.(md|json)')
-DOC_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9 ._-]*\.md')
 HEX = re.compile(r'[0-9a-f]{64}')
 PLACEHOLDER = os.path.basename(INSTRUCTION_PLACEHOLDER).casefold()
 TO_COPY = 'instructions'
@@ -52,6 +51,18 @@ KEYS = ('--zip', '--sha', '--label', '--settings')
 # never read, copied or fingerprinted.
 FINDER_FOLDER = '__MACOSX'
 FINDER_FILE = '.DS_Store'
+
+
+def document_name_ok(name):
+    # The documents are prose from another team, so their names may hold
+    # spaces, dashes and any letters; what must never reach FINGERPRINTS.txt
+    # is a control, format or line-separator character, a leading dot or
+    # space, or a space before the extension.
+    stem = name[:-3]
+    return (name.endswith('.md') and stem != '' and stem[0] != '.' and not stem[0].isspace()
+            and not stem[-1].isspace()
+            and not any(unicodedata.category(c)[0] == 'C' or unicodedata.category(c) in ('Zl', 'Zp')
+                        for c in name))
 
 
 def check_args(digest, label, settings):
@@ -129,11 +140,13 @@ def members_of(data):
         section, base = parts
         if section not in SECTIONS:
             raise Refused('unexpected-member')
-        # The Mac's file system ignores case: names that differ only by
-        # it are one file, so they are a duplicate.
-        if (section, base.casefold()) in seen:
+        # The Mac's file system ignores case, and a name may be composed
+        # or decomposed: names that differ only by those are one file, so
+        # they are a duplicate.
+        key = (section, unicodedata.normalize('NFC', base).casefold())
+        if key in seen:
             raise Refused('duplicate-member')
-        seen.add((section, base.casefold()))
+        seen.add(key)
         if section == TO_LEAVE:
             left_out += 1
             continue
@@ -170,7 +183,7 @@ def sort_out(members, settings):
         else:
             raise Refused('unexpected-member')
     for base, body in members[TO_RECORD].items():
-        if DOC_NAME.fullmatch(base):
+        if document_name_ok(base):
             documents[base] = body
         else:
             raise Refused('unexpected-member')
