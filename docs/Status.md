@@ -628,7 +628,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 954 app tests, 1013 app rows; 249 server tests, 282 server rows.
+  guard mutation checks; 957 app tests, 1016 app rows; 249 server tests, 282 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2079,7 +2079,10 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   banked. Banked notes of the reviews: some keep calls throw `ArgumentError` instead of returning; `keepOpening` on a
   read night silently ignores its input; turn order and a bridge with both a line and an image are not checked when
   a night is decoded; `Stage.gone` and `Stage.nothing` show a blank page with only Back; the readings arriving but
-  not kept leave the opening in the night, so the readings are asked again on return.
+  not kept leave the opening in the night, so the readings are asked again on return; if Life Context's capture
+  throws after the readings are kept, the page stays on its waiting line; a recording that fails to start after it
+  was cancelled is kept from clearing a newer one's handle by one condition (`mine == _voiceGen`) that no test
+  proves (a test of it could not be made to fail without it, D91's two loops).
 
 ## Documents as last imported
 
