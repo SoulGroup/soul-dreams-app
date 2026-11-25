@@ -347,6 +347,9 @@ void main() {
       await again.start();
       expect(again.stage, Stage.nothing);
       expect(sent.where((e) => e.$1 == 'mirror'), hasLength(1));
+      // The deleted dreams leave nothing behind, not even in the old mirror.
+      expect((await kept(nights[3])).opening, isNull);
+      expect((await kept(nights[3])).usage, isNull);
     });
 
     test('move up, move down, merge and split: each kept at once', () async {

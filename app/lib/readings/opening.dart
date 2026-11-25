@@ -247,7 +247,13 @@ final class Session extends ChangeNotifier {
       // The dreams changed since the mirror was built (D169): it is asked
       // again from the current ones; its corrections are lost, no word is.
       if (o.built case final built? when !listEquals(built, n.dreams)) {
-        return n.dreams.isEmpty ? _to(Stage.nothing) : _askMirror(n);
+        if (n.dreams.isEmpty) {
+          // Nothing to read: the old mirror, which holds the deleted
+          // dreams' words, goes with them.
+          if (await _keep(null, null)) _to(Stage.nothing);
+          return;
+        }
+        return _askMirror(n);
       }
       _mirror = [...mirror];
       return _to(Stage.mirror);
