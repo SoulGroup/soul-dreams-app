@@ -1,0 +1,175 @@
+// The mirror and the opening (main-path.md, The Mirror and The Opening;
+// D164): what a request may hold, the model behind each, and their
+// stand-ins. The mirror reads the dreams back (the mirror step); the
+// opening asks one turn at a time (the opening step), in the order its
+// code keeps (turns.ts): the model chooses only what it is asked, and an
+// answer out of order fails. A request holds the night's language, its
+// dreams in the dreamer's words, the opening's turns and, only while Life
+// Context is on, the sentences it keeps (D134): never an id, a date or
+// anything of the phone (R4). Nothing here logs or keeps anything (R3).
+import type { Instruction } from './instructions.ts';
+import type { Call, Caller, Prompt } from './models.ts';
+import { type Ask, type Lang, READING_BODY_LIMIT } from './reading.ts';
+import { type Kind, type Next, NEXT_KINDS, type Turn, follows, shaped, turnsOf } from './turns.ts';
+
+export { NEXT_KINDS, follows };
+
+/** A body longer than this is refused before it is read: the readings' limit. */
+export const MIRROR_LIMIT = READING_BODY_LIMIT;
+
+export interface MirrorRequest {
+  readonly lang: Lang;
+  readonly dreams: readonly string[];
+}
+
+export interface OpeningRequest extends MirrorRequest {
+  readonly turns: readonly Turn[];
+  /** Empty while Life Context is off: nothing kept was sent. */
+  readonly kept: readonly string[];
+}
+
+type Parsed<T> = { readonly request: T } | { readonly refused: 400 | 413 };
+
+const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
+const dreamsOf = (x: unknown): x is string[] => strings(x) && x.length > 0 && x.every((d) => d.trim() !== '');
+
+// The body as a JSON object of only [keys] with a language and dreams; or the status.
+function objectOf(body: string, keys: readonly string[]): Record<string, unknown> | 400 | 413 {
+  if (body.length > MIRROR_LIMIT) return 413;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return 400;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return 400;
+  const json = parsed as Record<string, unknown>;
+  if (!Object.keys(json).every((k) => keys.includes(k))) return 400;
+  if ((json['lang'] !== 'en' && json['lang'] !== 'sv') || !dreamsOf(json['dreams'])) return 400;
+  return json;
+}
+
+/** One night's mirror request, as sent; or the status that refuses it. */
+export function parseMirror(body: string): Parsed<MirrorRequest> {
+  const json = objectOf(body, ['lang', 'dreams']);
+  if (typeof json === 'number') return { refused: json };
+  return { request: { lang: json['lang'] as Lang, dreams: json['dreams'] as string[] } };
+}
+
+/** One night's opening request, as sent; or the status that refuses it. */
+export function parseOpening(body: string): Parsed<OpeningRequest> {
+  const json = objectOf(body, ['lang', 'dreams', 'turns', 'kept']);
+  if (typeof json === 'number') return { refused: json };
+  const turns = turnsOf(json['turns']);
+  const { kept = [] } = json;
+  if (turns === null || !strings(kept)) return { refused: 400 };
+  return { request: { lang: json['lang'] as Lang, dreams: json['dreams'] as string[], turns, kept } };
+}
+
+/** The prompt: the step's instructions first, in their order; the night last. */
+export function promptOf(instructions: readonly Instruction[], request: MirrorRequest): Prompt {
+  return { fixed: instructions.map((i) => i.text), words: JSON.stringify(request) };
+}
+
+const answerOf = (text: string, key: string): unknown => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
+  const json = parsed as Record<string, unknown>;
+  return Object.keys(json).join() === key ? json[key] : undefined;
+};
+
+/** The model's text as [count] dreams read back, none blank; or null. */
+export function parseMirrored(text: string, count: number): string[] | null {
+  const dreams = answerOf(text, 'dreams');
+  return dreamsOf(dreams) && dreams.length === count ? dreams : null;
+}
+
+const NEXT_KEYS = ['image', 'kind', 'line'].join();
+
+/** The model's text as the next turn, whole; or null. */
+export function parseNext(text: string): Next | null {
+  const next = answerOf(text, 'next');
+  if (typeof next !== 'object' || next === null || Object.keys(next).sort().join() !== NEXT_KEYS) return null;
+  const { kind, line, image } = next as Record<string, unknown>;
+  if (!(NEXT_KINDS as readonly unknown[]).includes(kind) || !shaped(kind as Kind, line, image)) return null;
+  return { kind: kind as Next['kind'], line: line as string | null, image: image as string | null };
+}
+
+/** A night's dreams read back, and the call that made them. */
+export interface Mirrored {
+  readonly dreams: readonly string[];
+  readonly usage: readonly Call[];
+}
+
+/** Mirrors one night: the mirror step, through [ask]; an answer not of the night fails. */
+export async function mirrorNight(instructions: readonly Instruction[], request: MirrorRequest, ask: Ask): Promise<Mirrored> {
+  const { text, call } = await ask('mirror', promptOf(instructions, request));
+  const dreams = parseMirrored(text, request.dreams.length);
+  if (dreams === null) throw new Error('mirror-unreadable');
+  return { dreams, usage: [call] };
+}
+
+/** The opening's next turn, and the call that chose it. */
+export interface Opened {
+  readonly next: Next;
+  readonly usage: readonly Call[];
+}
+
+/** Asks one night's next turn: the opening step, through [ask]; out of order or unreadable fails. */
+export async function openNight(instructions: readonly Instruction[], request: OpeningRequest, ask: Ask): Promise<Opened> {
+  const { text, call } = await ask('opening', promptOf(instructions, request));
+  const next = parseNext(text);
+  if (next === null || !follows(request.turns, next)) throw new Error('opening-unreadable');
+  return { next, usage: [call] };
+}
+
+const ZERO = Object.freeze({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+
+/** The bridge's image while the stand-in asks: W5's slot, marked. */
+export const STAND_IN_IMAGE = '[STAND-IN · image]';
+
+/**
+ * The opening's stand-in (head's message 33): from the turns' kinds alone,
+ * never a word, the next turn: what stood out and the framing lines with
+ * no line (the founder's stand-ins show), two placeholder questions,
+ * marked, then the bridge with a placeholder image, then the readings.
+ */
+export function standInNext(kinds: readonly Kind[]): Next {
+  const last = kinds.at(-1);
+  const asked = kinds.filter((k) => k === 'question').length;
+  if (last === undefined) return { kind: 'stoodOut', line: null, image: null };
+  if ((last === 'stoodOut' || last === 'question') && asked < 2) {
+    return { kind: 'question', line: `[STAND-IN · question ${asked + 1}]`, image: null };
+  }
+  if (last === 'stoodOut' || last === 'question') return { kind: 'stance', line: null, image: null };
+  if (last === 'stance') return { kind: 'asking', line: null, image: null };
+  if (last === 'asking') return { kind: 'bridge', line: null, image: STAND_IN_IMAGE };
+  return { kind: 'readings', line: null, image: null };
+}
+
+// The request in a prompt's words, as JSON; the stand-ins' only reading of it.
+function wordsOf(prompt: Prompt): Record<string, unknown> {
+  const json: unknown = JSON.parse(prompt.words);
+  if (typeof json !== 'object' || json === null) throw new Error('stand-in-unreadable');
+  return json as Record<string, unknown>;
+}
+
+/** The mirror's stand-in: each dream handed back word for word, nothing added or removed. */
+export const standInMirrorCaller: Caller = async (_choice, prompt) => {
+  const dreams = wordsOf(prompt)['dreams'];
+  if (!strings(dreams)) throw new Error('stand-in-unreadable');
+  return { text: JSON.stringify({ dreams }), usage: ZERO };
+};
+
+/** The opening's stand-in: [standInNext] from the turns' kinds alone. */
+export const standInOpeningCaller: Caller = async (_choice, prompt) => {
+  const turns = wordsOf(prompt)['turns'];
+  if (!Array.isArray(turns)) throw new Error('stand-in-unreadable');
+  const kinds = turns.map((t: unknown) => (t as { kind: Kind }).kind);
+  return { text: JSON.stringify({ next: standInNext(kinds) }), usage: ZERO };
+};

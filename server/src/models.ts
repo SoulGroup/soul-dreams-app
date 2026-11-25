@@ -17,7 +17,7 @@ export const STEPS = ['mirror', 'opening', 'readings', 'checks', 'scenery', 'rec
 export type Step = (typeof STEPS)[number];
 
 /** The models with a caller: the stand-ins'. Claude's are added with their caller. */
-export const MODELS = ['stand-in', 'stand-in-scenery'] as const;
+export const MODELS = ['stand-in', 'stand-in-scenery', 'stand-in-mirror', 'stand-in-opening'] as const;
 export type ModelName = (typeof MODELS)[number];
 
 /** A step's model, with its reasoning capped in tokens where it has one. */
@@ -30,8 +30,8 @@ export type Setup = Readonly<Record<Step, ModelChoice>>;
 
 /** Each step's stand-in: what every step calls while the models are off. */
 export const STAND_INS: Readonly<Record<Step, ModelName>> = Object.freeze({
-  mirror: 'stand-in',
-  opening: 'stand-in',
+  mirror: 'stand-in-mirror',
+  opening: 'stand-in-opening',
   readings: 'stand-in',
   checks: 'stand-in',
   scenery: 'stand-in-scenery',
@@ -84,6 +84,8 @@ export type Price = Usage;
 export const PRICES: Readonly<Record<ModelName, Price>> = Object.freeze({
   'stand-in': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   'stand-in-scenery': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  'stand-in-mirror': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  'stand-in-opening': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 });
 
 /** One call's counts and cost (millionths of a dollar), as the phone keeps them. */
@@ -104,7 +106,8 @@ export function costOf(price: Price, usage: Usage): number {
 
 export interface CallDeps {
   readonly setup: Setup;
-  readonly callers: Readonly<Record<ModelName, Caller>>;
+  /** Each model's caller; a model with none fails its call. */
+  readonly callers: Readonly<Partial<Record<ModelName, Caller>>>;
   readonly caching: boolean;
   /** Whether the setup's models are called; else each step's stand-in. */
   readonly live: boolean;
@@ -113,7 +116,9 @@ export interface CallDeps {
 /** Asks [step]'s model; logs the call's counts and cost, numbers only. */
 export async function callModel(step: Step, prompt: Prompt, deps: CallDeps): Promise<{ text: string; call: Call }> {
   const choice: ModelChoice = deps.live ? deps.setup[step] : { model: STAND_INS[step] };
-  const answer = await deps.callers[choice.model](choice, prompt, deps.caching);
+  const caller = deps.callers[choice.model];
+  if (caller === undefined) throw new Error('no-caller');
+  const answer = await caller(choice, prompt, deps.caching);
   const { input, output, cacheRead, cacheWrite } = answer.usage;
   const cost = costOf(PRICES[choice.model], answer.usage);
   safeLog('modelUsage', [STEPS.indexOf(step), MODELS.indexOf(choice.model), input, output, cacheRead, cacheWrite, cost]);

@@ -21,6 +21,7 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
     'instructions/AWAITING-INSTRUCTIONS.md',
     'jpeg.js',
     'models.js',
+    'opening.js',
     'package.json',
     'painting.js',
     'parameter-names.js',
@@ -29,6 +30,7 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
     'safe-log.js',
     'soniox.js',
     'steps.js',
+    'turns.js',
   ]);
 });
 

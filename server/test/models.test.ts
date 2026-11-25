@@ -40,10 +40,10 @@ const prompt = { fixed: ['instructions'], words: '{"dreams":["a"]}' };
 
 test('the steps, and one setting naming each step its model', () => {
   assert.deepEqual(STEPS, ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence']);
-  assert.deepEqual(MODELS, ['stand-in', 'stand-in-scenery']);
+  assert.deepEqual(MODELS, ['stand-in', 'stand-in-scenery', 'stand-in-mirror', 'stand-in-opening']);
   assert.deepEqual(Object.keys(SETUP), [...STEPS]);
   for (const step of STEPS) {
-    assert.deepEqual(SETUP[step], { model: step === 'scenery' ? 'stand-in-scenery' : 'stand-in' });
+    assert.deepEqual(SETUP[step], { model: STAND_INS[step] });
   }
   assert.ok(Object.isFrozen(SETUP));
 });
@@ -59,7 +59,14 @@ test('setups A and B; A in force; both stand-ins for now', () => {
 test('the models are switched off: every step has its stand-in', () => {
   assert.equal(MODELS_LIVE, false);
   assert.deepEqual(Object.keys(STAND_INS), [...STEPS]);
-  for (const step of STEPS) assert.equal(STAND_INS[step], step === 'scenery' ? 'stand-in-scenery' : 'stand-in');
+  assert.deepEqual(STAND_INS, {
+    mirror: 'stand-in-mirror',
+    opening: 'stand-in-opening',
+    readings: 'stand-in',
+    checks: 'stand-in',
+    scenery: 'stand-in-scenery',
+    recurrence: 'stand-in',
+  });
   assert.ok(Object.isFrozen(STAND_INS));
 });
 
@@ -105,7 +112,7 @@ test('each call logs its step, model, tokens and cost, numbers only', async () =
 
 test('the cost: each count at its price, in millionths', () => {
   assert.deepEqual(PRICES['stand-in'], { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
-  assert.deepEqual(PRICES['stand-in-scenery'], { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+  for (const model of MODELS) assert.deepEqual(PRICES[model], { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
   const price = { input: 4, output: 20, cacheRead: 1, cacheWrite: 5 };
   assert.equal(costOf(price, { input: 1000, output: 100, cacheRead: 10, cacheWrite: 2 }), 4000 + 2000 + 10 + 10);
 });
@@ -132,4 +139,9 @@ test("the scenery stand-in: one fixed scene, zero tokens, whatever asked", async
   const two = await standInSceneryCaller({ model: 'stand-in-scenery' }, { fixed: [], words: '' }, true);
   assert.deepEqual(one, { text: STAND_IN_SCENERY, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } });
   assert.deepEqual(two, one);
+});
+
+test('a model with no caller: the call fails, nothing logged', async () => {
+  await assert.rejects(callModel('mirror', prompt, { setup: SETUP, callers: {}, caching: false, live: false }));
+  assert.deepEqual(lines, []);
 });

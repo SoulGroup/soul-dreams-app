@@ -123,3 +123,15 @@ test('an answer that is not readings fails the night', async () => {
     })),
   );
 });
+
+// The opening's turns reach the readings (D164): passed in the prompt's
+// words, last; in order and whole, or the request is refused.
+test("a night's turns go with it, in order and whole", () => {
+  const t = (kind: string, line: string | null = null) => ({ kind, line, image: null, answer: 'A red door.' });
+  const turns = [t('stoodOut'), t('question', '[q]'), t('stance')];
+  assert.deepEqual(parseReading(night({ turns })), { request: { lang: 'en', dreams: ['a', 'b'], kept: [], turns } });
+  assert.deepEqual(parseReading(night({ turns: [] })), { request: { lang: 'en', dreams: ['a', 'b'], kept: [], turns: [] } });
+  for (const bad of [null, 'x', [t('asking')], [t('question')], [{ ...t('stance'), answer: '' }]]) {
+    assert.deepEqual(parseReading(night({ turns: bad })), { refused: 400 }, JSON.stringify(bad));
+  }
+});

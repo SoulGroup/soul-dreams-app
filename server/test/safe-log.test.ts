@@ -35,6 +35,12 @@ test('the events are these', () => {
     'paintingRefused',
     'paintingFailed',
     'instructionsStatus',
+    'mirrorGiven',
+    'mirrorRefused',
+    'mirrorFailed',
+    'openingGiven',
+    'openingRefused',
+    'openingFailed',
   ]);
 });
 

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import type { PutInput } from '../src/feedback-store.ts';
 import { handler, wire } from '../src/handler.ts';
 import { type Caller, STAND_IN_SCENERY, STAND_IN_TEXT, standInSceneryCaller } from '../src/models.ts';
+import { standInMirrorCaller, standInOpeningCaller } from '../src/opening.ts';
 import { type BflSend, type Clock, promptOf } from '../src/painting.ts';
 import { BFL_KEY_PARAMETER } from '../src/parameter-names.ts';
 import { aiTagged } from '../src/jpeg.ts';
@@ -185,4 +186,50 @@ test("a painting: the scenery stand-in's scene, BFL's key, the tagged JPEG", asy
   assert.equal(posted[0]?.prompt, promptOf(STAND_IN_SCENERY));
   assert.deepEqual(posted.map((p) => p.key), ['invented-bfl-key', 'invented-bfl-key', undefined]);
   assert.deepEqual(lines, ['modelUsage 4 1 0 0 0 0 0', 'paintingGiven 14000']);
+});
+
+// The wiring of the mirror and the opening (D164): each its own step's
+// stand-in, with its own letter's instructions.
+const post = (door: ReturnType<typeof wire>, rawPath: string, body: unknown) =>
+  door({
+    rawPath,
+    headers: { authorization: `Bearer ${KEY}` },
+    body: JSON.stringify(body),
+    requestContext: { http: { method: 'POST' } },
+  });
+
+test("the mirror: the mirror's stand-in hands the dreams back", async () => {
+  const door = wire({}, async () => {}, async () => KEY, undefined, () => []);
+  const reply = await post(door, '/mirror', { lang: 'en', dreams: ['Um, a red door.'] });
+  assert.equal(reply.statusCode, 200);
+  assert.deepEqual(JSON.parse(reply.body ?? '').dreams, ['Um, a red door.']);
+  assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 0 2 0 0 0 0 0', 'mirrorGiven 1']);
+});
+
+test("the opening: the opening's stand-in asks its first question", async () => {
+  const door = wire({}, async () => {}, async () => KEY, undefined, () => []);
+  const turns = [{ kind: 'stoodOut', line: null, image: null, answer: 'The door.' }];
+  const reply = await post(door, '/opening', { lang: 'en', dreams: ['A red door.'], turns });
+  assert.equal(reply.statusCode, 200);
+  assert.deepEqual(JSON.parse(reply.body ?? '').next, { kind: 'question', line: '[STAND-IN · question 1]', image: null });
+  assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 1 3 0 0 0 0 0', 'openingGiven 1 1']);
+});
+
+test('the mirror and the opening each get their letter only', async () => {
+  const seen: unknown[] = [];
+  const caller: Caller = async (choice, prompt) => {
+    seen.push(prompt.fixed);
+    return choice.model === 'stand-in-mirror'
+      ? standInMirrorCaller(choice, prompt, false)
+      : standInOpeningCaller(choice, prompt, false);
+  };
+  const callers = { 'stand-in-mirror': caller, 'stand-in-opening': caller };
+  const files = () => [
+    { name: 'M.md', text: 'mirror' },
+    { name: 'O.md', text: 'opening' },
+  ];
+  const door = wire({}, async () => {}, async () => KEY, callers, files, undefined, undefined, { M: 'mirror', O: 'opening' });
+  await post(door, '/mirror', { lang: 'en', dreams: ['a'] });
+  await post(door, '/opening', { lang: 'en', dreams: ['a'], turns: [] });
+  assert.deepEqual(seen, [['mirror'], ['opening']]);
 });

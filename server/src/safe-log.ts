@@ -36,6 +36,17 @@ export const LOG_EVENTS = [
   // 35 c): its place in INSTRUCTIONS_STATUSES (0 awaiting, 1 draft, 2
   // approved).
   'instructionsStatus',
+  // The mirror (D164): given (with its count of dreams); refused (with its
+  // status, 400 or 413); the model failing. Never a word.
+  'mirrorGiven',
+  'mirrorRefused',
+  'mirrorFailed',
+  // The opening (D164): a turn given (with the count of turns answered and
+  // the next kind's place in NEXT_KINDS); refused (with its status); the
+  // model failing. Never a word.
+  'openingGiven',
+  'openingRefused',
+  'openingFailed',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

@@ -1,10 +1,12 @@
 // The readings (head's message 33; C3-T 2e): what a request may hold, and
 // the model behind them. A request holds the night's language, its dreams
 // in the dreamer's words and, only while Life Context is on, the sentences
-// it keeps (D134): never an id, a date or anything of the phone (R4).
+// it keeps (D134), and the opening's turns when it ran (D164): never an
+// id, a date or anything of the phone (R4).
 // Nothing here logs or keeps anything (R3).
 import type { Instruction } from './instructions.ts';
 import { type Call, type Prompt, STAND_IN_READINGS as MODEL_STAND_IN, type Step } from './models.ts';
+import { type Turn, turnsOf } from './turns.ts';
 
 /** A body longer than this is refused before it is read. */
 export const READING_BODY_LIMIT = 262144;
@@ -16,6 +18,8 @@ export interface ReadingRequest {
   readonly dreams: readonly string[];
   /** Empty while Life Context is off: nothing kept was sent. */
   readonly kept: readonly string[];
+  /** The opening's turns, answered and in order, when it ran. */
+  readonly turns?: readonly Turn[];
 }
 
 /** One reading: its tradition, as its place among the lens labels (W13), and its words. */
@@ -26,7 +30,7 @@ export interface Reading {
 
 export type ParsedReading = { readonly request: ReadingRequest } | { readonly refused: 400 | 413 };
 
-const KEYS = new Set(['lang', 'dreams', 'kept']);
+const KEYS = new Set(['lang', 'dreams', 'kept', 'turns']);
 
 const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
 
@@ -46,6 +50,10 @@ export function parseReading(body: string): ParsedReading {
   if (lang !== 'en' && lang !== 'sv') return { refused: 400 };
   if (!strings(dreams) || dreams.length === 0 || dreams.some((d) => d.trim() === '')) return { refused: 400 };
   if (!strings(kept)) return { refused: 400 };
+  if ('turns' in json) {
+    const turns = turnsOf(json['turns']);
+    return turns === null ? { refused: 400 } : { request: { lang, dreams, kept, turns } };
+  }
   return { request: { lang, dreams, kept } };
 }
 

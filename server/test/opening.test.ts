@@ -1,0 +1,229 @@
+// The mirror and the opening (main-path.md, The Mirror and The Opening;
+// D164): what a request may hold, the order the opening runs in (O12),
+// and the stand-ins, which add nothing and imitate nothing (C4-T item 4).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  MIRROR_LIMIT,
+  NEXT_KINDS,
+  STAND_IN_IMAGE,
+  follows,
+  mirrorNight,
+  openNight,
+  parseMirror,
+  parseMirrored,
+  parseNext,
+  parseOpening,
+  standInMirrorCaller,
+  standInNext,
+  standInOpeningCaller,
+} from '../src/opening.ts';
+import type { Kind, Turn } from '../src/turns.ts';
+import { turnsOf } from '../src/turns.ts';
+
+const ZERO = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+const turn = (kind: Kind, over: Partial<Turn> = {}): Turn => ({
+  kind,
+  line: kind === 'question' ? '[q]' : null,
+  image: kind === 'bridge' ? '[i]' : null,
+  answer: 'A red door.',
+  ...over,
+});
+const mirror = (over: Record<string, unknown> = {}): string => JSON.stringify({ lang: 'en', dreams: ['a', 'b'], ...over });
+const opening = (over: Record<string, unknown> = {}): string =>
+  JSON.stringify({ lang: 'en', dreams: ['a'], turns: [], ...over });
+
+test("a mirror's request: the language and the dreams, nothing else", () => {
+  assert.deepEqual(parseMirror(mirror()), { request: { lang: 'en', dreams: ['a', 'b'] } });
+  assert.deepEqual(parseMirror(mirror({ lang: 'sv' })), { request: { lang: 'sv', dreams: ['a', 'b'] } });
+  for (const body of ['', 'x', '[]', 'null', mirror({ lang: 'de' }), mirror({ dreams: [] }), mirror({ dreams: [' '] }),
+    mirror({ dreams: ['a', 2] }), mirror({ kept: [] }), mirror({ turns: [] }), JSON.stringify({ lang: 'en' })]) {
+    assert.deepEqual(parseMirror(body), { refused: 400 }, body);
+  }
+});
+
+test('a mirror request over the limit: 413, unread', () => {
+  const at = mirror({ dreams: ['a'.repeat(MIRROR_LIMIT - mirror({ dreams: [''] }).length)] });
+  assert.equal(at.length, MIRROR_LIMIT);
+  assert.ok('request' in parseMirror(at));
+  assert.deepEqual(parseMirror(`${at} `), { refused: 413 });
+});
+
+test("the mirror's answer: as many dreams, none blank, or null", () => {
+  assert.deepEqual(parseMirrored(JSON.stringify({ dreams: ['x', 'y'] }), 2), ['x', 'y']);
+  for (const text of ['x', '[]', JSON.stringify({ dreams: ['x'] }), JSON.stringify({ dreams: ['x', ' '] }),
+    JSON.stringify({ dreams: ['x', 1] }), JSON.stringify({ dreams: ['x', 'y'], more: 1 }), JSON.stringify({ dreams: 'x' })]) {
+    assert.equal(parseMirrored(text, 2), null, text);
+  }
+});
+
+test("the mirror's stand-in hands each dream back word for word", async () => {
+  const words = JSON.stringify({ lang: 'en', dreams: ['Um, a red door.', 'A field.'] });
+  const one = await standInMirrorCaller({ model: 'stand-in-mirror' }, { fixed: ['x'], words }, false);
+  assert.deepEqual(one, { text: JSON.stringify({ dreams: ['Um, a red door.', 'A field.'] }), usage: ZERO });
+  await assert.rejects(standInMirrorCaller({ model: 'stand-in-mirror' }, { fixed: [], words: 'x' }, false));
+});
+
+test('a night mirrored: the mirror step, its prompt, one call', async () => {
+  const request = { lang: 'en' as const, dreams: ['A red door.'] };
+  const seen: unknown[] = [];
+  const got = await mirrorNight([{ name: 'A.md', text: 'one' }], request, async (step, p) => {
+    seen.push([step, p]);
+    return { text: JSON.stringify({ dreams: ['x'] }), call: { step, model: 'stand-in-mirror', cost: 0, ...ZERO } };
+  });
+  assert.deepEqual(seen, [['mirror', { fixed: ['one'], words: JSON.stringify(request) }]]);
+  assert.deepEqual(got, { dreams: ['x'], usage: [{ step: 'mirror', model: 'stand-in-mirror', cost: 0, ...ZERO }] });
+});
+
+test('a mirror answer not of the night fails it', async () => {
+  const ask = async () => ({
+    text: JSON.stringify({ dreams: ['x', 'y'] }),
+    call: { step: 'mirror' as const, model: 'stand-in' as const, cost: 0, ...ZERO },
+  });
+  await assert.rejects(mirrorNight([], { lang: 'en', dreams: ['a'] }, ask));
+});
+
+test('a turn: its kind, line, image and a non-blank answer', () => {
+  assert.deepEqual(turnsOf([turn('stoodOut'), turn('question')]), [turn('stoodOut'), turn('question')]);
+  const walk = [turn('stance'), turn('asking'), turn('bridge', { line: '[b]' })];
+  assert.deepEqual(turnsOf(walk), walk);
+  const late = (t: Turn): Turn[] => [turn('stance'), turn('asking'), t];
+  for (const bad of [
+    'x',
+    [null],
+    [turn('stoodOut', { answer: ' ' })],
+    [turn('stoodOut', { answer: 1 as unknown as string })],
+    [turn('question', { line: null })],
+    [turn('stance', { line: ' ' })],
+    [turn('stance', { image: '[i]' })],
+    late(turn('bridge', { image: null })),
+    late(turn('bridge', { image: ' ' })),
+    late(turn('asking')),
+    [{ ...turn('stance'), more: 1 }],
+    [{ kind: 'stance', line: null, image: null }],
+    [turn('readings' as Kind)],
+  ]) {
+    assert.equal(turnsOf(bad), null, JSON.stringify(bad));
+  }
+});
+
+test("an opening's request: the night, its turns in order, kept", () => {
+  assert.deepEqual(parseOpening(opening()), { request: { lang: 'en', dreams: ['a'], turns: [], kept: [] } });
+  const turns = [turn('stoodOut'), turn('question'), turn('stance')];
+  assert.deepEqual(parseOpening(opening({ turns, kept: ['k'] })), {
+    request: { lang: 'en', dreams: ['a'], turns, kept: ['k'] },
+  });
+  for (const body of ['', '[]', opening({ turns: undefined }), opening({ turns: [turn('asking')] }),
+    opening({ turns: [turn('question', { answer: '' })] }), opening({ kept: 'k' }), opening({ dreams: [] }),
+    opening({ lang: 'de' }), opening({ id: 'x' })]) {
+    assert.deepEqual(parseOpening(body), { refused: 400 }, body);
+  }
+  assert.deepEqual(parseOpening(`${opening({ dreams: ['a'.repeat(MIRROR_LIMIT)] })}`), { refused: 413 });
+});
+
+const kinds = (...k: Kind[]): Turn[] => k.map((x) => turn(x));
+const next = (kind: (typeof NEXT_KINDS)[number]) => ({ kind, line: null, image: null });
+
+test('the order: what stood out, questions, stance, asking, bridge, readings', () => {
+  assert.ok(follows([], next('stoodOut')));
+  assert.ok(follows([], { kind: 'question', line: '[q]', image: null }));
+  assert.ok(follows(kinds('stoodOut'), { kind: 'question', line: '[q]', image: null }));
+  assert.ok(follows(kinds('question'), { kind: 'question', line: '[q]', image: null }));
+  assert.ok(follows(kinds('stoodOut', 'question'), next('stance')));
+  assert.ok(follows(kinds('stoodOut'), next('stance')));
+  assert.ok(follows(kinds('stance'), next('asking')));
+  assert.ok(follows(kinds('stance', 'asking'), { kind: 'bridge', line: null, image: '[i]' }));
+  assert.ok(follows(kinds('stance', 'asking'), next('readings')));
+  assert.ok(follows(kinds('stance', 'asking', 'bridge'), next('readings')));
+});
+
+test('what stood out: first, or once more when the questions end', () => {
+  assert.ok(follows(kinds('stoodOut', 'question'), next('stoodOut')));
+  assert.ok(follows(kinds('question'), next('stoodOut')));
+  assert.ok(!follows(kinds('stoodOut'), next('stoodOut')));
+  assert.ok(!follows(kinds('question', 'stoodOut', 'question'), next('stoodOut')));
+  assert.ok(!follows(kinds('question', 'stoodOut'), { kind: 'question', line: '[q]', image: null }));
+  assert.ok(follows(kinds('question', 'stoodOut'), next('stance')));
+});
+
+test('nothing out of order, and nothing twice', () => {
+  for (const [before, kind] of [
+    [[], 'asking'],
+    [[], 'bridge'],
+    [[], 'readings'],
+    [['stance'], 'stance'],
+    [['stance'], 'question'],
+    [['stance'], 'readings'],
+    [['stance', 'asking'], 'stance'],
+    [['stance', 'asking', 'bridge'], 'bridge'],
+    [['stoodOut'], 'asking'],
+  ] as const) {
+    const n = kind === 'bridge' ? { kind, line: null, image: '[i]' } : next(kind);
+    assert.ok(!follows(kinds(...before), n), `${before.join()} ${kind}`);
+  }
+});
+
+test("the model's next turn: kind, line or null, image", () => {
+  const n = (x: unknown) => JSON.stringify({ next: x });
+  assert.deepEqual(parseNext(n(next('stance'))), next('stance'));
+  assert.deepEqual(parseNext(n({ kind: 'question', line: '[q]', image: null })), { kind: 'question', line: '[q]', image: null });
+  assert.deepEqual(parseNext(n(next('readings'))), next('readings'));
+  assert.deepEqual(parseNext(n({ kind: 'bridge', line: null, image: '[i]' })), { kind: 'bridge', line: null, image: '[i]' });
+  for (const text of ['x', '[]', n(null), n({ kind: 'question', line: null, image: null }),
+    n({ kind: 'bridge', line: null, image: null }), n({ kind: 'readings', line: '[x]', image: null }),
+    n({ kind: 'other', line: null, image: null }), n({ ...next('stance'), more: 1 }),
+    JSON.stringify({ next: next('stance'), more: 1 }), n({ kind: 'stance', line: '', image: null })]) {
+    assert.equal(parseNext(text), null, text);
+  }
+});
+
+test("the opening's stand-in: two placeholder questions, the rest stand-in lines", () => {
+  assert.deepEqual(standInNext([]), next('stoodOut'));
+  assert.deepEqual(standInNext(['stoodOut']), { kind: 'question', line: '[STAND-IN · question 1]', image: null });
+  assert.deepEqual(standInNext(['stoodOut', 'question']), { kind: 'question', line: '[STAND-IN · question 2]', image: null });
+  assert.deepEqual(standInNext(['stoodOut', 'question', 'question']), next('stance'));
+  assert.deepEqual(standInNext(['stance']), next('asking'));
+  assert.deepEqual(standInNext(['stance', 'asking']), { kind: 'bridge', line: null, image: STAND_IN_IMAGE });
+  assert.deepEqual(standInNext(['stance', 'asking', 'bridge']), next('readings'));
+  assert.equal(STAND_IN_IMAGE, '[STAND-IN · image]');
+});
+
+test("the stand-in's whole walk follows the order", () => {
+  const done: Turn[] = [];
+  for (;;) {
+    const n = standInNext(done.map((t) => t.kind));
+    assert.ok(follows(done, n), n.kind);
+    if (n.kind === 'readings') break;
+    done.push({ ...n, kind: n.kind, answer: 'x' });
+  }
+  assert.deepEqual(done.map((t) => t.kind), ['stoodOut', 'question', 'question', 'stance', 'asking', 'bridge']);
+});
+
+test("the opening's stand-in reads the turns' kinds, never a word", async () => {
+  const request = { lang: 'en', dreams: ['A red door.'], turns: kinds('stoodOut'), kept: [] };
+  const one = await standInOpeningCaller({ model: 'stand-in-opening' }, { fixed: [], words: JSON.stringify(request) }, false);
+  assert.deepEqual(one, { text: JSON.stringify({ next: standInNext(['stoodOut']) }), usage: ZERO });
+  const other = { ...request, dreams: ['Another.'], turns: kinds('stoodOut').map((t) => ({ ...t, answer: 'b' })) };
+  const two = await standInOpeningCaller({ model: 'stand-in-opening' }, { fixed: [], words: JSON.stringify(other) }, false);
+  assert.deepEqual(two, one);
+  await assert.rejects(standInOpeningCaller({ model: 'stand-in-opening' }, { fixed: [], words: 'x' }, false));
+});
+
+test('a turn asked: the opening step, its prompt, one call', async () => {
+  const request = { lang: 'en' as const, dreams: ['A red door.'], turns: kinds('stoodOut'), kept: [] };
+  const seen: unknown[] = [];
+  const got = await openNight([{ name: 'B.md', text: 'two' }], request, async (step, p) => {
+    seen.push([step, p]);
+    return { text: JSON.stringify({ next: next('stance') }), call: { step, model: 'stand-in-opening', cost: 0, ...ZERO } };
+  });
+  assert.deepEqual(seen, [['opening', { fixed: ['two'], words: JSON.stringify(request) }]]);
+  assert.deepEqual(got, { next: next('stance'), usage: [{ step: 'opening', model: 'stand-in-opening', cost: 0, ...ZERO }] });
+});
+
+test('a next turn out of order or unreadable fails it', async () => {
+  const request = { lang: 'en' as const, dreams: ['a'], turns: kinds('stoodOut'), kept: [] };
+  for (const text of ['x', JSON.stringify({ next: next('asking') })]) {
+    const ask = async () => ({ text, call: { step: 'opening' as const, model: 'stand-in' as const, cost: 0, ...ZERO } });
+    await assert.rejects(openNight([], request, ask), text);
+  }
+});

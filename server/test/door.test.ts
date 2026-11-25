@@ -10,6 +10,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { type DoorDeps, type DoorEvent, makeDoor } from '../src/door.ts';
 import { PaintingFailure } from '../src/painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from '../src/parameter-names.ts';
+import type { MirrorRequest, OpeningRequest } from '../src/opening.ts';
 import { type ReadingRequest, STAND_IN_READINGS } from '../src/reading.ts';
 
 // The stand-in's one call, as the readings step reports it.
@@ -18,6 +19,10 @@ import { setSink } from '../src/safe-log.ts';
 import { SonioxFailure } from '../src/soniox.ts';
 
 const KEY = 'Ab0'.repeat(16);
+const ZERO = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
+const MIRROR_USAGE = [{ step: 'mirror', model: 'stand-in-mirror', ...ZERO }] as const;
+const OPENING_USAGE = [{ step: 'opening', model: 'stand-in-opening', ...ZERO }] as const;
+const NEXT = { kind: 'question', line: '[STAND-IN · question 1]', image: null } as const;
 const PROJECT = 'project-key-in-a-test';
 const PAINTED = Buffer.from([0xff, 0xd8, 1, 2, 0xff, 0xd9]);
 const BFL = 'invented-bfl-key';
@@ -44,10 +49,12 @@ interface Calls {
   kept: [string, string][];
   nights: ReadingRequest[];
   painted: string[];
+  mirrored: MirrorRequest[];
+  opened: OpeningRequest[];
 }
 
 function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
-  const calls: Calls = { read: [], soniox: [], kept: [], nights: [], painted: [] };
+  const calls: Calls = { read: [], soniox: [], kept: [], nights: [], painted: [], mirrored: [], opened: [] };
   return {
     calls,
     deps: {
@@ -69,6 +76,14 @@ function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
       paintNight: async (bflKey) => {
         calls.painted.push(bflKey);
         return { jpeg: PAINTED, cost: 14000 };
+      },
+      mirrorNight: async (request) => {
+        calls.mirrored.push(request);
+        return { dreams: request.dreams, usage: MIRROR_USAGE };
+      },
+      openNight: async (request) => {
+        calls.opened.push(request);
+        return { next: NEXT, usage: OPENING_USAGE };
       },
       now: () => NOW,
       ...over,
@@ -420,4 +435,92 @@ test("a painting: Parameter Store failing: 500, nothing painted", async () => {
   assert.deepEqual(await makeDoor(d.deps)(event('POST', '/painting', `Bearer ${KEY}`, '{}')), { statusCode: 500 });
   assert.deepEqual(d.calls.painted, []);
   assert.deepEqual(lines, ['parameterFailed']);
+});
+
+// The mirror and the opening (D164): the night as sent, to their steps;
+// 200 with the answer and its calls; numbers alone logged (R3).
+const dreams = JSON.stringify({ lang: 'en', dreams: ['A red door.', 'A field.'] });
+const turns = [{ kind: 'stoodOut', line: null, image: null, answer: 'The door.' }];
+const asked = JSON.stringify({ lang: 'en', dreams: ['A red door.'], turns });
+
+test('a mirror: 200, the dreams, its calls, its count', async () => {
+  const d = deps();
+  const reply = await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${KEY}`, dreams));
+  assert.deepEqual(reply, {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ dreams: ['A red door.', 'A field.'], usage: MIRROR_USAGE }),
+  });
+  assert.deepEqual(d.calls.mirrored, [{ lang: 'en', dreams: ['A red door.', 'A field.'] }]);
+  assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);
+  assert.deepEqual([d.calls.nights, d.calls.opened, d.calls.painted], [[], [], []]);
+  assert.deepEqual(lines, ['mirrorGiven 2']);
+});
+
+test('a mirror: a bad key refused before the body is read', async () => {
+  const d = deps();
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/mirror', 'Bearer short')), { statusCode: 401 });
+  assert.deepEqual(d.calls.mirrored, []);
+  assert.deepEqual(lines, ['keyRefused']);
+});
+
+test('a mirror: refused, nothing mirrored, its status logged', async () => {
+  for (const [body, status] of [['', 400], [JSON.stringify({ lang: 'en', dreams: ['a'.repeat(262144)] }), 413]] as const) {
+    const d = deps();
+    lines = [];
+    assert.deepEqual(await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${KEY}`, body)), { statusCode: status });
+    assert.deepEqual(d.calls.mirrored, []);
+    assert.deepEqual(lines, [`mirrorRefused ${status}`]);
+  }
+});
+
+test('a mirror: the model failing: 502 and a code', async () => {
+  const d = deps({
+    mirrorNight: async () => {
+      throw new Error('invented failure text');
+    },
+  });
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${KEY}`, dreams)), { statusCode: 502 });
+  assert.deepEqual(lines, ['mirrorFailed']);
+});
+
+test('an opening: 200, the next turn, its calls, two numbers', async () => {
+  const d = deps();
+  const reply = await makeDoor(d.deps)(event('POST', '/opening', `Bearer ${KEY}`, asked));
+  assert.deepEqual(reply, {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ next: NEXT, usage: OPENING_USAGE }),
+  });
+  assert.deepEqual(d.calls.opened, [{ lang: 'en', dreams: ['A red door.'], turns, kept: [] }]);
+  assert.deepEqual([d.calls.nights, d.calls.mirrored], [[], []]);
+  assert.deepEqual(lines, ['openingGiven 1 1']);
+});
+
+test('an opening: a bad key refused before the body is read', async () => {
+  const d = deps();
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/opening', undefined)), { statusCode: 401 });
+  assert.deepEqual(d.calls.opened, []);
+  assert.deepEqual(lines, ['keyRefused']);
+});
+
+test('an opening: refused, nothing asked, its status logged', async () => {
+  const late = JSON.stringify({ lang: 'en', dreams: ['a'], turns: [{ ...turns[0], kind: 'asking' }] });
+  for (const [body, status] of [[late, 400], [JSON.stringify({ lang: 'en', dreams: ['a'.repeat(262144)], turns: [] }), 413]] as const) {
+    const d = deps();
+    lines = [];
+    assert.deepEqual(await makeDoor(d.deps)(event('POST', '/opening', `Bearer ${KEY}`, body)), { statusCode: status });
+    assert.deepEqual(d.calls.opened, []);
+    assert.deepEqual(lines, [`openingRefused ${status}`]);
+  }
+});
+
+test('an opening: the model failing: 502 and a code', async () => {
+  const d = deps({
+    openNight: async () => {
+      throw new Error('invented failure text');
+    },
+  });
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/opening', `Bearer ${KEY}`, asked)), { statusCode: 502 });
+  assert.deepEqual(lines, ['openingFailed']);
 });

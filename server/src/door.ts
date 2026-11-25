@@ -4,17 +4,21 @@
 // short-lived Soniox key; POST /feedback with it keeps one feedback
 // (feedback.ts); POST /reading with it reads one night (reading.ts); POST
 // /painting with it paints one night's picture from nothing of the night
-// (painting.ts, D162); anything else gets nothing. It reads the method, the
-// path and one header, and the body only for feedback, a reading and a
-// painting, after the key: never the caller's network address or any other
+// (painting.ts, D162); POST /mirror reads a night's dreams back and POST
+// /opening asks its next turn (opening.ts, D164); anything else gets
+// nothing. It reads the method, the path and one header, and the body only
+// for feedback, a reading, a painting, a mirror and an opening, after the
+// key: never the caller's network address or any other
 // header. It logs codes and numbers only (R3, R4).
 import { isBetaKeyShape, sameKey } from './beta-key.ts';
 import { parseFeedback, utcDay } from './feedback.ts';
+import { type Mirrored, type MirrorRequest, type Opened, type OpeningRequest, parseMirror, parseOpening } from './opening.ts';
 import { PaintingFailure, paintingRefused, type Painted } from './painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from './parameter-names.ts';
 import { parseReading, type Read, type ReadingRequest } from './reading.ts';
 import { safeLog } from './safe-log.ts';
 import { SonioxFailure, type TemporaryKey } from './soniox.ts';
+import { NEXT_KINDS } from './turns.ts';
 
 export interface DoorEvent {
   readonly rawPath?: string;
@@ -42,11 +46,15 @@ export interface DoorDeps {
   readonly readNight: (request: ReadingRequest) => Promise<Read>;
   /** One night's painting, with BFL's key (D162). */
   readonly paintNight: (bflKey: string) => Promise<Painted>;
+  /** One night's dreams read back, and the call (D164). */
+  readonly mirrorNight: (request: MirrorRequest) => Promise<Mirrored>;
+  /** One night's next turn in the opening, and the call (D164). */
+  readonly openNight: (request: OpeningRequest) => Promise<Opened>;
   readonly now: () => Date;
 }
 
 const BEARER = 'Bearer ';
-const PATHS = new Set(['/', '/feedback', '/reading', '/painting']);
+const PATHS = new Set(['/', '/feedback', '/reading', '/painting', '/mirror', '/opening']);
 
 export function makeDoor(deps: DoorDeps): (event: DoorEvent) => Promise<Reply> {
   return async (event) => {
@@ -70,6 +78,8 @@ async function answer(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   if (refused !== undefined) return refused;
   if (path === '/') return issueKey(deps);
   if (path === '/feedback') return takeFeedback(event, deps);
+  if (path === '/mirror') return giveMirror(event, deps);
+  if (path === '/opening') return giveOpening(event, deps);
   return path === '/reading' ? giveReading(event, deps) : givePainting(event, deps);
 }
 
@@ -194,5 +204,51 @@ async function givePainting(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
     headers: { 'content-type': 'image/jpeg' },
     body: painted.jpeg.toString('base64'),
     isBase64Encoded: true,
+  };
+}
+
+// One night's dreams read back (D164): 200 with the dreams and the call;
+// the count alone logged, never a word (R3).
+async function giveMirror(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
+  const parsed = parseMirror(bodyOf(event));
+  if ('refused' in parsed) {
+    safeLog('mirrorRefused', [parsed.refused]);
+    return { statusCode: parsed.refused };
+  }
+  let mirrored: Mirrored;
+  try {
+    mirrored = await deps.mirrorNight(parsed.request);
+  } catch {
+    safeLog('mirrorFailed');
+    return { statusCode: 502 };
+  }
+  safeLog('mirrorGiven', [mirrored.dreams.length]);
+  return {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ dreams: mirrored.dreams, usage: mirrored.usage }),
+  };
+}
+
+// One night's next turn in the opening (D164): 200 with the turn and the
+// call; two numbers logged, never a word (R3).
+async function giveOpening(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
+  const parsed = parseOpening(bodyOf(event));
+  if ('refused' in parsed) {
+    safeLog('openingRefused', [parsed.refused]);
+    return { statusCode: parsed.refused };
+  }
+  let opened: Opened;
+  try {
+    opened = await deps.openNight(parsed.request);
+  } catch {
+    safeLog('openingFailed');
+    return { statusCode: 502 };
+  }
+  safeLog('openingGiven', [parsed.request.turns.length, NEXT_KINDS.indexOf(opened.next.kind)]);
+  return {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ next: opened.next, usage: opened.usage }),
   };
 }

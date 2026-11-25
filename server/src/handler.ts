@@ -7,7 +7,8 @@
 // instructions read once from the folder beside the code, each step only
 // its own letter's (steps.ts), the status logged once;
 // and to Black Forest Labs for the painting ([send], [clock]). What it
-// decides is in door.ts, feedback.ts, reading.ts, painting.ts and models.ts.
+// decides is in door.ts, feedback.ts, reading.ts, painting.ts, opening.ts,
+// turns.ts and models.ts.
 import { makeDoor } from './door.ts';
 import { FEEDBACK_BUCKET_VARIABLE } from './feedback.ts';
 import { makeFeedbackStore, putToS3, type Put } from './feedback-store.ts';
@@ -31,6 +32,7 @@ import {
   standInCaller,
   standInSceneryCaller,
 } from './models.ts';
+import { mirrorNight, openNight, standInMirrorCaller, standInOpeningCaller } from './opening.ts';
 import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } from './painting.ts';
 import { type Ask, readNight } from './reading.ts';
 import { safeLog } from './safe-log.ts';
@@ -42,7 +44,12 @@ export function wire(
   env: Readonly<Record<string, string | undefined>>,
   put: Put,
   read: (name: string) => Promise<string>,
-  callers: Readonly<Record<ModelName, Caller>> = { 'stand-in': standInCaller, 'stand-in-scenery': standInSceneryCaller },
+  callers: Readonly<Partial<Record<ModelName, Caller>>> = {
+    'stand-in': standInCaller,
+    'stand-in-scenery': standInSceneryCaller,
+    'stand-in-mirror': standInMirrorCaller,
+    'stand-in-opening': standInOpeningCaller,
+  },
   instructions: () => readonly Instruction[] = () => readInstructions(INSTRUCTIONS),
   send: BflSend = fetchSend,
   clock: Clock = realClock,
@@ -65,6 +72,8 @@ export function wire(
     keepFeedback: makeFeedbackStore(env[FEEDBACK_BUCKET_VARIABLE] ?? '', put),
     readNight: (request) => readNight(instructionsFor('readings', all(), letters), request, ask),
     paintNight: (bflKey) => paintNight(ask, (scene) => paint(send, bflKey, clock, scene)),
+    mirrorNight: (request) => mirrorNight(instructionsFor('mirror', all(), letters), request, ask),
+    openNight: (request) => openNight(instructionsFor('opening', all(), letters), request, ask),
     now: () => new Date(),
   });
 }
