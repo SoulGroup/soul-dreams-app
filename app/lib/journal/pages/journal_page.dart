@@ -33,6 +33,7 @@ import '../../design/palette.dart';
 import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
 import '../../feedback/feedback.dart';
+import '../../readings/opening.dart';
 import '../../readings/painting.dart';
 import '../../readings/readings.dart';
 import '../../words/lines.g.dart';
@@ -67,6 +68,7 @@ class JournalPage extends StatefulWidget {
     this.agreed = true,
     this.feedback,
     this.readNight,
+    this.openNight,
     this.personal = false,
     this.painter,
   });
@@ -115,6 +117,10 @@ class JournalPage extends StatefulWidget {
   /// Reads a night through our server (head's message 33), or null: Start
   /// Interpretation does nothing. SoulDreams Dev's only.
   final SendNight? readNight;
+
+  /// Asks our server for a night's mirror and each turn (D164), or null:
+  /// Start Interpretation does nothing. SoulDreams Dev's only.
+  final OpeningSend? openNight;
 
   /// Whether Night images is Personal (D162): a read night's row shows its
   /// own painting once it has come.
@@ -226,8 +232,9 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
     await _load();
   }
 
-  // A night, as its row opens it, with no search (Life Context's page, D131).
-  Future<void> _openNight(String id) => _push(
+  // A night's page, opened from its row with the search [query], or from
+  // Life Context's page with none (D131).
+  Future<void> _openNight(String id, [String? query]) => _push(
     NightPage(
       journal: widget.journal,
       id: id,
@@ -236,7 +243,10 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
       read: widget.read,
       images: widget.images,
       agreed: widget.agreed,
+      query: query,
       reader: _reader,
+      send: widget.openNight,
+      capture: widget.lifeContext?.capture,
       personal: widget.personal,
       painter: widget.painter,
     ),
@@ -290,21 +300,7 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
         personal: _paintings[night.id],
       ),
       line: contexts[night.id],
-      onTap: () => _push(
-        NightPage(
-          journal: widget.journal,
-          id: night.id,
-          recording: widget.recording,
-          action: widget.nightAction,
-          read: widget.read,
-          images: widget.images,
-          agreed: widget.agreed,
-          query: query,
-          reader: _reader,
-          personal: widget.personal,
-          painter: widget.painter,
-        ),
-      ),
+      onTap: () => _openNight(night.id, query),
     );
     return Scaffold(
       body: SafeArea(

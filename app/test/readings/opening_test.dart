@@ -18,12 +18,12 @@ import 'package:souldreams/readings/readings.dart';
 import 'package:souldreams/settings/consents.dart';
 import 'package:souldreams/settings/settings.dart';
 import 'package:souldreams/settings/settings_controller.dart';
-import 'package:souldreams/words/lines.g.dart' show Lang;
+import 'package:souldreams/words/lines.g.dart';
 
 import '../fixtures.dart';
 import '../journal/memory_journal_files.dart';
 import '../journal/zones.dart';
-import 'readings_test.dart' show FakeServer;
+import 'readings_test.dart' show BrokenFiles, FakeServer;
 
 /// One model call's counts, made up for the tests.
 const mirrorCall = {'step': 'mirror', 'model': 'stand-in', 'input': 0, 'output': 0, 'cacheRead': 0, 'cacheWrite': 0, 'cost': 0};
@@ -187,6 +187,22 @@ void main() {
       expect(interpretNowIn('[a] tyd nu', Lang.sv), (rest: '[a]', now: true));
       expect(interpretNowIn('interpret now', Lang.sv).now, isFalse);
       expect(interpretNowIn('tyd nu', Lang.en).now, isFalse);
+    });
+  });
+
+  group("the app's line at a turn", () {
+    test("the composed line, else its kind's stand-in", () {
+      expect(lineOf(Turn(TurnKind.question, line: '[q]'), Lang.en), '[q]');
+      expect(lineOf(Turn(TurnKind.stance, line: '[s]'), Lang.en), '[s]');
+      expect(lineOf(Turn(TurnKind.stoodOut), Lang.en), Lines.W1.text(Lang.en));
+      expect(lineOf(Turn(TurnKind.stance), Lang.sv), Lines.W3.text(Lang.sv));
+      expect(lineOf(Turn(TurnKind.asking), Lang.en), Lines.W4.text(Lang.en));
+    });
+
+    test("the bridge's stand-in names its image", () {
+      final line = lineOf(Turn(TurnKind.bridge, image: '[i]'), Lang.en);
+      expect(line, Lines.W5(pointedImage: '[i]').text(Lang.en));
+      expect(line, contains('[i]'));
     });
   });
 
@@ -465,6 +481,29 @@ void main() {
       await empty.start();
       expect(empty.stage, Stage.nothing);
       expect(sent, isEmpty);
+    });
+
+    test('the readings that cannot be kept: failed, a code', () async {
+      final files = BrokenFiles();
+      final store = await JournalStore.open(files);
+      final broken = Journal(store, zone: const FixedZone(1), random: Random(4));
+      await store.save(nights[0]);
+      final s = Session(
+        journal: broken,
+        id: nights[0].id,
+        send: OpeningSend(
+          mirror: (body) async => (dreams: nights[0].dreams, usage: null),
+          next: (body) async => (next: null, usage: null),
+        ),
+        reader: Reader((body) async {
+          files.failing = true;
+          return (readings: readings, usage: null);
+        }, () async => null),
+      );
+      await s.start();
+      await s.looksRight();
+      expect(s.stage, Stage.failed);
+      expect(lines, ['readingKeepFailed']);
     });
 
     test('a night deleted meanwhile: gone, nothing made again', () async {

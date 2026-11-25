@@ -32,6 +32,7 @@ import '../../core/app_line.dart' show wordAnimation;
 import '../../core/night_day.dart';
 import '../../core/safe_log.dart';
 import '../../feedback/feedback.dart';
+import '../../readings/opening.dart';
 import '../../readings/painting.dart';
 import '../../readings/readings.dart';
 import '../../life_context/life_context.dart';
@@ -60,6 +61,7 @@ class JournalHome extends StatefulWidget {
     this.preview = '',
     this.feedback,
     this.readNight,
+    this.openNight,
     this.painter,
   });
 
@@ -87,6 +89,9 @@ class JournalHome extends StatefulWidget {
 
   /// Reads a night through our server (head's message 33), or null.
   final SendNight? readNight;
+
+  /// Asks our server for a night's mirror and each turn (D164), or null.
+  final OpeningSend? openNight;
 
   /// Asks for a read night's own painting (D162), or null.
   final Painter? painter;
@@ -280,6 +285,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
         agreed: _settings?.agreed ?? true,
         feedback: widget.feedback,
         readNight: widget.readNight,
+        openNight: widget.openNight,
         personal: _settings?.settings.images == NightImages.personal,
         painter: widget.painter,
       ),

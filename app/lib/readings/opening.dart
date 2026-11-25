@@ -143,6 +143,20 @@ final _wordEnd = RegExp(r'[\p{L}\p{N}]$', unicode: true);
   return (rest: before.replaceFirst(_before, '').trim(), now: true);
 }
 
+/// What the app says at [turn] in [lang]: its composed line, or the
+/// founder's stand-in for its kind (main-path.md, The Opening; handover §5):
+/// W1, W3, W4, and W5 naming the bridge's image.
+String lineOf(Turn turn, Lang lang) =>
+    turn.line ??
+    switch (turn.kind) {
+      TurnKind.stoodOut => Lines.W1.text(lang),
+      TurnKind.stance => Lines.W3.text(lang),
+      TurnKind.asking => Lines.W4.text(lang),
+      TurnKind.bridge => Lines.W5(pointedImage: turn.image!).text(lang),
+      // A question always has its line (Turn).
+      TurnKind.question => throw StateError('question'),
+    };
+
 /// Where a session stands.
 enum Stage { idle, waiting, mirror, turn, read, failed, nothing, gone }
 

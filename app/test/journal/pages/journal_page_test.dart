@@ -25,6 +25,8 @@ import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/journal/pages/sky_mark.dart';
 import 'package:souldreams/journal/pages/typing_page.dart';
 import 'package:souldreams/journal/row_text.dart';
+import 'package:souldreams/readings/interpretation_page.dart';
+import 'package:souldreams/readings/opening.dart';
 import 'package:souldreams/readings/painting.dart';
 import 'package:souldreams/readings/readings.dart';
 import 'package:souldreams/journal/sky.dart';
@@ -670,9 +672,9 @@ void main() {
     expect(find.byType(TypingPage), findsOneWidget);
   });
 
-  // The readings (head's message 33): given SoulDreams Dev's reading, a
-  // night opened from its row reads with Start Interpretation; back on the
-  // list, its row shows it read (its painting).
+  // The readings (head's message 33; D164): given SoulDreams Dev's reading
+  // and sender, a night opened from its row is read through the
+  // interpretation's page; back on the list, its row shows it read.
   testWidgets("with a reading, Start Interpretation reads; the row shows it read", (tester) async {
     final h = await Harness.make();
     final n = await keep(h, 'two-dreams-en', stockholm(2026, 6, 2, 23));
@@ -686,6 +688,10 @@ void main() {
           sent.add(body);
           return (readings: [Reading(0, '[STAND-IN · 1]')], usage: null);
         },
+        openNight: OpeningSend(
+          mirror: (body) async => (dreams: n.dreams, usage: null),
+          next: (body) async => (next: null, usage: null),
+        ),
       ),
     );
     final look = lookOf(n, read: true, paintings: NightArt.paintings);
@@ -695,8 +701,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pumpAndSettle();
     // Life Context absent: nothing kept is sent.
-    expect(sent, [requestOf(n, null)]);
+    expect(sent, [requestOf(n.withOpening(Opening()), null)]);
     expect((await h.journal.night(n.id))!.readings, [Reading(0, '[STAND-IN · 1]')]);
     await tester.tap(find.byKey(BackControl.buttonKey));
     await tester.pumpAndSettle();
@@ -713,6 +721,6 @@ void main() {
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
     expect((await h.journal.night(n.id))!.readings, isNull);
-    expect(find.byKey(NightPage.waitingKey, skipOffstage: false), findsNothing);
+    expect(find.byType(InterpretationPage), findsNothing);
   });
 }

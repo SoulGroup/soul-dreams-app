@@ -16,12 +16,13 @@
 // (MP·38, centred, D112), in bubbles 30 from the screen's left edge and 10 from its
 // right (Spacing.bubbleDreamer), each opening the typing screen to edit
 // it; at the foot, "Add dreams" (MP·29) left and Start Interpretation
-// (EM·1) right, which reads the night with the page's reader, SoulDreams
-// Dev's only (head's message 33), and does nothing without one (P3, as D71
-// Q3); it is gone once the night is read. While the night is read, AI·3
-// shows under the dreams; a reading that fails shows the failure sentence
-// (C4-P·6) alone there, and the night stays unread (handover §5). A read
-// night shows, under its dreams, MP·20, "The Readings" (MP·36) and its
+// (EM·1) right, which opens the interpretation's page (the mirror, the
+// opening, the readings; D164 item 1) with the page's reader and sender,
+// SoulDreams Dev's only, where the night's interpretation stands, and does
+// nothing without them (P3, as D71 Q3); it is gone once the night is read.
+// A read night shows, under its dreams, its opening's turns (the app's
+// lines plain and centred, the dreamer's answers in their bubbles), which
+// the Questions jump brings into view; then MP·20, "The Readings" (MP·36) and its
 // readings, each in the readings' bubble under its tradition's label (W13,
 // its handle until it has a line), with "Made by AI" (MP·71) quietly under
 // each. A recording that
@@ -57,6 +58,8 @@ import '../../design/palette.dart';
 import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
 import '../../words/lines.g.dart';
+import '../../readings/interpretation_page.dart';
+import '../../readings/opening.dart';
 import '../../readings/painting.dart';
 import '../../readings/readings.dart';
 import '../../recording/recording.dart';
@@ -103,6 +106,8 @@ class NightPage extends StatefulWidget {
     this.agreed = true,
     this.query,
     this.reader,
+    this.send,
+    this.capture,
     this.personal = false,
     this.painter,
   });
@@ -115,9 +120,10 @@ class NightPage extends StatefulWidget {
   static const transcribingKey = Key('night-transcribing');
   static const dreamsKey = Key('night-dreams');
   static const readingsKey = Key('night-readings');
-  static const waitingKey = Key('night-reading-waits');
-  static const failedKey = Key('night-reading-failed');
   static const paintingKey = Key('night-painting-made');
+
+  /// A read night's opening: the app's line at turn [index].
+  static Key turnKey(int index) => ValueKey('night-turn-$index');
 
   /// The night's reading at [index].
   static Key readingKey(int index) => ValueKey('reading-$index');
@@ -147,9 +153,15 @@ class NightPage extends StatefulWidget {
   /// The search this night was opened from, as searched, or null.
   final String? query;
 
-  /// How Start Interpretation reads the night: SoulDreams Dev's only (head's
-  /// message 33); null, and it does nothing.
+  /// How the interpretation's page reads the night: SoulDreams Dev's only
+  /// (head's message 33); null, and Start Interpretation does nothing.
   final Reader? reader;
+
+  /// How it asks for the mirror and each turn (D164): Dev's only, as [reader].
+  final OpeningSend? send;
+
+  /// Life Context's capture for the answers (C159-I item 1), or null.
+  final Future<int> Function(String night, String text)? capture;
 
   /// Whether Night images is Personal (D162): the night's own painting is
   /// shown, and asked for while it has none.
@@ -175,9 +187,8 @@ class _NightPageState extends State<NightPage> {
   // "The Readings" label, which its jump button brings into view.
   final _readingsLabel = GlobalKey();
 
-  // A reading under way, or the last one failed (handover §5).
-  bool _reading = false;
-  bool _failed = false;
+  // A read night's first turn, which the Questions jump brings into view.
+  final _questions = GlobalKey();
 
   // The night's own painting, while Personal (D162); whether it is being
   // made; whether it was asked for since the page opened.
@@ -185,13 +196,8 @@ class _NightPageState extends State<NightPage> {
   bool _making = false;
   bool _asked = false;
 
-  // The part that scrolls: brought to its end, at once, when AI·3 comes, so
-  // it shows where the readings, or the failure sentence, will.
+  // The part that scrolls.
   final _scroll = ScrollController();
-
-  void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted && _scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-  });
 
   @override
   void initState() {
@@ -319,26 +325,24 @@ class _NightPageState extends State<NightPage> {
   }
 
   // Start Interpretation: the popup before agreeing (D128); else, with a
-  // reader, the night read once at a time (head's message 33).
+  // reader and a sender, the interpretation's page, where it stands (D164).
   Future<void> _start() async {
     if (!widget.agreed) {
       showAgreementPopup(context);
       return;
     }
     final reader = widget.reader;
-    final night = _night;
-    if (reader == null || night == null || _busy || _reading) return;
-    setState(() {
-      _reading = true;
-      _failed = false;
-    });
-    _toEnd();
-    final done = await interpret(widget.journal, reader, night);
-    if (!mounted) return;
-    setState(() {
-      _reading = false;
-      _failed = done == Interpreted.failed;
-    });
+    final send = widget.send;
+    if (reader == null || send == null || _night == null || _busy) return;
+    final page = InterpretationPage(
+      journal: widget.journal,
+      id: widget.id,
+      send: send,
+      reader: reader,
+      capture: widget.capture,
+      recording: widget.recording,
+    );
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     await _load();
   }
 
@@ -448,7 +452,7 @@ class _NightPageState extends State<NightPage> {
         runSpacing: StandIns.jumpGap,
         children: [
           jump(Jump.dreams, [p.sectionTop, p.sectionBottom], _dreamsLabel),
-          jump(Jump.questions, StandIns.jumpQuestions, null),
+          jump(Jump.questions, StandIns.jumpQuestions, _questions),
           jump(Jump.readings, [tradition.colour!, tradition.colourEnd!], _readingsLabel),
           jump(Jump.reflection, [tag.colour!, tag.colourEnd!], null),
         ],
@@ -624,19 +628,23 @@ class _NightPageState extends State<NightPage> {
     );
   }
 
-  // Under the dreams: a read night's readings (MP·20, "The Readings", each
-  // reading); while one is read, AI·3; when it failed, C4-P·6 alone.
+  // Under the dreams: a read night's opening, each turn's line and answer
+  // (D164 item 2), then its readings (MP·20, "The Readings", each reading).
   List<Widget> _readings(Night n, Palette p, EdgeInsets side) {
-    Widget line(Key key, Line said) => Padding(
-      padding: side,
-      child: Semantics(
-        key: key,
-        liveRegion: true,
-        child: AppLine(said.text(appLanguage), style: StandIns.voiceApp(p.text)),
-      ),
-    );
     if (n.readings case final readings?) {
       return [
+        for (final (i, t) in (n.opening?.turns ?? const <Turn>[]).indexed) ...[
+          const SizedBox(height: Spacing.turnApp),
+          Padding(
+            key: NightPage.turnKey(i),
+            padding: side,
+            child: AppLine(key: i == 0 ? _questions : null, lineOf(t, appLanguage), style: StandIns.voiceApp(p.text)),
+          ),
+          if (t.answer case final words?) ...[
+            const SizedBox(height: StandIns.gap),
+            DreamBubble(words, onTap: () {}),
+          ],
+        ],
         const SizedBox(height: Spacing.turnApp),
         Padding(padding: side, child: AppLine(Lines.MP_20.text(appLanguage), style: StandIns.voiceApp(p.text))),
         const SizedBox(height: StandIns.gap),
@@ -660,8 +668,6 @@ class _NightPageState extends State<NightPage> {
         ],
       ];
     }
-    if (_reading) return [const SizedBox(height: Spacing.turnApp), line(NightPage.waitingKey, Lines.AI_3)];
-    if (_failed) return [const SizedBox(height: Spacing.turnApp), line(NightPage.failedKey, Lines.C4_P_6)];
     return const [];
   }
 }

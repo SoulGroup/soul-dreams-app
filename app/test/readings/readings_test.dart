@@ -255,11 +255,10 @@ void main() {
     });
   });
 
-  group('Start Interpretation', () {
+  // The night kept: its readings and its opening (D155 item 2; D164 item 2).
+  group('the night kept', () {
     late Journal journal;
     late List<Night> nights;
-    late List<Map<String, Object?>> sent;
-    late Object? fails;
 
     setUp(() async {
       final store = await JournalStore.open(MemoryJournalFiles());
@@ -268,77 +267,6 @@ void main() {
       for (final n in nights) {
         await store.save(n);
       }
-      sent = [];
-      fails = null;
-    });
-
-    Reader reader() => Reader((body) async {
-      sent.add(body);
-      if (fails case final f?) throw f;
-      return answer;
-    }, () async => null);
-
-    test('the readings kept in the night, which is read; one code', () async {
-      expect(await interpret(journal, reader(), nights[2]), Interpreted.read);
-      final read = await journal.night(nights[2].id);
-      expect(read!.readings, readings);
-      expect(read.usage, usage);
-      expect(read.withEntries(nights[2].entries), nights[2].withReadings(readings, usage: usage));
-      expect(sent, [requestOf(nights[2], null)]);
-      expect(lines, ['readingRead 2']);
-    });
-
-    test('a failure keeps nothing, the night unread; its status logged', () async {
-      for (final (f, line) in [
-        (const ReadingFailure(502), 'readingFailed 502'),
-        (const ReadingFailure(0), 'readingFailed 0'),
-        (StateError('invented failure text'), 'readingFailed -3'),
-      ]) {
-        lines.clear();
-        fails = f;
-        expect(await interpret(journal, reader(), nights[0]), Interpreted.failed);
-        expect((await journal.night(nights[0].id))!.readings, isNull);
-        expect(lines, [line]);
-      }
-    });
-
-    test('a night already read is not read again', () async {
-      await journal.keepReadings(nights[0].id, readings);
-      expect(await interpret(journal, reader(), (await journal.night(nights[0].id))!), Interpreted.nothing);
-      expect(sent, isEmpty);
-    });
-
-    test('a night with no dream in words yet is not sent', () async {
-      final waiting = nights[0].withEntries([Waiting('e' * 32)]);
-      expect(await interpret(journal, reader(), waiting), Interpreted.nothing);
-      expect(sent, isEmpty);
-    });
-
-    test('a night deleted while read keeps nothing, not made again', () async {
-      final r = Reader((body) async {
-        await journal.delete(nights[1].id);
-        return answer;
-      }, () async => null);
-      expect(await interpret(journal, r, nights[1]), Interpreted.gone);
-      expect(await journal.night(nights[1].id), isNull);
-      expect(lines, isEmpty);
-    });
-
-    test('the readings that cannot be kept: failed, a code', () async {
-      final r = Reader((body) async => answer, () async => null);
-      final files = BrokenFiles();
-      final broken = Journal(await JournalStore.open(files), random: Random(4));
-      files.failing = true;
-      expect(await interpret(broken, r, nights[1]), Interpreted.failed);
-      expect(lines, ['readingKeepFailed']);
-    });
-
-    test("a build that keeps no counts: the readings kept, no usage", () async {
-      final r = Reader((body) async => unkept, () async => null);
-      expect(await interpret(journal, r, nights[2]), Interpreted.read);
-      final read = await journal.night(nights[2].id);
-      expect(read!.readings, readings);
-      expect(read.usage, isNull);
     });
 
     test('keepReadings: a night read keeps its first readings', () async {

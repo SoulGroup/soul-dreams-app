@@ -5,9 +5,9 @@
 // typing screen; Add dreams and Start Interpretation at the foot; the menu,
 // a bordered pill opening the phone's menu, holding delete, spoken as
 // MP·39, and above it the item an entry point gives (D107 item 1); one confirmation, Cancel first, Delete destructive; deleting
-// leaves nothing. The readings (head's message 33): Start Interpretation
-// reads the night with the page's reader (SoulDreams Dev's), AI·3 while it
-// waits, C4-P·6 alone when it fails; a read night shows MP·20, "The
+// leaves nothing. The readings (head's message 33; D164): Start
+// Interpretation opens the interpretation's page with the page's reader and
+// sender (SoulDreams Dev's); a read night shows its opening, MP·20, "The
 // Readings" (MP·36) and its readings, each under its tradition's label.
 import 'dart:async';
 import 'dart:io';
@@ -30,6 +30,8 @@ import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/journal/pages/typing_page.dart';
 import 'package:souldreams/journal/row_text.dart';
 import 'package:souldreams/journal/search.dart';
+import 'package:souldreams/readings/interpretation_page.dart';
+import 'package:souldreams/readings/opening.dart';
 import 'package:souldreams/readings/painting.dart';
 import 'package:souldreams/readings/readings.dart';
 import 'package:souldreams/recording/recording.dart';
@@ -95,7 +97,9 @@ void main() {
     bool images = true,
     bool agreed = true,
     Reader? reader,
+    OpeningSend? send,
     List<Reading>? readings,
+    Opening? opening,
     bool personal = false,
     Painter? painter,
   }) async {
@@ -118,7 +122,7 @@ void main() {
       await h.store.save(n);
     }
     if (readings != null) {
-      n = n.withReadings(readings);
+      n = n.withOpening(opening).withReadings(readings);
       await h.store.save(n);
     }
     // A first read that fails leaves the page blank, with no picture.
@@ -135,6 +139,7 @@ void main() {
           query: query,
           agreed: agreed,
           reader: reader,
+          send: send,
           personal: personal,
           painter: painter,
         ),
@@ -970,39 +975,43 @@ void main() {
   // the server's stand-in gives them: no tradition's words.
   final three = [Reading(0, '[STAND-IN · 1]'), Reading(1, '[STAND-IN · 2]'), Reading(2, '[STAND-IN · 3]')];
 
-  // A reader whose answer waits for [answer]; each request kept.
-  ({Reader reader, List<Map<String, Object?>> sent, Completer<List<Reading>> Function() next}) held() {
-    final sent = <Map<String, Object?>>[];
-    var answer = Completer<List<Reading>>();
-    final reader = Reader((body) {
-      sent.add(body);
-      return answer.future.then((r) => (readings: r, usage: null));
-    }, () async => null);
+  // Our server's stand-in, at once: the mirror as sent, no turn, then
+  // [readings]; each request kept.
+  ({Reader reader, OpeningSend send, List<String> sent}) quick([List<Reading>? readings]) {
+    final sent = <String>[];
     return (
-      reader: reader,
       sent: sent,
-      next: () => answer = Completer<List<Reading>>(),
+      send: OpeningSend(
+        mirror: (body) async {
+          sent.add('mirror');
+          return (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null);
+        },
+        next: (body) async {
+          sent.add('opening');
+          return (next: null, usage: null);
+        },
+      ),
+      reader: Reader((body) async {
+        sent.add('reading');
+        return (readings: readings ?? three, usage: null);
+      }, () async => null),
     );
   }
 
-  testWidgets('Start Interpretation: AI·3 while it reads, then the readings, kept', (tester) async {
-    final r = held();
-    final answer = r.next();
-    await open(tester, reader: r.reader);
+  // D164 item 1: Start Interpretation opens the interpretation's page; once
+  // the readings are kept, the night's page shows them.
+  testWidgets('Start Interpretation opens the mirror; read, the readings show', (tester) async {
+    final q = quick();
+    await open(tester, reader: q.reader, send: q.send);
     expect(find.byKey(NightPage.readingsKey, skipOffstage: false), findsNothing);
     await tester.tap(find.byKey(NightPage.startKey));
-    await tester.pump();
-    await tester.pump();
-    expect(find.descendant(of: find.byKey(NightPage.waitingKey), matching: find.byType(AppLine)), findsOneWidget);
-    expect(tester.widget<AppLine>(find.byType(AppLine).last).text, Lines.AI_3.text(Lang.en));
-    expect(r.sent, [requestOf(n, null)]);
-    // A second tap while it reads sends nothing more.
-    await tester.tap(find.byKey(NightPage.startKey), warnIfMissed: false);
-    await tester.pump();
-    expect(r.sent, hasLength(1));
-    answer.complete(three);
     await tester.pumpAndSettle();
-    expect(find.byKey(NightPage.waitingKey, skipOffstage: false), findsNothing);
+    expect(find.byType(InterpretationPage), findsOneWidget);
+    expect(q.sent, ['mirror']);
+    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pumpAndSettle();
+    expect(q.sent, ['mirror', 'opening', 'reading']);
+    expect(find.byType(InterpretationPage), findsNothing);
     expect(find.byKey(NightPage.readingsKey, skipOffstage: false), findsOneWidget);
     for (final x in three) {
       expect(find.text(x.text, skipOffstage: false), findsOneWidget);
@@ -1013,54 +1022,57 @@ void main() {
     expect(find.byKey(NightPage.addKey), findsOneWidget);
   });
 
-  testWidgets('a failed reading: C4-P·6 alone, unread; Start Interpretation again', (tester) async {
-    final r = held();
-    final first = r.next();
-    await open(tester, reader: r.reader);
+  testWidgets('left at the mirror: Start Interpretation resumes it there', (tester) async {
+    final q = quick();
+    await open(tester, reader: q.reader, send: q.send);
     await tester.tap(find.byKey(NightPage.startKey));
-    await tester.pump();
-    first.completeError(const ReadingFailure(502));
     await tester.pumpAndSettle();
-    expect(find.descendant(of: find.byKey(NightPage.failedKey), matching: find.byType(AppLine)), findsOneWidget);
-    expect(tester.widget<AppLine>(find.byType(AppLine).last).text, Lines.C4_P_6.text(Lang.en));
-    expect(find.byKey(NightPage.waitingKey, skipOffstage: false), findsNothing);
-    expect(find.byKey(NightPage.readingsKey, skipOffstage: false), findsNothing);
-    expect(find.text(Lines.MP_20.text(Lang.en), skipOffstage: false), findsNothing);
-    expect((await h.journal.night(n.id))!.readings, isNull);
-    final second = r.next();
+    await tester.tap(find.byKey(BackControl.buttonKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(InterpretationPage), findsNothing);
     await tester.tap(find.byKey(NightPage.startKey));
-    await tester.pump();
-    await tester.pump();
-    expect(find.byKey(NightPage.failedKey), findsNothing);
-    expect(find.byKey(NightPage.waitingKey), findsOneWidget);
-    second.complete(three.take(1).toList());
     await tester.pumpAndSettle();
-    expect(find.byKey(NightPage.readingKey(0), skipOffstage: false), findsOneWidget);
-    expect(find.byKey(NightPage.readingKey(1), skipOffstage: false), findsNothing);
+    expect(find.byKey(InterpretationPage.looksRightKey), findsOneWidget);
+    expect(q.sent, ['mirror']);
   });
 
-  testWidgets('the waiting and failure lines are heard as they come', (tester) async {
-    final r = held();
-    final answer = r.next();
-    await open(tester, reader: r.reader);
+  testWidgets('without a sender, Start Interpretation opens nothing', (tester) async {
+    final q = quick();
+    await open(tester, reader: q.reader);
     await tester.tap(find.byKey(NightPage.startKey));
-    await tester.pump();
-    await tester.pump();
-    expect(tester.widget<Semantics>(find.byKey(NightPage.waitingKey)).properties.liveRegion, isTrue);
-    answer.completeError(const ReadingFailure(0));
     await tester.pumpAndSettle();
-    expect(tester.widget<Semantics>(find.byKey(NightPage.failedKey)).properties.liveRegion, isTrue);
+    expect(find.byType(InterpretationPage), findsNothing);
+    expect(q.sent, isEmpty);
   });
 
   testWidgets('before agreeing, with a reader: the popup, nothing sent', (tester) async {
-    final r = held();
-    r.next();
-    await open(tester, wide: true, agreed: false, reader: r.reader);
+    final q = quick();
+    await open(tester, wide: true, agreed: false, reader: q.reader, send: q.send);
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
     expect(find.text(PendingLines.MP_101.text(Lang.en)), findsOneWidget);
-    expect(r.sent, isEmpty);
-    expect(find.byKey(NightPage.waitingKey), findsNothing);
+    expect(q.sent, isEmpty);
+    expect(find.byType(InterpretationPage), findsNothing);
+  });
+
+  // D164 item 2: a read night shows its opening between its dreams and
+  // MP·20; the Questions jump brings its first turn into view.
+  testWidgets('a read night shows its opening; Questions jumps to it', (tester) async {
+    final opening = Opening(turns: [
+      Turn(TurnKind.stoodOut, answer: '[stood out]'),
+      Turn(TurnKind.question, line: '[STAND-IN · question 1]', answer: '[answer]'),
+    ]);
+    await open(tester, read: isRead, readings: three, opening: opening);
+    final first = find.text(Lines.W1.text(Lang.en), skipOffstage: false);
+    expect(first, findsOneWidget);
+    expect(find.text('[STAND-IN · question 1]', skipOffstage: false), findsOneWidget);
+    expect(find.widgetWithText(DreamBubble, '[answer]', skipOffstage: false), findsOneWidget);
+    final mp20 = find.text(Lines.MP_20.text(Lang.en), skipOffstage: false);
+    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(mp20).dy));
+    expect(tester.getTopLeft(find.text(n.dreams.last, skipOffstage: false)).dy, lessThan(tester.getTopLeft(first).dy));
+    await tester.tap(find.byKey(NightPage.jumpKey(Jump.questions)));
+    await tester.pumpAndSettle();
+    expect(first.hitTestable(), findsOneWidget);
   });
 
   // A window tall enough to hold the whole night, so every part is built.
@@ -1276,14 +1288,13 @@ void main() {
     });
 
     testWidgets('read by Start Interpretation, then painted', (tester) async {
-      final r = held();
-      final answer = r.next();
+      final q = quick();
       final p = painting();
-      await open(tester, read: isRead, reader: r.reader, personal: true, painter: p.painter);
+      await open(tester, read: isRead, reader: q.reader, send: q.send, personal: true, painter: p.painter);
       expect(p.asked, isEmpty);
       await tester.tap(find.byKey(NightPage.startKey));
-      await tester.pump();
-      answer.complete(three);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(InterpretationPage.looksRightKey));
       await tester.pumpAndSettle();
       expect(p.asked, hasLength(1));
       expect(find.text(Lines.MP_81.text(Lang.en)), findsOneWidget);

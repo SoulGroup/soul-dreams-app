@@ -5,19 +5,17 @@
 // The answer is one to three readings, each a tradition (its place among
 // the lens labels, W13) and its words, and each model call's counts and cost
 // (head's message 34), kept beside the readings only in the builds that keep
-// them (SoulDreams Dev; the founder's, later). What Start Interpretation does: the
-// readings kept in the night, which is then read; a failure keeps nothing,
-// and the night stays unread (handover §5). Nothing of a night is ever
-// logged: a failure logs its status alone (R3). SoulDreams Dev only; until
-// the instructions come, our server answers with its stand-in.
+// them (SoulDreams Dev; the founder's, later). With an opening (D164 item
+// 2), the request holds its turns answered. Start Interpretation's session
+// (opening.dart) asks for them and keeps them. Nothing of a night is ever
+// logged (R3). SoulDreams Dev only; until the instructions come, our server
+// answers with its stand-in.
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
 import '../core/hosts.dart';
-import '../core/safe_log.dart';
-import '../journal/journal.dart';
 import '../journal/night.dart';
 import '../life_context/life_context.dart';
 
@@ -153,30 +151,4 @@ final class Reader {
 
   /// What Life Context gives at this moment (D134).
   Future<List<String>?> kept() => _kept();
-}
-
-/// What one Start Interpretation did.
-enum Interpreted { nothing, read, failed, gone }
-
-/// Reads [night] with [reader] and keeps its readings in [journal]. A night
-/// already read, or with no dream in words yet, is not sent.
-Future<Interpreted> interpret(Journal journal, Reader reader, Night night) async {
-  if (night.readings != null || night.dreams.isEmpty) return Interpreted.nothing;
-  final NightAnswer answer;
-  try {
-    answer = await reader.read(night);
-  } on Object catch (e) {
-    SafeLog.event(LogEvent.readingFailed, [e is ReadingFailure ? e.status : -3]);
-    return Interpreted.failed;
-  }
-  final bool kept;
-  try {
-    kept = await journal.keepReadings(night.id, answer.readings, usage: answer.usage);
-  } on Object {
-    SafeLog.event(LogEvent.readingKeepFailed);
-    return Interpreted.failed;
-  }
-  if (!kept) return Interpreted.gone;
-  SafeLog.event(LogEvent.readingRead, [answer.readings.length]);
-  return Interpreted.read;
 }

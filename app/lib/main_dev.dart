@@ -26,6 +26,7 @@ import 'journal/channel_journal_files.dart';
 import 'journal/night_look.dart';
 import 'journal/pages/journal_home.dart';
 import 'journal/self_check.dart';
+import 'readings/opening.dart';
 import 'readings/painting.dart';
 import 'readings/readings.dart';
 import 'recording/connection.dart';
@@ -51,6 +52,7 @@ void main() {
   final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'));
   // Each night's calls' counts and cost kept beside it (head's message 34).
   final readNight = liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);
+  final openNight = liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);
   const read = bool.fromEnvironment('PREVIEW_READ') ? allRead : isRead;
   final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY')));
   // The keyboard check (D50 1): only in a build made with
@@ -59,7 +61,7 @@ void main() {
     SoulDreamsApp(
       home: const bool.fromEnvironment('KEYBOARD_CHECK')
           ? const KeyboardCheck()
-          : JournalHome(files: files, after: check, recording: recording, nightAction: const FounderExport().action, read: read, preview: const String.fromEnvironment('PREVIEW_KEPT'), feedback: feedback, readNight: readNight, painter: painter),
+          : JournalHome(files: files, after: check, recording: recording, nightAction: const FounderExport().action, read: read, preview: const String.fromEnvironment('PREVIEW_KEPT'), feedback: feedback, readNight: readNight, openNight: openNight, painter: painter),
     ),
   );
   if (check != null) unawaited(check);
