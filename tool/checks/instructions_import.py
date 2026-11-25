@@ -26,18 +26,22 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-from guardlib import INSTRUCTION_PRINTS, INSTRUCTIONS, report, sha256  # noqa: E402
+from guardlib import INSTRUCTION_PLACEHOLDER, INSTRUCTION_PRINTS, INSTRUCTIONS, report, sha256  # noqa: E402
 from importer import TOP, Refused, git, on_main, write_atomic  # noqa: E402
 
 FILE_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*\.md')
 TABLE_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*\.(md|json)')
+DOC_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9 ._-]*\.md')
 HEX = re.compile(r'[0-9a-f]{64}')
+PLACEHOLDER = os.path.basename(INSTRUCTION_PLACEHOLDER).casefold()
 TO_COPY = 'instructions'
 TO_RECORD = 'docs'
 TO_LEAVE = 'review'
 SECTIONS = (TO_COPY, TO_RECORD, TO_LEAVE)
 DOCUMENTS = 4
 MEMBER_LIMIT = 1024 * 1024
+TOTAL_LIMIT = 8 * 1024 * 1024
+COUNT_LIMIT = 256
 ZIP_LIMIT = 16 * 1024 * 1024
 HEADER = ("# The model's instructions, as the owner's intake copied them"
           ' (tool/import_instructions.sh).\n')
@@ -57,6 +61,8 @@ def check_args(digest, label, settings):
             or any(unicodedata.category(c) in ('Cc', 'Zl', 'Zp') for c in label)):
         raise Refused('bad-label')
     if not TABLE_NAME.fullmatch(settings):
+        raise Refused('bad-settings-name')
+    if settings.casefold() == PLACEHOLDER:
         raise Refused('bad-settings-name')
 
 
@@ -102,11 +108,14 @@ def members_of(data):
     # name, and the count of those left out, which are never read. One
     # wrapping folder at most, and each file one level below a folder.
     z, entries = entries_of(data)
+    if len(entries) > COUNT_LIMIT:
+        raise Refused('too-large')
     firsts = {parts[0] for _, parts, _ in entries}
     wrapped = (len(firsts) == 1 and not firsts & set(SECTIONS)
                and all(len(parts) > 1 or folder for _, parts, folder in entries))
     out = {TO_COPY: {}, TO_RECORD: {}}
     seen = set()
+    total = 0
     left_out = 0
     for info, parts, folder in entries:
         if wrapped:
@@ -120,13 +129,18 @@ def members_of(data):
         section, base = parts
         if section not in SECTIONS:
             raise Refused('unexpected-member')
-        if (section, base) in seen:
+        # The Mac's file system ignores case: names that differ only by
+        # it are one file, so they are a duplicate.
+        if (section, base.casefold()) in seen:
             raise Refused('duplicate-member')
-        seen.add((section, base))
+        seen.add((section, base.casefold()))
         if section == TO_LEAVE:
             left_out += 1
             continue
         if info.file_size > MEMBER_LIMIT:
+            raise Refused('too-large')
+        total += info.file_size
+        if total > TOTAL_LIMIT:
             raise Refused('too-large')
         try:
             body = z.read(info)
@@ -149,12 +163,14 @@ def sort_out(members, settings):
     for base, body in members[TO_COPY].items():
         if base == settings:
             table = body
+        elif base.casefold() == PLACEHOLDER:
+            raise Refused('unexpected-member')
         elif FILE_NAME.fullmatch(base):
             files[base] = body
         else:
             raise Refused('unexpected-member')
     for base, body in members[TO_RECORD].items():
-        if base.endswith('.md') and not base.startswith('.'):
+        if DOC_NAME.fullmatch(base):
             documents[base] = body
         else:
             raise Refused('unexpected-member')

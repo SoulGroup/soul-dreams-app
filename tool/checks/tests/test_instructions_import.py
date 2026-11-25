@@ -295,6 +295,33 @@ class Intake(unittest.TestCase):
             z.writestr('instructions/A.md', b'again\n')
         self.refused('duplicate-member', buf.getvalue())
 
+    def test_names_differing_only_in_case_refused(self):
+        files = members()
+        files['instructions/a.md'] = b'x\n'
+        self.refused('duplicate-member', make_zip(files))
+
+    def test_too_many_members_refused(self):
+        files = members()
+        files.update({'review/r%03d.md' % n: b'x\n' for n in range(300)})
+        self.refused('too-large', make_zip(files))
+
+    def test_total_size_refused(self):
+        files = members()
+        files.update({'instructions/s%d.md' % n: b'a' * (900 * 1024) for n in range(10)})
+        self.refused('too-large', make_zip(files))
+
+    def test_document_names_checked(self):
+        for name in ('docs/ lead.md', 'docs/a\nb.md', 'docs/.hidden.md', 'docs/a\tb.md'):
+            files = members()
+            files[name] = b'x\n'
+            self.refused('unexpected-member', make_zip(files))
+
+    def test_the_placeholder_name_refused(self):
+        files = members()
+        files['instructions/AWAITING-INSTRUCTIONS.md'] = b'x\n'
+        self.refused('unexpected-member', make_zip(files))
+        self.refused('bad-settings-name', settings='Awaiting-Instructions.md')
+
     def test_the_same_name_in_two_folders_passes(self):
         files = members()
         files['review/A.md'] = b'x\n'

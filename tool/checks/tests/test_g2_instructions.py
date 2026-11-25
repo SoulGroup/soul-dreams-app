@@ -80,6 +80,12 @@ class G2Instructions(GuardTest):
         t[DIR + 'AWAITING-INSTRUCTIONS.md'] = ''
         self.refused(t, 'placeholder-with-instructions')
 
+    def test_other_subfolders_refused(self):
+        for path in ('extra/night.md', 'Lenses/x.md', 'lenses2/x.md'):
+            t = tree()
+            t[DIR + path] = 'x\n'
+            self.refused(t, 'instruction-subfolder')
+
     def test_lens_folder_is_not_this_row(self):
         t = tree()
         t[DIR + 'lenses/a.md'] = '## 3. Account\n'

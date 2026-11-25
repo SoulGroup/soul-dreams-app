@@ -14,8 +14,8 @@
 import re
 
 from guardlib import (CSV, FINGERPRINT, FINGERPRINTS, FONTS, INSTRUCTION_PLACEHOLDER, INSTRUCTION_PRINTS,
-                      INSTRUCTIONS, LISTS, MARKER, PAINTING_PRINTS, PAINTINGS, SCREEN_PRINTS, SCREENS,
-                      SOURCES, Finding, parse_sources, sha256)
+                      INSTRUCTIONS, LENSES, LISTS, MARKER, PAINTING_PRINTS, PAINTINGS, SCREEN_PRINTS,
+                      SCREENS, SOURCES, Finding, parse_sources, sha256)
 
 CODE = 'G2'
 NAME = 'copies'
@@ -62,8 +62,12 @@ INSTRUCTION_DOCUMENT = re.compile(r'^document [0-9a-f]{64}  \S.*$')
 def instruction_findings(src):
     files = [p for p in src.paths if p.startswith(INSTRUCTIONS) and '/' not in p[len(INSTRUCTIONS):]
              and p != INSTRUCTION_PRINTS]
+    # G4 exempts the whole folder and G2 proves only its top: nothing may
+    # sit below it but the lens files, which are G10's.
+    findings = [Finding(p, 0, 'instruction-subfolder') for p in src.paths
+                if p.startswith(INSTRUCTIONS) and '/' in p[len(INSTRUCTIONS):]
+                and not p.startswith(LENSES)]
     if not src.has(INSTRUCTION_PRINTS):
-        findings = []
         for path in files:
             if path != INSTRUCTION_PLACEHOLDER:
                 findings.append(Finding(path, 0, 'instructions-unfingerprinted'))
@@ -71,7 +75,6 @@ def instruction_findings(src):
                 findings.append(Finding(path, 0, 'placeholder-not-empty'))
         return findings
     lines = (src.text(INSTRUCTION_PRINTS) or '').split('\n')
-    findings = []
     if (len(lines) < 3 or not lines[0].startswith(INSTRUCTION_HEAD)
             or not INSTRUCTION_STATUS.match(lines[1]) or not INSTRUCTION_ZIP.match(lines[2])):
         findings.append(Finding(INSTRUCTION_PRINTS, 1, 'instructions-fingerprints-malformed'))
