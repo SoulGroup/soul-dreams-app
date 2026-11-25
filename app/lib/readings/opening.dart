@@ -234,6 +234,7 @@ final class Session extends ChangeNotifier {
   /// Opens the session where the night left it.
   Future<void> start() async {
     final n = _night = await journal.night(id);
+    if (_closed) return;
     if (n == null) return _to(Stage.gone);
     _was = n.dreams;
     if (n.readings != null) return _to(Stage.read);
@@ -275,6 +276,7 @@ final class Session extends ChangeNotifier {
       _to(Stage.failed);
       return false;
     }
+    if (_closed) return false;
     if (!there || _night == null) {
       _to(Stage.gone);
       return false;

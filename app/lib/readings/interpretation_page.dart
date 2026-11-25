@@ -242,7 +242,7 @@ class _InterpretationPageState extends State<InterpretationPage> {
       },
     );
     setState(() => _heard = session);
-    if (!await session.start() && mounted) setState(() => _heard = null);
+    if (!await session.start() && mounted && mine == _voiceGen) setState(() => _heard = null);
   }
 
   @override

@@ -563,6 +563,25 @@ void main() {
       expect((await kept(nights[3])).opening!.turns.first.answer, '[b]');
     });
 
+    test('closed while an answer is kept: the readings are not asked', () async {
+      final s = session(nights[3]);
+      await s.start();
+      await s.looksRight();
+      final done = s.interpretNow('[a]');
+      s.dispose();
+      await done;
+      expect(sent.where((e) => e.$1 == 'reading'), isEmpty);
+    });
+
+    test('closed while Looks right is kept: no turn is asked', () async {
+      final s = session(nights[3]);
+      await s.start();
+      final done = s.looksRight();
+      s.dispose();
+      await done;
+      expect(sent.where((e) => e.$1 == 'opening'), isEmpty);
+    });
+
     test('an edit while Looks right is kept is not kept', () async {
       final s = session(nights[3]);
       await s.start();
@@ -573,6 +592,14 @@ void main() {
       expect(s.mirror, built);
       expect((await kept(nights[3])).dreams, built);
       expect((await kept(nights[3])).opening!.mirror, isNull);
+    });
+
+    test('a session closed as it opens asks nothing', () async {
+      final s = session(nights[3]);
+      final started = s.start();
+      s.dispose();
+      await started;
+      expect(sent, isEmpty);
     });
 
     test('a session closed while the mirror is asked keeps nothing', () async {
