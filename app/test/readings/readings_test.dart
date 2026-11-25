@@ -347,6 +347,47 @@ void main() {
       expect((await journal.night(nights[0].id))!.readings, readings);
       expect(await journal.keepReadings('f' * 32, readings), isFalse);
     });
+
+    // D164 item 2: the opening kept in the night, written whole each time.
+    test('keepOpening: kept in an unread night, with its calls', () async {
+      final o = Opening(turns: [Turn(TurnKind.stoodOut)]);
+      expect(await journal.keepOpening(nights[0].id, o, usage: usage), isTrue);
+      final kept = (await journal.night(nights[0].id))!;
+      expect(kept.opening, o);
+      expect(kept.usage, usage);
+      expect(kept.readings, isNull);
+      expect(await journal.keepOpening(nights[0].id, null), isTrue);
+      expect((await journal.night(nights[0].id))!.opening, isNull);
+      expect(await journal.keepOpening('f' * 32, o), isFalse);
+    });
+
+    test('keepOpening: the mirror confirmed, the dreams as corrected', () async {
+      final o = Opening(turns: [Turn(TurnKind.stoodOut)]);
+      expect(nights[3].dreams, hasLength(3));
+      expect(await journal.keepOpening(nights[3].id, o, dreams: ['[a]', '[b]']), isTrue);
+      final kept = (await journal.night(nights[3].id))!;
+      expect(kept.dreams, ['[a]', '[b]']);
+      expect(kept.opening, o);
+    });
+
+    test('keepOpening: the waiting recordings stay, after the corrected dreams', () async {
+      final store = await JournalStore.open(MemoryJournalFiles());
+      final j = Journal(store, zone: const FixedZone(1), random: Random(4));
+      final n = nights[3].withEntries([Waiting('e' * 32), ...nights[3].entries]);
+      await store.save(n);
+      expect(await j.keepOpening(n.id, Opening(turns: [Turn(TurnKind.stoodOut)]), dreams: ['[a]']), isTrue);
+      expect((await j.night(n.id))!.entries, [const Told('[a]'), Waiting('e' * 32)]);
+    });
+
+    test('keepOpening: a read night keeps the opening it was read with', () async {
+      final o = Opening(turns: [Turn(TurnKind.stoodOut, answer: '[a]')]);
+      await journal.keepReadings(nights[0].id, readings, opening: o);
+      expect(await journal.keepOpening(nights[0].id, null, dreams: ['[x]']), isTrue);
+      final read = (await journal.night(nights[0].id))!;
+      expect(read.opening, o);
+      expect(read.readings, readings);
+      expect(read.dreams, nights[0].dreams);
+    });
   });
 }
 

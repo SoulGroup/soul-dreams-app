@@ -120,14 +120,16 @@ void main() {
   });
 
   // docs/workflow.md (c); D155 item 2: a journal of an older version reads
-  // whole and unread; a save rewrites only the night saved, as version 3.
-  for (final version in [1, 2]) {
+  // whole, as it was; a save rewrites only the night saved, as version 4.
+  for (final version in [1, 2, 3]) {
     test('a version-$version journal reads whole; one save rewrites one night', () async {
       final nights = nightsFromFixtures();
       await files.open();
       for (final n in nights) {
         final json = {...jsonDecode(utf8.decode(encodeNight(n))) as Map<String, Object?>, 'version': version};
-        await files.write(JournalStore.fileOf(n.id), utf8.encode(jsonEncode(json..remove('readings')..remove('usage'))));
+        json.remove('opening');
+        if (version < 3) json..remove('readings')..remove('usage');
+        await files.write(JournalStore.fileOf(n.id), utf8.encode(jsonEncode(json)));
       }
       final before = files.everything();
       final store = await JournalStore.open(files);
@@ -142,7 +144,7 @@ void main() {
       for (final n in nights) {
         final name = JournalStore.fileOf(n.id);
         if (n == nights[1]) {
-          expect(jsonDecode(utf8.decode(after[name]!))['version'], 3);
+          expect(jsonDecode(utf8.decode(after[name]!))['version'], 4);
         } else {
           expect(listEquals(after[name], before[name]), isTrue, reason: name);
         }
@@ -229,7 +231,7 @@ void main() {
     final (kept, old, damaged, loose) = ('1' * 32, '2' * 32, '3' * 32, '4' * 32);
     await files.write(JournalStore.fileOf(first.id), encodeNight(first.withEntries([Waiting(kept), Waiting(old, 64)])));
     final unreadable = utf8.decode(encodeNight(second.withEntries([Waiting(damaged)])));
-    final damagedBytes = utf8.encode(unreadable.replaceFirst('"version":3', '"version":4'));
+    final damagedBytes = utf8.encode(unreadable.replaceFirst('"version":4', '"version":5'));
     await files.write(JournalStore.fileOf(second.id), damagedBytes);
     for (final name in [
       JournalStore.audioOf(kept, 0),
@@ -396,7 +398,7 @@ void main() {
       'night-${'b' * 32}.json': Uint8List.fromList([0xff, 0xfe, 0x00]),
       'night-${'c' * 32}.json': wrongId,
       // Under its own id, so only the damage (an unknown version) refuses it.
-      JournalStore.fileOf(third.id): utf8.encode(utf8.decode(encodeNight(third)).replaceFirst('"version":3', '"version":4')),
+      JournalStore.fileOf(third.id): utf8.encode(utf8.decode(encodeNight(third)).replaceFirst('"version":4', '"version":5')),
     };
     for (final MapEntry(:key, :value) in bad.entries) {
       await files.write(key, value);
