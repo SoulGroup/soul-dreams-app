@@ -32,9 +32,10 @@
 // When its words come, the page shows them. On a read night, under the
 // header, four jump buttons (MP·77: Dreams, Questions, Readings,
 // Reflection; D119 item 4); Dreams brings "Dreams" into view and Readings
-// "The Readings"; the other two do nothing until their sections come. Not
-// built: the mirror, the opening, the close, and the space below the dreams
-// with its field. Opened from a search, the night's first match shows in
+// "The Readings", Questions the opening's first turn, Reflection the close's
+// first reflection. In SoulDreams Dev, with the means to read and to
+// reflect, a read night's close follows its readings (close_view.dart,
+// D171). Opened from a search, the night's first match shows in
 // Bold in its dream, found again on each read; gone when the page goes
 // (main-path.md, Search; D117 Q6). While Night images is Personal, a read
 // night with no painting of its own yet asks our server for one, once each
@@ -73,6 +74,7 @@ import '../row_text.dart';
 import '../../settings/agreement_popup.dart';
 import '../../settings/settings.dart';
 import '../search.dart';
+import 'close_view.dart';
 import 'night_art.dart';
 import 'parts.dart';
 import 'typing_page.dart';
@@ -194,6 +196,10 @@ class _NightPageState extends State<NightPage> {
 
   // A read night's first turn, which the Questions jump brings into view.
   final _questions = GlobalKey();
+
+  // The close's first reflection, which the Reflection jump brings into
+  // view (D171).
+  final _reflection = GlobalKey();
 
   // The night's own painting, while Personal (D162); whether it is being
   // made; whether it was asked for since the page opened.
@@ -469,7 +475,7 @@ class _NightPageState extends State<NightPage> {
           jump(Jump.dreams, [p.sectionTop, p.sectionBottom], _dreamsLabel),
           jump(Jump.questions, StandIns.jumpQuestions, _questions),
           jump(Jump.readings, [tradition.colour!, tradition.colourEnd!], _readingsLabel),
-          jump(Jump.reflection, [tag.colour!, tag.colourEnd!], null),
+          jump(Jump.reflection, [tag.colour!, tag.colourEnd!], _reflection),
         ],
       ),
     );
@@ -613,7 +619,11 @@ class _NightPageState extends State<NightPage> {
                         ),
                         const SizedBox(height: StandIns.bubbleGap),
                       ],
+                    // An unread night's space, below its dreams (D171).
+                    if (n.readings == null) ?_close(n),
                     ..._readings(n, p, side),
+                    // A read night's close, below its readings.
+                    if (n.readings != null) ?_close(n),
                   ],
                 ),
               ),
@@ -640,6 +650,24 @@ class _NightPageState extends State<NightPage> {
           ],
         ),
       ),
+    );
+  }
+
+  // The close (D171), or an unread night's space: only with the means to
+  // read and to reflect, SoulDreams Dev's. A night read since the page
+  // opened gets a close of its own.
+  Widget? _close(Night n) {
+    final reflect = widget.reflect;
+    if (reflect == null || widget.reader == null || widget.send == null) return null;
+    return CloseView(
+      key: ValueKey(n.readings != null),
+      journal: widget.journal,
+      id: widget.id,
+      reflect: reflect,
+      scroll: _scroll,
+      capture: widget.capture,
+      recording: widget.recording,
+      reflection: _reflection,
     );
   }
 

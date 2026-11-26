@@ -193,17 +193,18 @@ class DreamBubble extends StatelessWidget {
 /// theme, the bubble gradient in the dark; its tradition's [label] on a pill
 /// in the tradition gradient, white words, above its [text] in the readings'
 /// voice. Under the bubble, quietly, its AI [mark] (MP·71), in the small
-/// button type and the summary's grey, both stand-ins. The space under the
-/// label is a stand-in (StandIns.gap), as is the mark's (StandIns.aiMarkGap).
+/// button type and the summary's grey, both stand-ins; none without one
+/// (the series question, D171). The space under the label is a stand-in
+/// (StandIns.gap), as is the mark's (StandIns.aiMarkGap).
 class ReadingBubble extends StatelessWidget {
-  const ReadingBubble({super.key, required this.label, required this.text, required this.mark});
+  const ReadingBubble({super.key, required this.label, required this.text, this.mark});
 
   static const labelKey = Key('reading-label');
   static const markKey = Key('reading-mark');
 
   final String label;
   final String text;
-  final String mark;
+  final String? mark;
 
   @override
   Widget build(BuildContext context) {
@@ -235,11 +236,13 @@ class ReadingBubble extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: StandIns.aiMarkGap),
-          KeyedSubtree(
-            key: markKey,
-            child: Text(mark, style: TypeRoles.buttonSmall.style(p.summary)),
-          ),
+          if (mark case final mark?) ...[
+            const SizedBox(height: StandIns.aiMarkGap),
+            KeyedSubtree(
+              key: markKey,
+              child: Text(mark, style: TypeRoles.buttonSmall.style(p.summary)),
+            ),
+          ],
         ],
       ),
     );

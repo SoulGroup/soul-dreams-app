@@ -1,0 +1,350 @@
+// The close on the night's page (D171; close-spec §1 and §5, tasks 6 and
+// 7; main-path.md, The Readings & Close: one continuous page, below the
+// readings). SoulDreams Dev only: the night's page shows it only with the
+// means to read and to reflect.
+//
+// A read night: the band, fixed with the readings (the press, the app's
+// look, plain, centred, unlabelled, unmarkable; the series question under
+// AI·11 in the reading look, W13's label on its bubble); then the three
+// invitations as they flowed (MP·21, MP·22, and W17 under the heading
+// MP·53), each an app line, the dreamer's answer in their bubble. While one
+// waits: the field (MP·19's first part as its placeholder), sent with the
+// keyboard's send key and, in a build that records, holding the microphone
+// (MP·11, MP·64 while it records), as the interpretation's page does; Next
+// (MP·23) under it. Nothing counts or tracks progress. Every word is a
+// line, or the server's marked stand-in (R1).
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../core/app_line.dart';
+import '../../core/language.dart';
+import '../../design/palette.dart';
+import '../../design/stand_ins.dart';
+import '../../design/tokens.g.dart';
+import '../../readings/close.dart';
+import '../../recording/recording.dart';
+import '../../words/lines.g.dart';
+import '../journal.dart';
+import '../night.dart';
+import 'night_page.dart' show lensLabel;
+import 'parts.dart';
+
+/// Invitation [kind]'s stand-in, shown while its line is not composed (Q7).
+Line standInFor(AskKind kind) => switch (kind) {
+      AskKind.response => Lines.MP_21,
+      AskKind.night => Lines.MP_22,
+      AskKind.waking => Lines.W17,
+    };
+
+class CloseView extends StatefulWidget {
+  const CloseView({
+    super.key,
+    required this.journal,
+    required this.id,
+    required this.reflect,
+    required this.scroll,
+    this.capture,
+    this.recording,
+    this.reflection,
+  });
+
+  static const pressKey = Key('close-press');
+  static const seriesLabelKey = Key('close-series-label');
+  static const seriesKey = Key('close-series');
+  static const headingKey = Key('close-heading');
+  static const fieldKey = Key('close-field');
+  static const micKey = Key('close-mic');
+  static const nextKey = Key('close-next');
+  static const addKey = Key('close-add');
+  static const stateKey = Key('close-state');
+  static const promiseKey = Key('close-promise');
+  static const waitKey = Key('close-wait');
+  static const doneKey = Key('close-done');
+
+  /// Invitation [kind]'s line, and the dreamer's answer to it.
+  static Key askedKey(AskKind kind) => ValueKey('close-asked-${kind.name}');
+  static Key answerKey(AskKind kind) => ValueKey('close-answer-${kind.name}');
+
+  final Journal journal;
+
+  /// The night's id.
+  final String id;
+
+  /// How a reflection is asked for.
+  final ReflectSend reflect;
+
+  /// The page's scroll, which follows the close to its foot.
+  final ScrollController scroll;
+
+  /// Life Context's capture, which keeps nothing while Off (D134).
+  final Future<int> Function(String night, String text)? capture;
+
+  /// How to record by voice, or null; no audio is kept for an answer.
+  final Recording? recording;
+
+  /// Set on the close's first reflection, for the Reflection jump.
+  final GlobalKey? reflection;
+
+  @override
+  State<CloseView> createState() => _CloseViewState();
+}
+
+class _CloseViewState extends State<CloseView> {
+  late final CloseSession _session;
+  final _field = TextEditingController();
+  bool _opened = false;
+
+  // A spoken answer: its session, and the field's words before it began.
+  RecordingSession? _heard;
+  String _before = '';
+  String _finals = '';
+  // Which recording's words may still reach the field: a send or a closed
+  // page ends it, and what it hears after that is nobody's.
+  int _voiceGen = 0;
+
+  // A recording for the close: the same microphone and key, nothing kept.
+  Recording? get _voice => switch (widget.recording) {
+        final r? when r.on => Recording(on: true, microphone: r.microphone, key: r.key, connect: r.connect),
+        _ => null,
+      };
+
+  @override
+  void initState() {
+    super.initState();
+    _session = CloseSession(
+      journal: widget.journal,
+      id: widget.id,
+      reflect: widget.reflect,
+      capture: widget.capture,
+    )..addListener(_changed);
+    unawaited(_session.start());
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_changed);
+    _session.dispose();
+    _voiceGen++;
+    unawaited(_heard?.cancel());
+    _field.dispose();
+    super.dispose();
+  }
+
+  // Shown at once; a read night opens at its close's foot, and each step
+  // after brings the foot into view.
+  void _changed() {
+    if (!mounted) return;
+    setState(() {});
+    final first = !_opened;
+    _opened = true;
+    if (first && !_session.read) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final scroll = widget.scroll;
+      if (mounted && scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent);
+    });
+  }
+
+  AskKind? get _asking => switch (_session.stage) {
+        CloseStage.response => AskKind.response,
+        CloseStage.night => AskKind.night,
+        CloseStage.waking => AskKind.waking,
+        _ => null,
+      };
+
+  // Ends the recording for good: the words it still hears are dropped.
+  Future<void> _stopVoice() async {
+    _voiceGen++;
+    final session = _heard;
+    if (session == null) return;
+    _heard = null;
+    if (mounted) setState(() {});
+    await session.cancel();
+  }
+
+  // One send: the answer to the invitation waiting. The field empties only
+  // once the words are kept.
+  Future<void> _send([String? _]) async {
+    await _stopVoice();
+    final text = _field.text;
+    final kept = _asking != null ? await _session.answer(text) : await _session.write(text);
+    if (kept && mounted && _field.text == text) _field.clear();
+  }
+
+  Future<void> _mic() async {
+    if (_heard case final session?) {
+      await session.stop();
+      return;
+    }
+    final voice = _voice;
+    if (voice == null) return;
+    _before = _field.text;
+    _finals = '';
+    final mine = ++_voiceGen;
+    final session = RecordingSession(
+      voice,
+      onHeard: (done, shown) {
+        if (!mounted || mine != _voiceGen) return;
+        _finals += done;
+        _field.text = _before + _finals + shown;
+      },
+      onLevel: (_) {},
+      onStopping: () {},
+      onEnded: () {
+        if (!mounted || mine != _voiceGen) return;
+        _field.text = _before + _finals;
+        setState(() => _heard = null);
+      },
+    );
+    setState(() => _heard = session);
+    if (!await session.start() && mounted && mine == _voiceGen) setState(() => _heard = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = _session.night;
+    if (n == null || _session.stage == CloseStage.idle || _session.stage == CloseStage.gone) {
+      return const SizedBox.shrink();
+    }
+    final p = Palette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: _session.read ? _read(n, p) : const [],
+    );
+  }
+
+  static const _side = EdgeInsets.symmetric(horizontal: Spacing.pageSide);
+
+  Widget _app(String text, Palette p, {Key? key, bool response = false}) => Padding(
+        key: key,
+        padding: _side,
+        child: AppLine(text, style: StandIns.voiceApp(p.text), response: response),
+      );
+
+  // A read night's close: the band, the invitations, the controls.
+  List<Widget> _read(Night n, Palette p) {
+    final band = n.band;
+    final asking = _asking;
+    final asked = [
+      ...?n.close?.asked,
+      if (asking != null && !(n.close?.asked.any((a) => a.kind == asking) ?? false)) Asked(asking),
+    ];
+    return [
+      if (band?.press case final press?) ...[
+        const SizedBox(height: Spacing.turnApp),
+        _app(press, p, key: CloseView.pressKey),
+      ],
+      if (band?.series case final series?) ...[
+        const SizedBox(height: Spacing.turnApp),
+        Center(
+          child: SectionLabel(
+            key: CloseView.seriesLabelKey,
+            Lines.AI_11(tradition: lensLabel(Lines.W13, series.lens, appLanguage)).text(appLanguage),
+          ),
+        ),
+        const SizedBox(height: Spacing.labelReadings),
+        ReadingBubble(
+          key: CloseView.seriesKey,
+          label: lensLabel(Lines.W13, series.lens, appLanguage),
+          text: series.text,
+        ),
+      ],
+      for (final a in asked) ...[
+        if (a.kind == AskKind.waking) ...[
+          const SizedBox(height: Spacing.turnApp),
+          Padding(
+            key: CloseView.headingKey,
+            padding: _side,
+            child: Semantics(
+              header: true,
+              child: Text(
+                Lines.MP_53.text(appLanguage),
+                textAlign: TextAlign.center,
+                style: TypeRoles.h3.style(p.text),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: Spacing.turnApp),
+        _app(
+          a.line ?? standInFor(a.kind).text(appLanguage),
+          p,
+          key: CloseView.askedKey(a.kind),
+          response: a.kind == asking,
+        ),
+        if (a.answer case final words?) ...[
+          const SizedBox(height: StandIns.gap),
+          KeyedSubtree(key: CloseView.answerKey(a.kind), child: DreamBubble(words, onTap: () {})),
+        ],
+      ],
+      if (asking != null) ...[
+        const SizedBox(height: StandIns.gap),
+        _fieldBox(p, Lines.MP_19.parts(appLanguage)[0]),
+        const SizedBox(height: StandIns.gap),
+        _buttons([
+          KeyedSubtree(
+            key: CloseView.nextKey,
+            child: PlainButton(Lines.MP_23.text(appLanguage), onPressed: () => unawaited(_session.next())),
+          ),
+        ]),
+      ],
+      const SizedBox(height: StandIns.gap),
+    ];
+  }
+
+  // The close's buttons, centred, each shrinking its words to stay on one
+  // row at large text.
+  Widget _buttons(List<Widget> buttons) => Padding(
+        padding: _side,
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: StandIns.gap,
+          runSpacing: StandIns.gap,
+          children: [for (final b in buttons) FittedBox(fit: BoxFit.scaleDown, child: b)],
+        ),
+      );
+
+  // The field, as the interpretation's page has it: sent with the
+  // keyboard's send key, the microphone beside it in a build that records.
+  Widget _fieldBox(Palette p, String placeholder) {
+    final voice = _voice;
+    return Padding(
+      padding: _side,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: p.buttonBorder),
+          borderRadius: BorderRadius.circular(Spacing.radius),
+        ),
+        child: Padding(
+          padding: StandIns.labelPadding,
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: CloseView.fieldKey,
+                  controller: _field,
+                  minLines: 1,
+                  maxLines: 4,
+                  textInputAction: TextInputAction.send,
+                  style: TypeRoles.voiceDreamer.style(p.text),
+                  decoration: InputDecoration.collapsed(
+                    hintText: placeholder,
+                    hintStyle: TypeRoles.button.style(p.placeholder),
+                  ),
+                  onSubmitted: _send,
+                ),
+              ),
+              if (voice != null)
+                IconButton(
+                  key: CloseView.micKey,
+                  tooltip: _heard != null ? Lines.MP_64.text(appLanguage) : Lines.MP_11.text(appLanguage),
+                  onPressed: _mic,
+                  icon: Icon(_heard != null ? Icons.stop_rounded : Icons.mic_none, color: p.buttonText),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
