@@ -526,4 +526,58 @@ void main() {
       expect(find.byKey(CloseView.doneKey), findsNothing);
     });
   });
+
+  group('failures', () {
+    TextField field(WidgetTester tester) => tester.widget<TextField>(find.byKey(CloseView.fieldKey));
+
+    testWidgets('a failed save keeps the words in the field', (tester) async {
+      final files = FailingFiles();
+      await open(tester, files: files);
+      files.failWrites = true;
+      await say(tester, '[a]');
+      expect(field(tester).controller!.text, '[a]');
+      expect(find.byKey(CloseView.answerKey(AskKind.response)), findsNothing);
+      expect(find.byKey(CloseView.askedKey(AskKind.night)), findsNothing);
+      expect(find.byKey(CloseView.waitKey), findsNothing);
+      expect(captured, isEmpty);
+      files.failWrites = false;
+      // The same words, sent again as they stand.
+      await tester.showKeyboard(find.byKey(CloseView.fieldKey));
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pumpAndSettle();
+      expect(field(tester).controller!.text, isEmpty);
+      expect((await kept())!.asked.first.answer, '[a]');
+    });
+
+    testWidgets('a failed write in the space: the words stay, nothing asked', (tester) async {
+      for (final read in [true, false]) {
+        final files = FailingFiles();
+        await open(tester, files: files, read: read, close: read ? met() : null);
+        files.failWrites = true;
+        await say(tester, '[b]');
+        expect(field(tester).controller!.text, '[b]', reason: 'read $read');
+        expect(find.byKey(CloseView.writeKey(0, before: !read)), findsNothing, reason: 'read $read');
+        expect(server.bodies, isEmpty, reason: 'read $read');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a failed reflection shows nothing; the write is kept', (tester) async {
+      for (final read in [true, false]) {
+        await open(tester, read: read, close: read ? met() : null);
+        server.fail = const ReadingFailure(502);
+        await say(tester, '[b]');
+        expect(find.byKey(CloseView.writeKey(0, before: !read)), findsOneWidget, reason: 'read $read');
+        expect(find.byKey(CloseView.reflectionKey(0, before: !read)), findsNothing, reason: 'read $read');
+        expect(find.byKey(CloseView.waitKey), findsNothing, reason: 'read $read');
+        expect(find.text(Lines.W22.text(Lang.en)), findsNothing, reason: 'read $read');
+        expect(field(tester).controller!.text, isEmpty, reason: 'read $read');
+        server.fail = null;
+        await say(tester, '[c]');
+        expect(find.descendant(of: find.byKey(CloseView.reflectionKey(0, before: !read)), matching: find.text('[r2]')),
+            findsOneWidget, reason: 'read $read');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
 }
