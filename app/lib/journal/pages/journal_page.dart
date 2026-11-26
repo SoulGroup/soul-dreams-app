@@ -35,6 +35,7 @@ import '../../design/tokens.g.dart';
 import '../../feedback/feedback.dart';
 import '../../readings/opening.dart';
 import '../../readings/painting.dart';
+import '../../readings/interpretation_page.dart';
 import '../../readings/readings.dart';
 import '../../words/lines.g.dart';
 import '../../recording/recording.dart';
@@ -260,6 +261,7 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
   Future<void> _record() async {
     if (_recording) return;
     _recording = true;
+    String? started;
     try {
       final Target target;
       try {
@@ -270,13 +272,43 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
         return;
       }
       if (mounted) {
-        await _push(
-          TypingPage(journal: widget.journal, target: target, recording: widget.recording, agreed: widget.agreed),
+        // Start Interpretation on the typing screen hands back the night it
+        // saved into, and the interpretation of that night opens (D170).
+        final id = await Navigator.of(context).push<String>(
+          MaterialPageRoute<String>(
+            builder: (_) => TypingPage(
+              journal: widget.journal,
+              target: target,
+              recording: widget.recording,
+              agreed: widget.agreed,
+              canStart: _reader != null && widget.openNight != null,
+            ),
+          ),
         );
+        await _load();
+        started = id;
       }
     } finally {
       _recording = false;
     }
+    if (started != null && mounted) await _interpret(started);
+  }
+
+  // The interpretation of night [id]: the mirror, the opening, the readings.
+  Future<void> _interpret(String id) {
+    final reader = _reader;
+    final send = widget.openNight;
+    if (reader == null || send == null) return Future.value();
+    return _push(
+      InterpretationPage(
+        journal: widget.journal,
+        id: id,
+        send: send,
+        reader: reader,
+        capture: widget.lifeContext?.capture,
+        recording: widget.recording,
+      ),
+    );
   }
 
   @override

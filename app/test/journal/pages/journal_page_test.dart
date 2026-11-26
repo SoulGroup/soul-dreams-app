@@ -714,6 +714,57 @@ void main() {
         look);
   });
 
+  // D170 item 1: Start Interpretation on the typing screen saves what is
+  // there and goes straight into the flow for that night.
+  testWidgets('Start on the typing screen opens the mirror for its night', (tester) async {
+    final h = await Harness.make();
+    final sent = <String>[];
+    await h.pump(
+      tester,
+      JournalPage(
+        journal: h.journal,
+        readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], usage: null),
+        openNight: OpeningSend(
+          mirror: (body) async {
+            sent.add('mirror');
+            return (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null);
+          },
+          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(JournalPage.newDreamKey));
+    await tester.pumpAndSettle();
+    final said = invented('one-dream-sv').dreams.single;
+    await tester.enterText(find.byKey(TypingPage.fieldKey), said);
+    await tester.tap(find.byKey(TypingPage.startKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(TypingPage), findsNothing);
+    expect(find.byType(InterpretationPage), findsOneWidget);
+    expect(sent, ['mirror']);
+    expect([for (final n in await h.nights()) n.dreams], [
+      [said],
+    ]);
+    expect(find.byKey(InterpretationPage.looksRightKey), findsOneWidget);
+    // Back: the list, with the night.
+    await tester.tap(find.byKey(BackControl.buttonKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(InterpretationPage), findsNothing);
+    expect(find.byType(JournalPage), findsOneWidget);
+  });
+
+  testWidgets('with no means to interpret, Start on typing does nothing', (tester) async {
+    final h = await Harness.make();
+    await h.pump(tester, JournalPage(journal: h.journal));
+    await tester.tap(find.byKey(JournalPage.newDreamKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(TypingPage.fieldKey), invented('one-dream-sv').dreams.single);
+    await tester.tap(find.byKey(TypingPage.startKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(TypingPage), findsOneWidget);
+    expect(await h.nights(), isEmpty);
+  });
+
   testWidgets('without a reading, Start Interpretation sends nothing', (tester) async {
     final h = await Harness.make();
     final n = await keep(h, 'two-dreams-en', stockholm(2026, 6, 2, 23));

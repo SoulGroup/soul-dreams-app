@@ -58,6 +58,7 @@ class TypingPage extends StatefulWidget {
     this.edit,
     this.recording,
     this.agreed = true,
+    this.canStart = false,
   });
 
   static const fieldKey = Key('typing-field');
@@ -82,6 +83,12 @@ class TypingPage extends StatefulWidget {
   /// with no recording behind it, and it and Start Interpretation show the
   /// popup when tapped.
   final bool agreed;
+
+  /// Whether Start Interpretation can open the interpretation (D170 item
+  /// 1): the caller has the means. It then saves what is here as Save does
+  /// and hands the night's id back, with the screen's pop, for the caller
+  /// to open the interpretation of that night; else it does nothing.
+  final bool canStart;
 
   @override
   State<TypingPage> createState() => _TypingPageState();
@@ -200,7 +207,7 @@ class _TypingPageState extends State<TypingPage> with WidgetsBindingObserver {
     if (_away && !wasAway) _save(leaving: true);
   }
 
-  Future<void> _save({bool leaving = false}) async {
+  Future<void> _save({bool leaving = false, bool start = false}) async {
     if (_saving) {
       // Leaving the app while Save waits for the last words: the wait ends
       // at once, and the save already under way goes on (D75).
@@ -219,8 +226,11 @@ class _TypingPageState extends State<TypingPage> with WidgetsBindingObserver {
     // stays, so an emptied edit never deletes a dream behind the dreamer's
     // back (D93 Q7: a recording waiting is something).
     if (leaving && isEmptyText(_text.text) && _waiting.isEmpty) return;
+    // Nothing to interpret: Start with nothing typed does nothing.
+    if (start && isEmptyText(_text.text) && _waiting.isEmpty) return;
     _saving = true;
     if (_failed && mounted) setState(() => _failed = false);
+    String? night;
     try {
       final e = widget.edit;
       final waiting = List.of(_waiting);
@@ -228,24 +238,26 @@ class _TypingPageState extends State<TypingPage> with WidgetsBindingObserver {
       final something = !isEmptyText(text) || waiting.isNotEmpty;
       var landed = false;
       if (e == null) {
-        landed = await widget.journal.addDream(widget.target, text, appLanguage, waiting: waiting);
+        night = await widget.journal.addDreamTo(widget.target, text, appLanguage, waiting: waiting);
+        landed = night != null;
       } else {
         // Leaving never removes a dream: an emptied field keeps the old
         // words, and only a Save removes it (D96 Q2).
         final words = leaving && isEmptyText(text) ? e.text : text;
         landed = await widget.journal.editDream(e.id, e.index, words, waiting: waiting, was: e.text);
+        if (landed) night = e.id;
       }
       // The night is gone: what was said goes into a new night, so nothing
       // is lost and the screen can be left (D97). Nothing to keep is not a
       // failure; a Save that cannot be written anywhere is.
       if (!landed && something) {
-        landed = await widget.journal.addDream(
+        night = await widget.journal.addDreamTo(
           await widget.journal.targetNow(),
           text,
           appLanguage,
           waiting: waiting,
         );
-        if (!landed) throw const _NotLanded();
+        if (night == null) throw const _NotLanded();
       }
       _waiting.clear();
     } on Object {
@@ -258,7 +270,7 @@ class _TypingPageState extends State<TypingPage> with WidgetsBindingObserver {
       });
       return;
     }
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop(start ? night : null);
   }
 
   void _toggleMic() {
@@ -669,12 +681,17 @@ class _TypingPageState extends State<TypingPage> with WidgetsBindingObserver {
                       ),
                       right: KeyedSubtree(
                         key: TypingPage.startKey,
-                        // Nothing to start yet: the readings come later (D71 Q3);
-                        // before agreeing, the popup (D128).
+                        // Before agreeing, the popup (D128); else, where the
+                        // caller can, it saves and starts the interpretation
+                        // (D170 item 1).
                         child: PlainButton(
                           Lines.EM_1.text(appLanguage),
                           onPressed: () {
-                            if (!widget.agreed) showAgreementPopup(context);
+                            if (!widget.agreed) {
+                              showAgreementPopup(context);
+                            } else if (widget.canStart) {
+                              _save(start: true);
+                            }
                           },
                         ),
                       ),

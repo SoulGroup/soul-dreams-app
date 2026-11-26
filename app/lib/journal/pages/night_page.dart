@@ -288,9 +288,13 @@ class _NightPageState extends State<NightPage> {
       edit: edit,
       recording: widget.recording,
       agreed: widget.agreed,
+      canStart: widget.reader != null && widget.send != null,
     );
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    // Start Interpretation on the typing screen hands back the night it
+    // saved into, and the interpretation of that night opens (D170).
+    final id = await Navigator.of(context).push<String>(MaterialPageRoute<String>(builder: (_) => page));
     await _load();
+    if (id != null && mounted) await _interpret(id);
   }
 
   Future<void> _delete() async {
@@ -331,12 +335,18 @@ class _NightPageState extends State<NightPage> {
       showAgreementPopup(context);
       return;
     }
+    if (_night == null || _busy) return;
+    await _interpret(widget.id);
+  }
+
+  // The interpretation of night [id], with the page's reader and sender.
+  Future<void> _interpret(String id) async {
     final reader = widget.reader;
     final send = widget.send;
-    if (reader == null || send == null || _night == null || _busy) return;
+    if (reader == null || send == null) return;
     final page = InterpretationPage(
       journal: widget.journal,
-      id: widget.id,
+      id: id,
       send: send,
       reader: reader,
       capture: widget.capture,

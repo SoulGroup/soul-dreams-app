@@ -64,24 +64,32 @@ final class Journal {
 
   /// Saves [text] as a new dream at [target], and after it the recordings
   /// [waiting] for their words. Returns whether anything was kept.
-  Future<bool> addDream(Target target, String text, Lang lang, {List<Waiting> waiting = const []}) async {
+  Future<bool> addDream(Target target, String text, Lang lang, {List<Waiting> waiting = const []}) async =>
+      await addDreamTo(target, text, lang, waiting: waiting) != null;
+
+  /// As [addDream], giving the id of the night the dream landed in, null
+  /// when nothing was kept (D170 item 1: the typing screen starts the
+  /// interpretation of that night).
+  Future<String?> addDreamTo(Target target, String text, Lang lang, {List<Waiting> waiting = const []}) async {
     final added = <Dream>[if (!isEmptyText(text)) Told(text), ...waiting];
-    if (added.isEmpty) return false;
+    if (added.isEmpty) return null;
     switch (target) {
       case NewNight(:final begun):
+        final id = newNightId(random);
         await _store.save(Night(
-          id: newNightId(random),
+          id: id,
           firstRecorded: begun,
           date: dateOf(begun, zone),
           closes: closesAfter(begun, zone),
           lang: lang,
           entries: added,
         ));
-        return true;
+        return id;
       case IntoNight(:final id):
         // One turn of the store's queue: a delete cannot fall between
         // the read and the write, nor another Save lose this one (D61).
-        return _store.update(id, (n) => n.withEntries([...n.entries, ...added]));
+        final there = await _store.update(id, (n) => n.withEntries([...n.entries, ...added]));
+        return there ? id : null;
     }
   }
 

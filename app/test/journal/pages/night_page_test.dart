@@ -1024,6 +1024,23 @@ void main() {
     expect(find.byKey(NightPage.addKey), findsOneWidget);
   });
 
+  // D170 item 1: from "Add dreams", Start Interpretation saves the dream into
+  // this night and goes into the flow for it.
+  testWidgets('Start Interpretation on the typing screen: saved here, then the mirror', (tester) async {
+    final q = quick();
+    await open(tester, reader: q.reader, send: q.send);
+    await tester.tap(find.byKey(NightPage.addKey));
+    await tester.pumpAndSettle();
+    final added = invented('one-dream-sv').dreams.single;
+    await tester.enterText(find.byKey(TypingPage.fieldKey), added);
+    await tester.tap(find.byKey(TypingPage.startKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(TypingPage), findsNothing);
+    expect(find.byType(InterpretationPage), findsOneWidget);
+    expect(q.sent, ['mirror']);
+    expect((await h.journal.night(n.id))!.dreams, [...n.dreams, added]);
+  });
+
   testWidgets('left at the mirror: Start Interpretation resumes it there', (tester) async {
     final q = quick();
     await open(tester, reader: q.reader, send: q.send);
