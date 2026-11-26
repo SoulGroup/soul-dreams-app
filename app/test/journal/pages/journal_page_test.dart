@@ -690,7 +690,7 @@ void main() {
         },
         openNight: OpeningSend(
           mirror: (body) async => (dreams: n.dreams, usage: null),
-          next: (body) async => (next: null, usage: null),
+          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
         ),
       ),
     );
@@ -703,8 +703,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(InterpretationPage.nowKey));
+    await tester.pumpAndSettle();
     // Life Context absent: nothing kept is sent.
-    expect(sent, [requestOf(n.withOpening(Opening()), null)]);
+    expect(sent, [requestOf(n.withOpening(Opening(turns: [Turn(TurnKind.stoodOut)], now: true)), null)]);
     expect((await h.journal.night(n.id))!.readings, [Reading(0, '[STAND-IN · 1]')]);
     await tester.tap(find.byKey(BackControl.buttonKey));
     await tester.pumpAndSettle();

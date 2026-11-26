@@ -362,6 +362,9 @@ final class Session extends ChangeNotifier {
     if (_closed) return;
     final next = answer.next;
     if (next == null) {
+      // The order's first turn is always asked (O12); "readings" before it
+      // is not an opening, and the night is not read without one (D170).
+      if (o.turns.isEmpty) return _fail(LogEvent.openingFailed, [1, -4]);
       if (await _keep(o, _plus(n.usage, answer.usage))) await _read();
       return;
     }

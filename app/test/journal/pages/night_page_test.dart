@@ -975,8 +975,8 @@ void main() {
   // the server's stand-in gives them: no tradition's words.
   final three = [Reading(0, '[STAND-IN · 1]'), Reading(1, '[STAND-IN · 2]'), Reading(2, '[STAND-IN · 3]')];
 
-  // Our server's stand-in, at once: the mirror as sent, no turn, then
-  // [readings]; each request kept.
+  // Our server's stand-in, at once: the mirror as sent, the first turn
+  // (what stood out), then, on Interpret Now, [readings]; each request kept.
   ({Reader reader, OpeningSend send, List<String> sent}) quick([List<Reading>? readings]) {
     final sent = <String>[];
     return (
@@ -988,7 +988,7 @@ void main() {
         },
         next: (body) async {
           sent.add('opening');
-          return (next: null, usage: null);
+          return (next: Turn(TurnKind.stoodOut), usage: null);
         },
       ),
       reader: Reader((body) async {
@@ -1009,6 +1009,8 @@ void main() {
     expect(find.byType(InterpretationPage), findsOneWidget);
     expect(q.sent, ['mirror']);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(InterpretationPage.nowKey));
     await tester.pumpAndSettle();
     expect(q.sent, ['mirror', 'opening', 'reading']);
     expect(find.byType(InterpretationPage), findsNothing);
@@ -1295,6 +1297,8 @@ void main() {
       await tester.tap(find.byKey(NightPage.startKey));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(InterpretationPage.nowKey));
       await tester.pumpAndSettle();
       expect(p.asked, hasLength(1));
       expect(find.text(Lines.MP_81.text(Lang.en)), findsOneWidget);

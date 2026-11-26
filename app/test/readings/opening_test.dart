@@ -423,6 +423,19 @@ void main() {
       expect(sent, hasLength(3));
     });
 
+    // D170 item 2: a night is never read without the dreamer having been
+    // asked anything: "readings" as the very first turn is a failure.
+    test('readings as the first turn: a failure, the night unread', () async {
+      script = [null];
+      final s = session(nights[0]);
+      await s.start();
+      await s.looksRight();
+      expect(s.stage, Stage.failed);
+      expect(sent.where((e) => e.$1 == 'reading'), isEmpty);
+      expect((await kept(nights[0])).readings, isNull);
+      expect((await kept(nights[0])).opening, isNull);
+    });
+
     test('the questions end: read, kept whole, the answers to Life Context', () async {
       final s = session(nights[0]);
       await s.start();
@@ -560,7 +573,7 @@ void main() {
         id: nights[0].id,
         send: OpeningSend(
           mirror: (body) async => (dreams: nights[0].dreams, usage: null),
-          next: (body) async => (next: null, usage: null),
+          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
         ),
         reader: Reader((body) async {
           files.failing = true;
@@ -569,6 +582,7 @@ void main() {
       );
       await s.start();
       await s.looksRight();
+      await s.interpretNow();
       expect(s.stage, Stage.failed);
       expect(lines, ['readingKeepFailed']);
     });

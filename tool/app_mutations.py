@@ -4047,6 +4047,11 @@ ROWS = [
      'when !listEquals(built, n.dreams)',
      'when true',
      'test/readings/opening_test.dart', 'left at the mirror: resumed exactly, nothing asked again'),
+    # D170 item 2: a night is not read before the dreamer was asked anything.
+    ('A1109', 'lib/readings/opening.dart',
+     '      if (o.turns.isEmpty) return _fail(LogEvent.openingFailed, [1, -4]);\n',
+     '',
+     'test/readings/opening_test.dart', 'readings as the first turn: a failure, the night unread'),
     ('A976', 'lib/journal/night.dart',
      'readings == null && opening == null) throw',
      'readings == null) throw',
