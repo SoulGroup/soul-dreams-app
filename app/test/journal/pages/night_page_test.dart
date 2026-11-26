@@ -1019,9 +1019,10 @@ void main() {
       expect(find.text(x.text, skipOffstage: false), findsOneWidget);
     }
     expect((await h.journal.night(n.id))!.readings, three);
-    // Read: Start Interpretation is gone; Add dreams stays.
+    // Read: Start Interpretation is gone, and so is Add dreams (main-path;
+    // close-spec Q14).
     expect(find.byKey(NightPage.startKey), findsNothing);
-    expect(find.byKey(NightPage.addKey), findsOneWidget);
+    expect(find.byKey(NightPage.addKey), findsNothing);
   });
 
   // D170 item 1: from "Add dreams", Start Interpretation saves the dream into
@@ -1041,11 +1042,13 @@ void main() {
     expect((await h.journal.night(n.id))!.dreams, [...n.dreams, added]);
   });
 
-  // D91 review of D170 item 1: a read night has nothing to interpret.
+  // D91 review of D170 item 1: a read night has nothing to interpret. It
+  // has no Add dreams (Q14); a dream is still tapped to edit.
   testWidgets('a read night: Start on the typing screen does nothing', (tester) async {
     final q = quick();
     await open(tester, readings: three, read: isRead, reader: q.reader, send: q.send);
-    await tester.tap(find.byKey(NightPage.addKey));
+    expect(find.byKey(NightPage.addKey), findsNothing);
+    await tester.tap(find.text(n.dreams.first));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(TypingPage.fieldKey), invented('one-dream-sv').dreams.single);
     await tester.tap(find.byKey(TypingPage.startKey));
@@ -1204,7 +1207,10 @@ void main() {
   });
 
   testWidgets('the Readings jump brings "The Readings" to the top', (tester) async {
-    await open(tester, read: isRead, readings: three, key: 'long-dream-en');
+    // Readings long enough to fill the screen under their label: a read
+    // night has no foot (Q14).
+    final long = [for (final r in three) Reading(r.lens, '${r.text}\n[…]\n[…]')];
+    await open(tester, read: isRead, readings: long, key: 'long-dream-en');
     final list = tester.getRect(find.byType(ListView));
     await tester.tap(find.byKey(NightPage.jumpKey(Jump.readings)));
     await tester.pumpAndSettle();

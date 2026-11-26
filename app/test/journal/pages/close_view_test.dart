@@ -11,16 +11,21 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:souldreams/core/app_line.dart';
+import 'package:souldreams/design/palette.dart';
+import 'package:souldreams/design/stand_ins.dart';
 import 'package:souldreams/journal/night.dart';
 import 'package:souldreams/journal/night_look.dart';
 import 'package:souldreams/journal/pages/close_view.dart';
 import 'package:souldreams/journal/pages/night_page.dart';
 import 'package:souldreams/journal/pages/parts.dart';
+import 'package:souldreams/journal/pages/typing_page.dart';
 import 'package:souldreams/readings/close.dart';
 import 'package:souldreams/readings/opening.dart';
 import 'package:souldreams/readings/readings.dart';
+import 'package:souldreams/recording/recording.dart';
 import 'package:souldreams/words/lines.g.dart';
 
+import '../../recording/fakes.dart';
 import '../memory_journal_files.dart';
 import '../zones.dart';
 import 'harness.dart';
@@ -80,6 +85,7 @@ void main() {
     bool means = true,
     bool phone = false,
     int hour = 12,
+    Recording? recording,
   }) async {
     tester.view.physicalSize = Size(1170, phone ? 2532 : 12000);
     tester.view.devicePixelRatio = 3;
@@ -105,6 +111,7 @@ void main() {
             captured.add((night, text));
             return 1;
           },
+          recording: recording,
         ),
       ),
       hour: hour,
@@ -442,11 +449,16 @@ void main() {
     });
 
     testWidgets('a read night opens at the foot of its close', (tester) async {
+      // A phone with a home indicator: 34 at its foot.
+      tester.view.padding = const FakeViewPadding(bottom: 102);
       await open(tester, close: met(reflections: [Reflection('[r1]', ago(30))]), phone: true);
       final list = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
       expect(list.pixels, greaterThan(0));
       expect(list.pixels, list.maxScrollExtent);
       expect(find.byKey(CloseView.fieldKey).hitTestable(), findsOneWidget);
+      // No foot on a read night: the last control keeps clear of the edge.
+      final height = tester.getSize(find.byType(NightPage)).height;
+      expect(tester.getRect(find.byKey(CloseView.addKey)).bottom, lessThanOrEqualTo(height - 34 - StandIns.gap + 0.5));
     });
 
     testWidgets('the Reflection jump brings the first reflection into view', (tester) async {
@@ -578,6 +590,107 @@ void main() {
             findsOneWidget, reason: 'read $read');
         await tester.pumpWidget(const SizedBox());
       }
+    });
+  });
+
+  group('the page, the text size, the theme, VoiceOver', () {
+    testWidgets('no Add dreams on a read night; a dream still edits', (tester) async {
+      for (final reflect in [true, false]) {
+        await open(tester, reflect: reflect);
+        expect(find.byKey(NightPage.addKey), findsNothing, reason: 'reflect $reflect');
+        expect(find.byKey(NightPage.startKey), findsNothing, reason: 'reflect $reflect');
+        await tester.tap(find.text(n.dreams.first));
+        await tester.pumpAndSettle();
+        expect(find.byType(TypingPage), findsOneWidget, reason: 'reflect $reflect');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('at the largest text the close does not overflow', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final mic = Recording(on: true, microphone: SilentMicrophone(), key: () async => 'k', connect: (_) async => MemoryLink());
+      await open(tester, withBand: band, phone: true, recording: mic);
+      expect(tester.takeException(), isNull);
+      await say(tester, '[a]');
+      await tap(tester, CloseView.nextKey);
+      expect(find.byKey(CloseView.addKey), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await say(tester, '[w]');
+      await say(tester, '[b] [b] [b] [b] [b] [b]');
+      await say(tester, '[c]');
+      await tester.enterText(find.byKey(CloseView.fieldKey), '[d]');
+      await tester.pumpAndSettle();
+      expect(find.byKey(CloseView.promiseKey), findsOneWidget);
+      expect(find.byKey(CloseView.doneKey), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, read: false, phone: true, recording: mic);
+      await tester.ensureVisible(find.byKey(CloseView.fieldKey, skipOffstage: false));
+      await tester.pumpAndSettle();
+      for (final w in ['[b]', '[c]', '[d]']) {
+        await say(tester, w);
+      }
+      expect(find.byKey(CloseView.stateKey), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets("the dark theme: the close's words in its palette", (tester) async {
+      await open(tester, hour: 23, close: met(reflections: [Reflection('[r1]', ago(30))]));
+      final context = tester.element(find.byType(CloseView));
+      expect(Theme.of(context).brightness, Brightness.dark);
+      final text = Palette.of(context).text;
+      for (final key in [CloseView.askedKey(AskKind.waking), CloseView.stateKey]) {
+        final line = tester.widget<AppLine>(find.descendant(of: find.byKey(key), matching: find.byType(AppLine)));
+        expect(line.style.color, text, reason: '$key');
+      }
+      final paragraph = tester.widget<Text>(find.descendant(of: find.byKey(CloseView.reflectionKey(0)), matching: find.byType(Text)));
+      expect(paragraph.style!.color, text);
+      expect(tester.widget<TextField>(find.byKey(CloseView.fieldKey)).style!.color, text);
+      expect(tester.widget<Text>(find.descendant(of: find.byKey(CloseView.headingKey), matching: find.byType(Text))).style!.color,
+          text);
+    });
+
+    testWidgets('VoiceOver: each control named by its words', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester);
+      await tap(tester, CloseView.nextKey);
+      await tap(tester, CloseView.nextKey);
+      for (final (key, words) in [(CloseView.nextKey, Lines.MP_23.text(Lang.en)), (CloseView.addKey, Lines.W24.text(Lang.en))]) {
+        final heard = tester.getSemantics(find.byKey(key));
+        expect(heard.label, words);
+        expect(heard.flagsCollection.isButton, isTrue);
+      }
+      expect(tester.getSemantics(find.byKey(CloseView.headingKey)).flagsCollection.isHeader, isTrue);
+      expect(find.bySemanticsLabel(Lines.MP_19.parts(Lang.en)[0]), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('a spoken write: the words heard go into the field', (tester) async {
+      final mic = SilentMicrophone();
+      final link = MemoryLink();
+      await open(tester,
+          close: met(), recording: Recording(on: true, microphone: mic, key: () async => 'k', connect: (_) async => link));
+      expect(tester.widget<IconButton>(find.byKey(CloseView.micKey)).tooltip, Lines.MP_11.text(Lang.en));
+      await tester.tap(find.byKey(CloseView.micKey));
+      await tester.pump();
+      await tester.pump();
+      expect(mic.running, isTrue);
+      expect(tester.widget<IconButton>(find.byKey(CloseView.micKey)).tooltip, Lines.MP_64.text(Lang.en));
+      link.reply(reply(done: ['[spoken'], shown: [' words]']));
+      await tester.pump();
+      expect(tester.widget<TextField>(find.byKey(CloseView.fieldKey)).controller!.text, '[spoken words]');
+      await tester.showKeyboard(find.byKey(CloseView.fieldKey));
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pumpAndSettle();
+      expect(mic.running, isFalse);
+      expect((await kept())!.writes.single.text, '[spoken words]');
+      expect(tester.widget<TextField>(find.byKey(CloseView.fieldKey)).controller!.text, isEmpty);
+    });
+
+    testWidgets('no microphone in a build that does not record', (tester) async {
+      await open(tester, close: met());
+      expect(find.byKey(CloseView.micKey), findsNothing);
     });
   });
 }

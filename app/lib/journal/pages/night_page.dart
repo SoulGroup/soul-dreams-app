@@ -15,11 +15,12 @@
 // destructive (MP·61, MP·60, pending lines); the dreams under "Dreams"
 // (MP·38, centred, D112), in bubbles 30 from the screen's left edge and 10 from its
 // right (Spacing.bubbleDreamer), each opening the typing screen to edit
-// it; at the foot, "Add dreams" (MP·29) left and Start Interpretation
-// (EM·1) right, which opens the interpretation's page (the mirror, the
-// opening, the readings; D164 item 1) with the page's reader and sender,
-// SoulDreams Dev's only, where the night's interpretation stands, and does
-// nothing without them (P3, as D71 Q3); it is gone once the night is read.
+// it; at the foot of an unread night, "Add dreams" (MP·29) left and Start
+// Interpretation (EM·1) right, which opens the interpretation's page (the
+// mirror, the opening, the readings; D164 item 1) with the page's reader
+// and sender, SoulDreams Dev's only, where the night's interpretation
+// stands, and does nothing without them (P3, as D71 Q3); a read night has
+// neither (main-path; close-spec Q14), and a dream is still tapped to edit.
 // A read night shows, under its dreams, its opening's turns (the app's
 // lines plain and centred, the dreamer's answers in their bubbles), which
 // the Questions jump brings into view; then MP·20, "The Readings" (MP·36) and its
@@ -587,7 +588,12 @@ class _NightPageState extends State<NightPage> {
                   // Every part laid out, so a jump reaches a section below
                   // the screen (a night's page is short).
                   scrollCacheExtent: const ScrollCacheExtent.pixels(100000),
-                  padding: EdgeInsets.only(top: Spacing.nightHeader.top),
+                  padding: EdgeInsets.only(
+                    top: Spacing.nightHeader.top,
+                    // A read night has no foot: its last part keeps clear of
+                    // the phone's edge.
+                    bottom: n.readings == null ? 0 : MediaQuery.paddingOf(context).bottom,
+                  ),
                   children: [
                     // A read night's jump buttons head the part that scrolls.
                     if (read) ...[_jumps(p), const SizedBox(height: StandIns.gap)],
@@ -628,25 +634,24 @@ class _NightPageState extends State<NightPage> {
                   ],
                 ),
               ),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(Spacing.pageSide, StandIns.gap, Spacing.pageSide, StandIns.gap),
-                  child: ButtonRow(
-                    left: KeyedSubtree(
-                      key: NightPage.addKey,
-                      child: PlainButton(Lines.MP_29.text(appLanguage), onPressed: () => _type(null)),
+              // Gone once the night is read (Q14).
+              if (n.readings == null)
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(Spacing.pageSide, StandIns.gap, Spacing.pageSide, StandIns.gap),
+                    child: ButtonRow(
+                      left: KeyedSubtree(
+                        key: NightPage.addKey,
+                        child: PlainButton(Lines.MP_29.text(appLanguage), onPressed: () => _type(null)),
+                      ),
+                      right: KeyedSubtree(
+                        key: NightPage.startKey,
+                        child: PlainButton(Lines.EM_1.text(appLanguage), onPressed: _start),
+                      ),
                     ),
-                    // Gone once the night is read.
-                    right: n.readings != null
-                        ? const SizedBox.shrink()
-                        : KeyedSubtree(
-                            key: NightPage.startKey,
-                            child: PlainButton(Lines.EM_1.text(appLanguage), onPressed: _start),
-                          ),
                   ),
                 ),
-              ),
             ],
           ],
         ),
