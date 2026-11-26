@@ -14,6 +14,10 @@ ROWS = (
     ('interpretation/tester-disclosure-specification.md',
      'docs/source/tester-disclosure-specification.md', 'copy'),
     ('interpretation/change-record.md', 'docs/source/interpretation-change-record.md', 'copy'),
+    # D171: Interpretation's own documents on the opening and the close
+    # (C143-I, C150-I), read by the build from the checked copies only.
+    ('interpretation/the-opening-draft-8.md', 'docs/source/the-opening.md', 'copy'),
+    ('interpretation/the-close-draft-5.md', 'docs/source/the-close.md', 'copy'),
     ('product/product-change-record.md', 'docs/source/product-change-record.md', 'copy'),
     ('technology/technology-change-record.md', 'docs/source/technology-change-record.md', 'copy'),
     ('technology/technical-answers.md', 'docs/source/technical-answers.md', 'copy'),
