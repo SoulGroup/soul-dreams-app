@@ -753,6 +753,36 @@ void main() {
     expect(find.byType(JournalPage), findsOneWidget);
   });
 
+  testWidgets("tonight's night already read: Start on the typing screen does nothing", (tester) async {
+    final h = await Harness.make();
+    final sent = <String>[];
+    await h.journal.addDream(await h.journal.targetNow(), invented('two-dreams-en').dreams.first, Lang.en);
+    final night = (await h.nights()).single;
+    await h.journal.keepReadings(night.id, [Reading(0, '[STAND-IN · 1]')]);
+    await h.pump(
+      tester,
+      JournalPage(
+        journal: h.journal,
+        readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], usage: null),
+        openNight: OpeningSend(
+          mirror: (body) async {
+            sent.add('mirror');
+            return (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null);
+          },
+          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(JournalPage.newDreamKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(TypingPage.fieldKey), invented('one-dream-sv').dreams.single);
+    await tester.tap(find.byKey(TypingPage.startKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(TypingPage), findsOneWidget);
+    expect(find.byType(InterpretationPage), findsNothing);
+    expect(sent, isEmpty);
+  });
+
   testWidgets('with no means to interpret, Start on typing does nothing', (tester) async {
     final h = await Harness.make();
     await h.pump(tester, JournalPage(journal: h.journal));

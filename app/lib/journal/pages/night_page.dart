@@ -288,7 +288,7 @@ class _NightPageState extends State<NightPage> {
       edit: edit,
       recording: widget.recording,
       agreed: widget.agreed,
-      canStart: widget.reader != null && widget.send != null,
+      canStart: widget.reader != null && widget.send != null && _night?.readings == null,
     );
     // Start Interpretation on the typing screen hands back the night it
     // saved into, and the interpretation of that night opens (D170).

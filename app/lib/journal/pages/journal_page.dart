@@ -274,6 +274,9 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
       if (mounted) {
         // Start Interpretation on the typing screen hands back the night it
         // saved into, and the interpretation of that night opens (D170).
+        // Not into a night already read: it has nothing to interpret.
+        final canStart = _reader != null && widget.openNight != null && await _unread(target);
+        if (!mounted) return;
         final id = await Navigator.of(context).push<String>(
           MaterialPageRoute<String>(
             builder: (_) => TypingPage(
@@ -281,7 +284,7 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
               target: target,
               recording: widget.recording,
               agreed: widget.agreed,
-              canStart: _reader != null && widget.openNight != null,
+              canStart: canStart,
             ),
           ),
         );
@@ -293,6 +296,12 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
     }
     if (started != null && mounted) await _interpret(started);
   }
+
+  // Whether [target] is a night not yet read, or a new one.
+  Future<bool> _unread(Target target) async => switch (target) {
+    IntoNight(:final id) => (await widget.journal.night(id))?.readings == null,
+    NewNight() => true,
+  };
 
   // The interpretation of night [id]: the mirror, the opening, the readings.
   Future<void> _interpret(String id) {

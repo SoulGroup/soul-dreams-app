@@ -1041,6 +1041,36 @@ void main() {
     expect((await h.journal.night(n.id))!.dreams, [...n.dreams, added]);
   });
 
+  // D91 review of D170 item 1: a read night has nothing to interpret.
+  testWidgets('a read night: Start on the typing screen does nothing', (tester) async {
+    final q = quick();
+    await open(tester, readings: three, read: isRead, reader: q.reader, send: q.send);
+    await tester.tap(find.byKey(NightPage.addKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(TypingPage.fieldKey), invented('one-dream-sv').dreams.single);
+    await tester.tap(find.byKey(TypingPage.startKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(TypingPage), findsOneWidget);
+    expect(find.byType(InterpretationPage), findsNothing);
+    expect((await h.journal.night(n.id))!.dreams, n.dreams);
+  });
+
+  testWidgets('read while the typing screen was open: saved, no interpretation', (tester) async {
+    final q = quick();
+    await open(tester, reader: q.reader, send: q.send);
+    await tester.tap(find.byKey(NightPage.addKey));
+    await tester.pumpAndSettle();
+    await h.journal.keepReadings(n.id, three);
+    final added = invented('one-dream-sv').dreams.single;
+    await tester.enterText(find.byKey(TypingPage.fieldKey), added);
+    await tester.tap(find.byKey(TypingPage.startKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(InterpretationPage), findsNothing);
+    expect(find.byType(NightPage), findsOneWidget);
+    expect((await h.journal.night(n.id))!.dreams, [...n.dreams, added]);
+    expect(q.sent, isEmpty);
+  });
+
   testWidgets('left at the mirror: Start Interpretation resumes it there', (tester) async {
     final q = quick();
     await open(tester, reader: q.reader, send: q.send);
