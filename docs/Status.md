@@ -1,6 +1,6 @@
 # Status — SoulDreams app
 
-Last updated: 2026-11-25, in branch `interpretation-flow` (the interpretation journey, part one: the opening, D164; with Draft 2 of the model's instructions taken in as a draft, head's messages 35 and 36; built and tested, the owner's deploy (Task 9) and the one sitting of rehearsal and by-eye check (Task 10, D167) next), by Claude Code.
+Last updated: 2026-11-26, in branch `interpretation-flow` (the interpretation journey, part one: the opening, D164; with Draft 2 of the model's instructions taken in as a draft, head's messages 35 and 36; built and tested, the owner's deploy (Task 9) and the one sitting of rehearsal and by-eye check (Task 10, D167) next), by Claude Code.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -103,9 +103,10 @@ merge (this entry records it).
 - `interpretation-flow`: the deploy (Task 9), then one sitting (Task 10, D167): invented nights put on from `main`,
   the finished branch installed over them, the by-eye check; the full mutation runs (Task 11, D126), then the merge,
   the owner's. The storage change reaches the Cohort 0 app only after the owner's safety export (docs/workflow.md (c)
-  item 4); the Cohort 0 app has no journal (D167). Draft 2's intake is done; what is left of its addendum is the
-  mapping of its 31 entries onto the interface's steps (question 30). Then part two, the close, and part three, the
-  Bedrock adapter.
+  item 4); the Cohort 0 app has no journal (D167). Draft 2's intake is done. D170 (founder): the rest of the journey
+  is built in this branch and tested on the phone once, at the end: built, Start Interpretation on the typing screen
+  and the Bedrock adapter (switched off) with its scripts; waiting for the owner's import, part two, the close (the
+  Opening and Close documents, with two rows in `tool/checks/import_rows.py`). The plan's Part 7 holds the rest.
 - `painting` (merged, `33abaca`). The night's image controls in its menu
   (MP·78 to MP·80) are a later branch (D162 item 5); the scenery written by the readings' model comes with its
   instructions (D143, R7).
@@ -628,7 +629,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 965 app tests, 1029 app rows; 249 server tests, 282 server rows.
+  guard mutation checks; 984 app tests, 1040 app rows; 263 server tests, 306 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2079,6 +2080,16 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   change). `built` holds the told dreams exactly as the night has them (a blank one already on disk included). A
   version-4 file written before the field falls back to the dreams found at resume; none exists outside this
   branch's builds.
+- D170 (founder): build the rest of the interpretation journey now, in this branch, and test on the phone once, at
+  the end (no more by-eye stops; D91 and D126 apply). (1) Start Interpretation on the typing screen saves what is there
+  and goes into the flow for that night; before "I agree", the MP·101 popup. (2) A defect seen on the phone (an unread
+  night, one dream recorded by voice, "Preparing questions..." and then the night appeared read): every failed route
+  keeps the night unread (tested over real HTTP), "readings" as the very first turn is now a failure, and the cause is
+  not reproduced (plan Part 7, question 39). (3) Part two, the close: waits for the import of the Opening and Close
+  documents. (4) Part three, the Bedrock adapter: `server/src/bedrock.ts` behind the one interface, switched off
+  (`MODELS_LIVE` false), tested against a fake, no new package; the step ids mapped to `steps.json`'s entries
+  (`STEP_RUNS`, question 30); `server/scripts/` (`three-models.ts`, `known-bad.ts`, `run.ts`) for the day AWS opens;
+  caching off.
 - D169 (owner): question 32 on the lean. A dreamer who edits a told dream on the night page while the mirror is
   paused (or whose recording's words arrive meanwhile) used to end with both the mirror's version and the edit. A
   resumed session whose night's told dreams are no longer the ones the mirror was built from now asks the mirror

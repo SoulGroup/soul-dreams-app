@@ -8047,4 +8047,55 @@ head (and through it Product or Interpretation, as marked); 16 to 25 are the own
   prices and actions are read on AWS's own pages when it is planned, never assumed here.
 - **Banked for later**: the heard read-back (question 12), the late telling (13), the counts (14), the shimmer.
 
+## Part 7 · D170: the rest of the interpretation journey, built in this branch (appended 2026-11-26)
+
+Ruling D170 (founder): build the rest of the interpretation journey now, in this branch, and test on the phone once,
+at the end; D91 and D126 apply. Each item below is planned briefly, built test-first, reviewed by Opus and committed.
+
+1. **Start Interpretation on the typing screen** (built). `TypingPage` gains `canStart`; Start saves what is there as
+   Save does (a new dream, an edit, or into the night as before; with nothing typed it does nothing) and pops with the
+   night's id, which the caller (the journal list, a night's page) opens the interpretation for; before agreeing, the
+   MP·101 popup, as before. `Journal.addDreamTo` gives the id (`addDream` keeps its answer). Where the caller has no
+   reader or sender (the tester and founder builds), Start does nothing, as before.
+2. **The defect seen on the phone** (found, fixed, not reproduced). From the code and from real HTTP against the test
+   server: a 404, 500, 403 or 502 on `/mirror`, `/opening` or `/reading`, or a body of the wrong shape, ends at the
+   failure sentence with the night unread (`failed_routes_test.dart`). The one path by which an unread night with no
+   opening reached `/reading` without the dreamer's act was a server answering the very first turn with "readings":
+   it is now a failure. Two other things could make a night look read, which the code cannot tell apart from here: a
+   night already read on `main` (the session resumes at once into the night's page), and a build made with
+   `--dart-define=PREVIEW_READ=true` (every night looks read). The server's log tells them apart by numbers: a
+   `notFound` line for `/mirror` means the deploy had not landed.
+3. **Part two, the close** (not built: waiting for the import). The Opening and Close documents (The Opening Draft 8,
+   The Close Draft 5) are not checked copies here (question 1). Two rows in `tool/checks/import_rows.py` and the owner's
+   import come first; the plan for it is written from them: the image line, the press, the series question, the
+   invitations with Next, Add to Journal, the reflections and marks, a storage change of its own (docs/workflow.md
+   (c)), its steps taken from `STEP_RUNS` (the table's entries U-read, U-unread, X and the checks).
+4. **Part three, the Bedrock adapter** (built, switched off). `server/src/bedrock.ts`: Claude through the EU inference
+   profiles in eu-north-1 behind the one interface, asking an injected `converse` shaped as Bedrock's Converse call, so
+   it is tested against a fake and carries no AWS package; fixed text first as the system, the words last as the only
+   user turn; caching off (`no-caching`); a model's profile id and price unset until AWS's pages are read, and a call
+   with either unset fails (`no-profile`, `no-price`). `MODELS_LIVE` stays false. The step ids are mapped to the table's
+   entries (`STEP_RUNS`, `filesFor`; question 30, D168): every Cohort 0 entry is run by exactly one interface step, M by
+   none, and the composing preface goes to every call whose words a dreamer reads (C156-I section 4). Two scripts for
+   the day AWS opens, `server/scripts/three-models.ts` (the three-model plan, for the steps whose tail is only the night)
+   and `known-bad.ts` (every check shown failing on Interpretation's known-bad fixture; LP-23), run through `run.ts`
+   with `--live` by the owner; they log numbers only and keep what a model says in a file of their own.
+
+**Questions from this part** (leans are what is built):
+
+33. `tokensFor` adds a step's reasoning budget to its output cap (Bedrock counts the thinking within the cap). Read
+    AWS's page at activation; one line changes if it does not.
+34. A check step takes the data preface (C156-I section 4 names the composing preface for words a dreamer reads only).
+35. `run.ts` loads `@aws-sdk/client-bedrock-runtime` by name when it runs. The owner installs it for the scripts (a new
+    package, R10); the server and the Lambda carry none.
+36. The profile ids, the prices, the region's availability and the SCP's allowed actions are read on AWS's own pages
+    when access is granted and go into the scripts' config file, never into the code.
+37. The known-bad fixtures (`<check id>.json`: `input`, `failMarker`) are Interpretation's to write (R7); the scripts
+    write none.
+38. The build-time inserts (the founder's lists, the register's Must/Never) are not built: they come with the
+    orchestration, from the app's generated lists, which the server does not have.
+39. The defect of item 2 is not reproduced; the owner's phone log and CloudWatch lines (numbers only) tell which of the
+    three causes it was.
+
+
 *No matter where you are on your journey, the steps you take are equally important.*
