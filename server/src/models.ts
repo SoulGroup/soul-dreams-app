@@ -16,14 +16,19 @@ import { safeLog } from './safe-log.ts';
 export const STEPS = ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence'] as const;
 export type Step = (typeof STEPS)[number];
 
-/** The models with a caller: the stand-ins'. Claude's are added with their caller. */
-export const MODELS = ['stand-in', 'stand-in-scenery', 'stand-in-mirror', 'stand-in-opening'] as const;
+/** The Claude models of Draft 2's settings table, through Bedrock (D170 item 4). */
+export const CLAUDE_NAMES = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
+export type ClaudeName = (typeof CLAUDE_NAMES)[number];
+
+/** The models: the stand-ins first (their places are logged), then Claude's. */
+export const MODELS = ['stand-in', 'stand-in-scenery', 'stand-in-mirror', 'stand-in-opening', ...CLAUDE_NAMES] as const;
 export type ModelName = (typeof MODELS)[number];
 
-/** A step's model, with its reasoning capped in tokens where it has one. */
+/** A step's model, with its reasoning capped in tokens where it has one, and its output cap. */
 export interface ModelChoice {
   readonly model: ModelName;
   readonly reasoningCap?: number;
+  readonly maxOutputTokens?: number;
 }
 
 export type Setup = Readonly<Record<Step, ModelChoice>>;
@@ -81,7 +86,15 @@ export type Caller = (choice: ModelChoice, prompt: Prompt, cache: boolean) => Pr
 /** Millionths of a US dollar per token. */
 export type Price = Usage;
 
+// A Claude model's price is read from AWS's own page at activation, never
+// assumed: unset (not a number) until then, so a live call costed with it
+// fails (callModel).
+const UNSET: Price = Object.freeze({ input: NaN, output: NaN, cacheRead: NaN, cacheWrite: NaN });
+
 export const PRICES: Readonly<Record<ModelName, Price>> = Object.freeze({
+  'claude-opus-5-5': UNSET,
+  'claude-sonnet-5-5': UNSET,
+  'claude-haiku-5-5': UNSET,
   'stand-in': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   'stand-in-scenery': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   'stand-in-mirror': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
@@ -111,6 +124,8 @@ export interface CallDeps {
   readonly caching: boolean;
   /** Whether the setup's models are called; else each step's stand-in. */
   readonly live: boolean;
+  /** Prices in place of PRICES (the tests'; AWS's, once read). */
+  readonly prices?: Readonly<Partial<Record<ModelName, Price>>>;
 }
 
 /** Asks [step]'s model; logs the call's counts and cost, numbers only. */
@@ -120,7 +135,9 @@ export async function callModel(step: Step, prompt: Prompt, deps: CallDeps): Pro
   if (caller === undefined) throw new Error('no-caller');
   const answer = await caller(choice, prompt, deps.caching);
   const { input, output, cacheRead, cacheWrite } = answer.usage;
-  const cost = costOf(PRICES[choice.model], answer.usage);
+  const cost = costOf(deps.prices?.[choice.model] ?? PRICES[choice.model], answer.usage);
+  // A model with no price read yet cannot be costed: the call fails.
+  if (!Number.isFinite(cost)) throw new Error('no-price');
   safeLog('modelUsage', [STEPS.indexOf(step), MODELS.indexOf(choice.model), input, output, cacheRead, cacheWrite, cost]);
   return { text: answer.text, call: { step, model: choice.model, input, output, cacheRead, cacheWrite, cost } };
 }

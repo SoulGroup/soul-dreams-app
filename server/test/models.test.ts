@@ -40,7 +40,15 @@ const prompt = { fixed: ['instructions'], words: '{"dreams":["a"]}' };
 
 test('the steps, and one setting naming each step its model', () => {
   assert.deepEqual(STEPS, ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence']);
-  assert.deepEqual(MODELS, ['stand-in', 'stand-in-scenery', 'stand-in-mirror', 'stand-in-opening']);
+  assert.deepEqual(MODELS, [
+    'stand-in',
+    'stand-in-scenery',
+    'stand-in-mirror',
+    'stand-in-opening',
+    'claude-opus-5-5',
+    'claude-sonnet-5-5',
+    'claude-haiku-5-5',
+  ]);
   assert.deepEqual(Object.keys(SETUP), [...STEPS]);
   for (const step of STEPS) {
     assert.deepEqual(SETUP[step], { model: STAND_INS[step] });
@@ -112,7 +120,11 @@ test('each call logs its step, model, tokens and cost, numbers only', async () =
 
 test('the cost: each count at its price, in millionths', () => {
   assert.deepEqual(PRICES['stand-in'], { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
-  for (const model of MODELS) assert.deepEqual(PRICES[model], { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+  // The stand-ins cost nothing; Claude's prices are unset until AWS's page is read.
+  for (const model of MODELS.filter((m) => m.startsWith('stand-in'))) {
+    assert.deepEqual(PRICES[model], { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+  }
+  for (const model of MODELS.filter((m) => m.startsWith('claude'))) assert.ok(Number.isNaN(PRICES[model].input));
   const price = { input: 4, output: 20, cacheRead: 1, cacheWrite: 5 };
   assert.equal(costOf(price, { input: 1000, output: 100, cacheRead: 10, cacheWrite: 2 }), 4000 + 2000 + 10 + 10);
 });

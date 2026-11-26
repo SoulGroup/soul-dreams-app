@@ -47,6 +47,12 @@ export const LOG_EVENTS = [
   'openingGiven',
   'openingRefused',
   'openingFailed',
+  // The scripts for the day AWS opens (D170 item 4): one model call (the
+  // entry's place in the table, the model's place in the Claude names, the
+  // night's place, its input and output tokens and its cost), and the end
+  // of a known-bad run (shown, missing, not shown). Numbers only.
+  'scriptStep',
+  'scriptEnd',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

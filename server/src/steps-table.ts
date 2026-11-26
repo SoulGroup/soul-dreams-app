@@ -8,6 +8,7 @@
 // interface's steps each entry belongs to waits for the orchestration (the
 // plan's question 30).
 import { readFileSync } from 'node:fs';
+import type { Step } from './models.ts';
 
 /** The table's file name in the instructions folder. */
 export const TABLE = 'steps.json';
@@ -91,4 +92,36 @@ export function parseTable(text: string): readonly TableStep[] {
 /** The table in [dir], the instructions folder; a missing file is an error. */
 export function readTable(dir: URL): readonly TableStep[] {
   return parseTable(readFileSync(new URL(TABLE, dir), 'utf8'));
+}
+
+/**
+ * The table entries each of the interface's steps runs, in order (Q30;
+ * D170 item 4). M is run by none (not run in Cohort 0); scenery runs none
+ * (the painting stays curated); the checks are the entries whose role is a
+ * check. The orchestration that feeds each entry its dynamic tail is not
+ * built (part four).
+ */
+export const STEP_RUNS = Object.freeze({
+  mirror: ['A', 'B'],
+  opening: ['C', 'D', 'E', 'F', 'G', 'I', 'J'],
+  readings: ['K', 'L', 'N', 'O', 'P', 'Q', 'U-read', 'U-unread'],
+  checks: ['C-check', 'D-check', 'E-check', 'G-check', 'I-check', 'L-check', 'N-check', 'P-check', 'Q-check', 'U-check', 'X-check'],
+  scenery: [],
+  recurrence: ['W', 'X'],
+} satisfies Record<Step, readonly string[]>);
+
+/**
+ * The preface each role's calls begin with: a composing preface for every
+ * call whose words a dreamer reads (C156-I section 4), the data preface for
+ * the others; a check's is the data preface (to be confirmed, question 34).
+ */
+export const PREFACES: Readonly<Record<Role, string>> = Object.freeze({
+  data: '_preface-data.md',
+  compose: '_preface-composing.md',
+  check: '_preface-data.md',
+});
+
+/** [step]'s instruction files, in the order its system prompt is made of them. */
+export function filesFor(step: TableStep): readonly string[] {
+  return [PREFACES[step.role], step.system];
 }

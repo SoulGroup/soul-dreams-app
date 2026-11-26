@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { CLAUDE_MODELS, TABLE, parseTable, readTable } from '../src/steps-table.ts';
+import { STEPS } from '../src/models.ts';
+import { CLAUDE_MODELS, PREFACES, STEP_RUNS, TABLE, filesFor, parseTable, readTable } from '../src/steps-table.ts';
 
 const setup = (model = 'claude-opus-5-5', budget = 0) => ({ model, thinking_budget: budget });
 const step = (id: string, over: Record<string, unknown> = {}) => ({
@@ -87,4 +88,31 @@ test("Draft 2's table and its folder agree", () => {
   );
   assert.ok(steps.some((s) => s.id === 'M' && !s.cohort0));
   assert.ok(steps.every((s) => s.checkStep === null || steps.some((c) => c.id === s.checkStep)));
+});
+
+// Q30 (D168, D170 item 4): the interface's steps run the table's entries.
+// Every entry run in Cohort 0 belongs to exactly one interface step; M is
+// run by none; the checks step runs every check entry; scenery runs none
+// (the painting stays curated).
+test('each Cohort 0 entry belongs to one step; M to none', () => {
+  const steps = readTable(new URL('../instructions/', import.meta.url));
+  assert.deepEqual(Object.keys(STEP_RUNS), [...STEPS]);
+  const run = Object.values(STEP_RUNS).flat();
+  assert.equal(new Set(run).size, run.length);
+  assert.deepEqual([...run].sort(), steps.filter((s) => s.cohort0).map((s) => s.id).sort());
+  assert.ok(!run.includes('M'));
+  assert.deepEqual(STEP_RUNS.checks, steps.filter((s) => s.role === 'check').map((s) => s.id));
+  assert.deepEqual(STEP_RUNS.scenery, []);
+  for (const id of [...STEP_RUNS.mirror, ...STEP_RUNS.opening, ...STEP_RUNS.readings, ...STEP_RUNS.recurrence]) {
+    assert.notEqual(steps.find((s) => s.id === id)?.role, 'check', id);
+  }
+});
+
+test("an entry's files: its role's preface, then its own", () => {
+  const here = new URL('../instructions/', import.meta.url);
+  const steps = readTable(here);
+  assert.deepEqual(PREFACES, { data: '_preface-data.md', compose: '_preface-composing.md', check: '_preface-data.md' });
+  const x = steps.find((s) => s.id === 'X');
+  assert.deepEqual(filesFor(x!), ['_preface-composing.md', 'X.md']);
+  for (const s of steps.filter((e) => e.cohort0)) for (const f of filesFor(s)) assert.ok(existsSync(new URL(f, here)), f);
 });
