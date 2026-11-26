@@ -1,6 +1,6 @@
 # Status — SoulDreams app
 
-Last updated: 2026-11-26, in branch `interpretation-flow` (the interpretation journey, part one: the opening, D164; with Draft 2 of the model's instructions taken in as a draft, head's messages 35 and 36; built and tested, the owner's deploy (Task 9) and the one sitting of rehearsal and by-eye check (Task 10, D167) next), by Claude Code.
+Last updated: 2026-11-27, in branch `interpretation-flow` (the interpretation journey, part one: the opening, D164; with Draft 2 of the model's instructions taken in as a draft, head's messages 35 and 36; built and tested, the owner's deploy (Task 9) and the one sitting of rehearsal and by-eye check (Task 10, D167) next), by Claude Code.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -629,7 +629,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 987 app tests, 1043 app rows; 268 server tests, 314 server rows.
+  guard mutation checks; 1122 app tests, 1298 app rows; 308 server tests, 378 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2090,6 +2090,18 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   (`MODELS_LIVE` false), tested against a fake, no new package; the step ids mapped to `steps.json`'s entries
   (`STEP_RUNS`, question 30); `server/scripts/` (`three-models.ts`, `known-bad.ts`, `run.ts`) for the day AWS opens;
   caching off.
+- D171 (owner): question 35 yes (`@aws-sdk/client-bedrock-runtime` for `server/scripts` only, installed by the owner
+  when AWS opens); question 37: the known-bad fixtures are Interpretation's, written in Draft 2's five documents
+  (head's message 37), reaching `server/scripts` through a checked copy (planned, plan Part 8, awaiting the tables'
+  format, question 41); question 30 confirmed; The Opening Draft 8 and The Close Draft 5 imported (`acb8df5`;
+  C143-I, C150-I). Part two, the close, built at the stand-in level (plan Part 8 and
+  `docs/plans/interpretation-flow-close-spec.md`): the night file is version 5 (`band`, `close`, `before`, a
+  reading's `kind`), the server's `/reading` answers a band and `POST /reflection` runs the `reflection` step, the
+  close lives on the night's page below the readings (the band, the three invitations with Next, Add to Journal, up to
+  three reflections, the space, the unread night's space; no Add dreams on a read night). Built to main-path where it
+  and The Close differ (the owner's ruling, question 2 gone to Interpretation through Product). Not built: marks
+  (question 44), the heard read-back, the shimmer, the late telling, the cap note, counts across dreamers, anything
+  needing a model.
 - D169 (owner): question 32 on the lean. A dreamer who edits a told dream on the night page while the mirror is
   paused (or whose recording's words arrive meanwhile) used to end with both the mirror's version and the edit. A
   resumed session whose night's told dreams are no longer the ones the mirror was built from now asks the mirror

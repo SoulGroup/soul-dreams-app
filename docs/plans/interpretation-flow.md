@@ -8104,4 +8104,80 @@ at the end; D91 and D126 apply. Each item below is planned briefly, built test-f
     three causes it was.
 
 
+## Part 8 · D171: the known-bad tables, and part two, the close (appended 2026-11-26)
+
+D171 (owner): Q35 yes (`@aws-sdk/client-bedrock-runtime` for `server/scripts` only, installed by the owner when AWS
+opens); Q37: the known-bad fixtures are Interpretation's, written in the five Draft 2 documents (head's message 37).
+Q30 confirmed. The Opening Draft 8 and The Close Draft 5 are imported (`acb8df5`; C143-I, C150-I).
+
+### The known-bad tables reach `server/scripts` through a checked copy (planned, not built)
+
+Each of Draft 2's five documents ends with a known-bad table, one or more rows per model check (C156-I section 4;
+LP-23). The documents are fingerprinted by the intake and not copied (a draft is not a filed copy), so the tables travel
+by a second owner-run intake from the same zip, which is already in `~/Downloads`:
+
+- `tool/import_known_bad.sh <zip> <sha256>` runs `tool/checks/known_bad_import.py`. It refuses unless the zip's sha256 is
+  the `zip` line of `server/instructions/FINGERPRINTS.txt` (the same checked zip), reads only the five `docs/*.md`
+  members under the intake's own member rules (its refusal codes), and checks each document's hash against the
+  `document` lines already recorded. It writes nothing on any doubt.
+- It extracts each document's known-bad table (the section whose heading says known-bad; a pipe table) and writes
+  `server/scripts/known-bad/<check id>.json`, an array of `{input, failMarker}` (one or more per check), and
+  `server/scripts/known-bad/FINGERPRINTS.txt` (the zip, each file's sha256, each document's hash). G2 proves that folder
+  against its fingerprints as it proves `server/instructions/`; G0 knows the one `.txt` by exact path; G4 exempts the
+  folder (made-up outputs are long); `known-bad.ts` takes an array per check and a check is shown failing when at least
+  one of its fixtures fails (LP-23) and on each setup's model.
+- It prints counts and the ids of checks with no row (ids, never text), so the Build chat can tell the head which check
+  has none. It ships no fixture of its own (R7).
+- **Question 41 (for the head):** the tables' format is not known here (heading text, column names, whether a failure
+  marker is given). The intake is strict and fails closed (`refused table-format <document>`); it is built when the head
+  confirms the format or sends the header lines of one table. Until then `run.ts known-bad` reads `<id>.json` from a
+  folder as it does now.
+
+### Part two, the close (built at the stand-in level)
+
+The spec is `docs/plans/interpretation-flow-close-spec.md` (an Opus investigation of The Close Draft 5, main-path and the register): the close
+lives on the night's page below the readings (main-path's one continuous page); the series is the band (press, series
+question), invitations 1 and 2, the waking-life invitation with Add to Journal from it on, up to three reflections,
+and the space; a thin night is as a full one; the capture-only night has only the space. The night file becomes
+version 5 (`readings[].kind`, `band`, `close` with the asked invitations, the writes, the reflections, `marks` (an empty
+list now), `added` and `last`, and `before`); a storage change (docs/workflow.md (c)), whose rehearsal rides in the one
+sitting at the end (D167, D170). On the server: `/reading`'s answer gains the band, and `POST /reflection` (a request
+whitelist that makes H8's exclusions impossible by construction) runs the new step `reflection` (U-read, U-unread;
+question 1 of the spec). Life Context gets the dreamer's close answers and writes and never the app's paragraph.
+
+Built to main-path where it and The Close differ (the owner's ruling); the leans taken are the spec's questions 1 to 15.
+Not built: marks (their sentence boundaries are Lens Practice's, spec question 10), the heard read-back, the shimmer,
+the late telling, the cap note, counts across dreamers, anything needing a model, the holding register.
+
+**What was built** (each part test first, targeted mutation rows, an Opus review under D91, its findings fixed):
+the server's band and `POST /reflection` with the `reflection` step (`da678df`, `2a95b8e`); the night file version 5, a
+storage change (`9766906`), with `keepClose` and `keepBefore` refusing anything that does not extend what the dreamer
+already wrote; the band read and kept (`89708c8`); the close in plain Dart, `app/lib/readings/close.dart` (`7d1fa14`);
+the screens, `app/lib/journal/pages/close_view.dart` (five commits: the band and invitations, the space and
+reflections, the unread night's space, the failures, no Add dreams on a read night); and the review fixes (a kept
+word captured whether or not the page closed, a failed read-back, a double send, a guarded start, `reflectionRead`
+logged without a figure).
+
+**Questions from this part** (leans are what is built; for the head unless marked):
+
+41. The known-bad tables' format (heading, columns, whether a failure marker is given); the intake is built when it is
+    confirmed (above).
+42. The `source` of a quoted site is `{list: dreams|readings|writes, index}` with the span counted inside that source's
+    text, in the request's `quoted` and the answer's `quotes`; the `readings` index counts the list sent (declines left
+    out), not the night's readings. Confirm, or give the shape the model's answer will have.
+43. (owner) The 24 hours on an unread night: The Close says the window runs on the clock from the last action; the
+    stored `before` has no `last`, so the unread space has only the three-reflection limit. A stored `last` is a
+    storage change of its own.
+44. Marks are not built: their sentence boundaries are Lens Practice's (span-addressable readings). The night file
+    validates a mark and holds none; nothing writes one.
+45. (Product) Words left in the field when Next is tapped become the next invitation's answer; Add to Journal tapped
+    while a reflection is composing is ignored and the button stays; a failed save has no sentence (the words stay in
+    the field); a failed reflection shows nothing and the next hand-over carries the write.
+46. W16 (the press) and W18 (the series question) are composed with no stand-in line: the server's marked stand-ins
+    show in their places. W13 shows its handle `[W13]` until the register gives it a line.
+47. (owner) C159-I item 1 keeps the close's answers and the waking answer for Life Context; The Close's H12 and W20 as
+    filed say they never shape a later night. Built: captured (honouring Off); no reading reads kept words yet, so W20
+    is true today and must be rewritten before the readings' kept words are built.
+48. Reflection usage is checked and not kept (the journal has nowhere to store it).
+
 *No matter where you are on your journey, the steps you take are equally important.*
