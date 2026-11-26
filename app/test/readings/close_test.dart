@@ -782,6 +782,23 @@ void main() {
       expect((await session()).stage, CloseStage.gone);
     });
 
+    test('a night that cannot be read: idle, a code, no error', () async {
+      final broken = BrokenFiles();
+      final store = await JournalStore.open(broken);
+      final j = Journal(store, zone: const FixedZone(1), random: Random(4), now: () => clock);
+      await store.save(nights[0]);
+      await j.keepReadings(nights[0].id, readings);
+      final s = CloseSession(journal: j, id: nights[0].id, reflect: reflect.call, now: () => clock);
+      addTearDown(s.dispose);
+      broken.failing = true;
+      await s.start();
+      expect(s.stage, CloseStage.idle);
+      expect(s.night, isNull);
+      expect(lines, ['closeStartFailed']);
+      expect(await s.answer('[r]'), isFalse);
+      expect(reflect.bodies, isEmpty);
+    });
+
     test('a failed keep logs a code; the words stay to send', () async {
       final broken = BrokenFiles();
       final store = await JournalStore.open(broken);

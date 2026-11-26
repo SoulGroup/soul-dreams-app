@@ -20,7 +20,8 @@ void main() {
     SafeLog.event(LogEvent.closeKeepFailed);
     SafeLog.event(LogEvent.closeReadFailed);
     SafeLog.event(LogEvent.reflectionRead);
-    expect(lines, ['closeFailed 0 502', 'closeKeepFailed', 'closeReadFailed', 'reflectionRead']);
+    SafeLog.event(LogEvent.closeStartFailed);
+    expect(lines, ['closeFailed 0 502', 'closeKeepFailed', 'closeReadFailed', 'reflectionRead', 'closeStartFailed']);
   });
 
   test('an event alone is its code', () {

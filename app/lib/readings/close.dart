@@ -270,9 +270,15 @@ final class CloseSession extends ChangeNotifier {
     return CloseStage.values.byName(kind.name);
   }
 
-  /// Opens the session where the night left it.
+  /// Opens the session where the night left it. When the journal fails (a
+  /// code), the close stays blank.
   Future<void> start() async {
-    _night = await journal.night(id);
+    try {
+      _night = await journal.night(id);
+    } on Object {
+      SafeLog.event(LogEvent.closeStartFailed);
+      return;
+    }
     if (_closed) return;
     _to(_stageOf(_night));
   }

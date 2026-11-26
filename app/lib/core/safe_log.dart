@@ -164,6 +164,10 @@ enum LogEvent {
   /// The close (D171): the night, kept, could not be read back; it is read
   /// again before the next action.
   closeReadFailed,
+
+  /// The close (D171): the night could not be read as the close opened; the
+  /// close stays blank, the page works on.
+  closeStartFailed,
 }
 
 abstract final class SafeLog {

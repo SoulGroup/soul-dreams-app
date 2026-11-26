@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:souldreams/core/app_line.dart';
+import 'package:souldreams/core/safe_log.dart';
 import 'package:souldreams/design/palette.dart';
 import 'package:souldreams/design/stand_ins.dart';
 import 'package:souldreams/journal/night.dart';
@@ -47,14 +48,21 @@ final class Reflections {
   }
 }
 
-/// A folder whose writes can fail.
+/// A folder whose writes, or reads, can fail.
 final class FailingFiles extends MemoryJournalFiles {
   bool failWrites = false;
+  bool failReads = false;
 
   @override
   Future<void> write(String name, Uint8List bytes) async {
     if (failWrites) throw const FormatException('write');
     return super.write(name, bytes);
+  }
+
+  @override
+  Future<Uint8List?> read(String name) async {
+    if (failReads) throw const FormatException('read');
+    return super.read(name);
   }
 }
 
@@ -590,6 +598,33 @@ void main() {
             findsOneWidget, reason: 'read $read');
         await tester.pumpWidget(const SizedBox());
       }
+    });
+
+    testWidgets('a night that cannot be read: the close blank, a code', (tester) async {
+      final lines = <String>[];
+      final sink = SafeLog.sink;
+      SafeLog.sink = lines.add;
+      addTearDown(() => SafeLog.sink = sink);
+      final files = FailingFiles();
+      h = await Harness.make(files: files);
+      n = await keep(h, 'two-dreams-en', stockholm(2026, 6, 2, 23));
+      await h.store.save(n.withReadings(three));
+      files.failReads = true;
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      await h.pump(
+        tester,
+        Scaffold(
+          body: SingleChildScrollView(
+            controller: scroll,
+            child: CloseView(journal: h.journal, id: n.id, reflect: Reflections().call, scroll: scroll),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(CloseView.fieldKey), findsNothing);
+      expect(find.byKey(CloseView.askedKey(AskKind.response)), findsNothing);
+      expect(lines, ['closeStartFailed']);
     });
   });
 
