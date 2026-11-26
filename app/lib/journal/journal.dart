@@ -186,17 +186,26 @@ final class Journal {
   static bool _begins<T>(List<T> list, List<T> start) =>
       list.length >= start.length && listEquals(list.sublist(0, start.length), start);
 
-  /// Keeps [before], what was written in unread night [id]'s space, null to
-  /// drop it (D171). A read night keeps the before it was read with
-  /// (C127-I I3). Returns whether it was kept: a night gone, or read, keeps
-  /// nothing.
+  /// Keeps [before], what was written in unread night [id]'s space (D171).
+  /// A read night keeps the before it was read with (C127-I I3). Returns
+  /// whether it was kept: a night gone, or read, keeps nothing; nor does a
+  /// before that does not extend the one kept: a stale one never drops or
+  /// changes a write. Null is kept only where none is.
   Future<bool> keepBefore(String id, Before? before) async {
-    var unread = false;
+    var kept = false;
     final there = await _store.update(id, (n) {
-      unread = n.readings == null;
-      return unread ? n.withBefore(before) : n;
+      kept = n.readings == null && _extendsBefore(n.before, before);
+      return kept ? n.withBefore(before) : n;
     });
-    return there && unread;
+    return there && kept;
+  }
+
+  // Whether [next] extends [was]: its writes and reflections begin with the
+  // kept ones unchanged. Anything extends none; none extends nothing kept.
+  static bool _extendsBefore(Before? was, Before? next) {
+    if (was == null) return true;
+    if (next == null) return false;
+    return _begins(next.writes, was.writes) && _begins(next.reflections, was.reflections);
   }
 
   /// Keeps [opening] in unread night [id] (D164 item 2), null to drop it,

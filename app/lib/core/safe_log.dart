@@ -155,11 +155,15 @@ enum LogEvent {
   /// The close (D171): a reflection that failed, a read night's (0) or the
   /// space's before the readings (1), with the server's status as a
   /// reading's; an answer, a write or a reflection that could not be kept in
-  /// the night; a reflection kept, with how many this budget now holds.
-  /// Never a word of either (R3).
+  /// the night; a reflection kept, its code alone (no figure: a count drawn
+  /// from what the dreamer wrote, H13). Never a word of either (R3).
   closeFailed,
   closeKeepFailed,
   reflectionRead,
+
+  /// The close (D171): the night, kept, could not be read back; it is read
+  /// again before the next action.
+  closeReadFailed,
 }
 
 abstract final class SafeLog {

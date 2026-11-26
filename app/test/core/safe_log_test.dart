@@ -18,8 +18,9 @@ void main() {
   test("the close's events: codes and numbers only (D171)", () {
     SafeLog.event(LogEvent.closeFailed, [0, 502]);
     SafeLog.event(LogEvent.closeKeepFailed);
-    SafeLog.event(LogEvent.reflectionRead, [2]);
-    expect(lines, ['closeFailed 0 502', 'closeKeepFailed', 'reflectionRead 2']);
+    SafeLog.event(LogEvent.closeReadFailed);
+    SafeLog.event(LogEvent.reflectionRead);
+    expect(lines, ['closeFailed 0 502', 'closeKeepFailed', 'closeReadFailed', 'reflectionRead']);
   });
 
   test('an event alone is its code', () {

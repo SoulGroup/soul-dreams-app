@@ -134,6 +134,10 @@ List<Map<String, Object>> _quoted(List<Reflection> given) => [
 /// The request for [night]'s hand-over, built from what it holds: null
 /// when there is nothing new to reflect on, or nothing a reflection can be
 /// asked from (no dreams in words; a read night of declines only).
+///
+/// An index into `readings`, in `quoted` here and in a reflection's
+/// `quotes`, counts the list sent to the server, declines left out, not
+/// [Night.readings].
 Map<String, Object?>? reflectionRequest(Night night) {
   final dreams = night.dreams;
   final readings = night.readings;
@@ -214,8 +218,11 @@ final class CloseSession extends ChangeNotifier {
   // write or Add to Journal, and held while its reflection is asked.
   bool _busy = false;
   bool _reflecting = false;
-  // The page is gone: nothing is kept, asked or captured after it.
+  // The page is gone: nothing is kept or asked after it; a word kept as it
+  // went is still captured.
   bool _closed = false;
+  // A keep whose reading back failed: the night is read again first.
+  bool _stale = false;
 
   CloseStage get stage => _stage;
 
@@ -277,9 +284,16 @@ final class CloseSession extends ChangeNotifier {
         _ => null,
       };
 
+  // One action, on the night as kept: when its last reading back failed, it
+  // is read again first, and an action meant for a stage since passed is
+  // not taken (the words stay).
   Future<bool> _once(Future<bool> Function() step) async {
     _busy = true;
     try {
+      if (_stale) {
+        final was = _stage;
+        if (!await _refresh() || _stage != was) return false;
+      }
       return await step();
     } finally {
       _busy = false;
@@ -398,34 +412,53 @@ final class CloseSession extends ChangeNotifier {
 
   // Keeps through [keep], then reads the night back. False when nothing was
   // kept: the night gone or changed (the stage follows it), the session
-  // closed, or the journal failing (a code; the stage stays).
+  // closed before it, or the journal failing to keep (a code; the stage
+  // stays). Once kept it is kept, the session closed meanwhile or the
+  // reading back failing (then read again before the next action).
   Future<bool> _keep(Future<bool> Function() keep) async {
     if (_closed) return false;
     final bool kept;
     try {
       kept = await keep();
-      _night = await journal.night(id);
     } on Object {
       SafeLog.event(LogEvent.closeKeepFailed);
       if (!_closed) notifyListeners();
       return false;
     }
-    if (_closed) return false;
-    _to(_stageOf(_night));
+    await _refresh();
     return kept;
   }
 
+  // Reads the night back, the stage following it. False when the journal
+  // fails (a code): the night is then stale until read again.
+  Future<bool> _refresh() async {
+    try {
+      _night = await journal.night(id);
+    } on Object {
+      _stale = true;
+      SafeLog.event(LogEvent.closeReadFailed);
+      if (!_closed) notifyListeners();
+      return false;
+    }
+    _stale = false;
+    _to(_stageOf(_night));
+    return true;
+  }
+
+  // A word kept is captured, even when the page went as it was kept.
   Future<void> _capture(String text) async {
-    if (_closed) return;
     await capture?.call(id, text);
   }
 
   // Asks this hand-over's reflection, when the budget and the night allow,
   // and keeps it as given.
+  // A night left stale is read again first.
   Future<void> _reflect() async {
     final send = reflect;
+    if (send == null) return;
+    if (_stale && !await _refresh()) return;
     final n = _night;
-    if (_closed || send == null || n == null || reflections.length >= maxReflections) return;
+    if (_closed || n == null || reflections.length >= maxReflections) return;
     final body = reflectionRequest(n);
     if (body == null) return;
     final unread = n.readings == null;
@@ -455,6 +488,6 @@ final class CloseSession extends ChangeNotifier {
             final c = _night!.close!;
             return journal.keepClose(id, _closeOf(c, reflections: [...c.reflections, given], last: c.last));
           });
-    if (kept) SafeLog.event(LogEvent.reflectionRead, [reflections.length]);
+    if (kept) SafeLog.event(LogEvent.reflectionRead);
   }
 }

@@ -238,16 +238,37 @@ void main() {
   });
 
   group('keepBefore', () {
-    test('kept in an unread night; null drops it', () async {
+    test('kept in an unread night; null only where none is kept', () async {
+      expect(await journal.keepBefore(nights[0].id, null), isTrue);
+      expect(await nightOf(0), nights[0]);
       expect(await journal.keepBefore(nights[0].id, before), isTrue);
       expect((await nightOf(0)).before, before);
       expect((await nightOf(0)).dreams, nights[0].dreams);
       final more = Before([Write('[b]', at(1)), Write('[b2]', at(2))], reflections: before.reflections);
       expect(await journal.keepBefore(nights[0].id, more), isTrue);
       expect((await nightOf(0)).before, more);
-      expect(await journal.keepBefore(nights[0].id, null), isTrue);
-      expect((await nightOf(0)).before, isNull);
-      expect(await nightOf(0), nights[0]);
+      expect(await journal.keepBefore(nights[0].id, null), isFalse);
+      expect((await nightOf(0)).before, more);
+    });
+
+    test('a stale before never drops or changes a kept write', () async {
+      expect(await journal.keepBefore(nights[0].id, before), isTrue);
+      final stale = Before([Write('[b2]', at(2))]);
+      expect(await journal.keepBefore(nights[0].id, stale), isFalse);
+      final changed = Before([Write('[x]', at(1)), Write('[b2]', at(2))], reflections: before.reflections);
+      expect(await journal.keepBefore(nights[0].id, changed), isFalse);
+      expect((await nightOf(0)).before, before);
+    });
+
+    test('a before that drops or changes a reflection is refused', () async {
+      expect(await journal.keepBefore(nights[0].id, before), isTrue);
+      final writes = [Write('[b]', at(1)), Write('[b2]', at(2))];
+      expect(await journal.keepBefore(nights[0].id, Before(writes)), isFalse);
+      final other = Before(writes, reflections: [Reflection('[x]', at(1))]);
+      expect(await journal.keepBefore(nights[0].id, other), isFalse);
+      expect((await nightOf(0)).before, before);
+      final more = Before(writes, reflections: [...before.reflections, Reflection('[f]', at(2))]);
+      expect(await journal.keepBefore(nights[0].id, more), isTrue);
     });
 
     test('a read night keeps the before it was read with', () async {

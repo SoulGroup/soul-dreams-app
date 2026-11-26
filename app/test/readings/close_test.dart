@@ -6,6 +6,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:souldreams/core/safe_log.dart';
@@ -50,7 +51,19 @@ final class FakeReflect {
   }
 }
 
-const readKeys = {'lang', 'read', 'dreams', 'readings', 'marks', 'series', 'writes', 'from', 'quoted', 'given'};
+/// The journal's folder in memory, whose [failOn]th read from now fails,
+/// once: a keep whose reading back fails.
+final class ReadBackFails extends MemoryJournalFiles {
+  int failOn = 0;
+
+  @override
+  Future<Uint8List?> read(String name) async {
+    if (failOn > 0 && --failOn == 0) throw StateError('journal-io');
+    return super.read(name);
+  }
+}
+
+const readKeys ={'lang', 'read', 'dreams', 'readings', 'marks', 'series', 'writes', 'from', 'quoted', 'given'};
 const unreadKeys = {'lang', 'read', 'dreams', 'writes', 'from', 'quoted', 'given'};
 
 void main() {
@@ -368,7 +381,7 @@ void main() {
       final c = await closeOf();
       expect(c.reflections, [Reflection('[f1]', clock)]);
       expect(s.reflections, c.reflections);
-      expect(lines, contains('reflectionRead 1'));
+      expect(lines.where((l) => l.startsWith('reflection')), ['reflectionRead']);
     });
 
     test('one per hand-over, three at most; then writes are kept', () async {
@@ -388,7 +401,7 @@ void main() {
       expect([for (final r in c.reflections) r.text], ['[f1]', '[f2]', '[f3]']);
       expect([for (final w in c.writes) w.text], ['[c1]', '[c2]', '[c3]', '[c4]', '[c5]']);
       expect(s.ended, isTrue);
-      expect(lines, contains('reflectionRead 3'));
+      expect(lines.where((l) => l.startsWith('reflection')), List.filled(3, 'reflectionRead'));
     });
 
     test('a write at the same instant follows the reflection', () async {
@@ -679,20 +692,54 @@ void main() {
       expect(s.stage, CloseStage.waking);
     });
 
-    test('closed: nothing kept, called or captured after it', () async {
+    CloseSession unwatched() => CloseSession(journal: journal, id: id0(), reflect: reflect.call, capture: (n, t) async {
+          captured.add((n, t));
+          return 1;
+        }, now: () => clock);
+
+    test('closed: a word kept is captured; nothing called after it', () async {
       await readIt();
-      final s = CloseSession(journal: journal, id: id0(), reflect: reflect.call, capture: (n, t) async {
-        captured.add((n, t));
-        return 1;
-      }, now: () => clock);
+      final s = unwatched();
       await s.start();
       await s.answer('[r]');
       await s.next();
-      final w = s.next();
+      final w = s.answer('[w]');
       s.dispose();
-      expect(await w, isFalse);
+      expect(await w, isTrue);
+      expect((await closeOf()).asked.last, Asked(AskKind.waking, answer: '[w]'));
+      expect(captured, [(id0(), '[r]'), (id0(), '[w]')]);
       expect(reflect.bodies, isEmpty);
-      expect(captured, [(id0(), '[r]')]);
+      expect(await s.answer('[x]'), isFalse);
+      expect(await s.next(), isFalse);
+      expect(captured, hasLength(2));
+    });
+
+    test('closed after a write is kept: captured, nothing called', () async {
+      await readIt();
+      final s = unwatched();
+      await s.start();
+      for (var i = 0; i < 3; i++) {
+        await s.next();
+      }
+      final w = s.write('[c]');
+      s.dispose();
+      expect(await w, isTrue);
+      expect((await closeOf()).writes.single.text, '[c]');
+      expect(captured, [(id0(), '[c]')]);
+      expect(reflect.bodies, isEmpty);
+      expect(await s.write('[d]'), isFalse);
+      expect((await closeOf()).writes, hasLength(1));
+    });
+
+    test('closed after a before-write is kept: captured, nothing called', () async {
+      final s = unwatched();
+      await s.start();
+      final w = s.write('[b]');
+      s.dispose();
+      expect(await w, isTrue);
+      expect((await journal.night(id0()))!.before!.writes.single.text, '[b]');
+      expect(captured, [(id0(), '[b]')]);
+      expect(reflect.bodies, isEmpty);
     });
 
     test('closed mid-flight: the reflection is dropped, nothing kept', () async {
@@ -750,6 +797,67 @@ void main() {
       expect(s.stage, CloseStage.response);
       broken.failing = false;
       expect(await s.answer('[r]'), isTrue);
+    });
+
+    group('a read-back that fails after a good keep', () {
+      late ReadBackFails flaky;
+      late Journal j;
+      setUp(() async {
+        flaky = ReadBackFails();
+        final st = await JournalStore.open(flaky);
+        j = Journal(st, zone: const FixedZone(1), random: Random(4), now: () => clock);
+        await st.save(nights[0]);
+      });
+
+      Future<CloseSession> sessionOf(ReflectSend? send) async {
+        final s = CloseSession(journal: j, id: id0(), reflect: send, capture: (n, t) async {
+          captured.add((n, t));
+          return 1;
+        }, now: () => clock);
+        addTearDown(s.dispose);
+        await s.start();
+        return s;
+      }
+
+      test('a failed read-back: the write stands, the reflection asks from it', () async {
+        final s = await sessionOf(reflect.call);
+        flaky.failOn = 2;
+        expect(await s.write('[b1]'), isTrue);
+        expect(lines, contains('closeReadFailed'));
+        expect(captured, [(id0(), '[b1]')]);
+        expect(reflect.bodies.single['writes'], ['[b1]']);
+        tick();
+        expect(await s.write('[b2]'), isTrue);
+        final b = (await j.night(id0()))!.before!;
+        expect([for (final w in b.writes) w.text], ['[b1]', '[b2]']);
+        expect([for (final r in b.reflections) r.text], ['[f1]', '[f2]']);
+      });
+
+      test('a failed read-back, nothing asked: the next write extends it', () async {
+        final s = await sessionOf(null);
+        flaky.failOn = 2;
+        expect(await s.write('[b1]'), isTrue);
+        tick();
+        expect(await s.write('[b2]'), isTrue);
+        final b = (await j.night(id0()))!.before!;
+        expect([for (final w in b.writes) w.text], ['[b1]', '[b2]']);
+        expect(captured, [(id0(), '[b1]'), (id0(), '[b2]')]);
+      });
+
+      test('a failed read-back: the answer stands; the next action refreshes', () async {
+        expect(await j.keepReadings(id0(), readings), isTrue);
+        final s = await sessionOf(reflect.call);
+        flaky.failOn = 2;
+        expect(await s.answer('[r]'), isTrue);
+        expect(captured, [(id0(), '[r]')]);
+        expect(await s.answer('[x]'), isFalse);
+        expect(s.stage, CloseStage.night);
+        final asked = [Asked(AskKind.response, answer: '[r]'), Asked(AskKind.night)];
+        expect((await j.night(id0()))!.close!.asked, asked);
+        expect(await s.answer('[n]'), isTrue);
+        expect((await j.night(id0()))!.close!.asked[1], Asked(AskKind.night, answer: '[n]'));
+        expect(captured, [(id0(), '[r]'), (id0(), '[n]')]);
+      });
     });
 
     test('nothing logged holds a word', () async {
