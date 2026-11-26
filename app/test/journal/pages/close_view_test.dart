@@ -593,6 +593,47 @@ void main() {
     });
   });
 
+  group('a double send', () {
+    TextField field(WidgetTester tester) => tester.widget<TextField>(find.byKey(CloseView.fieldKey));
+
+    // The keyboard's send key, pressed twice before the first is kept.
+    Future<void> twice(WidgetTester tester, String words) async {
+      await tester.enterText(find.byKey(CloseView.fieldKey), words);
+      final send = field(tester).onSubmitted!;
+      send(words);
+      send(words);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an invitation answered once; the field empties', (tester) async {
+      await open(tester);
+      await twice(tester, '[a]');
+      expect(field(tester).controller!.text, isEmpty);
+      await tap(tester, CloseView.nextKey);
+      await twice(tester, '[w]');
+      expect(field(tester).controller!.text, isEmpty);
+      final close = (await kept())!;
+      expect(close.asked.map((a) => a.answer), ['[a]', null, '[w]']);
+      expect(close.writes, isEmpty);
+      expect(captured, [(n.id, '[a]'), (n.id, '[w]')]);
+      expect(server.bodies, hasLength(1));
+    });
+
+    testWidgets('a write kept once, one reflection; the field empties', (tester) async {
+      for (final read in [true, false]) {
+        await open(tester, read: read, close: read ? met() : null);
+        await twice(tester, '[b]');
+        expect(field(tester).controller!.text, isEmpty, reason: 'read $read');
+        final night = (await h.journal.night(n.id))!;
+        final writes = read ? night.close!.writes : night.before!.writes;
+        expect(writes.map((w) => w.text), ['[b]'], reason: 'read $read');
+        expect(server.bodies, hasLength(1), reason: 'read $read');
+        expect(captured, [(n.id, '[b]')], reason: 'read $read');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
+
   group('the page, the text size, the theme, VoiceOver', () {
     testWidgets('no Add dreams on a read night; a dream still edits', (tester) async {
       for (final reflect in [true, false]) {

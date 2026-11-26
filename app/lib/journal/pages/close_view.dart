@@ -227,6 +227,9 @@ class _CloseViewState extends State<CloseView> {
   // once kept, the field empties, while a reflection is still composed.
   String? _sending;
   int _saidBefore = 0;
+  // A send from the field not yet over: the send key pressed again does
+  // nothing.
+  bool _inFlight = false;
 
   // A spoken answer: its session, and the field's words before it began.
   RecordingSession? _heard;
@@ -317,16 +320,22 @@ class _CloseViewState extends State<CloseView> {
   }
 
   // One send: the answer to the invitation waiting. The field empties only
-  // once the words are kept.
+  // once the words are kept. A send while one is in flight does nothing.
   Future<void> _send([String? _]) async {
-    await _stopVoice();
-    final text = _field.text;
-    _sending = text;
-    _saidBefore = _said(_session.night);
-    final kept = _asking != null ? await _session.answer(text) : await _session.write(text);
-    if (!mounted) return;
-    if (kept) _emptyOnceKept();
-    _sending = null;
+    if (_inFlight) return;
+    _inFlight = true;
+    try {
+      await _stopVoice();
+      final text = _field.text;
+      _sending = text;
+      _saidBefore = _said(_session.night);
+      final kept = _asking != null ? await _session.answer(text) : await _session.write(text);
+      if (!mounted) return;
+      if (kept) _emptyOnceKept();
+      _sending = null;
+    } finally {
+      _inFlight = false;
+    }
   }
 
   Future<void> _mic() async {
