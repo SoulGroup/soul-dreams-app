@@ -7,6 +7,7 @@ import type { PutInput } from '../src/feedback-store.ts';
 import { handler, wire } from '../src/handler.ts';
 import { type Caller, STAND_IN_SCENERY, STAND_IN_TEXT, standInSceneryCaller } from '../src/models.ts';
 import { standInMirrorCaller, standInOpeningCaller } from '../src/opening.ts';
+import { standInReflectionCaller } from '../src/reflection.ts';
 import { type BflSend, type Clock, promptOf } from '../src/painting.ts';
 import { BFL_KEY_PARAMETER } from '../src/parameter-names.ts';
 import { aiTagged } from '../src/jpeg.ts';
@@ -235,4 +236,43 @@ test('the mirror and the opening each get their letter only', async () => {
   await post(door, '/mirror', { lang: 'en', dreams: ['a'] });
   await post(door, '/opening', { lang: 'en', dreams: ['a'], turns: [] });
   assert.deepEqual(seen, [['mirror'], ['opening']]);
+});
+
+// The wiring of the reflection (D171; Q1): its own step's stand-in, with
+// its own letter's instructions, the readings shuffled on every call.
+const handOver = { lang: 'en', read: false, dreams: ['[d0]'], writes: ['[w0]'], from: 0, quoted: [], given: 1 };
+const R = [0, 1, 2].map((lens) => ({ lens, text: `[r${lens}]`, kind: 'reading' }));
+const readHandOver = { ...handOver, read: true, readings: R, marks: [], series: null };
+
+test("the reflection: the stand-in's placeholder, numbered", async () => {
+  const door = wire({}, async () => {}, async () => KEY, undefined, () => []);
+  const reply = await post(door, '/reflection', handOver);
+  assert.equal(reply.statusCode, 200);
+  assert.deepEqual(JSON.parse(reply.body ?? ''), {
+    reflection: { text: '[STAND-IN · reflection 2]', quotes: [] },
+    usage: [{ step: 'reflection', model: 'stand-in-reflection', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 }],
+  });
+  assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 6 4 0 0 0 0 0', 'reflectionGiven 1']);
+});
+
+test('the reflection gets its letter only, readings shuffled each call', async () => {
+  const fixed: unknown[] = [];
+  const orders = new Set<string>();
+  const caller: Caller = async (choice, prompt) => {
+    fixed.push(prompt.fixed);
+    orders.add(JSON.parse(prompt.words).readings.map((r: { text: string }) => r.text).join());
+    return standInReflectionCaller(choice, prompt, false);
+  };
+  const files = () => [
+    { name: 'R.md', text: 'readings' },
+    { name: 'U.md', text: 'reflection' },
+    { name: 'U-check.md', text: 'the check' },
+  ];
+  const door = wire({}, async () => {}, async () => KEY, { 'stand-in-reflection': caller }, files, undefined, undefined, {
+    R: 'readings',
+    U: 'reflection',
+  });
+  for (let i = 0; i < 40; i++) assert.equal((await post(door, '/reflection', readHandOver)).statusCode, 200);
+  assert.deepEqual(fixed[0], ['reflection']);
+  assert.ok(orders.size > 1);
 });

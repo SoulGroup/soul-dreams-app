@@ -39,12 +39,13 @@ afterEach(() => {
 const prompt = { fixed: ['instructions'], words: '{"dreams":["a"]}' };
 
 test('the steps, and one setting naming each step its model', () => {
-  assert.deepEqual(STEPS, ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence']);
+  assert.deepEqual(STEPS, ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection']);
   assert.deepEqual(MODELS, [
     'stand-in',
     'stand-in-scenery',
     'stand-in-mirror',
     'stand-in-opening',
+    'stand-in-reflection',
     'claude-opus-5-5',
     'claude-sonnet-5-5',
     'claude-haiku-5-5',
@@ -74,6 +75,7 @@ test('the models are switched off: every step has its stand-in', () => {
     checks: 'stand-in',
     scenery: 'stand-in-scenery',
     recurrence: 'stand-in',
+    reflection: 'stand-in-reflection',
   });
   assert.ok(Object.isFrozen(STAND_INS));
 });

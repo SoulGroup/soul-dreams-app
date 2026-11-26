@@ -11,6 +11,7 @@ import { type DoorDeps, type DoorEvent, makeDoor } from '../src/door.ts';
 import { PaintingFailure } from '../src/painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from '../src/parameter-names.ts';
 import type { MirrorRequest, OpeningRequest } from '../src/opening.ts';
+import type { ReflectionRequest } from '../src/reflection.ts';
 import { type ReadingRequest, STAND_IN_BAND, STAND_IN_READINGS } from '../src/reading.ts';
 
 // The stand-in's one call, as the readings step reports it.
@@ -23,6 +24,8 @@ const ZERO = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
 const MIRROR_USAGE = [{ step: 'mirror', model: 'stand-in-mirror', ...ZERO }] as const;
 const OPENING_USAGE = [{ step: 'opening', model: 'stand-in-opening', ...ZERO }] as const;
 const NEXT = { kind: 'question', line: '[STAND-IN · question 1]', image: null } as const;
+const REFLECTION_USAGE = [{ step: 'reflection', model: 'stand-in-reflection', ...ZERO }] as const;
+const REFLECTION = { text: '[STAND-IN · reflection 2]', quotes: [] };
 const PROJECT = 'project-key-in-a-test';
 const PAINTED = Buffer.from([0xff, 0xd8, 1, 2, 0xff, 0xd9]);
 const BFL = 'invented-bfl-key';
@@ -51,10 +54,11 @@ interface Calls {
   painted: string[];
   mirrored: MirrorRequest[];
   opened: OpeningRequest[];
+  reflected: ReflectionRequest[];
 }
 
 function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
-  const calls: Calls = { read: [], soniox: [], kept: [], nights: [], painted: [], mirrored: [], opened: [] };
+  const calls: Calls = { read: [], soniox: [], kept: [], nights: [], painted: [], mirrored: [], opened: [], reflected: [] };
   return {
     calls,
     deps: {
@@ -84,6 +88,10 @@ function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
       openNight: async (request) => {
         calls.opened.push(request);
         return { next: NEXT, usage: OPENING_USAGE };
+      },
+      reflectNight: async (request) => {
+        calls.reflected.push(request);
+        return { reflection: REFLECTION, usage: REFLECTION_USAGE };
       },
       now: () => NOW,
       ...over,
@@ -173,6 +181,9 @@ test('another method or path: 404, nothing read', async () => {
     ['GET', '/painting'],
     ['POST', '/painting/'],
     ['POST', '/paintings'],
+    ['GET', '/reflection'],
+    ['POST', '/reflection/'],
+    ['POST', '/reflections'],
   ] as const) {
     const d = deps();
     lines = [];
@@ -523,4 +534,61 @@ test('an opening: the model failing: 502 and a code', async () => {
   });
   assert.deepEqual(await makeDoor(d.deps)(event('POST', '/opening', `Bearer ${KEY}`, asked)), { statusCode: 502 });
   assert.deepEqual(lines, ['openingFailed']);
+});
+
+// The close's reflection (D171; Q1): one hand-over, its whitelist alone,
+// to the reflection step; 200 with the reflection or null and its calls;
+// the count already given logged, never a word (R3).
+const handOver = { lang: 'en', read: false, dreams: ['[d0]'], writes: ['[w0]'], from: 0, quoted: [], given: 1 };
+
+test('a reflection: 200, the reflection, its calls, given logged', async () => {
+  const d = deps();
+  const reply = await makeDoor(d.deps)(event('POST', '/reflection', `Bearer ${KEY}`, JSON.stringify(handOver)));
+  assert.deepEqual(reply, {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ reflection: REFLECTION, usage: REFLECTION_USAGE }),
+  });
+  assert.deepEqual(d.calls.reflected, [handOver]);
+  assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);
+  assert.deepEqual([d.calls.nights, d.calls.opened, d.calls.mirrored], [[], [], []]);
+  assert.deepEqual(lines, ['reflectionGiven 1']);
+});
+
+test('a reflection: the empty case is null', async () => {
+  const d = deps({ reflectNight: async () => ({ reflection: null, usage: REFLECTION_USAGE }) });
+  const reply = await makeDoor(d.deps)(event('POST', '/reflection', `Bearer ${KEY}`, JSON.stringify(handOver)));
+  assert.equal(reply.body, JSON.stringify({ reflection: null, usage: REFLECTION_USAGE }));
+});
+
+test('a reflection: a bad key refused before the body is read', async () => {
+  const d = deps();
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/reflection', 'Bearer short')), { statusCode: 401 });
+  assert.deepEqual(d.calls.reflected, []);
+  assert.deepEqual(lines, ['keyRefused']);
+});
+
+test('a reflection: refused, nothing reflected, its status logged', async () => {
+  for (const [body, status] of [
+    [JSON.stringify({ ...handOver, waking: '[w]' }), 400],
+    [JSON.stringify({ ...handOver, given: 3 }), 400],
+    [JSON.stringify({ ...handOver, writes: ['x'.repeat(262144)] }), 413],
+  ] as const) {
+    const d = deps();
+    lines = [];
+    assert.deepEqual(await makeDoor(d.deps)(event('POST', '/reflection', `Bearer ${KEY}`, body)), { statusCode: status });
+    assert.deepEqual(d.calls.reflected, []);
+    assert.deepEqual(lines, [`reflectionRefused ${status}`]);
+  }
+});
+
+test('a reflection: the model failing: 502 and a code', async () => {
+  const d = deps({
+    reflectNight: async () => {
+      throw new Error('invented failure text');
+    },
+  });
+  const reply = await makeDoor(d.deps)(event('POST', '/reflection', `Bearer ${KEY}`, JSON.stringify(handOver)));
+  assert.deepEqual(reply, { statusCode: 502 });
+  assert.deepEqual(lines, ['reflectionFailed']);
 });

@@ -104,9 +104,19 @@ test('each Cohort 0 entry belongs to one step; M to none', () => {
   assert.ok(!run.includes('M'));
   assert.deepEqual(STEP_RUNS.checks, steps.filter((s) => s.role === 'check').map((s) => s.id));
   assert.deepEqual(STEP_RUNS.scenery, []);
-  for (const id of [...STEP_RUNS.mirror, ...STEP_RUNS.opening, ...STEP_RUNS.readings, ...STEP_RUNS.recurrence]) {
+  const composing = [...STEP_RUNS.opening, ...STEP_RUNS.readings, ...STEP_RUNS.recurrence, ...STEP_RUNS.reflection];
+  for (const id of [...STEP_RUNS.mirror, ...composing]) {
     assert.notEqual(steps.find((s) => s.id === id)?.role, 'check', id);
   }
+});
+
+// Q1 (D171): the reflection is a step of its own, U-read and U-unread;
+// U-check stays with the checks.
+test('the reflection runs U-read and U-unread; U-check with the checks', () => {
+  assert.deepEqual(STEP_RUNS.reflection, ['U-read', 'U-unread']);
+  assert.deepEqual(STEP_RUNS.readings, ['K', 'L', 'N', 'O', 'P', 'Q']);
+  assert.ok(STEP_RUNS.checks.includes('U-check'));
+  assert.equal(Object.keys(STEP_RUNS).at(-1), 'reflection');
 });
 
 test("an entry's files: its role's preface, then its own", () => {

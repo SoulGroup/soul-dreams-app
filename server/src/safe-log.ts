@@ -47,6 +47,12 @@ export const LOG_EVENTS = [
   'openingGiven',
   'openingRefused',
   'openingFailed',
+  // The close's reflection (D171): given (with the count already given in
+  // its budget); refused (with its status, 400 or 413); the model failing.
+  // Never a word.
+  'reflectionGiven',
+  'reflectionRefused',
+  'reflectionFailed',
   // The scripts for the day AWS opens (D170 item 4): one model call (the
   // entry's place in the table, the model's place in the Claude names, the
   // night's place, its input and output tokens and its cost), and the end

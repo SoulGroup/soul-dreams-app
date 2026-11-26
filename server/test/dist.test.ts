@@ -29,6 +29,7 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
     'parameter-names.js',
     'parameters.js',
     'reading.js',
+    'reflection.js',
     'safe-log.js',
     'soniox.js',
     'steps-table.js',

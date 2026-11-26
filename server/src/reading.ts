@@ -91,8 +91,8 @@ const BAND_KEYS = ['press', 'series'].join();
 
 const record = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
-// [x] as a series question whole, null for none, or undefined when misshapen.
-function seriesOf(x: unknown): Series | null | undefined {
+/** [x] as a series question whole, null for none, or undefined when misshapen. */
+export function seriesOf(x: unknown): Series | null | undefined {
   if (x === null) return null;
   if (!record(x) || Object.keys(x).sort().join() !== READING_KEYS.join()) return undefined;
   const { lens, text } = x;

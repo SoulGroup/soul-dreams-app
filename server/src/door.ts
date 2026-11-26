@@ -5,10 +5,11 @@
 // (feedback.ts); POST /reading with it reads one night (reading.ts); POST
 // /painting with it paints one night's picture from nothing of the night
 // (painting.ts, D162); POST /mirror reads a night's dreams back and POST
-// /opening asks its next turn (opening.ts, D164); anything else gets
-// nothing. It reads the method, the path and one header, and the body only
-// for feedback, a reading, a painting, a mirror and an opening, after the
-// key: never the caller's network address or any other
+// /opening asks its next turn (opening.ts, D164); POST /reflection
+// reflects one hand-over of the close (reflection.ts, D171); anything else
+// gets nothing. It reads the method, the path and one header, and the body only
+// for feedback, a reading, a painting, a mirror, an opening and a
+// reflection, after the key: never the caller's network address or any other
 // header. It logs codes and numbers only (R3, R4).
 import { isBetaKeyShape, sameKey } from './beta-key.ts';
 import { parseFeedback, utcDay } from './feedback.ts';
@@ -16,6 +17,7 @@ import { type Mirrored, type MirrorRequest, type Opened, type OpeningRequest, pa
 import { PaintingFailure, paintingRefused, type Painted } from './painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from './parameter-names.ts';
 import { parseReading, type Read, type ReadingRequest } from './reading.ts';
+import { parseReflection, type Reflected, type ReflectionRequest } from './reflection.ts';
 import { safeLog } from './safe-log.ts';
 import { SonioxFailure, type TemporaryKey } from './soniox.ts';
 import { NEXT_KINDS } from './turns.ts';
@@ -50,11 +52,13 @@ export interface DoorDeps {
   readonly mirrorNight: (request: MirrorRequest) => Promise<Mirrored>;
   /** One night's next turn in the opening, and the call (D164). */
   readonly openNight: (request: OpeningRequest) => Promise<Opened>;
+  /** One hand-over's reflection or the empty case, and the call (D171). */
+  readonly reflectNight: (request: ReflectionRequest) => Promise<Reflected>;
   readonly now: () => Date;
 }
 
 const BEARER = 'Bearer ';
-const PATHS = new Set(['/', '/feedback', '/reading', '/painting', '/mirror', '/opening']);
+const PATHS = new Set(['/', '/feedback', '/reading', '/painting', '/mirror', '/opening', '/reflection']);
 
 export function makeDoor(deps: DoorDeps): (event: DoorEvent) => Promise<Reply> {
   return async (event) => {
@@ -80,6 +84,7 @@ async function answer(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   if (path === '/feedback') return takeFeedback(event, deps);
   if (path === '/mirror') return giveMirror(event, deps);
   if (path === '/opening') return giveOpening(event, deps);
+  if (path === '/reflection') return giveReflection(event, deps);
   return path === '/reading' ? giveReading(event, deps) : givePainting(event, deps);
 }
 
@@ -250,5 +255,29 @@ async function giveOpening(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ next: opened.next, usage: opened.usage }),
+  };
+}
+
+// One hand-over's reflection (D171; Q1): the whitelisted request, to the
+// reflection step; 200 with the reflection or null and the call; the count
+// already given logged, never a word (R3).
+async function giveReflection(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
+  const parsed = parseReflection(bodyOf(event));
+  if ('refused' in parsed) {
+    safeLog('reflectionRefused', [parsed.refused]);
+    return { statusCode: parsed.refused };
+  }
+  let reflected: Reflected;
+  try {
+    reflected = await deps.reflectNight(parsed.request);
+  } catch {
+    safeLog('reflectionFailed');
+    return { statusCode: 502 };
+  }
+  safeLog('reflectionGiven', [parsed.request.given]);
+  return {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ reflection: reflected.reflection, usage: reflected.usage }),
   };
 }

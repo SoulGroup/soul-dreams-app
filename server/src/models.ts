@@ -12,8 +12,12 @@
 // their caller exists: while off, every step calls its stand-in.
 import { safeLog } from './safe-log.ts';
 
-/** The steps that call a model: the mirror, the opening, the readings, the checks, the scenery, recurrence. */
-export const STEPS = ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence'] as const;
+/**
+ * The steps that call a model: the mirror, the opening, the readings, the
+ * checks, the scenery, recurrence, the reflection (D171, Q1: last, so no
+ * logged place moves).
+ */
+export const STEPS = ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection'] as const;
 export type Step = (typeof STEPS)[number];
 
 /** The Claude models of Draft 2's settings table, through Bedrock (D170 item 4). */
@@ -21,7 +25,14 @@ export const CLAUDE_NAMES = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-hai
 export type ClaudeName = (typeof CLAUDE_NAMES)[number];
 
 /** The models: the stand-ins first (their places are logged), then Claude's. */
-export const MODELS = ['stand-in', 'stand-in-scenery', 'stand-in-mirror', 'stand-in-opening', ...CLAUDE_NAMES] as const;
+export const MODELS = [
+  'stand-in',
+  'stand-in-scenery',
+  'stand-in-mirror',
+  'stand-in-opening',
+  'stand-in-reflection',
+  ...CLAUDE_NAMES,
+] as const;
 export type ModelName = (typeof MODELS)[number];
 
 /** A step's model, with its reasoning capped in tokens where it has one, and its output cap. */
@@ -41,6 +52,7 @@ export const STAND_INS: Readonly<Record<Step, ModelName>> = Object.freeze({
   checks: 'stand-in',
   scenery: 'stand-in-scenery',
   recurrence: 'stand-in',
+  reflection: 'stand-in-reflection',
 });
 
 const standIns = (): Setup =>
@@ -99,6 +111,7 @@ export const PRICES: Readonly<Record<ModelName, Price>> = Object.freeze({
   'stand-in-scenery': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   'stand-in-mirror': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   'stand-in-opening': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  'stand-in-reflection': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 });
 
 /** One call's counts and cost (millionths of a dollar), as the phone keeps them. */

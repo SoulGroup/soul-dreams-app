@@ -95,7 +95,7 @@ test('missing cache counts read none; client failures show', async () => {
 test('through the interface: a price costs it, none fails', async () => {
   const priced = { input: 5, output: 25, cacheRead: 0, cacheWrite: 0 };
   const deps = (price: typeof priced | undefined): CallDeps => ({
-    setup: { mirror: choice, opening: choice, readings: choice, checks: choice, scenery: choice, recurrence: choice },
+    setup: { mirror: choice, opening: choice, readings: choice, checks: choice, scenery: choice, recurrence: choice, reflection: choice },
     callers: { 'claude-opus-5-5': bedrockCaller(answered, PROFILES) },
     caching: false,
     live: true,
@@ -133,7 +133,7 @@ test('no price: the request is never sent', async () => {
     return answered(input);
   };
   const base: CallDeps = {
-    setup: { mirror: choice, opening: choice, readings: choice, checks: choice, scenery: choice, recurrence: choice },
+    setup: { mirror: choice, opening: choice, readings: choice, checks: choice, scenery: choice, recurrence: choice, reflection: choice },
     callers: { 'claude-opus-5-5': bedrockCaller(counting, PROFILES) },
     caching: false,
     live: true,

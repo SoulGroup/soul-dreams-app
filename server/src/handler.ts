@@ -8,7 +8,7 @@
 // its own letter's (steps.ts), the status logged once;
 // and to Black Forest Labs for the painting ([send], [clock]). What it
 // decides is in door.ts, feedback.ts, reading.ts, painting.ts, opening.ts,
-// turns.ts and models.ts.
+// turns.ts, reflection.ts and models.ts.
 import { makeDoor } from './door.ts';
 import { FEEDBACK_BUCKET_VARIABLE } from './feedback.ts';
 import { makeFeedbackStore, putToS3, type Put } from './feedback-store.ts';
@@ -35,6 +35,7 @@ import {
 import { mirrorNight, openNight, standInMirrorCaller, standInOpeningCaller } from './opening.ts';
 import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } from './painting.ts';
 import { type Ask, readNight } from './reading.ts';
+import { reflectNight, standInReflectionCaller } from './reflection.ts';
 import { safeLog } from './safe-log.ts';
 import { requestTemporaryKey } from './soniox.ts';
 import { LETTERS, instructionsFor } from './steps.ts';
@@ -49,6 +50,7 @@ export function wire(
     'stand-in-scenery': standInSceneryCaller,
     'stand-in-mirror': standInMirrorCaller,
     'stand-in-opening': standInOpeningCaller,
+    'stand-in-reflection': standInReflectionCaller,
   },
   instructions: () => readonly Instruction[] = () => readInstructions(INSTRUCTIONS),
   send: BflSend = fetchSend,
@@ -74,6 +76,7 @@ export function wire(
     paintNight: (bflKey) => paintNight(ask, (scene) => paint(send, bflKey, clock, scene)),
     mirrorNight: (request) => mirrorNight(instructionsFor('mirror', all(), letters), request, ask),
     openNight: (request) => openNight(instructionsFor('opening', all(), letters), request, ask),
+    reflectNight: (request) => reflectNight(instructionsFor('reflection', all(), letters), request, ask),
     now: () => new Date(),
   });
 }

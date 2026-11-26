@@ -103,16 +103,18 @@ export function readTable(dir: URL): readonly TableStep[] {
  * The table entries each of the interface's steps runs, in order (Q30;
  * D170 item 4). M is run by none (not run in Cohort 0); scenery runs none
  * (the painting stays curated); the checks are the entries whose role is a
- * check. The orchestration that feeds each entry its dynamic tail is not
+ * check; the reflection runs U-read and U-unread (D171, Q1), its check
+ * staying with the checks. The orchestration that feeds each entry its dynamic tail is not
  * built (part four).
  */
 export const STEP_RUNS = Object.freeze({
   mirror: ['A', 'B'],
   opening: ['C', 'D', 'E', 'F', 'G', 'I', 'J'],
-  readings: ['K', 'L', 'N', 'O', 'P', 'Q', 'U-read', 'U-unread'],
+  readings: ['K', 'L', 'N', 'O', 'P', 'Q'],
   checks: ['C-check', 'D-check', 'E-check', 'G-check', 'I-check', 'L-check', 'N-check', 'P-check', 'Q-check', 'U-check', 'X-check'],
   scenery: [],
   recurrence: ['W', 'X'],
+  reflection: ['U-read', 'U-unread'],
 } satisfies Record<Step, readonly string[]>);
 
 /**
