@@ -152,15 +152,39 @@ final class Journal {
 
   /// Keeps [close] as read night [id]'s close (D171), replacing the one
   /// before, nothing else changed. Returns whether it was kept: a night gone,
-  /// or not read, keeps nothing and its file is untouched.
+  /// or not read, keeps nothing and its file is untouched; so does a close
+  /// that does not extend the one kept (D91 review): a close passed late
+  /// never undoes what the dreamer already did.
   Future<bool> keepClose(String id, Close close) async {
-    var read = false;
+    var kept = false;
     final there = await _store.update(id, (n) {
-      read = n.readings != null;
-      return read ? n.withClose(close) : n;
+      kept = n.readings != null && _extends(n.close, close);
+      return kept ? n.withClose(close) : n;
     });
-    return there && read;
+    return there && kept;
   }
+
+  // Whether [next] extends [was]: its invitations, writes and reflections
+  // begin with the kept ones unchanged, save that the last invitation, while
+  // it waits (not met), may gain its answer; `added` stays once set; `met`
+  // never goes back to false; `last` never moves back. Any close extends
+  // none.
+  static bool _extends(Close? was, Close next) {
+    if (was == null) return true;
+    if (!_begins(next.writes, was.writes) || !_begins(next.reflections, was.reflections)) return false;
+    if (next.asked.length < was.asked.length) return false;
+    for (final (i, a) in was.asked.indexed) {
+      final b = next.asked[i];
+      final answered = !was.met && i == was.asked.length - 1 && a.answer == null && b.line == a.line;
+      if (b != a && !answered) return false;
+    }
+    if (was.added != null && next.added != was.added) return false;
+    if (was.met && !next.met) return false;
+    return !next.last.isBefore(was.last);
+  }
+
+  static bool _begins<T>(List<T> list, List<T> start) =>
+      list.length >= start.length && listEquals(list.sublist(0, start.length), start);
 
   /// Keeps [before], what was written in unread night [id]'s space, null to
   /// drop it (D171). A read night keeps the before it was read with

@@ -115,6 +115,120 @@ void main() {
       expect(await journal.keepClose('f' * 32, close), isFalse);
     });
 
+    test('the first close kept may be any valid close', () async {
+      await journal.keepReadings(nights[0].id, readings);
+      final first = Close(asked: [Asked(AskKind.response)], last: at(1));
+      expect(await journal.keepClose(nights[0].id, first), isTrue);
+      expect((await nightOf(0)).close, first);
+    });
+  });
+
+  // A close passed late must never undo what the dreamer already wrote
+  // (D91 review): it is kept only when it extends the kept one.
+  group('keepClose refuses a close that does not extend the kept one', () {
+    final reflected = Close(
+      asked: asked,
+      met: true,
+      writes: [Write('[c]', at(2))],
+      reflections: [Reflection('[f]', at(3))],
+      added: at(4),
+      last: at(4),
+    );
+
+    Future<void> refused(Close kept, Close stale) async {
+      await journal.keepReadings(nights[0].id, readings);
+      expect(await journal.keepClose(nights[0].id, kept), isTrue);
+      final was = Map.of(files.files);
+      expect(await journal.keepClose(nights[0].id, stale), isFalse);
+      expect((await nightOf(0)).close, kept);
+      for (final name in was.keys) {
+        expect(files.files[name], same(was[name]), reason: name);
+      }
+    }
+
+    test('a close that drops a write is refused', () async {
+      await refused(reflected, Close(asked: asked, met: true, reflections: reflected.reflections, added: at(4), last: at(5)));
+    });
+
+    test('a close that changes a write is refused', () async {
+      await refused(reflected,
+          Close(asked: asked, met: true, writes: [Write('[x]', at(2))], reflections: reflected.reflections, added: at(4), last: at(5)));
+    });
+
+    test('a close that drops a reflection is refused', () async {
+      await refused(reflected, Close(asked: asked, met: true, writes: reflected.writes, added: at(4), last: at(5)));
+    });
+
+    test('a close that changes a reflection is refused', () async {
+      await refused(reflected,
+          Close(asked: asked, met: true, writes: reflected.writes, reflections: [Reflection(null, at(3))], added: at(4), last: at(5)));
+    });
+
+    test('a close that drops an invitation is refused', () async {
+      final two = Close(asked: asked.sublist(0, 2), last: at(1));
+      await refused(Close(asked: asked, last: at(1)), two);
+    });
+
+    test('a close that changes an answered invitation is refused', () async {
+      final kept = Close(asked: [Asked(AskKind.response, answer: '[r]'), Asked(AskKind.night)], last: at(1));
+      await refused(kept, Close(asked: [Asked(AskKind.response, answer: '[x]'), Asked(AskKind.night)], last: at(2)));
+    });
+
+    test('a close that clears or moves added is refused', () async {
+      await refused(reflected,
+          Close(asked: asked, met: true, writes: reflected.writes, reflections: reflected.reflections, last: at(5)));
+      final moved = Close(
+          asked: asked, met: true, writes: reflected.writes, reflections: reflected.reflections, added: at(5), last: at(5));
+      expect(await journal.keepClose(nights[0].id, moved), isFalse);
+      expect((await nightOf(0)).close, reflected);
+    });
+
+    test('a close that turns met back to false is refused', () async {
+      await refused(Close(asked: asked, met: true, last: at(1)), Close(asked: asked, last: at(2)));
+    });
+
+    test('a close whose last moves back is refused', () async {
+      await refused(Close(asked: asked, last: at(3)), Close(asked: asked, last: at(2)));
+    });
+
+    test('a close that extends the kept one is kept', () async {
+      await journal.keepReadings(nights[0].id, readings);
+      final steps = [
+        Close(asked: [Asked(AskKind.response)], last: at(1)),
+        Close(asked: [Asked(AskKind.response, answer: '[r]'), Asked(AskKind.night)], last: at(1)),
+        Close(asked: asked, last: at(2)),
+        Close(asked: asked, met: true, last: at(2)),
+        Close(asked: asked, met: true, writes: [Write('[c]', at(2))], last: at(2)),
+        Close(asked: asked, met: true, writes: [Write('[c]', at(2))], reflections: [Reflection('[f]', at(3))], last: at(3)),
+        reflected,
+        Close(asked: asked, met: true, writes: [...reflected.writes, Write('[d]', at(6))],
+            reflections: reflected.reflections, added: at(4), last: at(6)),
+      ];
+      for (final c in steps) {
+        expect(await journal.keepClose(nights[0].id, c), isTrue);
+        expect((await nightOf(0)).close, c);
+      }
+    });
+
+    test('only a waiting last invitation may gain its answer', () async {
+      final waiting = Close(asked: [Asked(AskKind.response), Asked(AskKind.night)], last: at(1));
+      final lined = Close(asked: [Asked(AskKind.response), Asked(AskKind.night, line: '[l]', answer: '[n]')], last: at(2));
+      await refused(waiting, lined);
+      final firstAnswered = Close(asked: [Asked(AskKind.response, answer: '[r]'), Asked(AskKind.night)], last: at(2));
+      expect(await journal.keepClose(nights[0].id, firstAnswered), isFalse);
+      final metWaking = Close(asked: asked.sublist(0, 2) + [Asked(AskKind.waking)], met: true, last: at(1));
+      await journal.keepReadings(nights[1].id, readings);
+      expect(await journal.keepClose(nights[1].id, metWaking), isTrue);
+      final late = Close(asked: asked, met: true, last: at(2));
+      expect(await journal.keepClose(nights[1].id, late), isFalse);
+      expect((await journal.night(nights[1].id))!.close, metWaking);
+      await journal.keepReadings(nights[2].id, readings);
+      expect(await journal.keepClose(nights[2].id, Close(asked: asked, last: at(1))), isTrue);
+      final changed = [...asked.sublist(0, 2), Asked(AskKind.waking, answer: '[x]')];
+      expect(await journal.keepClose(nights[2].id, Close(asked: changed, last: at(2))), isFalse);
+      expect((await journal.night(nights[2].id))!.close, Close(asked: asked, last: at(1)));
+    });
+
     test('a mark off its reading is refused, nothing kept', () async {
       await journal.keepReadings(nights[0].id, readings);
       final marked = Close(marks: [Mark(0, 0, 99)], last: at(1));
