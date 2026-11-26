@@ -153,7 +153,7 @@ async function takeFeedback(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
 }
 
 // One night's readings (head's messages 33, 34): the night as sent, to the
-// readings step; 200 with the readings and each call's counts and cost,
+// readings step; 200 with the readings, the band (D171) and each call's counts and cost,
 // nothing else in the reply. Numbers alone are logged, never a word (R3).
 async function giveReading(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   const parsed = parseReading(bodyOf(event));
@@ -172,7 +172,7 @@ async function giveReading(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ readings: read.readings, usage: read.usage }),
+    body: JSON.stringify({ readings: read.readings, band: read.band, usage: read.usage }),
   };
 }
 

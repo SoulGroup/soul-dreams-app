@@ -11,7 +11,7 @@ import { type DoorDeps, type DoorEvent, makeDoor } from '../src/door.ts';
 import { PaintingFailure } from '../src/painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from '../src/parameter-names.ts';
 import type { MirrorRequest, OpeningRequest } from '../src/opening.ts';
-import { type ReadingRequest, STAND_IN_READINGS } from '../src/reading.ts';
+import { type ReadingRequest, STAND_IN_BAND, STAND_IN_READINGS } from '../src/reading.ts';
 
 // The stand-in's one call, as the readings step reports it.
 const USAGE = [{ step: 'readings', model: 'stand-in', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 }] as const;
@@ -71,7 +71,7 @@ function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
       },
       readNight: async (request) => {
         calls.nights.push(request);
-        return { readings: STAND_IN_READINGS, usage: USAGE };
+        return { readings: STAND_IN_READINGS, band: STAND_IN_BAND, usage: USAGE };
       },
       paintNight: async (bflKey) => {
         calls.painted.push(bflKey);
@@ -302,13 +302,13 @@ test('feedback: Parameter Store failing: 500, nothing kept', async () => {
 
 const night = JSON.stringify({ lang: 'sv', dreams: ['Ett hus vid vattnet.'], kept: [] });
 
-test('a reading: 200, the readings, the night as sent, its count', async () => {
+test('a reading: 200, the readings and band, the night as sent', async () => {
   const d = deps();
   const reply = await makeDoor(d.deps)(event('POST', '/reading', `Bearer ${KEY}`, night));
   assert.deepEqual(reply, {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ readings: STAND_IN_READINGS, usage: USAGE }),
+    body: JSON.stringify({ readings: STAND_IN_READINGS, band: STAND_IN_BAND, usage: USAGE }),
   });
   assert.deepEqual(d.calls.nights, [{ lang: 'sv', dreams: ['Ett hus vid vattnet.'], kept: [] }]);
   assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);

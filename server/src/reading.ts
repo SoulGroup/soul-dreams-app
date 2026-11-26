@@ -1,11 +1,18 @@
 // The readings (head's message 33; C3-T 2e): what a request may hold, and
-// the model behind them. A request holds the night's language, its dreams
+// the model behind them; their answer carries the band, the press and the
+// series question (D171; the close). A request holds the night's language, its dreams
 // in the dreamer's words and, only while Life Context is on, the sentences
 // it keeps (D134), and the opening's turns when it ran (D164): never an
 // id, a date or anything of the phone (R4).
 // Nothing here logs or keeps anything (R3).
 import type { Instruction } from './instructions.ts';
-import { type Call, type Prompt, STAND_IN_READINGS as MODEL_STAND_IN, type Step } from './models.ts';
+import {
+  type Call,
+  type Prompt,
+  STAND_IN_BAND as MODEL_STAND_IN_BAND,
+  STAND_IN_READINGS as MODEL_STAND_IN,
+  type Step,
+} from './models.ts';
 import { type Turn, turnsOf } from './turns.ts';
 
 /** A body longer than this is refused before it is read. */
@@ -26,6 +33,22 @@ export interface ReadingRequest {
 export interface Reading {
   readonly lens: number;
   readonly text: string;
+}
+
+/** The series question, where it runs: its tradition (W13's place) and its words. */
+export interface Series {
+  readonly lens: number;
+  readonly text: string;
+}
+
+/**
+ * The band (D171; the close): the press as shown, or null where it does
+ * not show; the series question, or null where none runs. Fixed with the
+ * readings, in the same answer (H5).
+ */
+export interface Band {
+  readonly press: string | null;
+  readonly series: Series | null;
 }
 
 export type ParsedReading = { readonly request: ReadingRequest } | { readonly refused: 400 | 413 };
@@ -63,19 +86,41 @@ export function promptFor(instructions: readonly Instruction[], request: Reading
 }
 
 const READING_KEYS = ['lens', 'text'];
+const ANSWER_KEYS = ['band', 'readings'].join();
+const BAND_KEYS = ['press', 'series'].join();
 
-/** The model's text as one to three whole readings, or null. */
-export function parseReadings(text: string): Reading[] | null {
+const record = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+// [x] as a series question whole, null for none, or undefined when misshapen.
+function seriesOf(x: unknown): Series | null | undefined {
+  if (x === null) return null;
+  if (!record(x) || Object.keys(x).sort().join() !== READING_KEYS.join()) return undefined;
+  const { lens, text } = x;
+  if (!Number.isInteger(lens) || (lens as number) < 0 || typeof text !== 'string' || text.trim() === '') return undefined;
+  return { lens: lens as number, text };
+}
+
+// [x] as a band whole, or null.
+function bandOf(x: unknown): Band | null {
+  if (!record(x) || Object.keys(x).sort().join() !== BAND_KEYS) return null;
+  const { press } = x;
+  const series = seriesOf(x['series']);
+  if ((press !== null && typeof press !== 'string') || series === undefined) return null;
+  return { press, series };
+}
+
+/** The model's text as one to three whole readings and the band, or null. */
+export function parseReadings(text: string): { readings: Reading[]; band: Band } | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
-  const json = parsed as Record<string, unknown>;
-  const list = json['readings'];
-  if (Object.keys(json).length !== 1 || !Array.isArray(list) || list.length === 0 || list.length > 3) return null;
+  if (!record(parsed) || Object.keys(parsed).sort().join() !== ANSWER_KEYS) return null;
+  const list = parsed['readings'];
+  const band = bandOf(parsed['band']);
+  if (band === null || !Array.isArray(list) || list.length === 0 || list.length > 3) return null;
   const readings: Reading[] = [];
   for (const r of list as unknown[]) {
     if (typeof r !== 'object' || r === null || Object.keys(r).sort().join() !== READING_KEYS.join()) return null;
@@ -83,24 +128,28 @@ export function parseReadings(text: string): Reading[] | null {
     if (!Number.isInteger(lens) || (lens as number) < 0 || typeof words !== 'string' || words === '') return null;
     readings.push({ lens: lens as number, text: words });
   }
-  return readings;
+  return { readings, band };
 }
 
 /** A night's readings, and the calls that made them. */
 export interface Read {
   readonly readings: readonly Reading[];
+  readonly band: Band;
   readonly usage: readonly Call[];
 }
 
 export type Ask = (step: Step, prompt: Prompt) => Promise<{ text: string; call: Call }>;
 
-/** Reads one night: the readings step, through [ask]; an answer that is not readings fails. */
+/** Reads one night: the readings step, through [ask]; an answer that is not readings and a band fails. */
 export async function readNight(instructions: readonly Instruction[], request: ReadingRequest, ask: Ask): Promise<Read> {
   const { text, call } = await ask('readings', promptFor(instructions, request));
-  const readings = parseReadings(text);
-  if (readings === null) throw new Error('reading-unreadable');
-  return { readings, usage: [call] };
+  const read = parseReadings(text);
+  if (read === null) throw new Error('reading-unreadable');
+  return { readings: read.readings, band: read.band, usage: [call] };
 }
 
 /** The stand-in's readings (models.ts), as a night's readings. */
 export const STAND_IN_READINGS: readonly Reading[] = MODEL_STAND_IN;
+
+/** The stand-in's band (models.ts): the press and the series question, marked. */
+export const STAND_IN_BAND: Band = MODEL_STAND_IN_BAND;

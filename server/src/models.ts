@@ -161,7 +161,16 @@ export async function callModel(step: Step, prompt: Prompt, deps: CallDeps): Pro
 export const STAND_IN_READINGS = Object.freeze(
   [1, 2, 3].map((n) => Object.freeze({ lens: n - 1, text: `[STAND-IN · ${n}]` })),
 );
-export const STAND_IN_TEXT = JSON.stringify({ readings: STAND_IN_READINGS });
+/**
+ * The band's stand-in (D171; the close, Q2): the press and the series
+ * question as fixed marked slots, so the by-eye check sees each; never a
+ * line of the practice.
+ */
+export const STAND_IN_BAND = Object.freeze({
+  press: '[STAND-IN · press]',
+  series: Object.freeze({ lens: 0, text: '[STAND-IN · series question]' }),
+});
+export const STAND_IN_TEXT = JSON.stringify({ readings: STAND_IN_READINGS, band: STAND_IN_BAND });
 
 export const standInCaller: Caller = async () => ({
   text: STAND_IN_TEXT,

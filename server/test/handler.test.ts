@@ -11,7 +11,7 @@ import { type BflSend, type Clock, promptOf } from '../src/painting.ts';
 import { BFL_KEY_PARAMETER } from '../src/parameter-names.ts';
 import { aiTagged } from '../src/jpeg.ts';
 import { fakeJpeg } from './curated-fakes.ts';
-import { STAND_IN_READINGS } from '../src/reading.ts';
+import { STAND_IN_BAND, STAND_IN_READINGS } from '../src/reading.ts';
 import { setSink } from '../src/safe-log.ts';
 
 const KEY = 'Ab0'.repeat(16);
@@ -102,7 +102,8 @@ test("a reading goes to its step's model with the folder's instructions", async 
   const seen: unknown[] = [];
   const caller: Caller = async (choice, prompt, cache) => {
     seen.push([choice, prompt, cache]);
-    return { text: JSON.stringify({ readings: [{ lens: 1, text: '[x]' }] }), usage: { input: 3, output: 2, cacheRead: 0, cacheWrite: 0 } };
+    const band = { press: null, series: { lens: 1, text: '[s]' } };
+    return { text: JSON.stringify({ readings: [{ lens: 1, text: '[x]' }], band }), usage: { input: 3, output: 2, cacheRead: 0, cacheWrite: 0 } };
   };
   const door = wire(
     {},
@@ -128,6 +129,7 @@ test("a reading goes to its step's model with the folder's instructions", async 
   assert.deepEqual(reply.statusCode, 200);
   assert.deepEqual(JSON.parse(reply.body ?? ''), {
     readings: [{ lens: 1, text: '[x]' }],
+    band: { press: null, series: { lens: 1, text: '[s]' } },
     usage: [{ step: 'readings', model: 'stand-in', input: 3, output: 2, cacheRead: 0, cacheWrite: 0, cost: 0 }],
   });
   const night = JSON.stringify({ lang: 'en', dreams: ['A red door.'], kept: [] });
@@ -153,6 +155,7 @@ test('the handler reads with the stand-in, and the instructions once', async () 
   assert.equal(reads, 1);
   assert.equal(lines.filter((l) => l.startsWith('instructionsStatus')).join(), 'instructionsStatus 0');
   assert.deepEqual(JSON.parse(first.body ?? '').readings, STAND_IN_READINGS);
+  assert.deepEqual(JSON.parse(first.body ?? '').band, STAND_IN_BAND);
   assert.equal(JSON.parse(STAND_IN_TEXT).readings.length, 3);
 });
 
