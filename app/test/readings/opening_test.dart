@@ -217,6 +217,7 @@ void main() {
     final mirrorUsage = [ModelUsage.fromJson(mirrorCall)!];
     final openingUsage = [ModelUsage.fromJson(openingCall)!];
     final readings = [Reading(0, '[one]')];
+    final band = Band(press: '[press]', series: Series(0, '[series]'));
     late JournalStore store;
 
     setUp(() async {
@@ -258,7 +259,7 @@ void main() {
           )),
           next: (body) => step('opening', body, () => (next: script.removeAt(0), usage: openingUsage)),
         ),
-        reader: Reader((body) => step('reading', body, () => (readings: readings, usage: null)), () async => null),
+        reader: Reader((body) => step('reading', body, () => (readings: readings, band: band, usage: null)), () async => null),
         capture: (night, text) async {
           captured.add((night, text));
           return 1;
@@ -446,6 +447,7 @@ void main() {
       expect(s.stage, Stage.read);
       final night = await kept(nights[0]);
       expect(night.readings, readings);
+      expect(night.band, band);
       final opening = Opening(turns: [
         Turn(TurnKind.stoodOut, answer: '[stood out]'),
         Turn(TurnKind.question, line: '[q]', answer: '[answer]'),
@@ -457,6 +459,45 @@ void main() {
       expect(sent.last.$2, requestOf(night, null));
       expect(captured, [(night.id, '[stood out]'), (night.id, '[answer]'), (night.id, '[bridge]')]);
       expect(lines.last, 'readingRead 1');
+    });
+
+    // D171: the band is fixed with the readings, in the same keep (H5).
+    test('the band kept with the readings, once', () async {
+      final s = session(nights[0]);
+      await s.start();
+      await s.looksRight();
+      await s.interpretNow('[a]');
+      expect(s.stage, Stage.read);
+      expect((await kept(nights[0])).band, band);
+      await journal.keepReadings(nights[0].id, [Reading(1, '[x]')], band: Band());
+      expect((await kept(nights[0])).band, band);
+    });
+
+    test('a band of the wrong shape: the night stays unread', () async {
+      final server = await FakeServer.start();
+      addTearDown(server.stop);
+      server.reply = jsonEncode({
+        'readings': [{'lens': 0, 'text': '[one]'}],
+        'band': {'press': '', 'series': null},
+        'usage': [],
+      });
+      final s = Session(
+        journal: journal,
+        id: nights[0].id,
+        send: OpeningSend(
+          mirror: (body) async => (dreams: nights[0].dreams, usage: null),
+          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
+        ),
+        reader: Reader(liveReading(betaKey: beta, server: '${server.url}'), () async => null),
+      );
+      await s.start();
+      await s.looksRight();
+      await s.interpretNow('[a]');
+      expect(s.stage, Stage.failed);
+      final night = await kept(nights[0]);
+      expect(night.readings, isNull);
+      expect(night.band, isNull);
+      expect(lines, ['readingFailed -1']);
     });
 
     test('Interpret Now said last: the rest kept, then the readings', () async {
@@ -577,7 +618,7 @@ void main() {
         ),
         reader: Reader((body) async {
           files.failing = true;
-          return (readings: readings, usage: null);
+          return (readings: readings, band: band, usage: null);
         }, () async => null),
       );
       await s.start();
@@ -732,7 +773,7 @@ void main() {
               return (next: script.removeAt(0), usage: null);
             },
           ),
-          reader: Reader((body) async => (readings: readings, usage: null), () => keptFor(life)),
+          reader: Reader((body) async => (readings: readings, band: band, usage: null), () => keptFor(life)),
           capture: life.capture,
         );
         script = [Turn(TurnKind.stoodOut), null];

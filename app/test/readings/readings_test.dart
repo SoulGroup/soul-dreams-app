@@ -40,6 +40,7 @@ final class FakeServer {
       {'lens': 0, 'text': '[one]'},
       {'lens': 2, 'text': '[two]'},
     ],
+    'band': band,
     'usage': [call],
   });
 
@@ -69,6 +70,9 @@ final class FakeServer {
   Future<void> stop() => _server.close(force: true);
 }
 
+/// The band as our server gives it (D171): the press and the series question.
+const band = {'press': '[press]', 'series': {'lens': 1, 'text': '[series]'}};
+
 /// One model call's counts, as our server gives them.
 const call = {'step': 'readings', 'model': 'stand-in', 'input': 40, 'output': 9, 'cacheRead': 30, 'cacheWrite': 0, 'cost': 290};
 
@@ -76,8 +80,9 @@ void main() {
   final beta = 'Ab0' * 16;
   final readings = [Reading(0, '[one]'), Reading(2, '[two]')];
   final usage = [ModelUsage.fromJson(call)!];
-  final answer = (readings: readings, usage: usage);
-  final unkept = (readings: readings, usage: null);
+  final theBand = Band(press: '[press]', series: Series(1, '[series]'));
+  final answer = (readings: readings, band: theBand, usage: usage);
+  final unkept = (readings: readings, band: theBand, usage: null);
 
   late List<String> lines;
   setUp(() {
@@ -91,6 +96,7 @@ void main() {
   // Two answers alike: the same readings and the same counts, or none.
   void same(NightAnswer a, NightAnswer b) {
     expect(a.readings, b.readings);
+    expect(a.band, b.band);
     expect(a.usage, b.usage);
   }
 
@@ -152,22 +158,63 @@ void main() {
       for (final reply in [
         'not json',
         '[]',
-        jsonEncode({'readings': [], 'usage': []}),
-        jsonEncode({'readings': 'x', 'usage': []}),
-        jsonEncode({'readings': [for (var i = 0; i < 4; i++) {'lens': i, 'text': '[x]'}], 'usage': []}),
-        jsonEncode({'readings': [{'lens': -1, 'text': '[x]'}], 'usage': []}),
-        jsonEncode({'readings': [{'lens': 1, 'text': ''}], 'usage': []}),
-        jsonEncode({'readings': [{'lens': '1', 'text': '[x]'}], 'usage': []}),
-        jsonEncode({'readings': [{'lens': 1, 'text': '[x]', 'extra': 1}], 'usage': []}),
-        jsonEncode({'readings': [{'lens': 1, 'text': '[x]'}], 'usage': [], 'extra': 1}),
+        jsonEncode({'readings': [], 'band': band, 'usage': []}),
+        jsonEncode({'readings': 'x', 'band': band, 'usage': []}),
+        jsonEncode({'readings': [for (var i = 0; i < 4; i++) {'lens': i, 'text': '[x]'}], 'band': band, 'usage': []}),
+        jsonEncode({'readings': [{'lens': -1, 'text': '[x]'}], 'band': band, 'usage': []}),
+        jsonEncode({'readings': [{'lens': 1, 'text': ''}], 'band': band, 'usage': []}),
+        jsonEncode({'readings': [{'lens': '1', 'text': '[x]'}], 'band': band, 'usage': []}),
+        jsonEncode({'readings': [{'lens': 1, 'text': '[x]', 'extra': 1}], 'band': band, 'usage': []}),
+        jsonEncode({'readings': [{'lens': 1, 'text': '[x]'}], 'band': band, 'usage': [], 'extra': 1}),
         // The calls' counts: missing, or not whole.
-        jsonEncode({'readings': [{'lens': 1, 'text': '[x]'}]}),
-        jsonEncode({'readings': [{'lens': 1, 'text': '[x]'}], 'usage': 'x'}),
-        jsonEncode({'readings': [{'lens': 1, 'text': '[x]'}], 'usage': [{...call, 'input': -1}]}),
+        jsonEncode({'readings': [{'lens': 1, 'text': '[x]'}], 'band': band}),
+        jsonEncode({'readings': [{'lens': 1, 'text': '[x]'}], 'band': band, 'usage': 'x'}),
+        jsonEncode({'readings': [{'lens': 1, 'text': '[x]'}], 'band': band, 'usage': [{...call, 'input': -1}]}),
       ]) {
         server.reply = reply;
         expect(await failure(postReading(server.url, beta, {})), -1, reason: reply);
       }
+    });
+
+    // D171: the band comes whole with the readings, or the reading fails.
+    test('a band of the wrong shape: -1, the same as unreadable', () async {
+      final server = await FakeServer.start();
+      addTearDown(server.stop);
+      final one = [{'lens': 1, 'text': '[x]'}];
+      for (final b in <Object?>[
+        null,
+        'x',
+        <String, Object?>{},
+        {'press': '[p]'},
+        {'series': null},
+        {...band, 'extra': 1},
+        {...band, 'press': 7},
+        {...band, 'press': ''},
+        {...band, 'press': ' '},
+        {...band, 'series': 'x'},
+        {...band, 'series': <String, Object?>{}},
+        {...band, 'series': {'lens': -1, 'text': '[s]'}},
+        {...band, 'series': {'lens': '1', 'text': '[s]'}},
+        {...band, 'series': {'lens': 1, 'text': ''}},
+        {...band, 'series': {'lens': 1, 'text': ' '}},
+        {...band, 'series': {'lens': 1, 'text': 7}},
+        {...band, 'series': {'lens': 1}},
+        {...band, 'series': {'lens': 1, 'text': '[s]', 'extra': 1}},
+      ]) {
+        server.reply = jsonEncode({'readings': one, 'band': b, 'usage': []});
+        expect(await failure(postReading(server.url, beta, {})), -1, reason: '$b');
+      }
+      server.reply = jsonEncode({'readings': one, 'usage': []});
+      expect(await failure(postReading(server.url, beta, {})), -1);
+    });
+
+    test('a band with no press and no series question reads', () async {
+      final server = await FakeServer.start();
+      addTearDown(server.stop);
+      server.reply = jsonEncode({'readings': [{'lens': 1, 'text': '[x]'}], 'band': {'press': null, 'series': null}, 'usage': []});
+      final a = await postReading(server.url, beta, {});
+      expect(a.band, Band());
+      expect(a.readings, [Reading(1, '[x]')]);
     });
 
     test("Dev's own: our server, with a well-shaped beta key", () async {

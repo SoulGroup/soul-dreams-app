@@ -3,7 +3,9 @@
 // dreams told in words and, only while Life Context is on, the sentences it
 // keeps (D134; Off sends nothing kept); nothing that names the phone (R4).
 // The answer is one to three readings, each a tradition (its place among
-// the lens labels, W13) and its words, and each model call's counts and cost
+// the lens labels, W13) and its words; the band fixed with them (D171: the
+// press as shown or null, the series question or null), kept with them in
+// one keep; and each model call's counts and cost
 // (head's message 34), kept beside the readings only in the builds that keep
 // them (SoulDreams Dev; the founder's, later). With an opening (D164 item
 // 2), the request holds its turns answered. Start Interpretation's session
@@ -28,8 +30,9 @@ final class ReadingFailure implements Exception {
   final int status;
 }
 
-/// A night's answer: its readings, and its calls' counts where kept.
-typedef NightAnswer = ({List<Reading> readings, List<ModelUsage>? usage});
+/// A night's answer: its readings, the band fixed with them (D171), and
+/// its calls' counts where kept.
+typedef NightAnswer = ({List<Reading> readings, Band band, List<ModelUsage>? usage});
 
 /// Sends one night's request; completes with its answer.
 typedef SendNight = Future<NightAnswer> Function(Map<String, Object?> body);
@@ -37,7 +40,9 @@ typedef SendNight = Future<NightAnswer> Function(Map<String, Object?> body);
 const _wait = Duration(seconds: 30);
 final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
 const _readingKeys = {'lens', 'text'};
-const _answerKeys = {'readings', 'usage'};
+const _answerKeys = {'readings', 'band', 'usage'};
+const _bandKeys = {'press', 'series'};
+const _seriesKeys = {'lens', 'text'};
 
 /// The request for [night]: its language and its dreams in words, with
 /// its opening's turns answered when it has an opening (D164 item 2), and
@@ -58,10 +63,30 @@ List<Map<String, Object?>> turnsOf(Opening opening) => [
     if (t.answer != null) t.toJson(),
 ];
 
-// The answer in [json], or null when it is not one to three whole readings
-// and a list of whole calls.
+// The band in [x] (D171): the press, a string or null; the series
+// question, its lens and words or null; nothing else. Null when misshapen.
+Band? _bandOf(Object? x) {
+  if (x is! Map<String, Object?> || !setEquals(x.keys.toSet(), _bandKeys)) return null;
+  final press = x['press'];
+  final s = x['series'];
+  if (press is! String? || press != null && press.trim().isEmpty) return null;
+  Series? series;
+  if (s != null) {
+    if (s is! Map<String, Object?> || !setEquals(s.keys.toSet(), _seriesKeys)) return null;
+    final lens = s['lens'];
+    final text = s['text'];
+    if (lens is! int || lens < 0 || text is! String || text.trim().isEmpty) return null;
+    series = Series(lens, text);
+  }
+  return Band(press: press, series: series);
+}
+
+// The answer in [json], or null when it is not one to three whole readings,
+// a whole band and a list of whole calls.
 NightAnswer? _answerOf(Object? json) {
   if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _answerKeys)) return null;
+  final band = _bandOf(json['band']);
+  if (band == null) return null;
   final calls = json['usage'];
   if (calls is! List<Object?>) return null;
   final usage = [for (final c in calls) ModelUsage.fromJson(c)];
@@ -76,7 +101,7 @@ NightAnswer? _answerOf(Object? json) {
     if (lens is! int || lens < 0 || text is! String || text.isEmpty) return null;
     readings.add(Reading(lens, text));
   }
-  return (readings: readings, usage: usage.cast<ModelUsage>());
+  return (readings: readings, band: band, usage: usage.cast<ModelUsage>());
 }
 
 /// Sends [body] to [server]'s /reading; completes with the answer (200).
@@ -126,7 +151,7 @@ SendNight liveReading({required String betaKey, String server = Hosts.server, bo
   return (body) async {
     if (!on) throw const ReadingFailure(-2);
     final answer = await postReading(Uri.parse(server), betaKey, body);
-    return keepUsage ? answer : (readings: answer.readings, usage: null);
+    return keepUsage ? answer : (readings: answer.readings, band: answer.band, usage: null);
   };
 }
 

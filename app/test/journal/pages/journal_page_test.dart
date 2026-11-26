@@ -686,7 +686,7 @@ void main() {
         read: isRead,
         readNight: (body) async {
           sent.add(body);
-          return (readings: [Reading(0, '[STAND-IN · 1]')], usage: null);
+          return (readings: [Reading(0, '[STAND-IN · 1]')], band: Band(), usage: null);
         },
         openNight: OpeningSend(
           mirror: (body) async => (dreams: n.dreams, usage: null),
@@ -723,7 +723,7 @@ void main() {
       tester,
       JournalPage(
         journal: h.journal,
-        readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], usage: null),
+        readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], band: Band(), usage: null),
         openNight: OpeningSend(
           mirror: (body) async {
             sent.add('mirror');
@@ -763,7 +763,7 @@ void main() {
       tester,
       JournalPage(
         journal: h.journal,
-        readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], usage: null),
+        readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], band: Band(), usage: null),
         openNight: OpeningSend(
           mirror: (body) async {
             sent.add('mirror');

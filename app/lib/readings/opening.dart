@@ -8,9 +8,9 @@
 // in the order our server keeps (O12), until it answers "readings" or the
 // dreamer chooses Interpret Now (pressed, or said alone or last in an
 // answer, TECH·2). The readings are asked with the turns answered; then the
-// readings, the opening and every call's counts are kept together, and each
-// answer goes to Life Context, which keeps nothing while Off (C159-I item 1;
-// D134). A failure anywhere keeps only the dreams as corrected: the opening
+// readings, the band (D171), the opening and every call's counts are kept
+// together, and each answer goes to Life Context, which keeps nothing while
+// Off (C159-I item 1; D134). A failure anywhere keeps only the dreams as corrected: the opening
 // and its counts are dropped and the night stays unread (C127-I I4;
 // handover §5). Nothing of a night is logged: a failure logs its step and
 // status (R3). SoulDreams Dev only; until the instructions come, our server
@@ -407,7 +407,8 @@ final class Session extends ChangeNotifier {
     if (_closed) return;
     final bool there;
     try {
-      there = await journal.keepReadings(id, answer.readings, opening: n.opening, usage: _plus(n.usage, answer.usage));
+      there = await journal.keepReadings(id, answer.readings,
+          opening: n.opening, usage: _plus(n.usage, answer.usage), band: answer.band);
       _night = await journal.night(id);
     } on Object {
       SafeLog.event(LogEvent.readingKeepFailed);

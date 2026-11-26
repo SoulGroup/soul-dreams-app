@@ -166,8 +166,8 @@ void main() {
 
   testWidgets("SoulDreams Dev's reading is handed to the journal; by default none", (tester) async {
     JournalStore.newQueueForTests();
-    Future<({List<Reading> readings, List<ModelUsage>? usage})> send(Map<String, Object?> body) async =>
-        (readings: <Reading>[], usage: null);
+    Future<({List<Reading> readings, Band band, List<ModelUsage>? usage})> send(Map<String, Object?> body) async =>
+        (readings: <Reading>[], band: Band(), usage: null);
     await tester.pumpWidget(SoulDreamsApp(home: JournalHome(files: agreed(MemoryJournalFiles()), readNight: send)));
     await tester.pumpAndSettle();
     expect(tester.widget<JournalPage>(find.byType(JournalPage)).readNight, same(send));

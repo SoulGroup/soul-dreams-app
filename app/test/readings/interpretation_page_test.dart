@@ -229,7 +229,7 @@ void main() {
     await tester.pump();
     expect(lineIn(tester, InterpretationPage.waitingKey), Lines.AI_3.text(Lang.en));
     expect(server.sent.last.$1, 'reading');
-    server.answer((readings: readings, usage: null));
+    server.answer((readings: readings, band: Band(), usage: null));
     await tester.pumpAndSettle();
     expect(find.byType(InterpretationPage), findsNothing);
     final read = (await h.journal.night(n.id))!;
