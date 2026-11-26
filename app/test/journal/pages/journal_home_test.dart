@@ -20,6 +20,7 @@ import 'package:souldreams/journal/pages/journal_home.dart';
 import 'package:souldreams/journal/pages/journal_page.dart';
 import 'package:souldreams/journal/pages/typing_page.dart';
 import 'package:souldreams/onboarding/onboarding.dart';
+import 'package:souldreams/readings/close.dart';
 import 'package:souldreams/readings/opening.dart';
 import 'package:souldreams/readings/painting.dart';
 import 'package:souldreams/readings/readings.dart';
@@ -199,6 +200,14 @@ void main() {
     expect(tester.widget<JournalPage>(find.byType(JournalPage)).openNight, same(send));
   });
 
+  testWidgets("Dev's sender for the close is handed to the journal", (tester) async {
+    JournalStore.newQueueForTests();
+    Future<ReflectAnswer> send(Map<String, Object?> body) async => throw const ReadingFailure(0);
+    await tester.pumpWidget(SoulDreamsApp(home: JournalHome(files: agreed(MemoryJournalFiles()), reflectNight: send)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<JournalPage>(find.byType(JournalPage)).reflectNight, same(send));
+  });
+
   testWidgets('by default no night is read', (tester) async {
     JournalStore.newQueueForTests();
     await tester.pumpWidget(SoulDreamsApp(home: JournalHome(files: agreed(MemoryJournalFiles()))));
@@ -294,7 +303,7 @@ void main() {
       contains(
         'JournalHome(files: files, after: check, recording: recording, nightAction: const FounderExport().action, '
         "read: read, preview: const String.fromEnvironment('PREVIEW_KEPT'), feedback: feedback, readNight: readNight, "
-        'openNight: openNight, painter: painter)',
+        'openNight: openNight, reflectNight: reflectNight, painter: painter)',
       ),
     );
     // Every night read only in a build made for the by-eye preview (D110).
@@ -309,6 +318,8 @@ void main() {
     expect(text, contains("liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);"));
     // The mirror and each turn, the same way (D164).
     expect(text, contains("liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);"));
+    // The close's reflections, the same way (D171).
+    expect(text, contains("liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);"));
     // A read night's own painting, through our server with the same key (D162).
     expect(text, contains("final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY')));"));
   });

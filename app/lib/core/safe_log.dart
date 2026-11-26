@@ -151,6 +151,15 @@ enum LogEvent {
   paintingMade,
   paintingFailed,
   paintingKeepFailed,
+
+  /// The close (D171): a reflection that failed, a read night's (0) or the
+  /// space's before the readings (1), with the server's status as a
+  /// reading's; an answer, a write or a reflection that could not be kept in
+  /// the night; a reflection kept, with how many this budget now holds.
+  /// Never a word of either (R3).
+  closeFailed,
+  closeKeepFailed,
+  reflectionRead,
 }
 
 abstract final class SafeLog {

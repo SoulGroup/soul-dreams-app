@@ -59,6 +59,7 @@ import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
 import '../../words/lines.g.dart';
 import '../../readings/interpretation_page.dart';
+import '../../readings/close.dart';
 import '../../readings/opening.dart';
 import '../../readings/painting.dart';
 import '../../readings/readings.dart';
@@ -107,6 +108,7 @@ class NightPage extends StatefulWidget {
     this.query,
     this.reader,
     this.send,
+    this.reflect,
     this.capture,
     this.personal = false,
     this.painter,
@@ -159,6 +161,9 @@ class NightPage extends StatefulWidget {
 
   /// How it asks for the mirror and each turn (D164): Dev's only, as [reader].
   final OpeningSend? send;
+
+  /// How its close asks for a reflection (D171): Dev's only, as [reader].
+  final ReflectSend? reflect;
 
   /// Life Context's capture for the answers (C159-I item 1), or null.
   final Future<int> Function(String night, String text)? capture;

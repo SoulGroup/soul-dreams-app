@@ -33,6 +33,7 @@ import '../../design/palette.dart';
 import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
 import '../../feedback/feedback.dart';
+import '../../readings/close.dart';
 import '../../readings/opening.dart';
 import '../../readings/painting.dart';
 import '../../readings/interpretation_page.dart';
@@ -70,6 +71,7 @@ class JournalPage extends StatefulWidget {
     this.feedback,
     this.readNight,
     this.openNight,
+    this.reflectNight,
     this.personal = false,
     this.painter,
   });
@@ -122,6 +124,10 @@ class JournalPage extends StatefulWidget {
   /// Asks our server for a night's mirror and each turn (D164), or null:
   /// Start Interpretation does nothing. SoulDreams Dev's only.
   final OpeningSend? openNight;
+
+  /// Asks our server for a reflection in a night's close (D171), or null:
+  /// no reflection is asked. SoulDreams Dev's only.
+  final ReflectSend? reflectNight;
 
   /// Whether Night images is Personal (D162): a read night's row shows its
   /// own painting once it has come.
@@ -247,6 +253,7 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
       query: query,
       reader: _reader,
       send: widget.openNight,
+      reflect: widget.reflectNight,
       capture: widget.lifeContext?.capture,
       personal: widget.personal,
       painter: widget.painter,

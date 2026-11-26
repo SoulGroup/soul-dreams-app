@@ -25,6 +25,7 @@ import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/journal/pages/sky_mark.dart';
 import 'package:souldreams/journal/pages/typing_page.dart';
 import 'package:souldreams/journal/row_text.dart';
+import 'package:souldreams/readings/close.dart';
 import 'package:souldreams/readings/interpretation_page.dart';
 import 'package:souldreams/readings/opening.dart';
 import 'package:souldreams/readings/painting.dart';
@@ -520,6 +521,16 @@ void main() {
     final page = tester.widget<NightPage>(find.byType(NightPage));
     expect(page.personal, isTrue);
     expect(page.painter, same(painter));
+  });
+
+  testWidgets("a night's page is handed the close's sender (D171)", (tester) async {
+    final h = await Harness.make();
+    final n = await keep(h, 'two-dreams-en', stockholm(2026, 6, 2, 23));
+    Future<ReflectAnswer> send(Map<String, Object?> body) async => throw const ReadingFailure(0);
+    await h.pump(tester, JournalPage(journal: h.journal, reflectNight: send));
+    await tester.tap(find.byKey(JournalPage.rowKey(n.id)));
+    await tester.pumpAndSettle();
+    expect(tester.widget<NightPage>(find.byType(NightPage)).reflect, same(send));
   });
 
   testWidgets("Random: a read row shows the set's painting, not its own", (tester) async {
