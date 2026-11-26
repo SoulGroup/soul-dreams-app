@@ -239,4 +239,222 @@ void main() {
       }
     });
   });
+
+  // The journal's clock at open (Harness.make), and a moment [m] minutes
+  // before it.
+  final now = stockholm(2026, 6, 10, 12);
+  DateTime ago(int m) => now.subtract(Duration(minutes: m));
+
+  // A close past the waking invitation: the first two answered as given.
+  Close met({
+    String? first = '[a]',
+    List<Write> writes = const [],
+    List<Reflection> reflections = const [],
+    DateTime? last,
+  }) =>
+      Close(
+        asked: [Asked(AskKind.response, answer: first), Asked(AskKind.night), Asked(AskKind.waking, answer: '[w]')],
+        met: true,
+        writes: writes,
+        reflections: reflections,
+        last: last ?? ago(1),
+      );
+
+  String w21(int part) => Lines.W21.parts(Lang.en)[part];
+
+  group('the space and the reflections', () {
+    testWidgets('Add to Journal from the waking invitation on, once', (tester) async {
+      await open(tester);
+      expect(find.byKey(CloseView.addKey), findsNothing);
+      await tap(tester, CloseView.nextKey);
+      expect(find.byKey(CloseView.addKey), findsNothing);
+      await tap(tester, CloseView.nextKey);
+      expect(find.descendant(of: find.byKey(CloseView.addKey), matching: find.text(Lines.W24.text(Lang.en))),
+          findsOneWidget);
+      expect(find.byKey(CloseView.stateKey), findsNothing);
+      await tap(tester, CloseView.addKey);
+      expect((await kept())!.added, isNotNull);
+      expect(find.byKey(CloseView.addKey), findsNothing);
+      expect(lineIn(tester, CloseView.stateKey), w21(2));
+      expect(find.byType(NightPage), findsOneWidget);
+      expect(find.byKey(CloseView.fieldKey), findsOneWidget);
+    });
+
+    testWidgets('past waking with a response: AI·5, then the first', (tester) async {
+      await open(tester);
+      await say(tester, '[a]');
+      await tap(tester, CloseView.nextKey);
+      server.gate = Completer<void>();
+      await say(tester, '[w]');
+      expect(lineIn(tester, CloseView.waitKey), Lines.AI_5.text(Lang.en));
+      expect(tester.widget<Semantics>(find.byKey(CloseView.waitKey)).properties.liveRegion, isTrue);
+      // Kept, so the field is empty while the reflection is composed.
+      expect(tester.widget<TextField>(find.byKey(CloseView.fieldKey)).controller!.text, isEmpty);
+      expect(find.byKey(CloseView.reflectionKey(0)), findsNothing);
+      server.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(CloseView.waitKey), findsNothing);
+      expect(find.descendant(of: find.byKey(CloseView.reflectionKey(0)), matching: find.text('[r1]')), findsOneWidget);
+      expect(top(tester, find.byKey(CloseView.reflectionKey(0))),
+          greaterThan(tester.getRect(find.byKey(CloseView.answerKey(AskKind.waking))).bottom));
+      expect(server.bodies, hasLength(1));
+    });
+
+    testWidgets('met with no response: no reflection, the space at once', (tester) async {
+      await open(tester);
+      for (var i = 0; i < 3; i++) {
+        await tap(tester, CloseView.nextKey);
+      }
+      expect(server.bodies, isEmpty);
+      expect(find.byKey(CloseView.reflectionKey(0)), findsNothing);
+      expect(find.byKey(CloseView.nextKey), findsNothing);
+      expect(hint(tester), Lines.MP_19.parts(Lang.en)[1]);
+      expect(lineIn(tester, CloseView.stateKey), w21(0));
+      expect(find.byKey(CloseView.addKey), findsOneWidget);
+    });
+
+    testWidgets('W20 shows only while the dreamer writes in the space', (tester) async {
+      await open(tester);
+      await tester.enterText(find.byKey(CloseView.fieldKey), '[a]');
+      await tester.pump();
+      expect(find.byKey(CloseView.promiseKey), findsNothing);
+      await tester.enterText(find.byKey(CloseView.fieldKey), '');
+      for (var i = 0; i < 3; i++) {
+        await tap(tester, CloseView.nextKey);
+      }
+      expect(find.byKey(CloseView.promiseKey), findsNothing);
+      await tester.enterText(find.byKey(CloseView.fieldKey), '[b]');
+      await tester.pump();
+      expect(lineIn(tester, CloseView.promiseKey), Lines.W20.text(Lang.en));
+      final state = tester.getRect(find.byKey(CloseView.stateKey));
+      expect(top(tester, find.byKey(CloseView.promiseKey)), greaterThan(state.top));
+      expect(top(tester, find.byKey(CloseView.fieldKey)), greaterThan(state.bottom));
+      await tester.enterText(find.byKey(CloseView.fieldKey), ' ');
+      await tester.pump();
+      expect(find.byKey(CloseView.promiseKey), findsNothing);
+    });
+
+    testWidgets('after the third: W23, W21 done, and still writable', (tester) async {
+      await open(tester);
+      await say(tester, '[a]');
+      await tap(tester, CloseView.nextKey);
+      await tap(tester, CloseView.nextKey);
+      expect(find.byKey(CloseView.doneKey), findsNothing);
+      await say(tester, '[b]');
+      await say(tester, '[c]');
+      expect(lineIn(tester, CloseView.doneKey), Lines.W23.parts(Lang.en)[0]);
+      expect(lineIn(tester, CloseView.stateKey), w21(1));
+      for (var i = 0; i < 3; i++) {
+        expect(find.descendant(of: find.byKey(CloseView.reflectionKey(i)), matching: find.text('[r${i + 1}]')),
+            findsOneWidget);
+      }
+      expect(top(tester, find.byKey(CloseView.doneKey)),
+          greaterThan(tester.getRect(find.byKey(CloseView.reflectionKey(2))).bottom));
+      await say(tester, '[d]');
+      expect((await kept())!.writes.map((w) => w.text), ['[b]', '[c]', '[d]']);
+      expect(find.descendant(of: find.byKey(CloseView.writeKey(2)), matching: find.text('[d]')), findsOneWidget);
+      expect(server.bodies, hasLength(3));
+      expect(find.byKey(CloseView.reflectionKey(3)), findsNothing);
+    });
+
+    testWidgets('the empty case shows W22', (tester) async {
+      await open(tester);
+      server.empty = true;
+      await say(tester, '[a]');
+      await tap(tester, CloseView.nextKey);
+      await tap(tester, CloseView.nextKey);
+      expect(lineIn(tester, CloseView.reflectionKey(0)), Lines.W22.text(Lang.en));
+    });
+
+    testWidgets('Add to Journal in the space: W21 entered, the field stays', (tester) async {
+      await open(tester, close: met());
+      expect(lineIn(tester, CloseView.stateKey), w21(0));
+      await tap(tester, CloseView.addKey);
+      expect(lineIn(tester, CloseView.stateKey), w21(2));
+      expect(find.byKey(CloseView.addKey), findsNothing);
+      await say(tester, '[b]');
+      expect((await kept())!.writes.single.text, '[b]');
+      expect(server.bodies, isEmpty);
+      expect(lineIn(tester, CloseView.stateKey), w21(2));
+    });
+
+    testWidgets('24 hours after the last action: done, a write asks nothing', (tester) async {
+      await open(tester, close: met(last: ago(25 * 60)));
+      expect(lineIn(tester, CloseView.stateKey), w21(1));
+      await say(tester, '[b]');
+      expect((await kept())!.writes.single.text, '[b]');
+      expect(server.bodies, isEmpty);
+      expect(find.byKey(CloseView.doneKey), findsNothing);
+    });
+
+    testWidgets('the look back: as it flowed, in time order', (tester) async {
+      await open(
+        tester,
+        close: met(
+          writes: [Write('[b]', ago(40)), Write('[c]', ago(20))],
+          reflections: [Reflection('[r1]', ago(50)), Reflection('[r2]', ago(40)), Reflection(null, ago(10))],
+        ),
+      );
+      final order = [
+        find.byKey(CloseView.answerKey(AskKind.response)),
+        find.byKey(CloseView.askedKey(AskKind.night)),
+        find.byKey(CloseView.headingKey),
+        find.byKey(CloseView.answerKey(AskKind.waking)),
+        find.byKey(CloseView.reflectionKey(0)),
+        find.byKey(CloseView.writeKey(0)),
+        find.byKey(CloseView.reflectionKey(1)),
+        find.byKey(CloseView.writeKey(1)),
+        find.byKey(CloseView.reflectionKey(2)),
+        find.byKey(CloseView.doneKey),
+        find.byKey(CloseView.stateKey),
+        find.byKey(CloseView.fieldKey),
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(top(tester, order[i]), greaterThan(top(tester, order[i - 1])), reason: 'at $i');
+      }
+      // The dreamer's words in their bubble; the app's in its look.
+      expect(find.descendant(of: find.byKey(CloseView.writeKey(1)), matching: find.byType(DreamBubble)), findsOneWidget);
+      expect(lineIn(tester, CloseView.reflectionKey(2)), Lines.W22.text(Lang.en));
+      expect(find.byKey(CloseView.nextKey), findsNothing);
+    });
+
+    testWidgets("a reflection sets the dreamer's quoted words in italics", (tester) async {
+      await open(
+        tester,
+        close: met(writes: [
+          Write('[b]', ago(40)),
+        ], reflections: [
+          Reflection('[x] [b] [y] [a]', ago(30), quotes: [
+            Quote(SourceList.writes, 1, 0, 3),
+            Quote(SourceList.dreams, 0, 0, 99999),
+            Quote(SourceList.dreams, 9, 0, 1),
+            Quote(SourceList.readings, 0, 0, 3),
+          ]),
+        ]),
+      );
+      final text = tester.widget<Text>(find.descendant(of: find.byKey(CloseView.reflectionKey(0)), matching: find.byType(Text)));
+      final spans = (text.textSpan! as TextSpan).children!.cast<TextSpan>();
+      expect([for (final s in spans) s.text].join(), '[x] [b] [y] [a]');
+      expect([for (final s in spans) if (s.style?.fontStyle == FontStyle.italic) s.text], ['[b]']);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a read night opens at the foot of its close', (tester) async {
+      await open(tester, close: met(reflections: [Reflection('[r1]', ago(30))]), phone: true);
+      final list = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      expect(list.pixels, greaterThan(0));
+      expect(list.pixels, list.maxScrollExtent);
+      expect(find.byKey(CloseView.fieldKey).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('the Reflection jump brings the first reflection into view', (tester) async {
+      await open(tester, close: met(reflections: [Reflection('[r1]', ago(30))]), phone: true);
+      // The jump buttons head the part that scrolls.
+      tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(find.byKey(CloseView.reflectionKey(0)).hitTestable(), findsNothing);
+      await tap(tester, NightPage.jumpKey(Jump.reflection));
+      expect(find.byKey(CloseView.reflectionKey(0)).hitTestable(), findsOneWidget);
+    });
+  });
 }

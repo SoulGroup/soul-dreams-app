@@ -11,8 +11,17 @@
 // waits: the field (MP·19's first part as its placeholder), sent with the
 // keyboard's send key and, in a build that records, holding the microphone
 // (MP·11, MP·64 while it records), as the interpretation's page does; Next
-// (MP·23) under it. Nothing counts or tracks progress. Every word is a
-// line, or the server's marked stand-in (R1).
+// (MP·23) under it; Add to Journal (W24) from the waking invitation on,
+// until tapped. Once past the waking invitation, the space: what is
+// written and reflected, in time order, each write in the dreamer's bubble
+// and each reflection one paragraph in the app's look, the dreamer's words
+// it quotes in italics (How the AI Appears §2.3; a quoted span is clamped
+// to its text, and one that is not found stays upright); W22 for the empty
+// case; AI·5, heard, while one is composed; W23 after the third. Above the
+// field (MP·19's second part), W21's part for where the app's part stands,
+// in the button type, and W20 while the dreamer writes. After the app's
+// part ends the space stays writable. Nothing counts or tracks progress.
+// Every word is a line, or the server's marked stand-in (R1).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -27,6 +36,7 @@ import '../../recording/recording.dart';
 import '../../words/lines.g.dart';
 import '../journal.dart';
 import '../night.dart';
+import '../night_rules.dart' show isEmptyText;
 import 'night_page.dart' show lensLabel;
 import 'parts.dart';
 
@@ -36,6 +46,110 @@ Line standInFor(AskKind kind) => switch (kind) {
       AskKind.night => Lines.MP_22,
       AskKind.waking => Lines.W17,
     };
+
+const _italic = TextStyle(fontStyle: FontStyle.italic);
+
+/// [text] with the dreamer's words it quotes in italics: each site of
+/// [quotes] in [dreams] or [writes] (as /reflection numbered them), clamped
+/// to its text, set where those words stand in [text]. A site that no longer
+/// fits its list, or whose words are not there, changes nothing; a
+/// reading's words stay upright (How the AI Appears §2.3).
+List<TextSpan> quotedSpans(String text, List<Quote> quotes, {required List<String> dreams, required List<String> writes}) {
+  final spans = <(int, int)>[];
+  for (final q in quotes) {
+    final source = switch (q.list) {
+      SourceList.dreams => dreams,
+      SourceList.writes => writes,
+      SourceList.readings => const <String>[],
+    };
+    if (q.index >= source.length) continue;
+    final of = source[q.index];
+    final start = q.start.clamp(0, of.length);
+    final end = q.end.clamp(start, of.length);
+    if (end == start) continue;
+    final words = of.substring(start, end);
+    var at = text.indexOf(words);
+    while (at >= 0 && spans.any((s) => at < s.$2 && at + words.length > s.$1)) {
+      at = text.indexOf(words, at + 1);
+    }
+    if (at >= 0) spans.add((at, at + words.length));
+  }
+  spans.sort((a, b) => a.$1.compareTo(b.$1));
+  var from = 0;
+  return [
+    for (final (start, end) in spans) ...[
+      if (start > from) TextSpan(text: text.substring(from, start)),
+      TextSpan(text: text.substring(start, (from = end)), style: _italic),
+    ],
+    if (from < text.length) TextSpan(text: text.substring(from)),
+  ];
+}
+
+const _side = EdgeInsets.symmetric(horizontal: Spacing.pageSide);
+
+Widget _app(String text, Palette p, {Key? key, bool response = false}) => Padding(
+      key: key,
+      padding: _side,
+      child: AppLine(text, style: StandIns.voiceApp(p.text), response: response),
+    );
+
+/// What was written in a space and reflected on, in time order (a write
+/// before a reflection of the same instant, which came after it): each
+/// write in the dreamer's bubble, each reflection the app's paragraph, or
+/// W22 for the empty case. [sent] is the writes as /reflection numbered
+/// them; [first] is set on the first reflection.
+List<Widget> flowOf(
+  Palette p, {
+  required List<Write> writes,
+  required List<Reflection> reflections,
+  required List<String> dreams,
+  required List<String> sent,
+  bool before = false,
+  GlobalKey? first,
+}) {
+  final out = <Widget>[];
+  var w = 0;
+  var r = 0;
+  while (w < writes.length || r < reflections.length) {
+    if (r >= reflections.length || w < writes.length && !reflections[r].at.isBefore(writes[w].at)) {
+      out.addAll([
+        const SizedBox(height: StandIns.gap),
+        KeyedSubtree(
+          key: CloseView.writeKey(w, before: before),
+          child: DreamBubble(writes[w].text, onTap: () {}),
+        ),
+      ]);
+      w++;
+      continue;
+    }
+    final given = reflections[r];
+    final key = CloseView.reflectionKey(r, before: before);
+    out.addAll([
+      const SizedBox(height: Spacing.turnApp),
+      KeyedSubtree(
+        key: r == 0 ? first : null,
+        child: switch (given.text) {
+          null => _app(Lines.W22.text(appLanguage), p, key: key),
+          final text => Padding(
+              key: key,
+              padding: _side,
+              child: Semantics(
+                label: text,
+                excludeSemantics: true,
+                child: Text.rich(
+                  TextSpan(children: quotedSpans(text, given.quotes, dreams: dreams, writes: sent)),
+                  textAlign: TextAlign.center,
+                  style: StandIns.voiceApp(p.text),
+                ),
+              ),
+            ),
+        },
+      ),
+    ]);
+    r++;
+  }
+  return out;
+}
 
 class CloseView extends StatefulWidget {
   const CloseView({
@@ -66,6 +180,11 @@ class CloseView extends StatefulWidget {
   static Key askedKey(AskKind kind) => ValueKey('close-asked-${kind.name}');
   static Key answerKey(AskKind kind) => ValueKey('close-answer-${kind.name}');
 
+  /// Write [i] and reflection [i] of the close, or of what was written
+  /// [before] the readings.
+  static Key writeKey(int i, {bool before = false}) => ValueKey('close-write-$before-$i');
+  static Key reflectionKey(int i, {bool before = false}) => ValueKey('close-reflection-$before-$i');
+
   final Journal journal;
 
   /// The night's id.
@@ -94,6 +213,12 @@ class _CloseViewState extends State<CloseView> {
   late final CloseSession _session;
   final _field = TextEditingController();
   bool _opened = false;
+  // Words in the field: W20 shows in the space while there are.
+  bool _writing = false;
+  // Words sent and not yet kept, and how many the night held before them:
+  // once kept, the field empties, while a reflection is still composed.
+  String? _sending;
+  int _saidBefore = 0;
 
   // A spoken answer: its session, and the field's words before it began.
   RecordingSession? _heard;
@@ -119,6 +244,12 @@ class _CloseViewState extends State<CloseView> {
       capture: widget.capture,
     )..addListener(_changed);
     unawaited(_session.start());
+    _field.addListener(_typed);
+  }
+
+  void _typed() {
+    final writing = !isEmptyText(_field.text);
+    if (writing != _writing && mounted) setState(() => _writing = writing);
   }
 
   @override
@@ -135,6 +266,7 @@ class _CloseViewState extends State<CloseView> {
   // after brings the foot into view.
   void _changed() {
     if (!mounted) return;
+    _emptyOnceKept();
     setState(() {});
     final first = !_opened;
     _opened = true;
@@ -143,6 +275,20 @@ class _CloseViewState extends State<CloseView> {
       final scroll = widget.scroll;
       if (mounted && scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent);
     });
+  }
+
+  // How many of the dreamer's words the night holds: the answers, the
+  // close's writes, and what was written before.
+  static int _said(Night? n) =>
+      (n?.close?.asked.where((a) => a.answer != null).length ?? 0) +
+      (n?.close?.writes.length ?? 0) +
+      (n?.before?.writes.length ?? 0);
+
+  void _emptyOnceKept() {
+    final sending = _sending;
+    if (sending == null || _said(_session.night) <= _saidBefore) return;
+    _sending = null;
+    if (_field.text == sending) _field.clear();
   }
 
   AskKind? get _asking => switch (_session.stage) {
@@ -167,8 +313,12 @@ class _CloseViewState extends State<CloseView> {
   Future<void> _send([String? _]) async {
     await _stopVoice();
     final text = _field.text;
+    _sending = text;
+    _saidBefore = _said(_session.night);
     final kept = _asking != null ? await _session.answer(text) : await _session.write(text);
-    if (kept && mounted && _field.text == text) _field.clear();
+    if (!mounted) return;
+    if (kept) _emptyOnceKept();
+    _sending = null;
   }
 
   Future<void> _mic() async {
@@ -213,17 +363,19 @@ class _CloseViewState extends State<CloseView> {
     );
   }
 
-  static const _side = EdgeInsets.symmetric(horizontal: Spacing.pageSide);
-
-  Widget _app(String text, Palette p, {Key? key, bool response = false}) => Padding(
-        key: key,
+  // A line heard as it comes: AI·5 while a reflection is composed.
+  Widget _heardLine(Key key, String text, TextStyle style) => Padding(
         padding: _side,
-        child: AppLine(text, style: StandIns.voiceApp(p.text), response: response),
+        child: Semantics(key: key, liveRegion: true, child: AppLine(text, style: style)),
       );
 
-  // A read night's close: the band, the invitations, the controls.
+  // A read night's close: the band, the invitations, the space, the
+  // controls.
   List<Widget> _read(Night n, Palette p) {
     final band = n.band;
+    final close = n.close;
+    final space = _session.stage == CloseStage.space;
+    final added = close?.added != null;
     final asking = _asking;
     final asked = [
       ...?n.close?.asked,
@@ -277,15 +429,52 @@ class _CloseViewState extends State<CloseView> {
           KeyedSubtree(key: CloseView.answerKey(a.kind), child: DreamBubble(words, onTap: () {})),
         ],
       ],
-      if (asking != null) ...[
+      if (close != null)
+        ...flowOf(
+          p,
+          writes: close.writes,
+          reflections: close.reflections,
+          dreams: n.dreams,
+          sent: responseOf(close),
+          first: widget.reflection,
+        ),
+      if (_session.reflecting) ...[
+        const SizedBox(height: Spacing.turnApp),
+        _heardLine(CloseView.waitKey, Lines.AI_5.text(appLanguage), StandIns.voiceApp(p.text)),
+      ],
+      if (close != null && close.reflections.length >= maxReflections) ...[
+        const SizedBox(height: Spacing.turnApp),
+        _app(Lines.W23.parts(appLanguage)[0], p, key: CloseView.doneKey),
+      ],
+      if (space || added) ...[
+        const SizedBox(height: Spacing.turnApp),
+        _heardLine(
+          CloseView.stateKey,
+          Lines.W21.parts(appLanguage)[added ? 2 : (_session.ended ? 1 : 0)],
+          TypeRoles.button.style(p.text),
+        ),
+      ],
+      if (space && _writing) ...[
         const SizedBox(height: StandIns.gap),
-        _fieldBox(p, Lines.MP_19.parts(appLanguage)[0]),
+        _app(Lines.W20.text(appLanguage), p, key: CloseView.promiseKey),
+      ],
+      if (asking != null || space) ...[
+        const SizedBox(height: StandIns.gap),
+        _fieldBox(p, Lines.MP_19.parts(appLanguage)[space ? 1 : 0]),
+      ],
+      if (asking != null || _session.canAdd) ...[
         const SizedBox(height: StandIns.gap),
         _buttons([
-          KeyedSubtree(
-            key: CloseView.nextKey,
-            child: PlainButton(Lines.MP_23.text(appLanguage), onPressed: () => unawaited(_session.next())),
-          ),
+          if (asking != null)
+            KeyedSubtree(
+              key: CloseView.nextKey,
+              child: PlainButton(Lines.MP_23.text(appLanguage), onPressed: () => unawaited(_session.next())),
+            ),
+          if (_session.canAdd)
+            KeyedSubtree(
+              key: CloseView.addKey,
+              child: PlainButton(Lines.W24.text(appLanguage), onPressed: () => unawaited(_session.addToJournal())),
+            ),
         ]),
       ],
       const SizedBox(height: StandIns.gap),
