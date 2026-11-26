@@ -12,9 +12,15 @@
 // Interpretation and after a failed one, and, while the mirror is open, the
 // told dreams it was built from (D168; a version-4 file without them still
 // reads); the calls may sit beside an
-// opening as well as beside readings. Version 1 to 3 files still read,
-// with no opening, as they were, and are written as version 4 when next
-// saved.
+// opening as well as beside readings. Version 5 (D171; close-spec §2): each
+// reading has its kind (a reading, the arc, a decline); a read night holds
+// its band (the press, the series question, the cap note) and its close
+// (what was asked and answered, the space's writes, the reflections, the
+// marks, when it was added and last touched); and any night, what was
+// written before the readings. None of these holds a count, a presence
+// figure, a status shown, or anything about distress. Version 1 to 4 files still read, with
+// what they did not hold null and each reading a reading, and are written
+// as version 5 when next saved.
 import 'dart:convert';
 import 'dart:math';
 
@@ -23,12 +29,13 @@ import 'package:flutter/foundation.dart';
 import '../words/lines.g.dart' show Lang;
 
 /// The file format's version, written in every night's file.
-const formatVersion = 4;
+const formatVersion = 5;
 
 /// The versions before it, still read (docs/workflow.md (c)).
 const _firstVersion = 1;
 const _secondVersion = 2;
 const _thirdVersion = 3;
+const _fourthVersion = 4;
 
 /// At most three readings a night (L3).
 const maxReadings = 3;
@@ -39,7 +46,19 @@ final _date = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 const _keys = {'version', 'id', 'firstRecorded', 'date', 'closes', 'lang', 'name', 'dreams'};
 const _readKeys = {..._keys, 'readings', 'usage'};
 const _openingKeys = {..._readKeys, 'opening'};
+const _closeKeys = {..._openingKeys, 'band', 'close', 'before'};
 const _readingKeys = {'lens', 'text'};
+const _kindKeys = {..._readingKeys, 'kind'};
+const _bandKeys = {'press', 'pressFailed', 'series', 'cap'};
+const _seriesKeys = {'lens', 'text'};
+const _closedKeys = {'asked', 'met', 'writes', 'reflections', 'marks', 'added', 'last'};
+const _askedKeys = {'kind', 'line', 'answer'};
+const _writeKeys = {'text', 'at'};
+const _reflectionKeys = {'text', 'quotes', 'at', 'closedSet'};
+const _quoteKeys = {'source', 'start', 'end'};
+const _sourceKeys = {'list', 'index'};
+const _markKeys = {'reading', 'start', 'end'};
+const _beforeKeys = {'writes', 'reflections'};
 const _openKeys = {'mirror', 'built', 'turns', 'now'};
 const _turnKeys = {'kind', 'line', 'image', 'answer'};
 const _usageKeys = {'step', 'model', 'input', 'output', 'cacheRead', 'cacheWrite', 'cost'};
@@ -106,23 +125,34 @@ final class Waiting extends Dream {
   int get hashCode => Object.hash(audio, from);
 }
 
+/// What a reading is (D171): a reading, the arc (at most one, last), or a
+/// tradition's decline. A file before version 5 holds only readings.
+enum ReadingKind { reading, arc, decline }
+
 /// One of a read night's readings, as our server gave it (head's message
-/// 33): its tradition, as its place among the lens labels (W13), and its
-/// words.
+/// 33): its tradition, as its place among the lens labels (W13), its
+/// words, and its [kind].
 final class Reading {
-  Reading(this.lens, this.text) {
+  Reading(this.lens, this.text, {this.kind = ReadingKind.reading}) {
     if (lens < 0) throw ArgumentError('lens');
     if (text.isEmpty) throw ArgumentError('text');
   }
 
   final int lens;
   final String text;
+  final ReadingKind kind;
 
   @override
-  bool operator ==(Object other) => other is Reading && other.lens == lens && other.text == text;
+  bool operator ==(Object other) => other is Reading && other.lens == lens && other.text == text && other.kind == kind;
 
   @override
-  int get hashCode => Object.hash(lens, text);
+  int get hashCode => Object.hash(lens, text, kind);
+}
+
+// At most one arc, and it is last (D171).
+bool _arcLast(List<Reading> readings) {
+  final arc = readings.indexWhere((r) => r.kind == ReadingKind.arc);
+  return arc == -1 || arc == readings.length - 1;
 }
 
 /// One model call's counts, as our server gave them (head's message 34): its
@@ -291,11 +321,305 @@ final class Opening {
       );
 }
 
+String? _iso(DateTime? t) => t?.toIso8601String();
+
+/// The series question (D171; W18): its tradition, as its place among the
+/// lens labels, and its words.
+final class Series {
+  Series(this.lens, this.text) {
+    if (lens < 0) throw ArgumentError('lens');
+    if (_blank(text)) throw ArgumentError('text');
+  }
+
+  final int lens;
+  final String text;
+
+  Map<String, Object> toJson() => {'lens': lens, 'text': text};
+
+  @override
+  bool operator ==(Object other) => other is Series && other.lens == lens && other.text == text;
+
+  @override
+  int get hashCode => Object.hash(lens, text);
+}
+
+/// What shows between the readings and the close, fixed with the readings
+/// (D171; H5, H14): the [press] as shown, null when it did not show, and
+/// [pressFailed] only then, when it failed (B14); the [series] question, if
+/// any; whether the cap note showed ([cap], W7).
+final class Band {
+  Band({this.press, this.pressFailed = false, this.series, this.cap = false}) {
+    if (press != null && _blank(press!)) throw ArgumentError('press');
+    if (pressFailed && press != null) throw ArgumentError('pressFailed');
+  }
+
+  final String? press;
+  final bool pressFailed;
+  final Series? series;
+  final bool cap;
+
+  Map<String, Object?> toJson() =>
+      {'press': press, 'pressFailed': pressFailed, 'series': series?.toJson(), 'cap': cap};
+
+  @override
+  bool operator ==(Object other) =>
+      other is Band && other.press == press && other.pressFailed == pressFailed && other.series == series && other.cap == cap;
+
+  @override
+  int get hashCode => Object.hash(press, pressFailed, series, cap);
+}
+
+/// The close's three invitations, in their order: the dreamer's response,
+/// what they make of the night, the waking life.
+enum AskKind { response, night, waking }
+
+/// One invitation of the close and its answer. [line] is the composed line,
+/// or null where the founder's stand-in shows (MP·21, MP·22, W17); [answer]
+/// is null for Next, or while the last waits for one.
+final class Asked {
+  Asked(this.kind, {this.line, this.answer}) {
+    if (line != null && _blank(line!)) throw ArgumentError('line');
+    if (answer != null && _blank(answer!)) throw ArgumentError('answer');
+  }
+
+  final AskKind kind;
+  final String? line;
+  final String? answer;
+
+  Map<String, Object?> toJson() => {'kind': kind.name, 'line': line, 'answer': answer};
+
+  @override
+  bool operator ==(Object other) =>
+      other is Asked && other.kind == kind && other.line == line && other.answer == answer;
+
+  @override
+  int get hashCode => Object.hash(kind, line, answer);
+}
+
+/// One write in the space, and when it was handed over, in UTC.
+final class Write {
+  Write(this.text, this.at) {
+    if (_blank(text)) throw ArgumentError('text');
+    if (!at.isUtc) throw ArgumentError('at');
+  }
+
+  final String text;
+  final DateTime at;
+
+  Map<String, Object> toJson() => {'text': text, 'at': at.toIso8601String()};
+
+  @override
+  bool operator ==(Object other) => other is Write && other.text == text && other.at == at;
+
+  @override
+  int get hashCode => Object.hash(text, at);
+}
+
+// Writes in the order handed over.
+bool _inTime(List<Write> writes) {
+  for (var i = 1; i < writes.length; i++) {
+    if (writes[i].at.isBefore(writes[i - 1].at)) return false;
+  }
+  return true;
+}
+
+/// Where a quoted span comes from, as `/reflection` names it.
+enum SourceList { dreams, readings, writes }
+
+/// A span a reflection quotes: item [index] of [list], characters [start]
+/// to [end] (end excluded) of that item's text.
+final class Quote {
+  Quote(this.list, this.index, this.start, this.end) {
+    if (index < 0) throw ArgumentError('index');
+    if (start < 0 || end <= start) throw ArgumentError('span');
+  }
+
+  final SourceList list;
+  final int index;
+  final int start;
+  final int end;
+
+  Map<String, Object> toJson() => {
+        'source': {'list': list.name, 'index': index},
+        'start': start,
+        'end': end,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is Quote && other.list == list && other.index == index && other.start == start && other.end == end;
+
+  @override
+  int get hashCode => Object.hash(list, index, start, end);
+}
+
+/// One reflection: its paragraph, null for the empty case (W22), which
+/// quotes nothing; the spans it quotes; when it came, in UTC; whether it
+/// took the closed-set form.
+final class Reflection {
+  Reflection(this.text, this.at, {List<Quote> quotes = const [], this.closedSet = false})
+      : quotes = List.unmodifiable(quotes) {
+    if (text != null && _blank(text!)) throw ArgumentError('text');
+    if (text == null && quotes.isNotEmpty) throw ArgumentError('quotes');
+    if (!at.isUtc) throw ArgumentError('at');
+  }
+
+  final String? text;
+  final List<Quote> quotes;
+  final DateTime at;
+  final bool closedSet;
+
+  Map<String, Object?> toJson() => {
+        'text': text,
+        'quotes': [for (final q in quotes) q.toJson()],
+        'at': at.toIso8601String(),
+        'closedSet': closedSet,
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is Reflection &&
+      other.text == text &&
+      listEquals(other.quotes, quotes) &&
+      other.at == at &&
+      other.closedSet == closedSet;
+
+  @override
+  int get hashCode => Object.hash(text, Object.hashAll(quotes), at, closedSet);
+}
+
+/// At most three reflections in a session (close-spec §2).
+const maxReflections = 3;
+
+/// A span the dreamer marked in reading [reading], characters [start] to
+/// [end] (end excluded). Not built yet (Q10): a close's marks stay empty.
+final class Mark {
+  Mark(this.reading, this.start, this.end) {
+    if (reading < 0) throw ArgumentError('reading');
+    if (start < 0 || end <= start) throw ArgumentError('span');
+  }
+
+  final int reading;
+  final int start;
+  final int end;
+
+  Map<String, Object> toJson() => {'reading': reading, 'start': start, 'end': end};
+
+  @override
+  bool operator ==(Object other) => other is Mark && other.reading == reading && other.start == start && other.end == end;
+
+  @override
+  int get hashCode => Object.hash(reading, start, end);
+}
+
+// Each mark inside its reading's text, never on a decline.
+bool _marksFit(List<Mark> marks, List<Reading> readings) => marks.every((m) =>
+    m.reading < readings.length &&
+    readings[m.reading].kind != ReadingKind.decline &&
+    m.end <= readings[m.reading].text.length);
+
+/// A read night's close (D171; close-spec §2). [asked]: the invitations
+/// asked, in their order, each once; [met] once the dreamer has passed the
+/// last; [writes]: the space's, only once met; [reflections]: at most three,
+/// none before a response (an answer to the first two, or a write);
+/// [marks]; [added]: when Add to Journal was tapped, only once the waking
+/// invitation is asked; [last]: the dreamer's last action in the session.
+final class Close {
+  Close({
+    List<Asked> asked = const [],
+    this.met = false,
+    List<Write> writes = const [],
+    List<Reflection> reflections = const [],
+    List<Mark> marks = const [],
+    this.added,
+    required this.last,
+  })  : asked = List.unmodifiable(asked),
+        writes = List.unmodifiable(writes),
+        reflections = List.unmodifiable(reflections),
+        marks = List.unmodifiable(marks) {
+    if (asked.length > AskKind.values.length) throw ArgumentError('asked');
+    for (final (i, a) in asked.indexed) {
+      if (a.kind != AskKind.values[i]) throw ArgumentError('asked');
+    }
+    final all = asked.length == AskKind.values.length;
+    if (met && !all) throw ArgumentError('met');
+    if (writes.isNotEmpty && !met || !_inTime(writes)) throw ArgumentError('writes');
+    final responded = writes.isNotEmpty || asked.any((a) => a.kind != AskKind.waking && a.answer != null);
+    if (reflections.length > maxReflections || reflections.isNotEmpty && !responded) {
+      throw ArgumentError('reflections');
+    }
+    if (added != null && (!all || !added!.isUtc)) throw ArgumentError('added');
+    if (!last.isUtc) throw ArgumentError('last');
+  }
+
+  final List<Asked> asked;
+  final bool met;
+  final List<Write> writes;
+  final List<Reflection> reflections;
+  final List<Mark> marks;
+  final DateTime? added;
+  final DateTime last;
+
+  Map<String, Object?> toJson() => {
+        'asked': [for (final a in asked) a.toJson()],
+        'met': met,
+        'writes': [for (final w in writes) w.toJson()],
+        'reflections': [for (final r in reflections) r.toJson()],
+        'marks': [for (final m in marks) m.toJson()],
+        'added': _iso(added),
+        'last': last.toIso8601String(),
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is Close &&
+      listEquals(other.asked, asked) &&
+      other.met == met &&
+      listEquals(other.writes, writes) &&
+      listEquals(other.reflections, reflections) &&
+      listEquals(other.marks, marks) &&
+      other.added == added &&
+      other.last == last;
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(asked), met, Object.hashAll(writes), Object.hashAll(reflections),
+      Object.hashAll(marks), added, last);
+}
+
+/// What was written in a night's space before it was read, and the
+/// reflections on it (D171; C127-I I3): at least one write, in time order;
+/// at most three reflections. Kept unchanged once the night is read.
+final class Before {
+  Before(List<Write> writes, {List<Reflection> reflections = const []})
+      : writes = List.unmodifiable(writes),
+        reflections = List.unmodifiable(reflections) {
+    if (writes.isEmpty || !_inTime(writes)) throw ArgumentError('writes');
+    if (reflections.length > maxReflections) throw ArgumentError('reflections');
+  }
+
+  final List<Write> writes;
+  final List<Reflection> reflections;
+
+  Map<String, Object?> toJson() => {
+        'writes': [for (final w in writes) w.toJson()],
+        'reflections': [for (final r in reflections) r.toJson()],
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is Before && listEquals(other.writes, writes) && listEquals(other.reflections, reflections);
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(writes), Object.hashAll(reflections));
+}
+
 final class Night {
   /// A night of [dreams] told in words, or of [entries] (told or waiting);
-  /// never both. Read when it holds [readings], one to three; its
-  /// [opening] while it is read and after; [usage] only beside either. A
-  /// read night's opening is past the mirror.
+  /// never both. Read when it holds [readings], one to three, at most one
+  /// arc and it last; its [opening] while it is read and after; [usage]
+  /// only beside either. A read night's opening is past the mirror. Only a
+  /// read night has a [band] or a [close], whose marks sit inside their
+  /// readings; any night may hold what was written [before] the readings.
   Night({
     required this.id,
     required this.firstRecorded,
@@ -308,6 +632,9 @@ final class Night {
     List<Reading>? readings,
     this.opening,
     List<ModelUsage>? usage,
+    this.band,
+    this.close,
+    this.before,
   }) : entries = List.unmodifiable(entries ?? [for (final d in dreams) Told(d)]),
        readings = readings == null ? null : List.unmodifiable(readings),
        usage = usage == null ? null : List.unmodifiable(usage) {
@@ -315,6 +642,10 @@ final class Night {
     if (readings != null && opening?.mirror != null) throw ArgumentError('opening');
     if (entries != null && dreams.isNotEmpty) throw ArgumentError('dreams');
     if (readings != null && (readings.isEmpty || readings.length > maxReadings)) throw ArgumentError('readings');
+    if (readings != null && !_arcLast(readings)) throw ArgumentError('readings');
+    if (band != null && readings == null) throw ArgumentError('band');
+    if (close != null && readings == null) throw ArgumentError('close');
+    if (close != null && !_marksFit(close!.marks, readings!)) throw ArgumentError('marks');
     final audio = [for (final e in this.entries) if (e is Waiting) e.audio];
     if (audio.toSet().length != audio.length) throw ArgumentError('entries');
     if (!_id.hasMatch(id)) throw ArgumentError('id');
@@ -358,6 +689,16 @@ final class Night {
   /// keeps them (SoulDreams Dev, the founder's); else null.
   final List<ModelUsage>? usage;
 
+  /// What showed between its readings and its close, kept with the
+  /// readings; null while unread, and on a night read before version 5.
+  final Band? band;
+
+  /// Its close; null while unread, and on a night read before version 5.
+  final Close? close;
+
+  /// What was written in its space before it was read; null when nothing.
+  final Before? before;
+
   /// The dreams told in words, in order.
   List<String> get dreams => List.unmodifiable([for (final e in entries) if (e is Told) e.text]);
 
@@ -370,13 +711,16 @@ final class Night {
       lang: lang,
       name: name,
       entries: entries,
+      band: band,
+      close: close,
+      before: before,
       readings: readings,
       opening: opening,
       usage: usage);
 
   /// The same night, read: holding [readings], and [usage] if kept; its
-  /// opening as it was.
-  Night withReadings(List<Reading> readings, {List<ModelUsage>? usage}) => Night(
+  /// opening as it was; its [band] if given, else the one it held.
+  Night withReadings(List<Reading> readings, {List<ModelUsage>? usage, Band? band}) => Night(
       id: id,
       firstRecorded: firstRecorded,
       date: date,
@@ -384,6 +728,9 @@ final class Night {
       lang: lang,
       name: name,
       entries: entries,
+      band: band ?? this.band,
+      close: close,
+      before: before,
       readings: readings,
       opening: opening,
       usage: usage);
@@ -397,6 +744,41 @@ final class Night {
       lang: lang,
       name: name,
       entries: entries,
+      band: band,
+      close: close,
+      before: before,
+      readings: readings,
+      opening: opening,
+      usage: usage);
+
+  /// The same night holding [close] instead (null for none).
+  Night withClose(Close? close) => Night(
+      id: id,
+      firstRecorded: firstRecorded,
+      date: date,
+      closes: closes,
+      lang: lang,
+      name: name,
+      entries: entries,
+      band: band,
+      close: close,
+      before: before,
+      readings: readings,
+      opening: opening,
+      usage: usage);
+
+  /// The same night holding [before] instead (null for none).
+  Night withBefore(Before? before) => Night(
+      id: id,
+      firstRecorded: firstRecorded,
+      date: date,
+      closes: closes,
+      lang: lang,
+      name: name,
+      entries: entries,
+      band: band,
+      close: close,
+      before: before,
       readings: readings,
       opening: opening,
       usage: usage);
@@ -416,12 +798,15 @@ final class Night {
       listEquals(other.entries, entries) &&
       listEquals(other.readings, readings) &&
       other.opening == opening &&
+      other.band == band &&
+      other.close == close &&
+      other.before == before &&
       listEquals(other.usage, usage);
 
   @override
   int get hashCode => Object.hash(id, firstRecorded, date, closes, lang, name, Object.hashAll(entries),
       switch (readings) { null => null, final r => Object.hashAll(r) }, opening,
-      switch (usage) { null => null, final u => Object.hashAll(u) });
+      switch (usage) { null => null, final u => Object.hashAll(u) }, band, close, before);
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
@@ -444,10 +829,13 @@ Uint8List encodeNight(Night n) => utf8.encode(jsonEncode({
       ],
       'readings': switch (n.readings) {
         null => null,
-        final readings => [for (final r in readings) {'lens': r.lens, 'text': r.text}],
+        final readings => [for (final r in readings) {'lens': r.lens, 'text': r.text, 'kind': r.kind.name}],
       },
       'usage': n.usage?.map((u) => u.toJson()).toList(),
       'opening': n.opening?.toJson(),
+      'band': n.band?.toJson(),
+      'close': n.close?.toJson(),
+      'before': n.before?.toJson(),
     }));
 
 // One dream as its file holds it: words, or (from version 2) a waiting
@@ -463,20 +851,163 @@ Dream? _dreamOf(Object? x, int version) {
   return Waiting(audio, from);
 }
 
-// A version-3 file's readings: (null,) for an unread night; null when they
-// are not one to three whole readings.
-(List<Reading>?,)? _readingsOf(Object? x) {
+// A version-3 to 5 file's readings: (null,) for an unread night; null when
+// they are not one to three whole readings, at most one arc and it last.
+// Only version 5 names each one's kind ([kinds]); before, each is a reading.
+(List<Reading>?,)? _readingsOf(Object? x, bool kinds) {
   if (x == null) return (null,);
   if (x is! List<Object?> || x.isEmpty || x.length > maxReadings) return null;
   final readings = <Reading>[];
   for (final r in x) {
-    if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), _readingKeys)) return null;
+    if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), kinds ? _kindKeys : _readingKeys)) return null;
     final lens = r['lens'];
     final text = r['text'];
+    final kind = kinds ? ReadingKind.values.where((k) => k.name == r['kind']).firstOrNull : ReadingKind.reading;
     if (lens is! int || lens < 0 || text is! String || text.isEmpty) return null;
-    readings.add(Reading(lens, text));
+    if (kind == null) return null;
+    readings.add(Reading(lens, text, kind: kind));
   }
-  return (readings,);
+  return _arcLast(readings) ? (readings,) : null;
+}
+
+// What [make] makes, or null when it refuses (an ArgumentError): a part of a
+// version-5 file that breaks its rules is damage, never thrown past.
+T? _made<T>(T Function() make) {
+  try {
+    return make();
+  } on ArgumentError {
+    return null;
+  }
+}
+
+// [x] as a list of what [of] makes of each item, or null when it is not a
+// list or an item is not whole.
+List<T>? _listOf<T>(Object? x, T? Function(Object? item) of) {
+  if (x is! List<Object?>) return null;
+  final out = <T>[];
+  for (final item in x) {
+    final made = of(item);
+    if (made == null) return null;
+    out.add(made);
+  }
+  return out;
+}
+
+// [x] as an instant, or null; whether it is in UTC is for what holds it.
+DateTime? _instantOf(Object? x) => x is String ? DateTime.tryParse(x) : null;
+
+// [x] as a map of exactly [keys], or null.
+Map<String, Object?>? _exactly(Object? x, Set<String> keys) =>
+    x is Map<String, Object?> && setEquals(x.keys.toSet(), keys) ? x : null;
+
+Series? _seriesOf(Object? x) {
+  if (_exactly(x, _seriesKeys) case {'lens': final int lens, 'text': final String text}) {
+    return _made(() => Series(lens, text));
+  }
+  return null;
+}
+
+// A version-5 file's band: (null,) for none; null when it is not one whole
+// band, or held by a night not read.
+(Band?,)? _bandOf(Object? x, bool read) {
+  if (x == null) return (null,);
+  if (!read) return null;
+  if (_exactly(x, _bandKeys)
+      case {'press': final String? press, 'pressFailed': final bool failed, 'series': final Object? s, 'cap': final bool cap}) {
+    final series = s == null ? null : _seriesOf(s);
+    if (s != null && series == null) return null;
+    final band = _made(() => Band(press: press, pressFailed: failed, series: series, cap: cap));
+    return band == null ? null : (band,);
+  }
+  return null;
+}
+
+Asked? _askedOf(Object? x) {
+  if (_exactly(x, _askedKeys) case {'kind': final String kind, 'line': final String? line, 'answer': final String? answer}) {
+    final k = AskKind.values.where((v) => v.name == kind).firstOrNull;
+    return k == null ? null : _made(() => Asked(k, line: line, answer: answer));
+  }
+  return null;
+}
+
+Write? _writeOf(Object? x) {
+  if (_exactly(x, _writeKeys) case {'text': final String text, 'at': final Object? at}) {
+    final when = _instantOf(at);
+    return when == null ? null : _made(() => Write(text, when));
+  }
+  return null;
+}
+
+Quote? _quoteOf(Object? x) {
+  if (_exactly(x, _quoteKeys) case {'source': final Object? source, 'start': final int start, 'end': final int end}) {
+    if (_exactly(source, _sourceKeys) case {'list': final String list, 'index': final int index}) {
+      final l = SourceList.values.where((v) => v.name == list).firstOrNull;
+      return l == null ? null : _made(() => Quote(l, index, start, end));
+    }
+  }
+  return null;
+}
+
+Reflection? _reflectionOf(Object? x) {
+  if (_exactly(x, _reflectionKeys)
+      case {'text': final String? text, 'quotes': final Object? q, 'at': final Object? at, 'closedSet': final bool closed}) {
+    final quotes = _listOf(q, _quoteOf);
+    final when = _instantOf(at);
+    if (quotes == null || when == null) return null;
+    return _made(() => Reflection(text, when, quotes: quotes, closedSet: closed));
+  }
+  return null;
+}
+
+Mark? _markOf(Object? x) {
+  if (_exactly(x, _markKeys) case {'reading': final int reading, 'start': final int start, 'end': final int end}) {
+    return _made(() => Mark(reading, start, end));
+  }
+  return null;
+}
+
+// A version-5 file's close: (null,) for none; null when it is not one whole
+// close, held by a night not read, or marking outside its [readings].
+(Close?,)? _closeOf(Object? x, List<Reading>? readings) {
+  if (x == null) return (null,);
+  if (readings == null) return null;
+  if (_exactly(x, _closedKeys)
+      case {
+        'asked': final Object? a,
+        'met': final bool met,
+        'writes': final Object? w,
+        'reflections': final Object? r,
+        'marks': final Object? m,
+        'added': final Object? added,
+        'last': final Object? last,
+      }) {
+    final asked = _listOf(a, _askedOf);
+    final writes = _listOf(w, _writeOf);
+    final reflections = _listOf(r, _reflectionOf);
+    final marks = _listOf(m, _markOf);
+    final addedAt = added == null ? null : _instantOf(added);
+    final lastAt = _instantOf(last);
+    if (asked == null || writes == null || reflections == null || marks == null || lastAt == null) return null;
+    if (added != null && addedAt == null) return null;
+    if (!_marksFit(marks, readings)) return null;
+    final close = _made(() => Close(
+        asked: asked, met: met, writes: writes, reflections: reflections, marks: marks, added: addedAt, last: lastAt));
+    return close == null ? null : (close,);
+  }
+  return null;
+}
+
+// A version-5 file's before: (null,) for none; null when it is not whole.
+(Before?,)? _beforeOf(Object? x) {
+  if (x == null) return (null,);
+  if (_exactly(x, _beforeKeys) case {'writes': final Object? w, 'reflections': final Object? r}) {
+    final writes = _listOf(w, _writeOf);
+    final reflections = _listOf(r, _reflectionOf);
+    if (writes == null || reflections == null) return null;
+    final before = _made(() => Before(writes, reflections: reflections));
+    return before == null ? null : (before,);
+  }
+  return null;
 }
 
 // One turn as its file holds it, or null when it is not one whole turn.
@@ -533,7 +1064,7 @@ Turn? _turnOf(Object? x) {
 }
 
 /// The night in [bytes], or null when they are not a whole night of
-/// version 1, 2, 3 or 4. Nothing is guessed or repaired.
+/// version 1 to 5. Nothing is guessed or repaired.
 Night? decodeNight(Uint8List bytes) {
   final Object? json;
   try {
@@ -542,10 +1073,11 @@ Night? decodeNight(Uint8List bytes) {
     return null;
   }
   if (json is! Map<String, Object?>) return null;
-  // Only versions 3 and 4 hold the readings' field (D155 item 2), and only
-  // version 4 the opening's (D164 item 2).
+  // Only versions 3 to 5 hold the readings' field (D155 item 2), only 4
+  // and 5 the opening's (D164 item 2), only 5 the close's (D171).
   final keys = switch (json['version']) {
-    formatVersion => _openingKeys,
+    formatVersion => _closeKeys,
+    _fourthVersion => _openingKeys,
     _thirdVersion => _readKeys,
     _ => _keys,
   };
@@ -565,7 +1097,9 @@ Night? decodeNight(Uint8List bytes) {
     final shut = DateTime.tryParse(closes);
     final d = _date.firstMatch(date);
     final language = Lang.values.where((l) => l.name == lang).firstOrNull;
-    if (version != formatVersion && version != _thirdVersion && version != _secondVersion && version != _firstVersion) {
+    if (version != formatVersion &&
+        version != _fourthVersion &&
+        version != _thirdVersion && version != _secondVersion && version != _firstVersion) {
       return null;
     }
     if (!_id.hasMatch(id) || at == null || !at.isUtc || d == null || language == null) return null;
@@ -576,12 +1110,19 @@ Night? decodeNight(Uint8List bytes) {
     if (entries.contains(null)) return null;
     final audio = [for (final e in entries) if (e is Waiting) e.audio];
     if (audio.toSet().length != audio.length) return null;
-    final read = version >= _thirdVersion ? _readingsOf(json['readings']) : (null,);
+    final read = version >= _thirdVersion ? _readingsOf(json['readings'], version == formatVersion) : (null,);
     if (read == null) return null;
-    final opened = version == formatVersion ? _openingOf(json['opening'], read.$1 != null) : (null,);
+    final opened = version >= _fourthVersion ? _openingOf(json['opening'], read.$1 != null) : (null,);
     if (opened == null) return null;
     final used = version >= _thirdVersion ? _usageOf(json['usage'], read.$1 != null || opened.$1 != null) : (null,);
     if (used == null) return null;
+    // Before version 5 the key set leaves these three absent, so null.
+    final banded = _bandOf(json['band'], read.$1 != null);
+    if (banded == null) return null;
+    final closed = _closeOf(json['close'], read.$1);
+    if (closed == null) return null;
+    final written = _beforeOf(json['before']);
+    if (written == null) return null;
     return Night(
       id: id,
       firstRecorded: at,
@@ -593,6 +1134,9 @@ Night? decodeNight(Uint8List bytes) {
       readings: read.$1,
       opening: opened.$1,
       usage: used.$1,
+      band: banded.$1,
+      close: closed.$1,
+      before: written.$1,
     );
   }
   return null;

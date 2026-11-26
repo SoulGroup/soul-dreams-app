@@ -1,0 +1,187 @@
+// The journal's keeping of version 5 (D171; close-spec §2): the band kept
+// once with the readings, the close only in a read night, what was written
+// before the readings only in an unread one; each one turn of the store's
+// queue, touching nothing else. Deleting a night still leaves nothing.
+// Invented placeholder dreams only (R2).
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:souldreams/journal/journal.dart';
+import 'package:souldreams/journal/journal_store.dart';
+import 'package:souldreams/journal/night.dart';
+
+import '../fixtures.dart';
+import 'io_journal_files.dart';
+import 'memory_journal_files.dart';
+import 'zones.dart';
+
+DateTime at(int minute) => DateTime.utc(2026, 10, 12, 9, minute);
+
+void main() {
+  late Journal journal;
+  late MemoryJournalFiles files;
+  late List<Night> nights;
+  final readings = [Reading(0, '[one]'), Reading(2, '[two]', kind: ReadingKind.arc)];
+  final band = Band(press: '[press]', series: Series(1, '[series]'));
+  final opening = Opening(turns: [Turn(TurnKind.stoodOut, answer: '[a]')]);
+  final usage = [
+    ModelUsage(step: 'readings', model: 'stand-in', input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: 3),
+  ];
+  final asked = [
+    Asked(AskKind.response, answer: '[r]'),
+    Asked(AskKind.night),
+    Asked(AskKind.waking, answer: '[w]'),
+  ];
+  final close = Close(asked: asked, met: true, writes: [Write('[c]', at(2))], last: at(2));
+  final before = Before([Write('[b]', at(1))], reflections: [Reflection(null, at(1))]);
+
+  setUp(() async {
+    JournalStore.newQueueForTests();
+    files = MemoryJournalFiles();
+    final store = await JournalStore.open(files);
+    journal = Journal(store, zone: const FixedZone(1), random: Random(4));
+    nights = nightsFromFixtures();
+    for (final n in nights) {
+      await store.save(n);
+    }
+  });
+
+  Future<Night> nightOf(int i) async => (await journal.night(nights[i].id))!;
+
+  group('keepReadings with the band', () {
+    test('the band is kept with the readings, beside the rest', () async {
+      expect(await journal.keepReadings(nights[0].id, readings, opening: opening, usage: usage, band: band), isTrue);
+      final n = await nightOf(0);
+      expect(n.readings, readings);
+      expect(n.band, band);
+      expect(n.opening, opening);
+      expect(n.usage, usage);
+      expect(n.close, isNull);
+    });
+
+    test('a night already read keeps its first band, or none', () async {
+      await journal.keepReadings(nights[0].id, readings, band: band);
+      expect(await journal.keepReadings(nights[0].id, [Reading(1, '[x]')], band: Band(cap: true)), isTrue);
+      expect((await nightOf(0)).band, band);
+      await journal.keepReadings(nights[1].id, readings);
+      await journal.keepReadings(nights[1].id, readings, band: band);
+      expect((await nightOf(1)).band, isNull);
+    });
+
+    test('readings with no band keep none; a gone night keeps nothing', () async {
+      await journal.keepReadings(nights[0].id, readings);
+      expect((await nightOf(0)).band, isNull);
+      expect(await journal.keepReadings('f' * 32, readings, band: band), isFalse);
+    });
+
+    test('what was written before is kept unchanged once read', () async {
+      await journal.keepBefore(nights[0].id, before);
+      await journal.keepReadings(nights[0].id, readings, band: band);
+      expect((await nightOf(0)).before, before);
+    });
+  });
+
+  group('keepClose', () {
+    test('keeps the close in a read night, nothing else changed', () async {
+      await journal.keepBefore(nights[0].id, before);
+      await journal.keepReadings(nights[0].id, readings, opening: opening, usage: usage, band: band);
+      final read = await nightOf(0);
+      expect(await journal.keepClose(nights[0].id, close), isTrue);
+      final n = await nightOf(0);
+      expect(n.close, close);
+      expect(n, read.withClose(close));
+      final later = Close(asked: asked, met: true, writes: [Write('[c]', at(2)), Write('[d]', at(3))], last: at(3));
+      expect(await journal.keepClose(nights[0].id, later), isTrue);
+      expect((await nightOf(0)).close, later);
+      expect((await nightOf(0)).before, before);
+    });
+
+    test('an unread night keeps no close; its file is untouched', () async {
+      final was = Map.of(files.files);
+      expect(await journal.keepClose(nights[0].id, close), isFalse);
+      expect((await nightOf(0)).close, isNull);
+      expect(files.files.keys, was.keys);
+      for (final name in was.keys) {
+        expect(files.files[name], same(was[name]), reason: name);
+      }
+    });
+
+    test('a night gone keeps nothing, and is not made', () async {
+      await journal.delete(nights[0].id);
+      expect(await journal.keepClose(nights[0].id, close), isFalse);
+      expect(await journal.night(nights[0].id), isNull);
+      expect(await journal.keepClose('f' * 32, close), isFalse);
+    });
+
+    test('a mark off its reading is refused, nothing kept', () async {
+      await journal.keepReadings(nights[0].id, readings);
+      final marked = Close(marks: [Mark(0, 0, 99)], last: at(1));
+      await expectLater(journal.keepClose(nights[0].id, marked), throwsArgumentError);
+      expect((await nightOf(0)).close, isNull);
+    });
+  });
+
+  group('keepBefore', () {
+    test('kept in an unread night; null drops it', () async {
+      expect(await journal.keepBefore(nights[0].id, before), isTrue);
+      expect((await nightOf(0)).before, before);
+      expect((await nightOf(0)).dreams, nights[0].dreams);
+      final more = Before([Write('[b]', at(1)), Write('[b2]', at(2))], reflections: before.reflections);
+      expect(await journal.keepBefore(nights[0].id, more), isTrue);
+      expect((await nightOf(0)).before, more);
+      expect(await journal.keepBefore(nights[0].id, null), isTrue);
+      expect((await nightOf(0)).before, isNull);
+      expect(await nightOf(0), nights[0]);
+    });
+
+    test('a read night keeps the before it was read with', () async {
+      await journal.keepBefore(nights[0].id, before);
+      await journal.keepReadings(nights[0].id, readings);
+      final other = Before([Write('[o]', at(5))]);
+      expect(await journal.keepBefore(nights[0].id, other), isFalse);
+      expect(await journal.keepBefore(nights[0].id, null), isFalse);
+      expect((await nightOf(0)).before, before);
+      await journal.keepReadings(nights[1].id, readings);
+      expect(await journal.keepBefore(nights[1].id, other), isFalse);
+      expect((await nightOf(1)).before, isNull);
+    });
+
+    test('a night gone keeps nothing', () async {
+      expect(await journal.keepBefore('f' * 32, before), isFalse);
+      expect(await journal.night('f' * 32), isNull);
+    });
+  });
+
+  // docs/workflow.md (d): the close and before live in the night's file,
+  // so deleting the night leaves none of their words anywhere.
+  test('deleting a night leaves nothing of its close or before', () async {
+    final dir = Directory.systemTemp.createTempSync('journal-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final io = IoJournalFiles(Directory('${dir.path}/Journal'));
+    final store = await JournalStore.open(io);
+    final j = Journal(store, zone: const FixedZone(1), random: Random(4));
+    for (final n in nights) {
+      await store.save(n);
+    }
+    final id = nights[1].id;
+    final words = ['[r]', '[w]', '[c]', '[b]', '[press]', '[series]'];
+    await j.keepBefore(id, before);
+    await j.keepReadings(id, readings, band: band);
+    await j.keepClose(id, close);
+    final file = io.everything()[JournalStore.fileOf(id)]!;
+    for (final w in words) {
+      expect(utf8.decode(file).contains(jsonEncode(w)), isTrue, reason: w);
+    }
+    await j.delete(id);
+    final left = io.everything();
+    expect(left.length, nights.length - 1);
+    for (final bytes in left.values) {
+      for (final w in [...words, id]) {
+        expect(utf8.decode(bytes, allowMalformed: true).contains(w), isFalse, reason: w);
+      }
+    }
+    expect(await j.night(id), isNull);
+  });
+}

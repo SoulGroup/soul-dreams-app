@@ -135,17 +135,45 @@ final class Journal {
   }
 
   /// Keeps [readings] in night [id], which is then read (D155 item 2), with
-  /// the [opening] they were read with (D164 item 2) and their calls'
-  /// [usage] where kept (head's message 34); a night already read keeps its
-  /// first. An opening or calls not given are the ones already kept in the
-  /// night, never erased; an opening still at its mirror is no part of a read
-  /// night and is dropped. Returns whether the night was there.
-  Future<bool> keepReadings(String id, List<Reading> readings, {Opening? opening, List<ModelUsage>? usage}) =>
+  /// the [opening] they were read with (D164 item 2), their calls' [usage]
+  /// where kept (head's message 34) and the [band] fixed with them (D171); a
+  /// night already read keeps its first, band and all. An opening or calls
+  /// not given are the ones already kept in the night, never erased; an
+  /// opening still at its mirror is no part of a read night and is dropped.
+  /// What was written before stays as it was. Returns whether the night was
+  /// there.
+  Future<bool> keepReadings(String id, List<Reading> readings,
+          {Opening? opening, List<ModelUsage>? usage, Band? band}) =>
       _store.update(
           id,
           (n) => n.readings == null
-              ? n.withOpening(opening ?? (n.opening?.mirror == null ? n.opening : null)).withReadings(readings, usage: usage ?? n.usage)
+              ? n.withOpening(opening ?? (n.opening?.mirror == null ? n.opening : null)).withReadings(readings, usage: usage ?? n.usage, band: band)
               : n);
+
+  /// Keeps [close] as read night [id]'s close (D171), replacing the one
+  /// before, nothing else changed. Returns whether it was kept: a night gone,
+  /// or not read, keeps nothing and its file is untouched.
+  Future<bool> keepClose(String id, Close close) async {
+    var read = false;
+    final there = await _store.update(id, (n) {
+      read = n.readings != null;
+      return read ? n.withClose(close) : n;
+    });
+    return there && read;
+  }
+
+  /// Keeps [before], what was written in unread night [id]'s space, null to
+  /// drop it (D171). A read night keeps the before it was read with
+  /// (C127-I I3). Returns whether it was kept: a night gone, or read, keeps
+  /// nothing.
+  Future<bool> keepBefore(String id, Before? before) async {
+    var unread = false;
+    final there = await _store.update(id, (n) {
+      unread = n.readings == null;
+      return unread ? n.withBefore(before) : n;
+    });
+    return there && unread;
+  }
 
   /// Keeps [opening] in unread night [id] (D164 item 2), null to drop it,
   /// with the calls' [usage] where kept; with [dreams], the mirror is
