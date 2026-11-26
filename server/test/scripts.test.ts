@@ -35,7 +35,7 @@ const table = parseTable(
   JSON.stringify({
     steps: [
       entry('A', 'data'),
-      entry('D', 'compose', { check_step: 'D-check' }),
+      entry('D', 'compose', { check_step: 'D-check', inserts_at_build: ['[an insert]'] }),
       entry('D-check', 'check'),
       entry('E-check', 'check'),
       entry('X-check', 'check', { cohort_0: false }),
@@ -84,20 +84,23 @@ test('three models: night-only steps, each model, each night', async () => {
       nights,
       save: (name, value) => saved.push([name, value]),
     });
-    // A and D need only the night; J is not run in Cohort 0; K (not in the plan), the checks and M do not run.
+    // A needs only the night; D has build-time inserts, not built, so it is skipped; J is not run in
+    // Cohort 0; K (not in the plan), the checks and M do not run.
     const steps = new Set(runs.map((r) => r.step));
-    assert.deepEqual([...steps].sort(), ['A', 'D']);
-    assert.equal(runs.length, 2 * 3 * nights.length);
+    assert.deepEqual([...steps].sort(), ['A']);
+    assert.equal(runs.length, 3 * nights.length);
     assert.deepEqual([...new Set(runs.map((r) => r.model))].sort(), ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
     assert.ok(runs.every((r) => r.cost === 10 * 2 + 5 * 3));
     // The fixed text first: the role's preface, then the step's file; the night's words last.
     const a = requests.find((r) => r.words.includes('[dream one]'));
     assert.deepEqual(a?.system, ['[placeholder for _preface-data.md]', '[placeholder for A.md]']);
-    assert.ok(requests.some((r) => r.system[0] === '[placeholder for _preface-composing.md]'));
+    assert.ok(requests.every((r) => r.system[0] === '[placeholder for _preface-data.md]'));
     // What the models said is saved, and only numbers are logged.
     assert.equal(saved.length, runs.length);
-    assert.ok(log.lines.every((l) => /^scriptStep( \d+)+$/.test(l)), log.lines.join('|'));
-    assert.equal(log.lines.length, runs.length);
+    assert.ok(log.lines.slice(0, -1).every((l) => /^scriptStep( \d+)+$/.test(l)), log.lines.join('|'));
+    // The end: the runs made, the entries skipped for their inserts.
+    assert.equal(log.lines.at(-1), `scriptEnd ${runs.length} 1`);
+    assert.equal(log.lines.length, runs.length + 1);
     assert.ok(!log.lines.join('').includes('dream'));
   } finally {
     log.restore();
@@ -137,9 +140,11 @@ test('known-bad: checks shown failing; a missing fixture reported', async () => 
       save: () => {},
     });
     assert.deepEqual(result, { shown: ['D-check'], missing: ['E-check'], notShown: [] });
-    assert.deepEqual(requests.map((r) => r.words), ['[bad] output for the check']);
+    // On each setup's model: setup A's Opus and setup B's Haiku.
+    assert.deepEqual(requests.map((r) => r.words), ['[bad] output for the check', '[bad] output for the check']);
+    assert.deepEqual(requests.map((r) => r.modelId), ['profile-opus', 'profile-haiku']);
     assert.deepEqual(requests[0]?.system, ['[placeholder for _preface-data.md]', '[placeholder for D-check.md]']);
-    assert.deepEqual(log.lines, ['scriptStep 2 0 0 10 5 35', 'scriptEnd 1 1 0']);
+    assert.deepEqual(log.lines, ['scriptStep 2 0 0 10 5 35', 'scriptStep 2 2 0 10 5 35', 'scriptEnd 1 1 0']);
   } finally {
     log.restore();
   }
@@ -175,4 +180,26 @@ test('the runner refuses without --live, and without its config', async () => {
   await assert.rejects(() => main(['three-models']), { message: 'not-live' });
   await assert.rejects(() => main(['known-bad', '--config', 'x']), { message: 'not-live' });
   await assert.rejects(() => main(['three-models', '--live']), { message: 'no-flag' });
+});
+
+test('no price read: no request goes out, in either script', async () => {
+  const { requests, converse } = recorder();
+  const base = { caller: bedrockCaller(converse, PROFILES), prices: {}, table, instructions, save: () => {} };
+  await assert.rejects(() => threeModels({ ...base, nights }), { message: 'no-price' });
+  await assert.rejects(() => knownBad({ ...base, fixture: (id) => fixtures[id] }), { message: 'no-price' });
+  const negative = { prices: { ...PRICES, 'claude-opus-5-5': { ...price, input: -1 } } };
+  await assert.rejects(() => threeModels({ ...base, ...negative, nights }), { message: 'no-price' });
+  assert.equal(requests.length, 0);
+});
+
+test('known-bad: a marker empty or in the input is refused', async () => {
+  const { requests, converse } = recorder();
+  const base = { caller: bedrockCaller(converse, PROFILES), prices: PRICES, table, instructions, save: () => {} };
+  for (const bad of [
+    { input: 'some output', failMarker: '' },
+    { input: 'some output with FAILS in it', failMarker: 'FAILS' },
+  ]) {
+    await assert.rejects(() => knownBad({ ...base, fixture: () => bad }), { message: 'bad-fixture' });
+  }
+  assert.equal(requests.length, 0);
 });

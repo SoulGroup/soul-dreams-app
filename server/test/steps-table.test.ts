@@ -39,6 +39,7 @@ test('a step with its check step, both setups and its cap', () => {
     },
     maxOutputTokens: 200,
     cohort0: true,
+    inserts: 0,
   });
   assert.equal(steps[1]?.checkStep, null);
   assert.deepEqual(CLAUDE_MODELS, ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
@@ -115,4 +116,16 @@ test("an entry's files: its role's preface, then its own", () => {
   const x = steps.find((s) => s.id === 'X');
   assert.deepEqual(filesFor(x!), ['_preface-composing.md', 'X.md']);
   for (const s of steps.filter((e) => e.cohort0)) for (const f of filesFor(s)) assert.ok(existsSync(new URL(f, here)), f);
+});
+
+test("build-time inserts are counted; none when the field is absent", () => {
+  const [a] = parseTable(table(step('A', { inserts_at_build: ['[one]', '[two]'] })));
+  assert.equal(a?.inserts, 2);
+  assert.equal(parseTable(table(step('A')))[0]?.inserts, 0);
+  for (const bad of ['x', [1], [''], {}]) {
+    assert.throws(() => parseTable(table(step('A', { inserts_at_build: bad }))), { message: 'steps-table' });
+  }
+  const real = readTable(new URL('../instructions/', import.meta.url));
+  assert.ok(real.find((s) => s.id === 'D')!.inserts > 0);
+  assert.equal(real.find((s) => s.id === 'A')!.inserts, 0);
 });

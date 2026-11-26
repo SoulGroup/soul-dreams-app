@@ -6,7 +6,7 @@
 // a file of the owner's choosing (for the founder's comparison), never
 // logged; the log gets numbers only (R3). The other steps need the
 // orchestration for their tails (part four). Run through run.ts with --live.
-import { type Caller, CLAUDE_NAMES, type ClaudeName, costOf, type Price } from '../src/models.ts';
+import { type Caller, CLAUDE_NAMES, type ClaudeName, costOf, type Price, validPrice } from '../src/models.ts';
 import { safeLog } from '../src/safe-log.ts';
 import { filesFor, type TableStep } from '../src/steps-table.ts';
 
@@ -45,10 +45,20 @@ export interface Run {
 
 export async function threeModels(deps: ThreeModelsDeps): Promise<Run[]> {
   const runs: Run[] = [];
+  let skipped = 0;
   for (const [index, step] of deps.table.entries()) {
     const part = NIGHT_ONLY[step.id];
     if (part === undefined || !step.cohort0) continue;
+    // A step with build-time inserts is skipped until they are built: run
+    // without them its answers would mislead (plan Part 7, question 38).
+    if (step.inserts > 0) {
+      skipped++;
+      continue;
+    }
     for (const [modelIndex, model] of CLAUDE_NAMES.entries()) {
+      // The price is read before the request goes out, never after.
+      const price = deps.prices[model];
+      if (!validPrice(price)) throw new Error('no-price');
       for (const [night, n] of deps.nights.entries()) {
         const words = part === 'dreams' ? n.dreams.join('\n\n') : n.lang;
         const answer = await deps.caller(
@@ -56,14 +66,13 @@ export async function threeModels(deps: ThreeModelsDeps): Promise<Run[]> {
           { fixed: filesFor(step).map(deps.instructions), words },
           false,
         );
-        const price = deps.prices[model];
-        const cost = price === undefined ? NaN : costOf(price, answer.usage);
-        if (!Number.isFinite(cost)) throw new Error('no-price');
+        const cost = costOf(price, answer.usage);
         deps.save(`three-models-${step.id}-${model}-${night}`, { step: step.id, model, night, text: answer.text, usage: answer.usage, cost });
         safeLog('scriptStep', [index, modelIndex, night, answer.usage.input, answer.usage.output, cost]);
         runs.push({ step: step.id, model, night, input: answer.usage.input, output: answer.usage.output, cost });
       }
     }
   }
+  safeLog('scriptEnd', [runs.length, skipped]);
   return runs;
 }

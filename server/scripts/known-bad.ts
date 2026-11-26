@@ -6,7 +6,7 @@
 // writes none (R7). A check with no fixture is reported missing. What a
 // check said is saved in a file, never logged; the log gets numbers only.
 // Run through run.ts with --live.
-import { type Caller, CLAUDE_NAMES, type ClaudeName, costOf, type Price } from '../src/models.ts';
+import { type Caller, CLAUDE_NAMES, type ClaudeName, costOf, type Price, validPrice } from '../src/models.ts';
 import { safeLog } from '../src/safe-log.ts';
 import { filesFor, type TableStep } from '../src/steps-table.ts';
 
@@ -40,18 +40,25 @@ export async function knownBad(deps: KnownBadDeps): Promise<KnownBadResult> {
       result.missing.push(step.id);
       continue;
     }
-    const model = step.setups.A.model;
-    const answer = await deps.caller(
-      { model, reasoningCap: step.setups.A.thinkingBudget, maxOutputTokens: step.maxOutputTokens },
-      { fixed: filesFor(step).map(deps.instructions), words: fixture.input },
-      false,
-    );
-    const price = deps.prices[model];
-    const cost = price === undefined ? NaN : costOf(price, answer.usage);
-    if (!Number.isFinite(cost)) throw new Error('no-price');
-    deps.save(`known-bad-${step.id}`, { step: step.id, model, text: answer.text, usage: answer.usage, cost });
-    safeLog('scriptStep', [index, CLAUDE_NAMES.indexOf(model), 0, answer.usage.input, answer.usage.output, cost]);
-    (answer.text.includes(fixture.failMarker) ? result.shown : result.notShown).push(step.id);
+    // A marker found in the input itself (an empty one is found in every
+    // input) would show any check failing: refused before any call.
+    if (fixture.input.includes(fixture.failMarker)) throw new Error('bad-fixture');
+    // The check is shown failing on each setup's model for it, not on A's alone.
+    let failedOnAll = true;
+    for (const setup of [step.setups.A, step.setups.B].filter((s, i, all) => all.findIndex((x) => x.model === s.model) === i)) {
+      const price = deps.prices[setup.model];
+      if (!validPrice(price)) throw new Error('no-price');
+      const answer = await deps.caller(
+        { model: setup.model, reasoningCap: setup.thinkingBudget, maxOutputTokens: step.maxOutputTokens },
+        { fixed: filesFor(step).map(deps.instructions), words: fixture.input },
+        false,
+      );
+      const cost = costOf(price, answer.usage);
+      deps.save(`known-bad-${step.id}-${setup.model}`, { step: step.id, model: setup.model, text: answer.text, usage: answer.usage, cost });
+      safeLog('scriptStep', [index, CLAUDE_NAMES.indexOf(setup.model), 0, answer.usage.input, answer.usage.output, cost]);
+      if (!answer.text.includes(fixture.failMarker)) failedOnAll = false;
+    }
+    (failedOnAll ? result.shown : result.notShown).push(step.id);
   }
   safeLog('scriptEnd', [result.shown.length, result.missing.length, result.notShown.length]);
   return result;

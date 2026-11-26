@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Converse, type ConverseInput, PROFILE_IDS, bedrockCaller, tokensFor } from '../src/bedrock.ts';
-import { CLAUDE_NAMES, MODELS, MODELS_LIVE, PRICES, STAND_INS, callModel, type CallDeps } from '../src/models.ts';
+import { CLAUDE_NAMES, MODELS, MODELS_LIVE, PRICES, STAND_INS, callModel, validPrice, type CallDeps } from '../src/models.ts';
 
 const PROFILES = {
   'claude-opus-5-5': 'profile-opus',
@@ -105,4 +105,43 @@ test('through the interface: a price costs it, none fails', async () => {
   assert.equal(text, '[answer a][answer b]');
   assert.equal(call.cost, 11 * 5 + 7 * 25);
   await assert.rejects(() => callModel('readings', prompt, deps(undefined)), { message: 'no-price' });
+});
+
+test('a price is four finite numbers, none below zero', () => {
+  const ok = { input: 5, output: 25, cacheRead: 0, cacheWrite: 0 };
+  assert.equal(validPrice(ok), true);
+  assert.equal(validPrice({ ...ok, output: 0 }), true);
+  for (const bad of [
+    undefined,
+    null,
+    {},
+    { ...ok, input: -1 },
+    { ...ok, output: NaN },
+    { ...ok, cacheRead: Infinity },
+    { ...ok, cacheWrite: '5' },
+    { input: 1, output: 1, cacheRead: 0 },
+  ]) {
+    assert.equal(validPrice(bad), false, JSON.stringify(bad));
+  }
+  assert.equal(validPrice(PRICES['claude-opus-5-5']), false);
+});
+
+test('no price: the request is never sent', async () => {
+  let sent = 0;
+  const counting: Converse = async (input) => {
+    sent++;
+    return answered(input);
+  };
+  const base: CallDeps = {
+    setup: { mirror: choice, opening: choice, readings: choice, checks: choice, scenery: choice, recurrence: choice },
+    callers: { 'claude-opus-5-5': bedrockCaller(counting, PROFILES) },
+    caching: false,
+    live: true,
+  };
+  await assert.rejects(() => callModel('readings', prompt, base), { message: 'no-price' });
+  await assert.rejects(
+    () => callModel('readings', prompt, { ...base, prices: { 'claude-opus-5-5': { input: -1, output: 1, cacheRead: 0, cacheWrite: 0 } } }),
+    { message: 'no-price' },
+  );
+  assert.equal(sent, 0);
 });

@@ -33,6 +33,8 @@ export interface TableStep {
   readonly setups: Readonly<{ A: StepSetting; B: StepSetting }>;
   readonly maxOutputTokens: number;
   readonly cohort0: boolean;
+  /** How many build-time inserts the step's system prompt takes (the founder's lists, the register's Must/Never): none are built yet. */
+  readonly inserts: number;
 }
 
 const ID = /^[A-Z](-[a-z]+)?$/;
@@ -71,6 +73,8 @@ export function parseTable(text: string): readonly TableStep[] {
     const check = s['check_step'];
     const checkStep = check === null ? null : typeof check === 'string' ? check : bad();
     if (typeof s['cohort_0'] !== 'boolean') return bad();
+    const inserts = s['inserts_at_build'] ?? [];
+    if (!Array.isArray(inserts) || inserts.some((i) => typeof i !== 'string' || i === '')) return bad();
     return {
       id,
       role,
@@ -79,6 +83,7 @@ export function parseTable(text: string): readonly TableStep[] {
       setups: { A: settingOf(s['setup_A']), B: settingOf(s['setup_B']) },
       maxOutputTokens: whole(s['max_output_tokens'], 1),
       cohort0: s['cohort_0'],
+      inserts: inserts.length,
     };
   });
   const roles = new Map(steps.map((s) => [s.id, s.role]));

@@ -8094,6 +8094,12 @@ at the end; D91 and D126 apply. Each item below is planned briefly, built test-f
     write none.
 38. The build-time inserts (the founder's lists, the register's Must/Never) are not built: they come with the
     orchestration, from the app's generated lists, which the server does not have.
+40. Decided under D91 after the review: a price is read and validated (four finite numbers, none below zero) before any
+    request goes out; the three-model plan skips a step with build-time inserts (D, J) until they are built
+    (question 38), so its answers do not mislead; known-bad refuses a marker found in its own input and runs each
+    check on both setups' models. To confirm on AWS's pages at activation: whether the 5.5 models take
+    `thinking.type: "enabled"` with `budget_tokens` through Converse (a budget is at least 1024, which the table's
+    values meet but the parser does not enforce), and each model's output ceiling against the cap plus the budget.
 39. The defect of item 2 is not reproduced; the owner's phone log and CloudWatch lines (numbers only) tell which of the
     three causes it was.
 

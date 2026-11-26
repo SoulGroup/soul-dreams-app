@@ -108,6 +108,15 @@ export interface Call extends Usage {
   readonly cost: number;
 }
 
+/** A price is four finite numbers, none below zero; anything else is no price. */
+export function validPrice(price: unknown): price is Price {
+  if (typeof price !== 'object' || price === null) return false;
+  const p = price as Record<string, unknown>;
+  return ['input', 'output', 'cacheRead', 'cacheWrite'].every(
+    (k) => typeof p[k] === 'number' && Number.isFinite(p[k]) && (p[k] as number) >= 0,
+  );
+}
+
 export function costOf(price: Price, usage: Usage): number {
   return (
     usage.input * price.input +
@@ -133,11 +142,13 @@ export async function callModel(step: Step, prompt: Prompt, deps: CallDeps): Pro
   const choice: ModelChoice = deps.live ? deps.setup[step] : { model: STAND_INS[step] };
   const caller = deps.callers[choice.model];
   if (caller === undefined) throw new Error('no-caller');
+  // A model with no price read yet cannot be costed: the call fails before
+  // any request is sent.
+  const price = deps.prices?.[choice.model] ?? PRICES[choice.model];
+  if (!validPrice(price)) throw new Error('no-price');
   const answer = await caller(choice, prompt, deps.caching);
   const { input, output, cacheRead, cacheWrite } = answer.usage;
-  const cost = costOf(deps.prices?.[choice.model] ?? PRICES[choice.model], answer.usage);
-  // A model with no price read yet cannot be costed: the call fails.
-  if (!Number.isFinite(cost)) throw new Error('no-price');
+  const cost = costOf(price, answer.usage);
   safeLog('modelUsage', [STEPS.indexOf(step), MODELS.indexOf(choice.model), input, output, cacheRead, cacheWrite, cost]);
   return { text: answer.text, call: { step, model: choice.model, input, output, cacheRead, cacheWrite, cost } };
 }
