@@ -20,7 +20,15 @@
 // case; AI·5, heard, while one is composed; W23 after the third. Above the
 // field (MP·19's second part), W21's part for where the app's part stands,
 // in the button type, and W20 while the dreamer writes. After the app's
-// part ends the space stays writable. Nothing counts or tracks progress.
+// part ends the space stays writable.
+//
+// An unread night (close-spec §1(c); task 9): only its space, below the
+// dreams; each send a write and a hand-over; AI·8 while a reflection is
+// composed; W22; after the third, W23's and W21's parts for a night that can
+// still be read. No invitation, no Next, no Add to Journal, no promise
+// (Q12); Start Interpretation stays. Once read, what was written stays under
+// the dreams, and the close has its own three. Nothing counts or tracks
+// progress.
 // Every word is a line, or the server's marked stand-in (R1).
 import 'dart:async';
 
@@ -359,7 +367,7 @@ class _CloseViewState extends State<CloseView> {
     final p = Palette.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: _session.read ? _read(n, p) : const [],
+      children: _session.read ? _read(n, p) : _unread(n, p),
     );
   }
 
@@ -477,6 +485,35 @@ class _CloseViewState extends State<CloseView> {
             ),
         ]),
       ],
+      const SizedBox(height: StandIns.gap),
+    ];
+  }
+
+  // An unread night's space: what was written and reflected, the field.
+  List<Widget> _unread(Night n, Palette p) {
+    final before = n.before;
+    return [
+      if (before != null)
+        ...flowOf(
+          p,
+          writes: before.writes,
+          reflections: before.reflections,
+          dreams: n.dreams,
+          sent: [for (final w in before.writes) w.text],
+          before: true,
+        ),
+      if (_session.reflecting) ...[
+        const SizedBox(height: Spacing.turnApp),
+        _heardLine(CloseView.waitKey, Lines.AI_8.text(appLanguage), StandIns.voiceApp(p.text)),
+      ],
+      if (_session.ended) ...[
+        const SizedBox(height: Spacing.turnApp),
+        _app(Lines.W23.parts(appLanguage)[1], p, key: CloseView.doneKey),
+        const SizedBox(height: Spacing.turnApp),
+        _heardLine(CloseView.stateKey, Lines.W21.parts(appLanguage)[3], TypeRoles.button.style(p.text)),
+      ],
+      const SizedBox(height: StandIns.gap),
+      _fieldBox(p, Lines.MP_19.parts(appLanguage)[1]),
       const SizedBox(height: StandIns.gap),
     ];
   }

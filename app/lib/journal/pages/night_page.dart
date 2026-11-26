@@ -619,8 +619,9 @@ class _NightPageState extends State<NightPage> {
                         ),
                         const SizedBox(height: StandIns.bubbleGap),
                       ],
-                    // An unread night's space, below its dreams (D171).
-                    if (n.readings == null) ?_close(n),
+                    // An unread night's space, below its dreams (D171); once
+                    // read, what was written there stays.
+                    if (n.readings == null) ?_close(n) else ..._before(n, p),
                     ..._readings(n, p, side),
                     // A read night's close, below its readings.
                     if (n.readings != null) ?_close(n),
@@ -668,6 +669,21 @@ class _NightPageState extends State<NightPage> {
       capture: widget.capture,
       recording: widget.recording,
       reflection: _reflection,
+    );
+  }
+
+  // What was written in a read night's space before its readings, as it
+  // flowed (C127-I I3), where the close is shown.
+  List<Widget> _before(Night n, Palette p) {
+    final before = n.before;
+    if (before == null || _close(n) == null) return const [];
+    return flowOf(
+      p,
+      writes: before.writes,
+      reflections: before.reflections,
+      dreams: n.dreams,
+      sent: [for (final w in before.writes) w.text],
+      before: true,
     );
   }
 

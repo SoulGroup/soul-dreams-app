@@ -231,8 +231,10 @@ void main() {
 
     testWidgets('without the means to reflect: no close at all', (tester) async {
       for (final (reflect, means) in [(false, true), (true, false)]) {
-        await open(tester, withBand: band, reflect: reflect, means: means);
+        final before = Before([Write('[b]', stockholm(2026, 6, 10, 9))]);
+        await open(tester, withBand: band, before: before, reflect: reflect, means: means);
         expect(find.byType(CloseView), findsNothing);
+        expect(find.text('[b]'), findsNothing);
         expect(find.byKey(CloseView.fieldKey), findsNothing);
         expect(find.text('[STAND-IN · press]'), findsNothing);
         await tester.pumpWidget(const SizedBox());
@@ -455,6 +457,73 @@ void main() {
       expect(find.byKey(CloseView.reflectionKey(0)).hitTestable(), findsNothing);
       await tap(tester, NightPage.jumpKey(Jump.reflection));
       expect(find.byKey(CloseView.reflectionKey(0)).hitTestable(), findsOneWidget);
+    });
+  });
+
+  group("an unread night's space", () {
+    testWidgets('below the dreams: the field alone; Start stays', (tester) async {
+      await open(tester, read: false);
+      expect(top(tester, find.byKey(CloseView.fieldKey)), greaterThan(tester.getRect(find.text(n.dreams.last)).bottom));
+      expect(hint(tester), Lines.MP_19.parts(Lang.en)[1]);
+      await tester.enterText(find.byKey(CloseView.fieldKey), '[b]');
+      await tester.pump();
+      for (final none in [CloseView.nextKey, CloseView.addKey, CloseView.stateKey, CloseView.promiseKey]) {
+        expect(find.byKey(none), findsNothing);
+      }
+      expect(find.byKey(NightPage.startKey), findsOneWidget);
+      expect(find.byKey(NightPage.addKey), findsOneWidget);
+    });
+
+    testWidgets('a write: kept as before, AI·8, then its reflection', (tester) async {
+      await open(tester, read: false);
+      server.gate = Completer<void>();
+      await say(tester, '[b]');
+      expect(find.descendant(of: find.byKey(CloseView.writeKey(0, before: true)), matching: find.text('[b]')),
+          findsOneWidget);
+      expect(lineIn(tester, CloseView.waitKey), Lines.AI_8.text(Lang.en));
+      expect(tester.widget<Semantics>(find.byKey(CloseView.waitKey)).properties.liveRegion, isTrue);
+      server.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(CloseView.waitKey), findsNothing);
+      expect(find.descendant(of: find.byKey(CloseView.reflectionKey(0, before: true)), matching: find.text('[r1]')),
+          findsOneWidget);
+      expect((await h.journal.night(n.id))!.before!.writes.single.text, '[b]');
+      expect(server.bodies.single['read'], isFalse);
+      expect(captured, [(n.id, '[b]')]);
+    });
+
+    testWidgets('after the third: W23 and W21, their unread parts', (tester) async {
+      await open(tester, read: false);
+      await say(tester, '[b]');
+      await say(tester, '[c]');
+      expect(find.byKey(CloseView.doneKey), findsNothing);
+      expect(find.byKey(CloseView.stateKey), findsNothing);
+      await say(tester, '[d]');
+      expect(lineIn(tester, CloseView.doneKey), Lines.W23.parts(Lang.en)[1]);
+      expect(lineIn(tester, CloseView.stateKey), w21(3));
+      await say(tester, '[e]');
+      expect((await h.journal.night(n.id))!.before!.writes, hasLength(4));
+      expect(server.bodies, hasLength(3));
+      expect(find.byKey(NightPage.startKey), findsOneWidget);
+    });
+
+    testWidgets('once read, what was written before stays under the dreams', (tester) async {
+      await open(
+        tester,
+        before: Before([Write('[b]', ago(90))], reflections: [Reflection('[r0]', ago(80))]),
+      );
+      final shown = [
+        tester.getRect(find.text(n.dreams.last)).bottom,
+        top(tester, find.byKey(CloseView.writeKey(0, before: true))),
+        top(tester, find.byKey(CloseView.reflectionKey(0, before: true))),
+        top(tester, find.text(Lines.MP_20.text(Lang.en))),
+        top(tester, find.byKey(CloseView.askedKey(AskKind.response))),
+      ];
+      for (var i = 1; i < shown.length; i++) {
+        expect(shown[i], greaterThan(shown[i - 1]), reason: 'at $i');
+      }
+      expect(find.byKey(CloseView.reflectionKey(0)), findsNothing);
+      expect(find.byKey(CloseView.doneKey), findsNothing);
     });
   });
 }
