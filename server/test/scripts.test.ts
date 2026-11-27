@@ -4,12 +4,13 @@
 // placeholder text; they log numbers only (R3) and keep what the models say
 // in a file of their own, never in a log. Nothing here reaches AWS.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { type Converse, bedrockCaller } from '../src/bedrock.ts';
 import { setSink } from '../src/safe-log.ts';
 import { parseTable } from '../src/steps-table.ts';
 import { knownBad, type KnownBad } from '../scripts/known-bad.ts';
-import { main } from '../scripts/run.ts';
+import { main, readNights } from '../scripts/run.ts';
 import { threeModels } from '../scripts/three-models.ts';
 
 const PROFILES = {
@@ -121,6 +122,43 @@ test('three models: no profile fails the plan', async () => {
       }),
     { message: 'no-profile' },
   );
+});
+
+// D174: the founder's way of telling, three dreams in one recording, as an
+// invented night (R2), the fixture file's last: step A is asked with the
+// whole telling as one recording's words.
+const FIXTURE = new URL('../../fixtures/invented-nights.json', import.meta.url);
+const invented = (JSON.parse(readFileSync(FIXTURE, 'utf8')) as { nights: { key: string; lang: string; dreams: string[] }[] })
+  .nights;
+const telling = invented.at(-1)!;
+
+test('three dreams told in one recording: step A gets it whole', async () => {
+  assert.equal(telling.key, 'one-telling-three-dreams-en');
+  assert.equal(telling.dreams.length, 1);
+  assert.equal(telling.dreams[0]!.split('and then I had another dream').length, 3);
+  const { requests, converse } = recorder();
+  const log = logged();
+  try {
+    await threeModels({
+      caller: bedrockCaller(converse, PROFILES),
+      prices: PRICES,
+      table,
+      instructions,
+      nights: [telling],
+      save: () => {},
+    });
+  } finally {
+    log.restore();
+  }
+  const a = requests.filter((r) => r.system.includes('[placeholder for A.md]'));
+  assert.equal(a.length, 3);
+  assert.ok(a.every((r) => r.words === telling.dreams[0]));
+});
+
+test('the runner reads its nights from the fixtures file', () => {
+  const nights = readNights();
+  assert.deepEqual(nights, invented);
+  assert.deepEqual(nights.at(-1), telling);
 });
 
 const fixtures: Record<string, KnownBad> = {

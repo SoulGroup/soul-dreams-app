@@ -1099,6 +1099,10 @@ ROWS = [
      'test', 'a mirror: 200, the dreams, the splits, its calls, its count'),
     ('S398', 'src/opening.ts', 'JSON.stringify({ dreams, splits: [] }),', 'JSON.stringify({ dreams }),',
      'test', "the mirror's stand-in hands each dream back word for word"),
+    ('S399', 'scripts/run.ts', '}).nights;', '}).nights.slice(0, -1);',
+     'test', 'the runner reads its nights from the fixtures file'),
+    ('S400', 'scripts/three-models.ts', "n.dreams.join('\\n\\n')", "n.dreams.join('\\n\\n').slice(0, 100)",
+     'test', 'three dreams told in one recording: step A gets it whole'),
 ]
 
 
@@ -1114,15 +1118,23 @@ def failed_names(output):
 
 
 def copy_server():
-    copy = tempfile.mkdtemp(prefix='server-mutation-')
+    # The copy is server/ beside the invented nights, as in the repository:
+    # the scripts read fixtures/invented-nights.json (D174).
+    parent = tempfile.mkdtemp(prefix='server-mutation-')
+    copy = os.path.join(parent, 'server')
     try:
         shutil.copytree(SERVER, copy, dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns('node_modules', 'dist', 'cdk.out'))
         os.symlink(os.path.join(SERVER, 'node_modules'), os.path.join(copy, 'node_modules'))
+        os.symlink(os.path.join(os.path.dirname(SERVER), 'fixtures'), os.path.join(parent, 'fixtures'))
     except BaseException:
-        shutil.rmtree(copy, ignore_errors=True)
+        shutil.rmtree(parent, ignore_errors=True)
         raise
     return copy
+
+
+def drop_copy(copy):
+    shutil.rmtree(os.path.dirname(copy), ignore_errors=True)
 
 
 def unbroken_passes():
@@ -1133,7 +1145,7 @@ def unbroken_passes():
                 return False
         return True
     finally:
-        shutil.rmtree(copy, ignore_errors=True)
+        drop_copy(copy)
 
 
 def run_row(code, path, old, new, what, name):
@@ -1151,7 +1163,7 @@ def run_row(code, path, old, new, what, name):
         caught = r.returncode != 0 and name in failed_names(r.stdout + r.stderr)
         return 'caught' if caught else 'missed'
     finally:
-        shutil.rmtree(copy, ignore_errors=True)
+        drop_copy(copy)
 
 
 def main():

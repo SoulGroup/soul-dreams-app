@@ -204,9 +204,9 @@ void main() {
       calls += back.usage?.length ?? 0;
     }
     expect(nights.length, inventedNights().length);
-    expect(dreams, inventedNights().fold<int>(0, (sum, n) => sum + n.dreams.length) + 1);
-    expect(kept, 7);
-    expect(calls, 1);
+    expect(dreams, inventedNights().fold<int>(0, (sum, n) => sum + n.dreams.length) + 2);
+    expect(kept, 8);
+    expect(calls, 2);
   });
 
   // docs/workflow.md (c), D171: every version-4 night, read with its

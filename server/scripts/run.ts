@@ -15,10 +15,17 @@ import { join } from 'node:path';
 import { bedrockCaller, type Converse } from '../src/bedrock.ts';
 import { readTable } from '../src/steps-table.ts';
 import { type KnownBad, knownBad } from './known-bad.ts';
-import { threeModels } from './three-models.ts';
+import { type Night, threeModels } from './three-models.ts';
 
 const INSTRUCTIONS = new URL('../instructions/', import.meta.url);
 const SDK = '@aws-sdk/client-bedrock-runtime';
+
+/** The invented nights (R2), from the one file that holds them, in its order. */
+export function readNights(): Night[] {
+  return (JSON.parse(readFileSync(new URL('../../fixtures/invented-nights.json', import.meta.url), 'utf8')) as {
+    nights: Night[];
+  }).nights;
+}
 
 function flag(argv: readonly string[], name: string): string {
   const i = argv.indexOf(name);
@@ -47,10 +54,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     save: (name: string, value: unknown) => writeFileSync(join(config.out, `${name}.json`), JSON.stringify(value, null, 1)),
   };
   if (what === 'three-models') {
-    const file = JSON.parse(readFileSync(new URL('../../fixtures/invented-nights.json', import.meta.url), 'utf8')) as {
-      nights: { lang: string; dreams: string[] }[];
-    };
-    await threeModels({ ...common, nights: file.nights });
+    await threeModels({ ...common, nights: readNights() });
     return 0;
   }
   if (what === 'known-bad') {
