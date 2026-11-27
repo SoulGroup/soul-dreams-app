@@ -29,7 +29,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 
 import '../core/app_line.dart';
 import '../core/language.dart';
@@ -518,11 +518,49 @@ class _InterpretationPageState extends State<InterpretationPage> {
   }
 }
 
-// A box is lifted after a hold of 0.4 s, not Flutter's 0.5 s (D173).
-class _Hold extends ReorderableDragStartListener {
-  const _Hold({required super.index, required super.child});
+// A box is lifted after a hold of 0.4 s, not Flutter's 0.5 s (D173), held
+// anywhere but on its words: the tag, the padding and the white field's
+// margin. A hold on a word is the text field's, so iOS's own long press
+// selects it (D174).
+class _Hold extends StatelessWidget {
+  const _Hold({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
 
   @override
-  MultiDragGestureRecognizer createRecognizer() =>
-      DelayedMultiDragGestureRecognizer(delay: StandIns.reorderHold, debugOwner: this);
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.opaque,
+    onPointerDown: (event) {
+      if (_onWords(context, event.position)) return;
+      SliverReorderableList.maybeOf(context)?.startItemDragReorder(
+        index: index,
+        event: event,
+        recognizer: DelayedMultiDragGestureRecognizer(delay: StandIns.reorderHold, debugOwner: this)
+          ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context),
+      );
+    },
+    child: child,
+  );
+
+  // Whether [at], in global coordinates, falls on the words of box
+  // [index]'s field: its EditableText's render box, found from its key.
+  bool _onWords(BuildContext context, Offset at) {
+    final key = InterpretationPage.fieldOf(index);
+    RenderEditable? words;
+    void find(Element e, bool inField) {
+      if (words != null) return;
+      final here = inField || e.widget.key == key;
+      if (here && e is RenderObjectElement && e.renderObject is RenderEditable) {
+        words = e.renderObject as RenderEditable;
+        return;
+      }
+      e.visitChildElements((c) => find(c, here));
+    }
+
+    context.visitChildElements((c) => find(c, false));
+    final box = words;
+    if (box == null || !box.attached || !box.hasSize) return false;
+    return (box.localToGlobal(Offset.zero) & box.size).contains(at);
+  }
 }

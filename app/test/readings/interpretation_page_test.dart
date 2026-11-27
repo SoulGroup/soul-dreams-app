@@ -10,7 +10,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:souldreams/core/app_line.dart';
 import 'package:souldreams/design/palette.dart';
@@ -108,9 +108,33 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // Box [from] held for [hold], then dragged past box [to]'s middle.
-  Future<void> drag(WidgetTester tester, int from, int to, Duration hold) async {
-    final start = tester.getCenter(find.byKey(InterpretationPage.boxKey(from)));
+  // Box [i]'s tag, its side padding beside the field, the white field's
+  // margin beside the words, and a word (D174).
+  Finder tagOf(int i) => find.descendant(
+    of: find.byKey(InterpretationPage.boxKey(i)),
+    matching: find.text(Lines.MP_34(n: i + 1).text(Lang.en)),
+  );
+  Rect wordsOf(WidgetTester tester, int i) => tester.getRect(
+    find.descendant(of: find.byKey(InterpretationPage.fieldOf(i)), matching: find.byType(EditableText)),
+  );
+  Offset tag(WidgetTester tester, int i) => tester.getCenter(tagOf(i));
+  Offset padding(WidgetTester tester, int i) {
+    final words = wordsOf(tester, i);
+    return Offset(tester.getRect(find.byKey(InterpretationPage.boxKey(i))).left + 4, words.center.dy);
+  }
+
+  Offset margin(WidgetTester tester, int i) {
+    final words = wordsOf(tester, i);
+    final field = tester.getRect(find.byKey(InterpretationPage.fieldOf(i)));
+    return Offset((field.left + words.left) / 2, words.center.dy);
+  }
+
+  Offset word(WidgetTester tester, int i) => wordsOf(tester, i).topLeft + const Offset(6, 6);
+
+  // Box [from] held for [hold] at [at] (its tag by default), then dragged
+  // past box [to]'s middle.
+  Future<void> drag(WidgetTester tester, int from, int to, Duration hold, {Offset? at}) async {
+    final start = at ?? tag(tester, from);
     final end = tester.getCenter(find.byKey(InterpretationPage.boxKey(to)));
     final dy = end.dy - start.dy + (to > from ? 10 : -10);
     final g = await tester.startGesture(start);
@@ -192,7 +216,7 @@ void main() {
     final [a, b, c] = n.dreams;
     final edge = tester.getTopLeft(find.byKey(InterpretationPage.looksRightKey)).dy - StandIns.gap;
     expect(find.byKey(InterpretationPage.boxKey(2)).hitTestable(), findsNothing);
-    final start = tester.getCenter(find.byKey(InterpretationPage.boxKey(0)));
+    final start = tag(tester, 0);
     final g = await tester.startGesture(start);
     await tester.pump(StandIns.reorderHold);
     for (var k = 0; k < 10; k++) {
@@ -215,6 +239,81 @@ void main() {
         findsOneWidget);
     expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
   });
+
+  // D174: held anywhere but on the words, a box is reordered; held on a
+  // word, the text field has it.
+  final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+  testWidgets('held on the tag, padding or margin, a box reorders', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    final [a, b, c] = n.dreams;
+    await drag(tester, 0, 2, StandIns.reorderHold, at: tag(tester, 0));
+    expect((await h.journal.night(n.id))!.opening!.mirror, [b, c, a]);
+    await drag(tester, 0, 2, StandIns.reorderHold, at: padding(tester, 0));
+    expect((await h.journal.night(n.id))!.opening!.mirror, [c, a, b]);
+    await drag(tester, 0, 2, StandIns.reorderHold, at: margin(tester, 0));
+    expect((await h.journal.night(n.id))!.opening!.mirror, [a, b, c]);
+  }, variant: ios);
+
+  testWidgets('held briefly on the padding or margin, no reorder', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    const brief = Duration(milliseconds: 350);
+    await drag(tester, 0, 2, brief, at: padding(tester, 0));
+    await drag(tester, 0, 2, brief, at: margin(tester, 0));
+    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+  }, variant: ios);
+
+  testWidgets('a long press on a word selects it, no reorder', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    final field = tester.widget<TextField>(find.byKey(InterpretationPage.fieldOf(0)));
+    expect(field.controller!.selection.isValid, isFalse);
+    await tester.longPressAt(word(tester, 0));
+    await tester.pumpAndSettle();
+    expect(field.controller!.selection.isValid, isTrue);
+    expect(field.controller!.selection.isCollapsed, isFalse);
+    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+  }, variant: ios);
+
+  testWidgets('a hold and drag from a word does not reorder', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    await drag(tester, 0, 2, const Duration(milliseconds: 600), at: word(tester, 0));
+    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+    await drag(tester, 0, 2, StandIns.reorderHold, at: word(tester, 0));
+    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+  }, variant: ios);
+
+  testWidgets('a word selected, a tap places the caret, the scissor splits', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    final field = tester.widget<TextField>(find.byKey(InterpretationPage.fieldOf(0)));
+    await tester.longPressAt(word(tester, 0));
+    await tester.pumpAndSettle();
+    expect(field.controller!.selection.isCollapsed, isFalse);
+    final dream = n.dreams.first;
+    // A word's edge past the word selected.
+    final cut = dream.indexOf(' ', dream.indexOf(' ') + 1);
+    final caret = tester
+        .renderObject<RenderEditable>(
+          find.descendant(
+            of: find.byKey(InterpretationPage.fieldOf(0)),
+            matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_Editable'),
+          ),
+        )
+        .getLocalRectForCaret(TextPosition(offset: cut));
+    await tester.tapAt(wordsOf(tester, 0).topLeft + caret.centerLeft);
+    await tester.pumpAndSettle();
+    expect(field.controller!.selection.isCollapsed, isTrue);
+    expect(field.controller!.selection.baseOffset, cut);
+    await tester.tap(find.byKey(InterpretationPage.splitKey));
+    await tester.pumpAndSettle();
+    expect((await h.journal.night(n.id))!.opening!.mirror!.take(2), [
+      dream.substring(0, cut),
+      dream.substring(cut + 1),
+    ]);
+  }, variant: ios);
 
   testWidgets('no up or down icons; merge follows, kept', (tester) async {
     await open(tester);
