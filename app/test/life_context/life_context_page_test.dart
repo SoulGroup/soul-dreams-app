@@ -31,6 +31,7 @@ import 'package:souldreams/words/lines.g.dart';
 import 'package:souldreams/words/pending.g.dart';
 
 import '../fixtures.dart';
+import '../design/field_look_expect.dart';
 import '../journal/memory_journal_files.dart';
 
 String en(Line line, [int part = 0]) => line.parts(Lang.en)[part];
@@ -357,6 +358,17 @@ void main() {
     expect(edited.text, passages[2].sentences.first);
     expect(find.text(quoted(passages[2].sentences.first)), findsOneWidget);
     expect(await journal.night(k.night), nights.firstWhere((n) => n.id == k.night));
+  });
+
+  // D173: the sentence's field is the one white field, light and dark.
+  testWidgets("the edit's field has the shared style", (tester) async {
+    for (final (dark, p) in [(false, Palette.light), (true, Palette.dark)]) {
+      await tester.pumpWidget(const SizedBox());
+      await open(tester, dark: dark);
+      final k = (await kept()).first;
+      await tap(tester, find.byKey(LifeContextPage.editKey(k.id)));
+      expectSharedField(tester, find.byKey(LifeContextPage.fieldKey), p, reason: '$dark');
+    }
   });
 
   testWidgets('an edit emptied asks C4-P·4; Cancel keeps the sentence', (tester) async {

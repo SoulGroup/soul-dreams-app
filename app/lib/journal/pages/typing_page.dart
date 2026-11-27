@@ -35,6 +35,7 @@ import 'package:flutter/semantics.dart';
 import '../../core/app_line.dart';
 import '../../core/language.dart';
 import '../../core/safe_log.dart';
+import '../../design/field_look.dart';
 import '../../design/palette.dart';
 import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
@@ -535,10 +536,6 @@ class _TypingPageState extends State<TypingPage> with WidgetsBindingObserver {
     // A pill: the corners half the height of one line of the field.
     final oneLine =
         MediaQuery.textScalerOf(context).scale(dreamer.size) * dreamer.height! + StandIns.fieldPadding.vertical;
-    final edge = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(oneLine / 2),
-      borderSide: BorderSide(color: p.fieldBorder),
-    );
     final live = _live;
     final trouble = _trouble;
     return PopScope(
@@ -639,17 +636,12 @@ class _TypingPageState extends State<TypingPage> with WidgetsBindingObserver {
                                     maxLines: null,
                                     keyboardType: TextInputType.multiline,
                                     textCapitalization: TextCapitalization.sentences,
-                                    style: TypeRoles.voiceDreamer.style(p.fieldText),
-                                    cursorColor: p.fieldText,
-                                    decoration: InputDecoration(
-                                      hintText: Lines.MP_12.text(appLanguage),
-                                      hintStyle: TypeRoles.button.style(p.placeholder),
-                                      filled: true,
-                                      fillColor: p.field,
-                                      contentPadding: StandIns.fieldPadding,
-                                      border: edge,
-                                      enabledBorder: edge,
-                                      focusedBorder: edge,
+                                    style: FieldLook.text(p),
+                                    cursorColor: FieldLook.cursor(p),
+                                    decoration: FieldLook.decoration(
+                                      p,
+                                      hint: Lines.MP_12.text(appLanguage),
+                                      radius: oneLine / 2,
                                       suffixIcon: widget.recording == null && widget.agreed
                                           ? null
                                           : IconButton(

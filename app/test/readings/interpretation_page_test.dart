@@ -12,6 +12,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:souldreams/core/app_line.dart';
+import 'package:souldreams/design/palette.dart';
+import 'package:souldreams/design/stand_ins.dart';
 import 'package:souldreams/journal/night.dart';
 import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/readings/interpretation_page.dart';
@@ -20,6 +22,7 @@ import 'package:souldreams/readings/readings.dart';
 import 'package:souldreams/recording/recording.dart';
 import 'package:souldreams/words/lines.g.dart';
 
+import '../design/field_look_expect.dart';
 import '../journal/pages/harness.dart';
 import '../journal/zones.dart';
 import '../recording/fakes.dart';
@@ -56,7 +59,13 @@ void main() {
   final readings = [Reading(0, '[STAND-IN · 1]')];
 
   // A window tall enough for every box, or a phone's.
-  Future<void> open(WidgetTester tester, {String key = 'named-three-dreams-sv', Recording? recording, bool phone = false}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    String key = 'named-three-dreams-sv',
+    Recording? recording,
+    bool phone = false,
+    int hour = 12,
+  }) async {
     tester.view.physicalSize = Size(1170, phone ? 2532 : 7000);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -79,6 +88,7 @@ void main() {
           recording: recording,
         ),
       ),
+      hour: hour,
     );
     await tester.tap(find.byKey(Opener.openKey));
     await tester.pump();
@@ -172,6 +182,27 @@ void main() {
     expect(tester.getSemantics(find.byKey(InterpretationPage.upKey(1))).label, '[MP·35]');
     handle.dispose();
   });
+
+  // D173: the mirror's boxes and the answer field are the one white field,
+  // light and dark; the boxes keep the app's face (C135-I D4).
+  for (final (hour, p) in [(12, Palette.light), (23, Palette.dark)]) {
+    testWidgets("the mirror's boxes have the shared style at $hour", (tester) async {
+      await open(tester, hour: hour);
+      await mirror(tester);
+      for (var i = 0; i < n.dreams.length; i++) {
+        expectSharedField(tester, find.byKey(InterpretationPage.fieldOf(i)), p, face: StandIns.voiceApp);
+      }
+    });
+
+    testWidgets('the answer field has the shared style at $hour', (tester) async {
+      await open(tester, hour: hour);
+      await mirror(tester);
+      await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+      await tester.pump();
+      await next(tester, Turn(TurnKind.stoodOut));
+      expectSharedField(tester, find.byKey(InterpretationPage.fieldKey), p);
+    });
+  }
 
   testWidgets('Looks right: AI·1, then W1 for what stood out, the field', (tester) async {
     await open(tester);

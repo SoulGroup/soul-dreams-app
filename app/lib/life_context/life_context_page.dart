@@ -32,6 +32,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_line.dart';
 import '../core/language.dart';
+import '../design/field_look.dart';
 import '../design/palette.dart';
 import '../design/stand_ins.dart';
 import '../design/tokens.g.dart';
@@ -404,8 +405,9 @@ class _LifeContextPageState extends State<LifeContextPage> {
                         textAlign: TextAlign.center,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _focus.unfocus(),
-                        style: TypeRoles.voiceDreamer.style(p.keptText),
-                        decoration: const InputDecoration(border: InputBorder.none, isCollapsed: true),
+                        style: FieldLook.text(p),
+                        cursorColor: FieldLook.cursor(p),
+                        decoration: FieldLook.decoration(p),
                       )
                     : GestureDetector(
                         key: LifeContextPage.wordsKey(k.id),

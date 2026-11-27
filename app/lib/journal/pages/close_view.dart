@@ -36,6 +36,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_line.dart';
 import '../../core/language.dart';
+import '../../design/field_look.dart';
 import '../../design/palette.dart';
 import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
@@ -545,40 +546,29 @@ class _CloseViewState extends State<CloseView> {
     final voice = _voice;
     return Padding(
       padding: _side,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.all(color: p.buttonBorder),
-          borderRadius: BorderRadius.circular(Spacing.radius),
-        ),
-        child: Padding(
-          padding: StandIns.labelPadding,
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  key: CloseView.fieldKey,
-                  controller: _field,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  style: TypeRoles.voiceDreamer.style(p.text),
-                  decoration: InputDecoration.collapsed(
-                    hintText: placeholder,
-                    hintStyle: TypeRoles.button.style(p.placeholder),
-                  ),
-                  onSubmitted: _send,
-                ),
-              ),
-              if (voice != null)
-                IconButton(
+      child: TextField(
+        key: CloseView.fieldKey,
+        controller: _field,
+        minLines: 1,
+        maxLines: 4,
+        textInputAction: TextInputAction.send,
+        style: FieldLook.text(p),
+        cursorColor: FieldLook.cursor(p),
+        decoration: FieldLook.decoration(
+          p,
+          hint: placeholder,
+          suffixIcon: voice == null
+              ? null
+              : IconButton(
                   key: CloseView.micKey,
                   tooltip: _heard != null ? Lines.MP_64.text(appLanguage) : Lines.MP_11.text(appLanguage),
                   onPressed: _mic,
-                  icon: Icon(_heard != null ? Icons.stop_rounded : Icons.mic_none, color: p.buttonText),
+                  icon: _heard != null
+                      ? Icon(Icons.stop_rounded, color: p.fieldText)
+                      : Icon(Icons.mic_none, color: p.placeholder),
                 ),
-            ],
-          ),
         ),
+        onSubmitted: _send,
       ),
     );
   }

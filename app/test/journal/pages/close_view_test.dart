@@ -26,6 +26,7 @@ import 'package:souldreams/readings/readings.dart';
 import 'package:souldreams/recording/recording.dart';
 import 'package:souldreams/words/lines.g.dart';
 
+import '../../design/field_look_expect.dart';
 import '../../recording/fakes.dart';
 import '../memory_journal_files.dart';
 import '../zones.dart';
@@ -480,6 +481,31 @@ void main() {
     });
   });
 
+  // D173: every field of the close is the one white field, light and dark:
+  // an invitation's, the space's and an unread night's.
+  group('the shared field style', () {
+    for (final (hour, p) in [(12, Palette.light), (23, Palette.dark)]) {
+      testWidgets("an invitation's field has the shared style at $hour", (tester) async {
+        await open(tester, hour: hour);
+        expectSharedField(tester, find.byKey(CloseView.fieldKey), p);
+      });
+
+      testWidgets("the space's field has the shared style at $hour", (tester) async {
+        await open(tester, hour: hour);
+        for (var i = 0; i < 3; i++) {
+          await tap(tester, CloseView.nextKey);
+        }
+        expect(find.byKey(CloseView.nextKey), findsNothing);
+        expectSharedField(tester, find.byKey(CloseView.fieldKey), p);
+      });
+
+      testWidgets("an unread night's field has the shared style at $hour", (tester) async {
+        await open(tester, read: false, hour: hour);
+        expectSharedField(tester, find.byKey(CloseView.fieldKey), p);
+      });
+    }
+  });
+
   group("an unread night's space", () {
     testWidgets('below the dreams: the field alone; Start stays', (tester) async {
       await open(tester, read: false);
@@ -722,7 +748,8 @@ void main() {
       }
       final paragraph = tester.widget<Text>(find.descendant(of: find.byKey(CloseView.reflectionKey(0)), matching: find.byType(Text)));
       expect(paragraph.style!.color, text);
-      expect(tester.widget<TextField>(find.byKey(CloseView.fieldKey)).style!.color, text);
+      // The field is the one white field (D173): its words in the field's text.
+      expect(tester.widget<TextField>(find.byKey(CloseView.fieldKey)).style!.color, Palette.of(context).fieldText);
       expect(tester.widget<Text>(find.descendant(of: find.byKey(CloseView.headingKey), matching: find.byType(Text))).style!.color,
           text);
     });

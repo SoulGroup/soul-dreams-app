@@ -22,6 +22,7 @@
 // sky mark stays 140 down. Settings is handed Life Context, whose page opens
 // a night here as a row does (D131).
 import 'dart:async';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -29,6 +30,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_line.dart';
 import '../../core/language.dart';
 import '../../core/safe_log.dart';
+import '../../design/field_look.dart';
 import '../../design/palette.dart';
 import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
@@ -516,10 +518,11 @@ String _count(int nights) => switch (nights) {
   _ => Lines.MP_76(n: nights).parts(appLanguage).last,
 };
 
-/// The search field (D116; D117 Q7): a pill as wide as a row, 50 tall,
-/// `color.field` with its border, a magnifier, and EM·4 as its placeholder
-/// in `color.text.placeholder`; the dreamer's words in the button type. It
-/// suggests and corrects nothing (main-path.md, Search).
+/// The search field (D116; D117 Q7): a pill as wide as a row, 50 tall at
+/// the standard text size and growing as its line grows, a magnifier, and
+/// EM·4 as its placeholder; otherwise the one white field (D173), its words
+/// in the dreamer's voice. It suggests and corrects nothing (main-path.md,
+/// Search).
 class _SearchField extends StatelessWidget {
   const _SearchField(this.controller);
 
@@ -528,43 +531,34 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    return ConstrainedBox(
+    final line = TypeRoles.voiceDreamer.size * TypeRoles.voiceDreamer.height!;
+    final grown = MediaQuery.textScalerOf(context).scale(TypeRoles.voiceDreamer.size) * TypeRoles.voiceDreamer.height! - line;
+    return SizedBox(
       key: JournalPage.searchFieldKey,
-      constraints: const BoxConstraints(minHeight: Spacing.sizeFieldSearch),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: p.field,
-          borderRadius: BorderRadius.circular(Spacing.sizeFieldSearch / 2),
-          border: Border.all(color: p.fieldBorder),
-        ),
-        child: Padding(
-          padding: StandIns.searchPadding,
-          child: Row(
-            children: [
-              ExcludeSemantics(
-                child: SizedBox.fromSize(
-                  size: StandIns.magnifier,
-                  child: CustomPaint(painter: _Magnifier(p.placeholder)),
-                ),
+      height: Spacing.sizeFieldSearch + max(0.0, grown),
+      child: TextField(
+        key: JournalPage.searchKey,
+        controller: controller,
+        autocorrect: false,
+        enableSuggestions: false,
+        textInputAction: TextInputAction.search,
+        textAlignVertical: TextAlignVertical.center,
+        style: FieldLook.text(p),
+        cursorColor: FieldLook.cursor(p),
+        decoration: FieldLook.decoration(
+          p,
+          hint: Lines.EM_4.text(appLanguage),
+          radius: Spacing.sizeFieldSearch / 2,
+          prefixIcon: Padding(
+            padding: EdgeInsets.only(left: StandIns.searchPadding.left, right: StandIns.searchGap),
+            child: ExcludeSemantics(
+              child: SizedBox.fromSize(
+                size: StandIns.magnifier,
+                child: CustomPaint(painter: _Magnifier(p.placeholder)),
               ),
-              const SizedBox(width: StandIns.searchGap),
-              Expanded(
-                child: TextField(
-                  key: JournalPage.searchKey,
-                  controller: controller,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textInputAction: TextInputAction.search,
-                  style: TypeRoles.button.style(p.fieldText),
-                  cursorColor: p.fieldText,
-                  decoration: InputDecoration.collapsed(
-                    hintText: Lines.EM_4.text(appLanguage),
-                    hintStyle: TypeRoles.button.style(p.placeholder),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
+          prefixIconConstraints: const BoxConstraints(),
         ),
       ),
     );

@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 
 import '../core/app_line.dart';
 import '../core/language.dart';
+import '../design/field_look.dart';
 import '../design/palette.dart';
 import '../design/stand_ins.dart';
 import '../design/tokens.g.dart';
@@ -77,10 +78,6 @@ class _FeedbackSectionState extends State<FeedbackSection> {
       FeedbackState.unsent => PendingLines.MP_105.text(appLanguage),
       FeedbackState.idle || FeedbackState.sending => null,
     };
-    final edge = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(Spacing.radius),
-      borderSide: BorderSide(color: p.surfaceBorder),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -108,18 +105,13 @@ class _FeedbackSectionState extends State<FeedbackSection> {
                   textCapitalization: TextCapitalization.sentences,
                   inputFormatters: [LengthLimitingTextInputFormatter(feedbackLimit)],
                   onChanged: (_) => _form.edited(),
-                  style: TypeRoles.voiceDreamer.style(p.fieldText),
-                  cursorColor: p.fieldText,
-                  decoration: InputDecoration(
-                    hintText: Lines.MP_46.text(appLanguage),
+                  style: FieldLook.text(p),
+                  cursorColor: FieldLook.cursor(p),
+                  decoration: FieldLook.decoration(
+                    p,
+                    hint: Lines.MP_46.text(appLanguage),
                     hintMaxLines: StandIns.feedbackLines,
-                    hintStyle: TypeRoles.button.style(p.placeholder),
-                    filled: true,
-                    fillColor: p.field,
-                    contentPadding: StandIns.fieldPadding,
-                    border: edge,
-                    enabledBorder: edge,
-                    focusedBorder: edge,
+                    edgeColour: p.surfaceBorder,
                   ),
                 ),
                 const SizedBox(height: StandIns.gap),

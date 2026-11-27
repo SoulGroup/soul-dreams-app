@@ -31,6 +31,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_line.dart';
 import '../core/language.dart';
+import '../design/field_look.dart';
 import '../design/palette.dart';
 import '../design/stand_ins.dart';
 import '../design/tokens.g.dart';
@@ -349,8 +350,9 @@ class _InterpretationPageState extends State<InterpretationPage> {
                           controller: _boxes[i],
                           focusNode: _focus[i],
                           maxLines: null,
-                          style: StandIns.voiceApp(p.text),
-                          decoration: const InputDecoration.collapsed(hintText: null),
+                          style: FieldLook.text(p, face: StandIns.voiceApp),
+                          cursorColor: FieldLook.cursor(p),
+                          decoration: FieldLook.decoration(p),
                           onChanged: (text) => _session.edit(i, text),
                         ),
                       ),
@@ -449,37 +451,28 @@ class _InterpretationPageState extends State<InterpretationPage> {
             ),
           ),
           const SizedBox(height: StandIns.gap),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(color: p.buttonBorder),
-              borderRadius: BorderRadius.circular(Spacing.radius),
-            ),
-            child: Padding(
-              padding: StandIns.labelPadding,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: InterpretationPage.fieldKey,
-                      controller: _answer,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.send,
-                      style: TypeRoles.voiceDreamer.style(p.text),
-                      decoration: const InputDecoration.collapsed(hintText: null),
-                      onSubmitted: _send,
-                    ),
-                  ),
-                  if (voice != null)
-                    IconButton(
+          TextField(
+            key: InterpretationPage.fieldKey,
+            controller: _answer,
+            minLines: 1,
+            maxLines: 4,
+            textInputAction: TextInputAction.send,
+            style: FieldLook.text(p),
+            cursorColor: FieldLook.cursor(p),
+            decoration: FieldLook.decoration(
+              p,
+              suffixIcon: voice == null
+                  ? null
+                  : IconButton(
                       key: InterpretationPage.micKey,
                       tooltip: _heard != null ? Lines.MP_64.text(appLanguage) : Lines.MP_11.text(appLanguage),
                       onPressed: _mic,
-                      icon: Icon(_heard != null ? Icons.stop_rounded : Icons.mic_none, color: p.buttonText),
+                      icon: _heard != null
+                          ? Icon(Icons.stop_rounded, color: p.fieldText)
+                          : Icon(Icons.mic_none, color: p.placeholder),
                     ),
-                ],
-              ),
             ),
+            onSubmitted: _send,
           ),
         ],
       ),
