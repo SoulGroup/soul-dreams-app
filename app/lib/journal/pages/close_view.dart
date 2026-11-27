@@ -349,10 +349,14 @@ class _CloseViewState extends State<CloseView> {
   }
 
   // Next: the invitation passed by, and the field emptied, so words typed
-  // or heard but not sent never become the next one's answer (D173).
+  // or heard but not sent never become the next one's answer (D173). It
+  // empties at the tap, so what is typed while the next step waits (the
+  // waking's reflection) is kept; Next refused puts the words back.
   Future<void> _next() async {
     await _stopVoice();
-    if (await _session.next() && mounted) _field.clear();
+    final unsent = _field.text;
+    _field.clear();
+    if (!await _session.next() && mounted && _field.text.isEmpty) _field.text = unsent;
   }
 
   Future<void> _mic() async {

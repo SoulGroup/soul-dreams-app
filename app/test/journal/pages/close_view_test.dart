@@ -332,6 +332,27 @@ void main() {
       expect([for (final a in (await kept())!.asked) a.answer], everyElement(isNull));
     });
 
+    // D173 review: Next at the waking invitation drops the words unsent
+    // then, never a write typed while its reflection is composed.
+    testWidgets('a write typed while Next reflects is kept in the field', (tester) async {
+      await open(tester);
+      String field() => tester.widget<TextField>(find.byKey(CloseView.fieldKey)).controller!.text;
+      await say(tester, '[a]');
+      await tap(tester, CloseView.nextKey);
+      server.gate = Completer<void>();
+      await tester.enterText(find.byKey(CloseView.fieldKey), '[unsent]');
+      await tap(tester, CloseView.nextKey);
+      expect(find.byKey(CloseView.nextKey), findsNothing);
+      expect(field(), isEmpty);
+      await tester.enterText(find.byKey(CloseView.fieldKey), '[new]');
+      await tester.pump();
+      server.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: find.byKey(CloseView.reflectionKey(0)), matching: find.text('[r1]')), findsOneWidget);
+      expect(field(), '[new]');
+      expect((await kept())!.asked.last.answer, isNull);
+    });
+
     testWidgets('met with no response: no reflection, the space at once', (tester) async {
       await open(tester);
       for (var i = 0; i < 3; i++) {
@@ -607,6 +628,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(field(tester).controller!.text, isEmpty);
       expect((await kept())!.asked.first.answer, '[a]');
+    });
+
+    testWidgets('a failed Next keeps the words in the field', (tester) async {
+      final files = FailingFiles();
+      await open(tester, files: files);
+      files.failWrites = true;
+      await tester.enterText(find.byKey(CloseView.fieldKey), '[unsent]');
+      await tap(tester, CloseView.nextKey);
+      expect(field(tester).controller!.text, '[unsent]');
+      expect(find.byKey(CloseView.askedKey(AskKind.night)), findsNothing);
     });
 
     testWidgets('a failed write in the space: the words stay, nothing asked', (tester) async {
