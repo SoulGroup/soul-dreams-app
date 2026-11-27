@@ -2104,8 +2104,8 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   needing a model.
 - D174 (owner; head's message 38): (1) a mirror box lifts after a 0.4 s hold anywhere but on the text itself (the tag,
   the padding, the margins); a hold on a word selects text as iOS does, so the scissor's caret placing works; no grip
-  mark. The text's region is the field's rendered text box, so the empty space to the right of a short last line counts
-  as text (open for the owner: say if it should lift the box instead). MP·35 goes to the head to be filed in two parts
+  mark. (D175, owner: the empty space after a short last line is not text, so a hold there lifts the box; a hold counts as
+  on the words only where a letter of its line is.) MP·35 goes to the head to be filed in two parts
   (move up, move down); the zero-width-space workaround stays until then. (2) Step A's splits: `/mirror` answers
   `{dreams, usage}` and, only when step A gave any, `splits: [{recording, after_char: [...]}]`, offsets only, shape
   checked on the server and passed through (the stand-in gives none, so it leaves the key out, and a phone built before

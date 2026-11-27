@@ -519,9 +519,9 @@ class _InterpretationPageState extends State<InterpretationPage> {
 }
 
 // A box is lifted after a hold of 0.4 s, not Flutter's 0.5 s (D173), held
-// anywhere but on its words: the tag, the padding and the white field's
-// margin. A hold on a word is the text field's, so iOS's own long press
-// selects it (D174).
+// anywhere but on its words: the tag, the padding, the white field's margin
+// and the space after a short last line. A hold on a word is the text
+// field's, so iOS's own long press selects it (D174, D175).
 class _Hold extends StatelessWidget {
   const _Hold({required this.index, required this.child});
 
@@ -561,6 +561,11 @@ class _Hold extends StatelessWidget {
     context.visitChildElements((c) => find(c, false));
     final box = words;
     if (box == null || !box.attached || !box.hasSize) return false;
-    return (box.localToGlobal(Offset.zero) & box.size).contains(at);
+    if (!(box.localToGlobal(Offset.zero) & box.size).contains(at)) return false;
+    // Inside the field, on the words only where a letter of that line is:
+    // the space after a short last line is not text (D175).
+    final local = box.globalToLocal(at);
+    final line = box.getLineAtOffset(box.getPositionForPoint(at));
+    return box.getBoxesForSelection(line).any((b) => b.toRect().contains(local));
   }
 }

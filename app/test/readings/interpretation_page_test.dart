@@ -291,6 +291,51 @@ void main() {
     expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
   }, variant: ios);
 
+  // D175: the empty space after a short last line is not text. A point
+  // past the last line's end in the first box whose last line is short.
+  (int, Offset, Offset) afterWords(WidgetTester tester) {
+    for (var i = 0; i < n.dreams.length; i++) {
+      final words = wordsOf(tester, i);
+      final editable = tester.renderObject<RenderEditable>(
+        find.descendant(
+          of: find.byKey(InterpretationPage.fieldOf(i)),
+          matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_Editable'),
+        ),
+      );
+      final end = editable.getLocalRectForCaret(TextPosition(offset: n.dreams[i].length));
+      if (end.right < words.width - 20) {
+        final y = words.top + end.center.dy;
+        return (i, Offset(words.right - 3, y), Offset(words.left + end.right - 8, y));
+      }
+    }
+    fail('no box with a short last line');
+  }
+
+  testWidgets('held past the last line, a box reorders', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    final (i, at, _) = afterWords(tester);
+    final was = [...n.dreams];
+    await drag(tester, i, i == 2 ? 0 : 2, StandIns.reorderHold, at: at);
+    expect((await h.journal.night(n.id))!.opening!.mirror, isNot(was));
+  }, variant: ios);
+
+  testWidgets('held on a word of the last line, no reorder', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    final (i, _, on) = afterWords(tester);
+    await drag(tester, i, i == 2 ? 0 : 2, StandIns.reorderHold, at: on);
+    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+  }, variant: ios);
+
+  testWidgets('held past the last line, briefly, no reorder', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    final (i, at, _) = afterWords(tester);
+    await drag(tester, i, i == 2 ? 0 : 2, const Duration(milliseconds: 350), at: at);
+    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+  }, variant: ios);
+
   testWidgets('a hold and drag from a word does not reorder', (tester) async {
     await open(tester);
     await mirror(tester);
