@@ -318,6 +318,20 @@ void main() {
       expect(server.bodies, hasLength(1));
     });
 
+    // D173: words typed but not sent are not carried past Next.
+    testWidgets('after each Next the field is empty, nothing kept', (tester) async {
+      await open(tester);
+      String field() => tester.widget<TextField>(find.byKey(CloseView.fieldKey)).controller!.text;
+      for (var i = 0; i < 3; i++) {
+        expect(field(), isEmpty, reason: '$i');
+        await tester.enterText(find.byKey(CloseView.fieldKey), '[unsent $i]');
+        await tap(tester, CloseView.nextKey);
+        expect(field(), isEmpty, reason: '$i');
+      }
+      expect(find.byKey(CloseView.nextKey), findsNothing);
+      expect([for (final a in (await kept())!.asked) a.answer], everyElement(isNull));
+    });
+
     testWidgets('met with no response: no reflection, the space at once', (tester) async {
       await open(tester);
       for (var i = 0; i < 3; i++) {
@@ -789,6 +803,22 @@ void main() {
       expect(mic.running, isFalse);
       expect((await kept())!.writes.single.text, '[spoken words]');
       expect(tester.widget<TextField>(find.byKey(CloseView.fieldKey)).controller!.text, isEmpty);
+    });
+
+    // D173: Next ends the recording, and its words go with it.
+    testWidgets('Next while speaking: the recording stops, the field stays empty', (tester) async {
+      final mic = SilentMicrophone();
+      final link = MemoryLink();
+      await open(tester, recording: Recording(on: true, microphone: mic, key: () async => 'k', connect: (_) async => link));
+      await tester.tap(find.byKey(CloseView.micKey));
+      await tester.pump();
+      await tester.pump();
+      link.reply(reply(done: ['[spoken'], shown: [' words]']));
+      await tester.pump();
+      await tap(tester, CloseView.nextKey);
+      expect(mic.running, isFalse);
+      expect(tester.widget<TextField>(find.byKey(CloseView.fieldKey)).controller!.text, isEmpty);
+      expect((await kept())!.asked.first.answer, isNull);
     });
 
     testWidgets('no microphone in a build that does not record', (tester) async {

@@ -348,6 +348,13 @@ class _CloseViewState extends State<CloseView> {
     }
   }
 
+  // Next: the invitation passed by, and the field emptied, so words typed
+  // or heard but not sent never become the next one's answer (D173).
+  Future<void> _next() async {
+    await _stopVoice();
+    if (await _session.next() && mounted) _field.clear();
+  }
+
   Future<void> _mic() async {
     if (_heard case final session?) {
       await session.stop();
@@ -495,7 +502,7 @@ class _CloseViewState extends State<CloseView> {
           if (asking != null)
             KeyedSubtree(
               key: CloseView.nextKey,
-              child: PlainButton(Lines.MP_23.text(appLanguage), onPressed: () => unawaited(_session.next())),
+              child: PlainButton(Lines.MP_23.text(appLanguage), onPressed: () => unawaited(_next())),
             ),
           if (_session.canAdd)
             KeyedSubtree(
