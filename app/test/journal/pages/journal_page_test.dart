@@ -804,6 +804,54 @@ void main() {
     expect(find.byType(NightPage), findsNothing);
   });
 
+  // D173 review: from the interpretation to the night's page in one step;
+  // no frame between shows a row that a tap would open.
+  testWidgets('read from typing: no row tappable before the night page', (tester) async {
+    final files = _SlowFiles();
+    final h = await Harness.make(files: files);
+    final older = await keep(h, 'two-dreams-en', stockholm(2026, 6, 2, 23));
+    await h.pump(
+      tester,
+      JournalPage(
+        journal: h.journal,
+        read: isRead,
+        readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], band: Band(), usage: null),
+        openNight: OpeningSend(
+          mirror: (body) async => (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null),
+          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(JournalPage.newDreamKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(TypingPage.fieldKey), invented('one-dream-sv').dreams.single);
+    await tester.tap(find.byKey(TypingPage.startKey));
+    await tester.pumpAndSettle();
+    final ids = [for (final n in await h.nights()) n.id];
+    expect(ids, hasLength(2));
+    final made = ids.firstWhere((id) => id != older.id);
+    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pumpAndSettle();
+    // The phone's folder is slow: each listing takes 50 ms.
+    files.delay = const Duration(milliseconds: 50);
+    await tester.tap(find.byKey(InterpretationPage.nowKey));
+    for (var k = 0; k < 120; k++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      for (final id in ids) {
+        expect(find.byKey(JournalPage.rowKey(id)).hitTestable(), findsNothing, reason: 'frame $k');
+      }
+    }
+    await tester.pumpAndSettle();
+    expect(find.byType(InterpretationPage), findsNothing);
+    expect(tester.widget<NightPage>(find.byType(NightPage)).id, made);
+    // Back: the list, the night read, and nothing under it.
+    await tester.tap(find.byKey(BackControl.buttonKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(NightPage), findsNothing);
+    expect(find.byKey(JournalPage.rowKey(made)).hitTestable(), findsOneWidget);
+    expect(find.byKey(JournalPage.rowKey(older.id)).hitTestable(), findsOneWidget);
+  });
+
   testWidgets("tonight's night already read: Start on the typing screen does nothing", (tester) async {
     final h = await Harness.make();
     final sent = <String>[];
@@ -857,4 +905,16 @@ void main() {
     expect((await h.journal.night(n.id))!.readings, isNull);
     expect(find.byType(InterpretationPage), findsNothing);
   });
+}
+
+/// An in-memory folder whose listings take [delay], as a phone's may.
+final class _SlowFiles extends MemoryJournalFiles {
+  Duration delay = Duration.zero;
+
+  @override
+  Future<List<String>> list() async {
+    // Outside a pump, no fake time passes: no wait at all then.
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
+    return super.list();
+  }
 }

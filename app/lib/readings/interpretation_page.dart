@@ -61,6 +61,7 @@ class InterpretationPage extends StatefulWidget {
     required this.reader,
     this.capture,
     this.recording,
+    this.readThen,
   });
 
   static const waitingKey = Key('interpretation-waits');
@@ -99,6 +100,10 @@ class InterpretationPage extends StatefulWidget {
 
   /// How to record by voice, or null; no audio is kept for an answer.
   final Recording? recording;
+
+  /// Read: the page that takes this one's place, in one step (D173
+  /// review); null, the page leaves saying so.
+  final Route<void> Function()? readThen;
 
   @override
   State<InterpretationPage> createState() => _InterpretationPageState();
@@ -160,10 +165,14 @@ class _InterpretationPageState extends State<InterpretationPage> {
   void _changed() {
     if (!mounted) return;
     // Read: the page leaves saying so, and its caller shows the readings
-    // (D173).
+    // (D173), or the page given takes its place.
     if (_session.stage == Stage.read && !_left) {
       _left = true;
-      Navigator.of(context).pop(true);
+      if (widget.readThen case final then?) {
+        unawaited(Navigator.of(context).pushReplacement(then()));
+      } else {
+        Navigator.of(context).pop(true);
+      }
       return;
     }
     _syncBoxes();

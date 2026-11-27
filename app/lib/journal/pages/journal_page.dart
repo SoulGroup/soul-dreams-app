@@ -243,24 +243,25 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
 
   // A night's page, opened from its row with the search [query], or from
   // Life Context's page with none (D131).
-  Future<void> _openNight(String id, [String? query, bool atReadings = false]) => _push(
-    NightPage(
-      journal: widget.journal,
-      id: id,
-      recording: widget.recording,
-      action: widget.nightAction,
-      read: widget.read,
-      images: widget.images,
-      agreed: widget.agreed,
-      query: query,
-      reader: _reader,
-      send: widget.openNight,
-      reflect: widget.reflectNight,
-      capture: widget.lifeContext?.capture,
-      personal: widget.personal,
-      painter: widget.painter,
-      atReadings: atReadings,
-    ),
+  Future<void> _openNight(String id, [String? query]) => _push(_nightPage(id, query));
+
+  // Night [id]'s page; at its readings when it was just read (D173).
+  Widget _nightPage(String id, [String? query, bool atReadings = false]) => NightPage(
+    journal: widget.journal,
+    id: id,
+    recording: widget.recording,
+    action: widget.nightAction,
+    read: widget.read,
+    images: widget.images,
+    agreed: widget.agreed,
+    query: query,
+    reader: _reader,
+    send: widget.openNight,
+    reflect: widget.reflectNight,
+    capture: widget.lifeContext?.capture,
+    personal: widget.personal,
+    painter: widget.painter,
+    atReadings: atReadings,
   );
 
   // A typing screen is opening or open: another tap opens nothing, so one
@@ -314,12 +315,14 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
   };
 
   // The interpretation of night [id]: the mirror, the opening, the readings;
-  // read, the night's page opens at its readings, not the list (D173).
+  // read, the night's page at its readings takes its place in one step, so
+  // the list never shows between them (D173 and its review).
   Future<void> _interpret(String id) async {
     final reader = _reader;
     final send = widget.openNight;
     if (reader == null || send == null) return;
-    final read = await Navigator.of(context).push<bool>(
+    MaterialPageRoute<void>? night;
+    await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => InterpretationPage(
           journal: widget.journal,
@@ -328,11 +331,15 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
           reader: reader,
           capture: widget.lifeContext?.capture,
           recording: widget.recording,
+          readThen: () => night = MaterialPageRoute<void>(builder: (_) => _nightPage(id, null, true)),
         ),
       ),
     );
     await _load();
-    if (read == true && mounted) await _openNight(id, null, true);
+    if (night case final shown?) {
+      await shown.popped;
+      await _load();
+    }
   }
 
   @override
