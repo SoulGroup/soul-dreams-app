@@ -707,8 +707,7 @@ ROWS = [
      'test', 'an opening: 200, the next turn, its calls, two numbers'),
     ('S263', 'src/door.ts', '{ next: opened.next, usage: opened.usage }', '{ next: opened.next }',
      'test', 'an opening: 200, the next turn, its calls, two numbers'),
-    ('S264', 'src/door.ts', '{ dreams: mirrored.dreams, splits: mirrored.splits, usage: mirrored.usage }',
-     '{ dreams: mirrored.dreams, splits: mirrored.splits }',
+    ('S264', 'src/door.ts', '      usage: mirrored.usage,\n', '',
      'test', 'a mirror: 200, the dreams, the splits, its calls, its count'),
     ('S265', 'src/door.ts', "safeLog('openingRefused', [parsed.refused]);", "safeLog('openingRefused', [400]);",
      'test', 'an opening: refused, nothing asked, its status logged'),
@@ -1094,8 +1093,8 @@ ROWS = [
      'test', 'a malformed split drops them all, never the mirror'),
     ('S396', 'src/opening.ts', 'splits: splitsOf(text, request.dreams.length),', 'splits: [],',
      'test', "a night mirrored: the model's splits passed through, unread"),
-    ('S397', 'src/door.ts', '{ dreams: mirrored.dreams, splits: mirrored.splits, usage',
-     '{ dreams: mirrored.dreams, usage',
+    ('S397', 'src/door.ts', '...(mirrored.splits.length > 0 ? { splits: mirrored.splits } : {}),',
+     '',
      'test', 'a mirror: 200, the dreams, the splits, its calls, its count'),
     ('S398', 'src/opening.ts', 'JSON.stringify({ dreams, splits: [] }),', 'JSON.stringify({ dreams }),',
      'test', "the mirror's stand-in hands each dream back word for word"),
@@ -1103,6 +1102,8 @@ ROWS = [
      'test', 'the runner reads its nights from the fixtures file'),
     ('S400', 'scripts/three-models.ts', "n.dreams.join('\\n\\n')", "n.dreams.join('\\n\\n').slice(0, 100)",
      'test', 'three dreams told in one recording: step A gets it whole'),
+    ('S401', 'src/door.ts', 'mirrored.splits.length > 0 ?', 'true ?',
+     'test', 'a mirror with no splits: the answer leaves the key out'),
 ]
 
 

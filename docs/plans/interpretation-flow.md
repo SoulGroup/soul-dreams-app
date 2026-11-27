@@ -8180,4 +8180,17 @@ logged without a figure).
     is true today and must be rewritten before the readings' kept words are built.
 48. Reflection usage is checked and not kept (the journal has nowhere to store it).
 
+## Part 9 · D174 (the hold area, step A's splits)
+
+Built in three commits and one fix: the mirror's boxes lift on a 0.4 s hold anywhere but on the text; step A's split
+offsets travel from the server (`/mirror`'s optional `splits`, left out when none) to the phone, which validates, cuts
+and shows one box per dream; an invented three-dreams-in-one-recording night is in the fixtures. Questions:
+
+49. (head) MP·35 to be filed in two parts, move up and move down.
+50. (head) The unit of `after_char` is a Unicode code point index, a cut after code point k, which must be whitespace;
+    A's instructions must say it. If a filler rule is applied before step A, its offsets no longer match what the phone
+    sent and every split is ignored.
+51. (owner) A hold on the empty space after a short last line selects text (it is inside the field); say if it should
+    lift the box.
+
 *No matter where you are on your journey, the steps you take are equally important.*

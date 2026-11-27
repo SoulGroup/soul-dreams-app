@@ -207,7 +207,7 @@ test("the mirror: the mirror's stand-in hands the dreams back", async () => {
   const reply = await post(door, '/mirror', { lang: 'en', dreams: ['Um, a red door.'] });
   assert.equal(reply.statusCode, 200);
   assert.deepEqual(JSON.parse(reply.body ?? '').dreams, ['Um, a red door.']);
-  assert.deepEqual(JSON.parse(reply.body ?? '').splits, []);
+  assert.equal('splits' in JSON.parse(reply.body ?? ''), false);
   assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 0 2 0 0 0 0 0', 'mirrorGiven 1']);
 });
 

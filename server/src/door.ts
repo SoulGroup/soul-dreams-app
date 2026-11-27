@@ -231,7 +231,12 @@ async function giveMirror(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ dreams: mirrored.dreams, splits: mirrored.splits, usage: mirrored.usage }),
+    // No splits, no key: a phone built before D174 takes only dreams and usage.
+    body: JSON.stringify({
+      dreams: mirrored.dreams,
+      ...(mirrored.splits.length > 0 ? { splits: mirrored.splits } : {}),
+      usage: mirrored.usage,
+    }),
   };
 }
 

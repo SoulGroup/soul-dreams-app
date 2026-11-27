@@ -469,6 +469,12 @@ test('a mirror: 200, the dreams, the splits, its calls, its count', async () => 
   assert.deepEqual(lines, ['mirrorGiven 2']);
 });
 
+test('a mirror with no splits: the answer leaves the key out', async () => {
+  const d = deps({ mirrorNight: async (request) => ({ dreams: request.dreams, splits: [], usage: MIRROR_USAGE }) });
+  const reply = await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${KEY}`, dreams));
+  assert.equal(reply.body, JSON.stringify({ dreams: ['A red door.', 'A field.'], usage: MIRROR_USAGE }));
+});
+
 test('a mirror: a bad key refused before the body is read', async () => {
   const d = deps();
   assert.deepEqual(await makeDoor(d.deps)(event('POST', '/mirror', 'Bearer short')), { statusCode: 401 });

@@ -629,7 +629,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 1150 app tests, 1344 app rows; 308 server tests, 378 server rows.
+  guard mutation checks; 1161 app tests, 1369 app rows; 314 server tests, 391 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2102,6 +2102,20 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   and The Close differ (the owner's ruling, question 2 gone to Interpretation through Product). Not built: marks
   (question 44), the heard read-back, the shimmer, the late telling, the cap note, counts across dreamers, anything
   needing a model.
+- D174 (owner; head's message 38): (1) a mirror box lifts after a 0.4 s hold anywhere but on the text itself (the tag,
+  the padding, the margins); a hold on a word selects text as iOS does, so the scissor's caret placing works; no grip
+  mark. The text's region is the field's rendered text box, so the empty space to the right of a short last line counts
+  as text (open for the owner: say if it should lift the box instead). MP·35 goes to the head to be filed in two parts
+  (move up, move down); the zero-width-space workaround stays until then. (2) Step A's splits: `/mirror` answers
+  `{dreams, usage}` and, only when step A gave any, `splits: [{recording, after_char: [...]}]`, offsets only, shape
+  checked on the server and passed through (the stand-in gives none, so it leaves the key out, and a phone built before
+  D174 still reads the answer). The phone validates (each offset a Unicode code point index inside its recording, on
+  whitespace, increasing, every part non-blank, the read-back equal to the words sent; one bad offset and that
+  recording's split is ignored whole), cuts, and shows one box per dream; `built` stays the told dreams, so D169's
+  resume rule holds. An invented night with three dreams in one recording ("and then I had another dream") is last
+  in `fixtures/invented-nights.json` for the three-model script. Open for the head: the offset unit is pinned on the
+  phone only (code points); A's instructions must say it (R7). The review's other notes: a long press now leaves a
+  word selected, and the scissor then cuts at the word's start; a combining mark on a space moves to the next box.
 - D173 (founder's phone test): (1) every text input uses one white field look (`app/lib/design/field_look.dart`; the
   typing screen and the search keep their pill corners, Feedback its Settings-grey edge, D154; the keyboard check is a
   developer diagnostic); (2) the mirror's boxes are white and reorder by a 0.4 s long press and drag (a page that
