@@ -629,7 +629,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 1122 app tests, 1298 app rows; 308 server tests, 378 server rows.
+  guard mutation checks; 1150 app tests, 1344 app rows; 308 server tests, 378 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2102,6 +2102,15 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   and The Close differ (the owner's ruling, question 2 gone to Interpretation through Product). Not built: marks
   (question 44), the heard read-back, the shimmer, the late telling, the cap note, counts across dreamers, anything
   needing a model.
+- D173 (founder's phone test): (1) every text input uses one white field look (`app/lib/design/field_look.dart`; the
+  typing screen and the search keep their pill corners, Feedback its Settings-grey edge, D154; the keyboard check is a
+  developer diagnostic); (2) the mirror's boxes are white and reorder by a 0.4 s long press and drag (a page that
+  scrolls while a box is dragged); the up and down icons are gone, the VoiceOver path being a move-up and a move-down
+  action on each box named by MP·35's handle (one name for both: open question whether MP·35 is filed in two parts);
+  (3) Interpret Now lands on that night's page at the top of the readings, from the night's page and from the typing
+  screen; (4) after Next the close's field is empty, and words typed after Next are kept. Open for the owner: holding
+  a finger in a box now lifts the box instead of selecting text (the 0.4 s hold wins over iOS's long-press): hold area
+  the whole box (as built) or the tag only.
 - D169 (owner): question 32 on the lean. A dreamer who edits a told dream on the night page while the mirror is
   paused (or whose recording's words arrive meanwhile) used to end with both the mirror's version and the edit. A
   resumed session whose night's told dreams are no longer the ones the mirror was built from now asks the mirror
