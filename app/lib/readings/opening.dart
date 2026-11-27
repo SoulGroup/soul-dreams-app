@@ -316,6 +316,14 @@ final class Session extends ChangeNotifier {
     await _change([..._mirror]..insert(i + 2, _mirror[i])..removeAt(i));
   }
 
+  /// Moves dream [from] to place [to], counted after it leaves (D173).
+  Future<void> reorder(int from, int to) async {
+    if (from == to || from < 0 || to < 0 || from >= _mirror.length || to >= _mirror.length) return;
+    final moved = [..._mirror];
+    moved.insert(to, moved.removeAt(from));
+    await _change(moved);
+  }
+
   /// Merges dream [i] with the one after it, a line break between.
   Future<void> merge(int i) async {
     if (i < 0 || i >= _mirror.length - 1) return;

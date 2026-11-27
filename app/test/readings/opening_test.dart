@@ -372,6 +372,34 @@ void main() {
       expect(s.mirror, [b, c, a]);
     });
 
+    // D173: a box held and dragged lands in its new place, kept at once.
+    test('reorder: a dream to its new place, kept at once', () async {
+      final s = session(nights[3]);
+      await s.start();
+      final [a, b, c] = s.mirror;
+      await s.reorder(0, 2);
+      expect(s.mirror, [b, c, a]);
+      expect((await kept(nights[3])).opening!.mirror, [b, c, a]);
+      await s.reorder(2, 0);
+      expect(s.mirror, [a, b, c]);
+      expect((await kept(nights[3])).opening!.mirror, [a, b, c]);
+      await s.reorder(1, 1);
+      await s.reorder(-1, 0);
+      await s.reorder(0, 3);
+      expect(s.mirror, [a, b, c]);
+    });
+
+    test('a reorder beside a blank box keeps nothing; Looks right refuses', () async {
+      final s = session(nights[3]);
+      await s.start();
+      final [a, b, c] = s.mirror;
+      await s.edit(0, ' ');
+      await s.reorder(0, 2);
+      expect(s.mirror, [b, c, ' ']);
+      expect((await kept(nights[3])).opening!.mirror, [a, b, c]);
+      expect(await s.looksRight(), isFalse);
+    });
+
     test('a split that leaves a part blank does nothing', () async {
       final s = session(nights[3]);
       await s.start();

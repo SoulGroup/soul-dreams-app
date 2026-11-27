@@ -114,6 +114,9 @@ abstract final class StandIns {
   /// the dream tag's).
   static const double jumpGap = 8;
   static const jumpTime = Duration(milliseconds: 300);
+
+  // The hold before a mirror's box can be dragged to a new place (D173).
+  static const reorderHold = Duration(milliseconds: 400);
   static const jumpQuestions = [Color(0xFF8A5A1E), Color(0xFF5E3C12)];
 
   /// Inside a button, and a section label.

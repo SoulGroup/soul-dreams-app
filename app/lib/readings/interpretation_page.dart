@@ -27,7 +27,9 @@
 // readings are kept, the page goes back to the night's page.
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../core/app_line.dart';
 import '../core/language.dart';
@@ -45,6 +47,10 @@ import 'readings.dart';
 /// [line]'s handle as a visible placeholder (R1): MP·35 and MP·17 are one
 /// part each, so no control has words of its own yet (Part 4).
 String placeholder(Line line) => '[${line.handle}]';
+
+// [label] with a zero-width space after it: heard the same, a different
+// action's name.
+String _unheard(String label) => '$label\u200B';
 
 class InterpretationPage extends StatefulWidget {
   const InterpretationPage({
@@ -69,10 +75,15 @@ class InterpretationPage extends StatefulWidget {
   static Key boxKey(int i) => ValueKey('mirror-box-$i');
   static Key fieldOf(int i) => ValueKey('mirror-field-$i');
 
-  /// The controls under dream [i]'s box.
-  static Key upKey(int i) => ValueKey('mirror-up-$i');
+  /// The merge under dream [i]'s box.
   static Key mergeKey(int i) => ValueKey('mirror-merge-$i');
-  static Key downKey(int i) => ValueKey('mirror-down-$i');
+
+  /// VoiceOver's way to move a box (D173): its own actions, named by MP·35's
+  /// handle as the old controls were (R1), never Flutter's built-in reorder
+  /// actions, whose words are not the register's. One node cannot hold two
+  /// actions of one name, so the second carries a zero-width space, unheard.
+  static final moveUpAction = CustomSemanticsAction(label: placeholder(Lines.MP_35));
+  static final moveDownAction = CustomSemanticsAction(label: _unheard(placeholder(Lines.MP_35)));
 
   /// The app's line at turn [i], and the dreamer's answer to it.
   static Key turnKey(int i) => ValueKey('turn-$i');
@@ -300,15 +311,87 @@ class _InterpretationPageState extends State<InterpretationPage> {
     child: AppLine(text, style: StandIns.voiceApp(p.text), response: true),
   );
 
-  // The mirror: its line, W6 on a night of several dreams, the boxes.
+  // The mirror: its line, W6 on a night of several dreams, the boxes, each
+  // a white field under its tag (D173), held and dragged to a new place, a
+  // merge between each two.
   List<Widget> _mirror(Palette p, EdgeInsets side) {
     final last = _boxes.length - 1;
-    Widget control(Key key, IconData icon, Line name, VoidCallback onTap) => Semantics(
-      key: key,
-      button: true,
-      label: placeholder(name),
-      excludeSemantics: true,
-      child: IconButton(onPressed: onTap, icon: Icon(icon, color: p.buttonText)),
+    Widget box(int i) => KeyedSubtree(
+      key: ValueKey('mirror-item-$i'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: StandIns.gap),
+          Semantics(
+            key: InterpretationPage.boxKey(i),
+            container: true,
+            customSemanticsActions: {
+              if (i > 0) InterpretationPage.moveUpAction: () => unawaited(_session.moveUp(i)),
+              if (i < last) InterpretationPage.moveDownAction: () => unawaited(_session.moveDown(i)),
+            },
+            child: _Hold(
+              index: i,
+              child: Padding(
+                padding: side,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: [p.tagTop, p.tagBottom]),
+                        borderRadius: BorderRadius.circular(Spacing.radius),
+                      ),
+                      child: Padding(
+                        padding: StandIns.labelPadding,
+                        child: Text(Lines.MP_34(n: i + 1).text(appLanguage), style: TypeRoles.button.style(p.tagText)),
+                      ),
+                    ),
+                    const SizedBox(height: StandIns.jumpGap),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: InterpretationPage.fieldOf(i),
+                            controller: _boxes[i],
+                            focusNode: _focus[i],
+                            maxLines: null,
+                            style: FieldLook.text(p, face: StandIns.voiceApp),
+                            cursorColor: FieldLook.cursor(p),
+                            decoration: FieldLook.decoration(p),
+                            onChanged: (text) => _session.edit(i, text),
+                          ),
+                        ),
+                        if (_editing == i)
+                          Semantics(
+                            key: InterpretationPage.splitKey,
+                            button: true,
+                            label: placeholder(Lines.MP_17),
+                            excludeSemantics: true,
+                            child: IconButton(onPressed: _split, icon: Icon(Icons.content_cut, color: p.buttonText)),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (i < last)
+            Center(
+              child: Semantics(
+                key: InterpretationPage.mergeKey(i),
+                button: true,
+                label: placeholder(Lines.MP_17),
+                excludeSemantics: true,
+                child: IconButton(
+                  onPressed: () => _session.merge(i),
+                  icon: Icon(Icons.call_merge, color: p.buttonText),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
     return [
       _app(Lines.C125_I_3.text(appLanguage), side, p),
@@ -316,76 +399,15 @@ class _InterpretationPageState extends State<InterpretationPage> {
         const SizedBox(height: StandIns.gap),
         _app(Lines.W6.text(appLanguage), side, p),
       ],
-      for (var i = 0; i < _boxes.length; i++) ...[
-        const SizedBox(height: StandIns.gap),
-        Padding(
-          key: InterpretationPage.boxKey(i),
-          padding: side,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(color: p.buttonBorder),
-              borderRadius: BorderRadius.circular(Spacing.radius),
-            ),
-            child: Padding(
-              padding: StandIns.bubblePadding,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [p.tagTop, p.tagBottom]),
-                      borderRadius: BorderRadius.circular(Spacing.radius),
-                    ),
-                    child: Padding(
-                      padding: StandIns.labelPadding,
-                      child: Text(Lines.MP_34(n: i + 1).text(appLanguage), style: TypeRoles.button.style(p.tagText)),
-                    ),
-                  ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          key: InterpretationPage.fieldOf(i),
-                          controller: _boxes[i],
-                          focusNode: _focus[i],
-                          maxLines: null,
-                          style: FieldLook.text(p, face: StandIns.voiceApp),
-                          cursorColor: FieldLook.cursor(p),
-                          decoration: FieldLook.decoration(p),
-                          onChanged: (text) => _session.edit(i, text),
-                        ),
-                      ),
-                      if (_editing == i)
-                        Semantics(
-                          key: InterpretationPage.splitKey,
-                          button: true,
-                          label: placeholder(Lines.MP_17),
-                          excludeSemantics: true,
-                          child: IconButton(onPressed: _split, icon: Icon(Icons.content_cut, color: p.buttonText)),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        if (last > 0)
-          Padding(
-            padding: side,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (i > 0) control(InterpretationPage.upKey(i), Icons.arrow_upward, Lines.MP_35, () => _session.moveUp(i)),
-                if (i < last) ...[
-                  control(InterpretationPage.mergeKey(i), Icons.call_merge, Lines.MP_17, () => _session.merge(i)),
-                  control(InterpretationPage.downKey(i), Icons.arrow_downward, Lines.MP_35, () => _session.moveDown(i)),
-                ],
-              ],
-            ),
-          ),
-      ],
+      ReorderableList(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: _boxes.length,
+        itemBuilder: (context, i) => box(i),
+        onReorderItem: (from, to) => unawaited(_session.reorder(from, to)),
+        // The box lifted keeps its fields' look above the page.
+        proxyDecorator: (child, _, _) => Material(type: MaterialType.transparency, child: child),
+      ),
     ];
   }
 
@@ -478,4 +500,13 @@ class _InterpretationPageState extends State<InterpretationPage> {
       ),
     );
   }
+}
+
+// A box is lifted after a hold of 0.4 s, not Flutter's 0.5 s (D173).
+class _Hold extends ReorderableDragStartListener {
+  const _Hold({required super.index, required super.child});
+
+  @override
+  MultiDragGestureRecognizer createRecognizer() =>
+      DelayedMultiDragGestureRecognizer(delay: StandIns.reorderHold, debugOwner: this);
 }

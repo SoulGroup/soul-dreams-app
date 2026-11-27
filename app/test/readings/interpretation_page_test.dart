@@ -1,15 +1,16 @@
 // The interpretation's page (main-path.md, The Mirror and The Opening; How
 // the AI Appears §3, §5; D164 item 1): AI·7 while the mirror is asked; the
 // mirror's line, W6 on a night of several dreams, each dream in its box
-// with its tag, controls to move up, merge and move down, the scissor while
-// a box is edited, "Looks right"; then the dreams in the dreamer's voice and
-// each turn, the app's line and the dreamer's answer; AI·1, AI·2 and AI·3
+// with its tag, held and dragged to reorder (or moved by VoiceOver's
+// actions), merge between boxes, the scissor while a box is edited,
+// "Looks right"; then the dreams in the dreamer's voice and each turn, the app's line and the dreamer's answer; AI·1, AI·2 and AI·3
 // while each is asked; the field at the foot, typed or spoken, and
 // Interpret Now above it; C4-P·6 alone on a failure. Back pauses. Every
 // word on screen is a line or an invented night's (R1, R2).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:souldreams/core/app_line.dart';
 import 'package:souldreams/design/palette.dart';
@@ -106,6 +107,35 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // Box [from] held for [hold], then dragged past box [to]'s middle.
+  Future<void> drag(WidgetTester tester, int from, int to, Duration hold) async {
+    final start = tester.getCenter(find.byKey(InterpretationPage.boxKey(from)));
+    final end = tester.getCenter(find.byKey(InterpretationPage.boxKey(to)));
+    final dy = end.dy - start.dy + (to > from ? 10 : -10);
+    final g = await tester.startGesture(start);
+    await tester.pump(hold);
+    for (var k = 0; k < 10; k++) {
+      await g.moveBy(Offset(0, dy / 10));
+      await tester.pump();
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+  }
+
+  // Box [i]'s own semantics actions, and doing one.
+  Map<CustomSemanticsAction, int> actionsOf(WidgetTester tester, int i) {
+    final node = tester.getSemantics(find.byKey(InterpretationPage.boxKey(i)));
+    return {
+      for (final id in node.getSemanticsData().customSemanticsActionIds ?? const <int>[])
+        CustomSemanticsAction.getAction(id)!: id,
+    };
+  }
+
+  void perform(WidgetTester tester, int i, CustomSemanticsAction action) {
+    final node = tester.getSemantics(find.byKey(InterpretationPage.boxKey(i)));
+    node.owner!.performAction(node.id, SemanticsAction.customAction, actionsOf(tester, i)[action]);
+  }
+
   String lineIn(WidgetTester tester, Key key) =>
       tester.widget<AppLine>(find.descendant(of: find.byKey(key), matching: find.byType(AppLine))).text;
 
@@ -132,29 +162,68 @@ void main() {
   });
 
   testWidgets('one dream: no W6, no controls between boxes', (tester) async {
+    final handle = tester.ensureSemantics();
     await open(tester, key: 'one-dream-sv');
     await mirror(tester);
     expect(find.text(Lines.W6.text(Lang.en)), findsNothing);
     expect(find.byKey(InterpretationPage.mergeKey(0)), findsNothing);
-    expect(find.byKey(InterpretationPage.downKey(0)), findsNothing);
+    expect(actionsOf(tester, 0), isEmpty);
+    handle.dispose();
   });
 
-  testWidgets('move down, move up and merge: the boxes follow, kept', (tester) async {
+  // D173: a box held for 0.4 s, then dragged, takes its new place.
+  testWidgets('a hold of 0.4 s and a drag reorders, kept', (tester) async {
     await open(tester);
     await mirror(tester);
     final [a, b, c] = n.dreams;
-    await tester.tap(find.byKey(InterpretationPage.downKey(0)));
-    await tester.pumpAndSettle();
-    expect((await h.journal.night(n.id))!.opening!.mirror, [b, a, c]);
-    await tester.tap(find.byKey(InterpretationPage.upKey(2)));
-    await tester.pumpAndSettle();
+    await drag(tester, 0, 2, const Duration(milliseconds: 400));
     expect((await h.journal.night(n.id))!.opening!.mirror, [b, c, a]);
+    expect(find.descendant(of: find.byKey(InterpretationPage.boxKey(2)), matching: find.text(a)), findsOneWidget);
+    await drag(tester, 1, 0, const Duration(milliseconds: 400));
+    expect((await h.journal.night(n.id))!.opening!.mirror, [c, b, a]);
+  });
+
+  testWidgets('a drag after a shorter hold does not reorder', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    await drag(tester, 0, 2, const Duration(milliseconds: 350));
+    expect(find.descendant(of: find.byKey(InterpretationPage.boxKey(0)), matching: find.text(n.dreams[0])),
+        findsOneWidget);
+    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+  });
+
+  testWidgets('no up or down icons; merge follows, kept', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    final [a, b, c] = n.dreams;
+    expect(find.byIcon(Icons.arrow_upward), findsNothing);
+    expect(find.byIcon(Icons.arrow_downward), findsNothing);
     await tester.tap(find.byKey(InterpretationPage.mergeKey(0)));
     await tester.pumpAndSettle();
-    expect((await h.journal.night(n.id))!.opening!.mirror, ['$b\n$c', a]);
-    expect(find.descendant(of: find.byKey(InterpretationPage.boxKey(1)), matching: find.text(a)), findsOneWidget);
-    expect(find.byKey(InterpretationPage.upKey(0)), findsNothing);
-    expect(find.byKey(InterpretationPage.downKey(1)), findsNothing);
+    expect((await h.journal.night(n.id))!.opening!.mirror, ['$a\n$b', c]);
+    expect(find.byKey(InterpretationPage.mergeKey(1)), findsNothing);
+  });
+
+  // VoiceOver moves a box by its own actions, named by MP·35's handle (R1).
+  testWidgets("each box's move actions, named by the handle, move it", (tester) async {
+    final handle = tester.ensureSemantics();
+    await open(tester);
+    await mirror(tester);
+    final [a, b, c] = n.dreams;
+    final up = InterpretationPage.moveUpAction;
+    final down = InterpretationPage.moveDownAction;
+    expect(up.label!.trim().replaceAll('\u200B', ''), '[MP·35]');
+    expect(down.label!.trim().replaceAll('\u200B', ''), '[MP·35]');
+    expect(actionsOf(tester, 0).keys, [down]);
+    expect(actionsOf(tester, 1).keys, unorderedEquals([up, down]));
+    expect(actionsOf(tester, 2).keys, [up]);
+    perform(tester, 0, down);
+    await tester.pumpAndSettle();
+    expect((await h.journal.night(n.id))!.opening!.mirror, [b, a, c]);
+    perform(tester, 2, up);
+    await tester.pumpAndSettle();
+    expect((await h.journal.night(n.id))!.opening!.mirror, [b, c, a]);
+    handle.dispose();
   });
 
   testWidgets('a box edited in place; the scissor splits at the caret', (tester) async {
@@ -173,13 +242,11 @@ void main() {
     expect(find.text(Lines.MP_34(n: 4).text(Lang.en)), findsOneWidget);
   });
 
-  testWidgets('the controls are named by their handles until filed in parts', (tester) async {
+  testWidgets('the merge is named by its handle until filed in parts', (tester) async {
     final handle = tester.ensureSemantics();
     await open(tester);
     await mirror(tester);
     expect(tester.getSemantics(find.byKey(InterpretationPage.mergeKey(0))).label, '[MP·17]');
-    expect(tester.getSemantics(find.byKey(InterpretationPage.downKey(0))).label, '[MP·35]');
-    expect(tester.getSemantics(find.byKey(InterpretationPage.upKey(1))).label, '[MP·35]');
     handle.dispose();
   });
 
