@@ -26,8 +26,12 @@ void main() {
   final beta = 'Ab0' * 16;
 
   // The boxes and the words left, after [ops] applied to [dreams].
-  ({List<String> dreams, List<String> unplaced}) apply(List<String> dreams, String utterance, List<Op> ops) =>
-      applyOps(dreams, utterance, ops);
+  ({List<String> dreams, List<String> unplaced}) apply(
+    List<String> dreams,
+    String utterance,
+    List<Op> ops, {
+    bool add = false,
+  }) => applyOps(dreams, utterance, ops, applyAdd: add);
 
   group('the anchor, as step A and the correction find it', () {
     test('found exactly once, whitespace runs matching whitespace runs', () {
@@ -66,6 +70,13 @@ void main() {
       expect(startOf('a heron stood', 'eron', 1), isNull);
       expect(startOf('a heron stood', 'heron', 3), isNull);
       expect(startOf('heron stood', 'heron', 0), isNull);
+    });
+
+    test('a start never begins with a mark or a joiner', () {
+      expect(startOf('cat \u0301dog', '\u0301dog', 1), isNull);
+      expect(startOf('a \u200Dx', '\u200Dx', 1), isNull);
+      expect(startOf('a \u{1F3FD}x', '\u{1F3FD}x', 1), isNull);
+      expect(startOf('a \u{1F468}x', '\u{1F468}x', 1), 2);
     });
   });
 
@@ -128,6 +139,28 @@ void main() {
     });
   });
 
+  group('split, by the number the model was shown', () {
+    test('a start in the second half is found by number', () {
+      final r = apply(['one two three four', 'five'], 'x', [
+        SplitOp(dream: 1, before: 'two'),
+        SplitOp(dream: 1, before: 'four'),
+      ]);
+      expect(r.dreams, ['one', 'two three', 'four', 'five']);
+    });
+
+    test('a start found once in each half is found twice', () {
+      final r = apply(['a go b c go'], 'x', [SplitOp(dream: 1, before: 'b'), SplitOp(dream: 1, before: 'go')]);
+      expect(r.dreams, ['a go', 'b c go']);
+    });
+
+    test('a start of a mark or a joiner is no cut', () {
+      for (final start in ['\u0301x', '\u200Dx', '\u{1F3FD}x']) {
+        final r = apply(['a $start y'], 'x', [SplitOp(dream: 1, before: start)]);
+        expect(r.dreams, ['a $start y'], reason: start);
+      }
+    });
+  });
+
   group('insert', () {
     String insert(String dream, String after, String text, [String? utterance]) {
       final r = apply([dream], utterance ?? text, [InsertOp(dream: 1, after: after, text: text)]);
@@ -144,13 +177,13 @@ void main() {
       expect(insert('the corridor', 'the corridor', 'was wet'), 'the corridor was wet');
     });
 
-    test('with no whitespace anywhere: a space on both sides', () {
-      expect(insert('abcdef', 'abc', 'XY'), 'abc XY def');
+    test('before a punctuation mark: a space on both sides', () {
+      expect(insert('abc, def', 'abc', 'XY'), 'abc XY , def');
     });
 
     test('a space only where the neighbour is not already whitespace', () {
       expect(insert('the corridor', 'the corridor', ' was wet'), 'the corridor was wet');
-      expect(insert('abcdef', 'abc', 'XY '), 'abc XY def');
+      expect(insert('abc, def', 'abc', 'XY '), 'abc XY , def');
       expect(insert('abc def', 'abc', ' XY'), 'abc XY def');
       expect(insert('abc\ndef', 'abc', 'XY'), 'abc XY\ndef');
     });
@@ -228,6 +261,47 @@ void main() {
       }
     });
 
+    test('the anchor must end at a word end', () {
+      for (final dream in ['abcdef', 'abc7', 'abc\u0301', 'abc\u200D x']) {
+        final r = apply([dream], 'x', [InsertOp(dream: 1, after: 'abc', text: 'x')]);
+        expect(r.dreams, [dream], reason: dream);
+        expect(r.unplaced, ['x'], reason: dream);
+      }
+    });
+
+    test('a word end is whitespace, punctuation or the dream end', () {
+      expect(insert('abc, def', 'abc', 'x'), 'abc x , def');
+      expect(insert('abc\ndef', 'abc', 'x'), 'abc x\ndef');
+      expect(insert('abc', 'abc', 'x'), 'abc x');
+      expect(insert('abc\u00BF d', 'abc', 'x'), 'abc x \u00BF d');
+      expect(insert('abc\u3002d', 'abc', 'x'), 'abc x \u3002d');
+    });
+
+    test('an anchor ending in a joiner is no place', () {
+      const dream = 'a \u{1F468}\u200D b';
+      final r = apply([dream], 'x', [InsertOp(dream: 1, after: 'a \u{1F468}\u200D', text: 'x')]);
+      expect(r.dreams, [dream]);
+      expect(r.unplaced, ['x']);
+    });
+
+    test('an anchor in the second half is found by number', () {
+      final r = apply(['one two three four'], 'X', [
+        SplitOp(dream: 1, before: 'three'),
+        InsertOp(dream: 1, after: 'three', text: 'X'),
+      ]);
+      expect(r.dreams, ['one two', 'three X four']);
+      expect(r.unplaced, isEmpty);
+    });
+
+    test('an anchor found once in each half is found twice', () {
+      final r = apply(['a go b c go d'], 'X', [
+        SplitOp(dream: 1, before: 'b'),
+        InsertOp(dream: 1, after: 'go', text: 'X'),
+      ]);
+      expect(r.dreams, ['a go', 'b c go d']);
+      expect(r.unplaced, ['X']);
+    });
+
     test('after an emoji whole: placed, the emoji untouched', () {
       expect(insert('a \u{1F98A} ran', 'a \u{1F98A}', 'fast'), 'a \u{1F98A} fast ran');
     });
@@ -258,7 +332,7 @@ void main() {
       final r = apply(['a dog barked'], 'it was a fox', [ReplaceOp(dream: 1, old: 'dog', replacement: 'cat')]);
       expect(r.dreams, ['a dog barked']);
       expect(r.unplaced, ['it was a fox']);
-      final b = apply(['a dog barked'], 'it was a fox', [ReplaceOp(dream: 1, old: 'dog', replacement: ' ')]);
+      final b = apply(['a dog barked'], 'it was a fox', [ReplaceOp(dream: 1, old: ' dog ', replacement: ' ')]);
       expect(b.dreams, ['a dog barked']);
       expect(b.unplaced, isEmpty);
     });
@@ -295,6 +369,57 @@ void main() {
       expect(r.unplaced, ['y']);
     });
 
+    test('a replace of the whole dream is no replace', () {
+      for (final (dream, old) in [('a dog', 'a dog'), (' a dog\n', 'a dog'), (' a dog', ' a dog'), ('dog', 'dog'), ('a dog \n', 'a dog \n')]) {
+        // The new text keeps the old text's edges, so only the whole-dream rule can refuse it.
+        final lead = old.substring(0, old.length - old.trimLeft().length);
+        final trail = old.substring(old.trimRight().length);
+        final fox = '${lead}a fox$trail';
+        final r = apply([dream], fox, [ReplaceOp(dream: 1, old: old, replacement: fox)]);
+        expect(r.dreams, [dream], reason: '[$dream] [$old]');
+        expect(r.unplaced, [fox], reason: '[$dream] [$old]');
+      }
+    });
+
+    test('a replace of all but a word is a replace', () {
+      expect(apply(['a dog'], 'a fox', [ReplaceOp(dream: 1, old: 'a dog', replacement: 'a fox')]).dreams, ['a dog']);
+      expect(apply(['a dog sat'], 'a fox', [ReplaceOp(dream: 1, old: 'a dog', replacement: 'a fox')]).dreams, ['a fox sat']);
+    });
+
+    test('old in the second half is found by the original number', () {
+      final r = apply(['one dog two three'], 'cat', [
+        SplitOp(dream: 1, before: 'two'),
+        ReplaceOp(dream: 1, old: 'dog', replacement: 'cat'),
+        ReplaceOp(dream: 1, old: 'three', replacement: 'cat'),
+      ]);
+      expect(r.dreams, ['one cat', 'two cat']);
+    });
+
+    test('old found once in each half is found twice', () {
+      final r = apply(['dog x a dog'], 'cat', [
+        SplitOp(dream: 1, before: 'a'),
+        ReplaceOp(dream: 1, old: 'dog', replacement: 'cat'),
+      ]);
+      expect(r.dreams, ['dog x', 'a dog']);
+      expect(r.unplaced, ['cat']);
+    });
+
+    test('never inside a joiner, a skin tone or a pair', () {
+      final half = String.fromCharCode(0xD83E);
+      for (final (dream, old) in [
+        ('cafe\u0301 noir', 'cafe'),
+        ('a \u{1F98A} b', 'a $half'),
+        ('a \u{1F468}\u200D\u{1F469} b', 'a \u{1F468}'),
+        ('a \u{1F468}\u200D\u{1F469} b', 'a \u{1F468}\u200D'),
+        ('a \u{1F44D}\u{1F3FD} b', 'a \u{1F44D}'),
+        ('a \u{1F44D}\u{1F3FD} b x', '\u{1F3FD} b'),
+      ]) {
+        final r = apply([dream], 'z', [ReplaceOp(dream: 1, old: old, replacement: 'z')]);
+        expect(r.dreams, [dream], reason: dream);
+        expect(r.unplaced, ['z'], reason: dream);
+      }
+    });
+
     test('overlapping old found twice fails', () {
       final r = apply(['aaa'], 'b', [ReplaceOp(dream: 1, old: 'aa', replacement: 'b')]);
       expect(r.dreams, ['aaa']);
@@ -319,6 +444,35 @@ void main() {
     test('a blank box is no merge', () {
       expect(apply(['one', ' '], 'x', [MergeOp(first: 1, second: 2)]).dreams, ['one', ' ']);
     });
+
+    test('after a split of the first, its last half joins', () {
+      final r = apply(['a b', 'c'], 'x', [SplitOp(dream: 1, before: 'b'), MergeOp(first: 1, second: 2)]);
+      expect(r.dreams, ['a', 'b c']);
+    });
+
+    test('a split second dream joins its first half', () {
+      final r = apply(['a', 'b c'], 'x', [SplitOp(dream: 2, before: 'c'), MergeOp(first: 1, second: 2)]);
+      expect(r.dreams, ['a b', 'c']);
+    });
+
+    test('two numbers whose boxes became one are no merge', () {
+      final r = apply(['a', 'b'], 'x', [MergeOp(first: 1, second: 2), MergeOp(first: 1, second: 2)]);
+      expect(r.dreams, ['a b']);
+      expect(apply(['a', 'b'], 'x', [MergeOp(first: 1, second: 2), MergeOp(first: 2, second: 1)]).dreams, ['a b']);
+    });
+
+    test('the halves of one dream are no merge by one number', () {
+      expect(apply(['a b'], 'x', [SplitOp(dream: 1, before: 'b'), MergeOp(first: 1, second: 1)]).dreams, ['a', 'b']);
+    });
+
+    test('a merged box answers to both numbers', () {
+      final r = apply(['a dog', 'b cat'], 'fox', [
+        MergeOp(first: 1, second: 2),
+        ReplaceOp(dream: 2, old: 'cat', replacement: 'fox'),
+        ReplaceOp(dream: 1, old: 'dog', replacement: 'fox'),
+      ]);
+      expect(r.dreams, ['a fox b fox']);
+    });
   });
 
   group('move', () {
@@ -326,6 +480,23 @@ void main() {
       expect(apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 1, to: 3)]).dreams, ['b', 'c', 'a']);
       expect(apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 3, to: 1)]).dreams, ['c', 'a', 'b']);
       expect(apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 2, to: 2)]).dreams, ['a', 'b', 'c']);
+    });
+
+    test('a dream split earlier is no move, whichever half', () {
+      final r = apply(['a b', 'c'], 'x', [SplitOp(dream: 1, before: 'b'), MoveOp(dream: 1, to: 2)]);
+      expect(r.dreams, ['a', 'b', 'c']);
+    });
+
+    test('the other dream moves by its shown number', () {
+      final one = apply(['a b', 'c'], 'x', [SplitOp(dream: 1, before: 'b'), MoveOp(dream: 2, to: 2)]);
+      expect(one.dreams, ['a', 'c', 'b']);
+      final two = apply(['a', 'b c'], 'x', [SplitOp(dream: 2, before: 'c'), MoveOp(dream: 1, to: 3)]);
+      expect(two.dreams, ['b', 'c', 'a']);
+    });
+
+    test('a place past the current list is no move', () {
+      final r = apply(['a b', 'c'], 'x', [SplitOp(dream: 1, before: 'b'), MoveOp(dream: 2, to: 4)]);
+      expect(r.dreams, ['a', 'b', 'c']);
     });
 
     test('a dream or place out of range is no move', () {
@@ -338,11 +509,75 @@ void main() {
   });
 
   group('add', () {
-    test('is never applied: its text shows unplaced', () {
+    test('is not applied by default: its text shows unplaced', () {
       for (final op in [AddOp(dream: null, text: 'more'), AddOp(dream: 1, text: 'more')]) {
-        final r = apply(['one', 'two'], 'there was more', [op]);
+        final r = applyOps(['one', 'two'], 'there was more', [op]);
         expect(r.dreams, ['one', 'two']);
         expect(r.unplaced, ['more']);
+        final off = apply(['one', 'two'], 'there was more', [op]);
+        expect(off.dreams, ['one', 'two']);
+        expect(off.unplaced, ['more']);
+      }
+    });
+
+    test('applied, it ends dream n, never a new dream', () {
+      final r = apply(['one', 'two'], 'there was more', [AddOp(dream: 1, text: 'more')], add: true);
+      expect(r.dreams, ['one more', 'two']);
+      expect(r.unplaced, isEmpty);
+    });
+
+    test('when applied, no dream means the end of the last box', () {
+      final r = apply(['one', 'two'], 'there was more', [AddOp(dream: null, text: 'more')], add: true);
+      expect(r.dreams, ['one', 'two more']);
+    });
+
+    test('a joining space only between two non-whitespace characters', () {
+      for (final (dream, text, want) in [
+        ('one', 'more', 'one more'),
+        ('one ', 'more', 'one more'),
+        ('one\n', 'more', 'one\nmore'),
+        ('one', ' more', 'one more'),
+        ('one', '\nmore', 'one\nmore'),
+        ('one  ', ' more ', 'one   more '),
+        ('', 'more', 'more'),
+      ]) {
+        final r = apply([dream], 'a$text', [AddOp(dream: 1, text: text)], add: true);
+        expect(r.dreams, [want], reason: '[$dream] [$text]');
+      }
+    });
+
+    test('an add of unsaid or blank text is not placed', () {
+      final r = apply(['one'], 'there was more', [AddOp(dream: 1, text: 'MORE'), AddOp(dream: 1, text: ' ')], add: true);
+      expect(r.dreams, ['one']);
+      expect(r.unplaced, ['there was more']);
+    });
+
+    test('a number past the shown list is no add', () {
+      final r = apply(['a b', 'c'], 'more', [
+        SplitOp(dream: 1, before: 'b'),
+        AddOp(dream: 3, text: 'more'),
+        AddOp(dream: 0, text: 'more'),
+      ], add: true);
+      expect(r.dreams, ['a', 'b', 'c']);
+      expect(r.unplaced, ['more', 'more']);
+    });
+
+    test('after a split of dream n, it ends the last half', () {
+      final r = apply(['a b'], 'more', [SplitOp(dream: 1, before: 'b'), AddOp(dream: 1, text: 'more')], add: true);
+      expect(r.dreams, ['a', 'b more']);
+    });
+
+    test('no dream at all is no add', () {
+      final r = apply(<String>[], 'more', [AddOp(dream: null, text: 'more')], add: true);
+      expect(r.dreams, isEmpty);
+      expect(r.unplaced, ['more']);
+    });
+
+    test('text joining a mark or a joiner is no add', () {
+      for (final (dream, text) in [('a', '\u0301b'), ('a \u{1F468}\u200D', '\u{1F469}'), ('a', '\u200Db')]) {
+        final r = apply([dream], 'x$text', [AddOp(dream: 1, text: text)], add: true);
+        expect(r.dreams, [dream], reason: text);
+        expect(r.unplaced, [text], reason: text);
       }
     });
 
@@ -352,24 +587,35 @@ void main() {
   });
 
   group('the ops together', () {
-    test('numbers are one-based and the list is as it stands', () {
+    test('numbers are one-based and the list is as it was shown', () {
       expect(dreamNumberBase, 1);
       expect(apply(['one'], 'x', [MoveOp(dream: 0, to: 1)]).dreams, ['one']);
       final r = apply(['one two three', 'four'], 'x', [
         SplitOp(dream: 1, before: 'two three'),
-        MoveOp(dream: 3, to: 1),
+        MoveOp(dream: 2, to: 1),
       ]);
       expect(r.dreams, ['four', 'one', 'two three']);
     });
 
-    test('a number past the list is good after an earlier split', () {
-      final r = apply(['one two', 'three'], 'fox', [
+    test('a number past the shown list fails even after a split', () {
+      final r = apply(['one two', 'a three'], 'fox', [
         ReplaceOp(dream: 3, old: 'three', replacement: 'fox'),
         SplitOp(dream: 1, before: 'two'),
         ReplaceOp(dream: 3, old: 'three', replacement: 'fox'),
+        ReplaceOp(dream: 2, old: 'three', replacement: 'fox'),
       ]);
-      expect(r.dreams, ['one', 'two', 'fox']);
-      expect(r.unplaced, ['fox']);
+      expect(r.dreams, ['one', 'two', 'a fox']);
+      expect(r.unplaced, ['fox', 'fox']);
+    });
+
+    test('a number is the shown dream, not its place', () {
+      final r = apply(['a dog', 'b cat'], 'fox', [
+        MoveOp(dream: 1, to: 2),
+        ReplaceOp(dream: 1, old: 'dog', replacement: 'fox'),
+        ReplaceOp(dream: 2, old: 'cat', replacement: 'fox'),
+      ]);
+      expect(r.dreams, ['b fox', 'a fox']);
+      expect(r.unplaced, isEmpty);
     });
 
     test('a failing op beside passing ones: they stand, its words show', () {
@@ -401,9 +647,9 @@ void main() {
       const said = 'it was a fox, and the corridor was wet';
       final r = apply(told, said, [
         SplitOp(dream: 1, before: 'and the clock'),
-        ReplaceOp(dream: 3, old: 'dog', replacement: 'a fox'),
-        InsertOp(dream: 2, after: 'and the clock', text: 'the corridor was wet'),
-        MoveOp(dream: 3, to: 1),
+        ReplaceOp(dream: 2, old: 'dog', replacement: 'a fox'),
+        InsertOp(dream: 1, after: 'and the clock', text: 'the corridor was wet'),
+        MoveOp(dream: 2, to: 1),
       ]);
       final words = '${told.join()}$said'.replaceAll(RegExp(r'\s'), '');
       final rest = r.dreams.join().replaceAll(RegExp(r'\s'), '');
@@ -453,9 +699,18 @@ void main() {
       expect(conserved(ReplaceOp(dream: 1, old: 'zzz', replacement: 'X'), ['a b c'], ['a X c']), isFalse);
     });
 
-    test('an add changes nothing', () {
-      expect(conserved(AddOp(dream: null, text: 'x'), ['a'], ['a']), isTrue);
-      expect(conserved(AddOp(dream: null, text: 'x'), ['a'], ['a x']), isFalse);
+    test('an add ends one box with its text only', () {
+      expect(conserved(AddOp(dream: 1, text: 'x'), ['a'], ['a x']), isTrue);
+      expect(conserved(AddOp(dream: 1, text: 'x'), ['a'], ['a']), isFalse);
+      expect(conserved(AddOp(dream: 1, text: 'x'), ['a'], ['a y']), isFalse);
+      expect(conserved(AddOp(dream: 1, text: 'x'), ['a'], ['x a']), isFalse);
+      expect(conserved(AddOp(dream: 1, text: 'x'), ['a'], ['a', 'x']), isFalse);
+      expect(conserved(AddOp(dream: 1, text: 'x'), ['a', 'b'], ['a x', 'c']), isFalse);
+      expect(conserved(AddOp(dream: 2, text: 'x'), ['a', 'b'], ['a x', 'b']), isFalse);
+      expect(conserved(AddOp(dream: 3, text: 'x'), ['a', 'b'], ['a', 'b']), isFalse);
+      expect(conserved(AddOp(dream: null, text: 'x'), ['a', 'b'], ['a', 'b x']), isTrue);
+      expect(conserved(AddOp(dream: null, text: 'x'), ['a', 'b'], ['a x', 'b']), isFalse);
+      expect(conserved(AddOp(dream: null, text: 'x'), <String>[], <String>[]), isFalse);
     });
   });
 
@@ -637,7 +892,7 @@ void main() {
       final s = session(n);
       await s.start();
       final [a, b, c] = s.mirror;
-      answer = (body) => (ops: [MoveOp(dream: 1, to: 3), MergeOp(first: 1, second: 2)], unapplied: '', usage: usage);
+      answer = (body) => (ops: [MoveOp(dream: 1, to: 3), MergeOp(first: 2, second: 3)], unapplied: '', usage: usage);
       final left = await s.correct('[said]');
       expect(left, isEmpty);
       expect(sent.single, {'lang': n.lang.name, 'dreams': [a, b, c], 'utterance': '[said]'});
