@@ -123,15 +123,18 @@ const splitOf = (x: unknown, count: number): x is Split => {
     (recording as number) >= 0 &&
     (recording as number) < count &&
     Array.isArray(starts) &&
-    starts.length > 0 &&
-    starts.every((k) => typeof k === 'string' && k.trim() !== '')
+    starts.every((k) => typeof k === 'string')
   );
 };
 
-/** The model's splits for [count] recordings, shape checked only; any misshapen, none. */
+/**
+ * The model's splits for [count] recordings, shape checked only (head's
+ * message 41): a split of the wrong shape is dropped alone; a blank start or
+ * an empty list is the phone's to ignore, so both are kept as given.
+ */
 export function splitsOf(text: string, count: number): Split[] {
   const splits = mirroredOf(text)?.['splits'];
-  return Array.isArray(splits) && splits.every((x) => splitOf(x, count)) ? splits : [];
+  return Array.isArray(splits) ? splits.filter((x): x is Split => splitOf(x, count)) : [];
 }
 
 const NEXT_KEYS = ['image', 'kind', 'line'].join();

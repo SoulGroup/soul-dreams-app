@@ -138,20 +138,17 @@ List<ModelUsage>? _calls(Object? x) {
   return usage.contains(null) ? null : usage.cast<ModelUsage>();
 }
 
-// Step A's splits in [x], each of its shape; none when any is not, or
-// when there are none (D174): never a refusal of the mirror.
+// Step A's splits in [x]: those of their shape (head's message 41), a split of
+// another shape dropped alone; none when [x] is not a list. Never a refusal of
+// the mirror (D174).
 List<MirrorSplit> _splitsOf(Object? x) {
   if (x is! List<Object?>) return const [];
-  final splits = <MirrorSplit>[];
-  for (final s in x) {
-    if (s is! Map<String, Object?> || !setEquals(s.keys.toSet(), _splitKeys)) return const [];
-    if (s case {'recording': final int recording, 'starts': final List<Object?> at} when at.every((k) => k is String)) {
-      splits.add((recording: recording, starts: at.cast<String>()));
-    } else {
-      return const [];
-    }
-  }
-  return splits;
+  return [
+    for (final s in x)
+      if (s is Map<String, Object?> && setEquals(s.keys.toSet(), _splitKeys))
+        if (s case {'recording': final int recording, 'starts': final List<Object?> at} when at.every((k) => k is String))
+          (recording: recording, starts: at.cast<String>()),
+  ];
 }
 
 /// Sends [body] to [server]'s /mirror; completes with the read-back, one

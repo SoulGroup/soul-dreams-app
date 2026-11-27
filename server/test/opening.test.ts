@@ -70,18 +70,30 @@ test("the mirror's splits: phrases passed through, the dreams kept", () => {
   assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'] }), 2), []);
 });
 
-test('a malformed split drops them all, never the mirror', () => {
+test('a malformed split is dropped alone, never the mirror', () => {
   const at = (s: unknown): string => JSON.stringify({ dreams: ['x', 'y'], splits: s });
-  for (const bad of ['x', null, {}, [null], [1], [{ recording: 2, starts: ['a b'] }],
-    [{ recording: -1, starts: ['a b'] }], [{ recording: 0.5, starts: ['a b'] }], [{ recording: '0', starts: ['a b'] }],
-    [{ recording: 0 }], [{ starts: ['a b'] }], [{ recording: 0, starts: 'a b' }], [{ recording: 0, starts: [3] }],
-    [{ recording: 0, starts: [''] }], [{ recording: 0, starts: ['  '] }], [{ recording: 0, starts: [] }],
-    [{ recording: 0, after_char: [3] }], [{ recording: 0, starts: ['a b'], after_char: [3] }],
-    [{ recording: 0, starts: ['a b'], text: 'x' }], [...SPLIT, 'x']]) {
+  const good = { recording: 1, starts: ['a red door'] };
+  for (const bad of ['x', null, {}, 1]) {
     assert.deepEqual(splitsOf(at(bad), 2), [], JSON.stringify(bad));
     assert.deepEqual(parseMirrored(at(bad), 2), ['x', 'y'], JSON.stringify(bad));
   }
+  for (const bad of [null, 1, 'x', [], { recording: 2, starts: ['a b'] }, { recording: -1, starts: ['a b'] },
+    { recording: 0.5, starts: ['a b'] }, { recording: '0', starts: ['a b'] }, { recording: 0 }, { starts: ['a b'] },
+    { recording: 0, starts: 'a b' }, { recording: 0, starts: [3] }, { recording: 0, starts: [null] },
+    { recording: 0, after_char: [3] }, { recording: 0, starts: ['a b'], after_char: [3] },
+    { recording: 0, starts: ['a b'], text: 'x' }]) {
+    assert.deepEqual(splitsOf(at([bad, good]), 2), [good], JSON.stringify(bad));
+    assert.deepEqual(splitsOf(at([good, bad]), 2), [good], JSON.stringify(bad));
+    assert.deepEqual(parseMirrored(at([bad, good]), 2), ['x', 'y'], JSON.stringify(bad));
+  }
   assert.deepEqual(splitsOf('x', 2), []);
+});
+
+// Head's message 41: a failing start is the phone's to ignore, and a
+// recording with no starts is no split; the server keeps both as given.
+test('blank starts and an empty list are passed on', () => {
+  const given = [{ recording: 0, starts: [] }, { recording: 1, starts: ['', ' ', 'a field'] }];
+  assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'], splits: given }), 2), given);
 });
 
 test("the mirror's stand-in hands each dream back word for word", async () => {

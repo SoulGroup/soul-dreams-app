@@ -131,28 +131,45 @@ void main() {
       final read = await postMirror(server.url, beta, sent);
       expect(read.splits.single.recording, 1);
       expect(read.splits.single.starts, ['a fox', 'the sea']);
-      for (final splits in [
-        'x',
-        null,
-        {'recording': 0, 'starts': ['a fox']},
-        [null],
-        [{'recording': '0', 'starts': ['a fox']}],
-        [{'recording': 0.5, 'starts': ['a fox']}],
-        [{'recording': 0, 'starts': 'a fox'}],
-        [{'recording': 0, 'starts': [1]}],
-        [{'recording': 0, 'starts': [null]}],
-        [{'recording': 0}],
-        [{'recording': 0, 'after_char': [1]}],
-        [{'recording': 0, 'starts': ['a fox'], 'after_char': [1]}],
-        [{'recording': 0, 'starts': ['a fox'], 'text': '[a]'}],
-        [{'recording': 0, 'starts': ['a fox']}, null],
-        [{'recording': 0, 'starts': ['a fox']}, {'recording': '0', 'starts': ['a fox']}],
-      ]) {
+      // Not a list: none. A split of the wrong shape: that one dropped.
+      for (final splits in ['x', null, 1, {'recording': 0, 'starts': ['a fox']}]) {
         server.reply = jsonEncode({'dreams': ['[a]', '[b]'], 'splits': splits, 'usage': []});
         final a = await postMirror(server.url, beta, sent);
         expect(a.dreams, ['[a]', '[b]'], reason: '$splits');
         expect(a.splits, isEmpty, reason: '$splits');
       }
+      final good = {'recording': 1, 'starts': ['a fox']};
+      for (final bad in [
+        null,
+        'x',
+        [],
+        {'recording': '0', 'starts': ['a fox']},
+        {'recording': 0.5, 'starts': ['a fox']},
+        {'recording': 0, 'starts': 'a fox'},
+        {'recording': 0, 'starts': [1]},
+        {'recording': 0, 'starts': [null]},
+        {'recording': 0},
+        {'recording': 0, 'after_char': [1]},
+        {'recording': 0, 'starts': ['a fox'], 'after_char': [1]},
+        {'recording': 0, 'starts': ['a fox'], 'text': '[a]'},
+      ]) {
+        for (final splits in [[bad, good], [good, bad]]) {
+          server.reply = jsonEncode({'dreams': ['[a]', '[b]'], 'splits': splits, 'usage': []});
+          final a = await postMirror(server.url, beta, sent);
+          expect(a.dreams, ['[a]', '[b]'], reason: '$splits');
+          expect(a.splits.map((s) => s.starts), [['a fox']], reason: '$splits');
+        }
+      }
+      // A blank start and an empty list are the cut's to ignore.
+      server.reply = jsonEncode({
+        'dreams': ['[a]', '[b]'],
+        'splits': [
+          {'recording': 0, 'starts': []},
+          {'recording': 1, 'starts': ['', 'a fox']},
+        ],
+        'usage': [],
+      });
+      expect((await postMirror(server.url, beta, sent)).splits.map((s) => s.starts), [[], ['', 'a fox']]);
     });
 
     test('POST /opening: the next turn, or the readings', () async {
