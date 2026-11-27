@@ -243,7 +243,7 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
 
   // A night's page, opened from its row with the search [query], or from
   // Life Context's page with none (D131).
-  Future<void> _openNight(String id, [String? query]) => _push(
+  Future<void> _openNight(String id, [String? query, bool atReadings = false]) => _push(
     NightPage(
       journal: widget.journal,
       id: id,
@@ -259,6 +259,7 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
       capture: widget.lifeContext?.capture,
       personal: widget.personal,
       painter: widget.painter,
+      atReadings: atReadings,
     ),
   );
 
@@ -312,21 +313,26 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
     NewNight() => true,
   };
 
-  // The interpretation of night [id]: the mirror, the opening, the readings.
-  Future<void> _interpret(String id) {
+  // The interpretation of night [id]: the mirror, the opening, the readings;
+  // read, the night's page opens at its readings, not the list (D173).
+  Future<void> _interpret(String id) async {
     final reader = _reader;
     final send = widget.openNight;
-    if (reader == null || send == null) return Future.value();
-    return _push(
-      InterpretationPage(
-        journal: widget.journal,
-        id: id,
-        send: send,
-        reader: reader,
-        capture: widget.lifeContext?.capture,
-        recording: widget.recording,
+    if (reader == null || send == null) return;
+    final read = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => InterpretationPage(
+          journal: widget.journal,
+          id: id,
+          send: send,
+          reader: reader,
+          capture: widget.lifeContext?.capture,
+          recording: widget.recording,
+        ),
       ),
     );
+    await _load();
+    if (read == true && mounted) await _openNight(id, null, true);
   }
 
   @override

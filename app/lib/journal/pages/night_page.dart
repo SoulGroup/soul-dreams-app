@@ -115,6 +115,7 @@ class NightPage extends StatefulWidget {
     this.capture,
     this.personal = false,
     this.painter,
+    this.atReadings = false,
   });
 
   static const menuKey = Key('night-menu');
@@ -179,6 +180,10 @@ class NightPage extends StatefulWidget {
   /// null, and none is.
   final Painter? painter;
 
+  /// Opened just read (D173): the page shows the readings at its top once,
+  /// on its first load.
+  final bool atReadings;
+
   @override
   State<NightPage> createState() => _NightPageState();
 }
@@ -210,6 +215,10 @@ class _NightPageState extends State<NightPage> {
 
   // The part that scrolls.
   final _scroll = ScrollController();
+
+  // Just read: the next load lands at the readings, and the close built
+  // with it opens where it stands rather than at its foot (D173).
+  late bool _landing = widget.atReadings;
 
   @override
   void initState() {
@@ -261,6 +270,13 @@ class _NightPageState extends State<NightPage> {
       _night = n;
       _own = own;
     });
+    if (_landing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _landing = false;
+        final at = _readingsLabel.currentContext;
+        if (mounted && at != null) Scrollable.ensureVisible(at);
+      });
+    }
     _paint(n);
   }
 
@@ -364,7 +380,8 @@ class _NightPageState extends State<NightPage> {
       capture: widget.capture,
       recording: widget.recording,
     );
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    final read = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => page));
+    if (read == true) _landing = true;
     await _load();
   }
 
@@ -671,6 +688,7 @@ class _NightPageState extends State<NightPage> {
       id: widget.id,
       reflect: reflect,
       scroll: _scroll,
+      atFoot: !_landing,
       capture: widget.capture,
       recording: widget.recording,
       reflection: _reflection,

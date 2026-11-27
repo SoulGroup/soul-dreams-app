@@ -167,6 +167,7 @@ class CloseView extends StatefulWidget {
     required this.id,
     required this.reflect,
     required this.scroll,
+    this.atFoot = true,
     this.capture,
     this.recording,
     this.reflection,
@@ -205,6 +206,10 @@ class CloseView extends StatefulWidget {
   /// The page's scroll, which follows the close to its foot.
   final ScrollController scroll;
 
+  /// Whether a read night's close opens at its foot; not when the page has
+  /// just been read and lands at the readings (D173).
+  final bool atFoot;
+
   /// Life Context's capture, which keeps nothing while Off (D134).
   final Future<int> Function(String night, String text)? capture;
 
@@ -222,6 +227,9 @@ class _CloseViewState extends State<CloseView> {
   late final CloseSession _session;
   final _field = TextEditingController();
   bool _opened = false;
+
+  // Whether a read night's close opens at its foot, as it was built.
+  late final bool _atFoot;
   // Words in the field: W20 shows in the space while there are.
   bool _writing = false;
   // Words sent and not yet kept, and how many the night held before them:
@@ -255,6 +263,7 @@ class _CloseViewState extends State<CloseView> {
       reflect: widget.reflect,
       capture: widget.capture,
     )..addListener(_changed);
+    _atFoot = widget.atFoot;
     unawaited(_session.start());
     _field.addListener(_typed);
   }
@@ -282,7 +291,7 @@ class _CloseViewState extends State<CloseView> {
     setState(() {});
     final first = !_opened;
     _opened = true;
-    if (first && !_session.read) return;
+    if (first && (!_session.read || !_atFoot)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final scroll = widget.scroll;
       if (mounted && scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent);

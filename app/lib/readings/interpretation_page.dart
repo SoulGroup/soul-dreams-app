@@ -159,9 +159,11 @@ class _InterpretationPageState extends State<InterpretationPage> {
 
   void _changed() {
     if (!mounted) return;
+    // Read: the page leaves saying so, and its caller shows the readings
+    // (D173).
     if (_session.stage == Stage.read && !_left) {
       _left = true;
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
       return;
     }
     _syncBoxes();

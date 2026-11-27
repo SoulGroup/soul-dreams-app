@@ -764,6 +764,46 @@ void main() {
     expect(find.byType(JournalPage), findsOneWidget);
   });
 
+  // D173: read from the typing screen, the dreamer lands on that night's
+  // page with the readings at the top, never back on the list.
+  testWidgets('read from typing: its night, the readings at the top', (tester) async {
+    final h = await Harness.make();
+    final long = [for (var i = 0; i < 3; i++) Reading(i, '[STAND-IN · $i]\n[…]\n[…]')];
+    await h.pump(
+      tester,
+      JournalPage(
+        journal: h.journal,
+        read: isRead,
+        readNight: (body) async => (readings: long, band: Band(), usage: null),
+        openNight: OpeningSend(
+          mirror: (body) async => (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null),
+          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
+        ),
+        reflectNight: (_) async => (text: '[r]', quotes: const <Quote>[], usage: null),
+      ),
+    );
+    await tester.tap(find.byKey(JournalPage.newDreamKey));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(TypingPage.fieldKey), invented('long-dream-en').dreams.first);
+    await tester.tap(find.byKey(TypingPage.startKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(InterpretationPage.nowKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(InterpretationPage), findsNothing);
+    final page = find.byType(NightPage);
+    expect(page, findsOneWidget);
+    expect(tester.widget<NightPage>(page).id, (await h.nights()).single.id);
+    expect(find.byKey(NightPage.readingKey(0), skipOffstage: false), findsOneWidget);
+    final list = tester.getRect(find.descendant(of: page, matching: find.byType(ListView)));
+    expect(tester.getRect(find.byKey(NightPage.readingsKey)).top, closeTo(list.top, 1));
+    // Back: the list.
+    await tester.tap(find.byKey(BackControl.buttonKey).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(NightPage), findsNothing);
+  });
+
   testWidgets("tonight's night already read: Start on the typing screen does nothing", (tester) async {
     final h = await Harness.make();
     final sent = <String>[];

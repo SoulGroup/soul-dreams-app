@@ -30,6 +30,7 @@ import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/journal/pages/typing_page.dart';
 import 'package:souldreams/journal/row_text.dart';
 import 'package:souldreams/journal/search.dart';
+import 'package:souldreams/readings/close.dart';
 import 'package:souldreams/readings/interpretation_page.dart';
 import 'package:souldreams/readings/opening.dart';
 import 'package:souldreams/readings/painting.dart';
@@ -102,6 +103,7 @@ void main() {
     Opening? opening,
     bool personal = false,
     Painter? painter,
+    ReflectSend? reflect,
   }) async {
     // The test's own 800 by 600, where the foot's two buttons do not fill
     // the row, or a phone.
@@ -142,6 +144,7 @@ void main() {
           send: send,
           personal: personal,
           painter: painter,
+          reflect: reflect,
         ),
       ),
       hour: hour,
@@ -1023,6 +1026,26 @@ void main() {
     // close-spec Q14).
     expect(find.byKey(NightPage.startKey), findsNothing);
     expect(find.byKey(NightPage.addKey), findsNothing);
+  });
+
+  // D173: read, the dreamer lands on this night's page with the readings at
+  // the top, the close below them not pulling the page to its foot.
+  testWidgets('Interpret Now lands here, the readings at the top', (tester) async {
+    final long = [for (final r in three) Reading(r.lens, '${r.text}\n[…]\n[…]')];
+    final q = quick(long);
+    await open(tester, key: 'long-dream-en', read: isRead, reader: q.reader, send: q.send, reflect: (_) async {
+      return (text: '[r]', quotes: const <Quote>[], usage: null);
+    });
+    await tester.tap(find.byKey(NightPage.startKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(InterpretationPage.nowKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(InterpretationPage), findsNothing);
+    expect(find.byType(NightPage), findsOneWidget);
+    final list = tester.getRect(find.byType(ListView));
+    expect(tester.getRect(find.byKey(NightPage.readingsKey)).top, closeTo(list.top, 1));
   });
 
   // D170 item 1: from "Add dreams", Start Interpretation saves the dream into
