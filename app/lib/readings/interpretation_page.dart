@@ -277,12 +277,15 @@ class _InterpretationPageState extends State<InterpretationPage> {
               ),
             ),
             Expanded(
-              child: ListView(
+              // One scroll view: a box dragged to its edge scrolls the page
+              // (D173 review).
+              child: CustomScrollView(
                 controller: _scroll,
-                padding: const EdgeInsets.symmetric(vertical: StandIns.gap),
-                children: [
-                  if (stage == Stage.mirror) ..._mirror(p, side) else ..._opening(p, side),
-                  ..._state(p, side),
+                slivers: [
+                  const SliverToBoxAdapter(child: SizedBox(height: StandIns.gap)),
+                  if (stage == Stage.mirror) ..._mirror(p, side) else SliverList.list(children: _opening(p, side)),
+                  SliverList.list(children: _state(p, side)),
+                  const SliverToBoxAdapter(child: SizedBox(height: StandIns.gap)),
                 ],
               ),
             ),
@@ -313,9 +316,9 @@ class _InterpretationPageState extends State<InterpretationPage> {
     child: AppLine(text, style: StandIns.voiceApp(p.text), response: true),
   );
 
-  // The mirror: its line, W6 on a night of several dreams, the boxes, each
-  // a white field under its tag (D173), held and dragged to a new place, a
-  // merge between each two.
+  // The mirror, as slivers of the page's scroll view: its line, W6 on a
+  // night of several dreams, the boxes, each a white field under its tag
+  // (D173), held and dragged to a new place, a merge between each two.
   List<Widget> _mirror(Palette p, EdgeInsets side) {
     final last = _boxes.length - 1;
     Widget box(int i) => KeyedSubtree(
@@ -396,14 +399,16 @@ class _InterpretationPageState extends State<InterpretationPage> {
       ),
     );
     return [
-      _app(Lines.C125_I_3.text(appLanguage), side, p),
-      if (_boxes.length > 1) ...[
-        const SizedBox(height: StandIns.gap),
-        _app(Lines.W6.text(appLanguage), side, p),
-      ],
-      ReorderableList(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
+      SliverList.list(
+        children: [
+          _app(Lines.C125_I_3.text(appLanguage), side, p),
+          if (_boxes.length > 1) ...[
+            const SizedBox(height: StandIns.gap),
+            _app(Lines.W6.text(appLanguage), side, p),
+          ],
+        ],
+      ),
+      SliverReorderableList(
         itemCount: _boxes.length,
         itemBuilder: (context, i) => box(i),
         onReorderItem: (from, to) => unawaited(_session.reorder(from, to)),

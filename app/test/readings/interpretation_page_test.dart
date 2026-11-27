@@ -66,8 +66,9 @@ void main() {
     Recording? recording,
     bool phone = false,
     int hour = 12,
+    double? tall,
   }) async {
-    tester.view.physicalSize = Size(1170, phone ? 2532 : 7000);
+    tester.view.physicalSize = Size(1170, tall ?? (phone ? 2532 : 7000));
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     h = await Harness.make();
@@ -181,6 +182,29 @@ void main() {
     expect(find.descendant(of: find.byKey(InterpretationPage.boxKey(2)), matching: find.text(a)), findsOneWidget);
     await drag(tester, 1, 0, const Duration(milliseconds: 400));
     expect((await h.journal.night(n.id))!.opening!.mirror, [c, b, a]);
+  });
+
+  // D173 review: a box dragged to the screen's edge scrolls the page, so
+  // it reaches a place below the screen.
+  testWidgets('a box dragged to the edge reaches a place off screen', (tester) async {
+    await open(tester, tall: 2400);
+    await mirror(tester);
+    final [a, b, c] = n.dreams;
+    final edge = tester.getTopLeft(find.byKey(InterpretationPage.looksRightKey)).dy - StandIns.gap;
+    expect(find.byKey(InterpretationPage.boxKey(2)).hitTestable(), findsNothing);
+    final start = tester.getCenter(find.byKey(InterpretationPage.boxKey(0)));
+    final g = await tester.startGesture(start);
+    await tester.pump(StandIns.reorderHold);
+    for (var k = 0; k < 10; k++) {
+      await g.moveTo(Offset(start.dx, start.dy + (edge - start.dy) * (k + 1) / 10));
+      await tester.pump();
+    }
+    for (var k = 0; k < 120; k++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    expect((await h.journal.night(n.id))!.opening!.mirror, [b, c, a]);
   });
 
   testWidgets('a drag after a shorter hold does not reorder', (tester) async {

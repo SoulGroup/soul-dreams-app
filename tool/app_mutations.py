@@ -5306,6 +5306,20 @@ ROWS = [
      '  Future<void> _next() async {\n    await _stopVoice();\n',
      '  Future<void> _next() async {\n',
      'test/journal/pages/close_view_test.dart', 'Next while speaking: the recording stops, the field stays empty'),
+    ('A1419', 'lib/readings/interpretation_page.dart',
+     '      SliverReorderableList(\n        itemCount: _boxes.length,\n'
+     '        itemBuilder: (context, i) => box(i),\n'
+     '        onReorderItem: (from, to) => unawaited(_session.reorder(from, to)),\n'
+     "        // The box lifted keeps its fields' look above the page.\n"
+     '        proxyDecorator: (child, _, _) => Material(type: MaterialType.transparency, child: child),\n'
+     '      ),\n',
+     '      SliverToBoxAdapter(\n        child: ReorderableList(\n'
+     '          shrinkWrap: true,\n          physics: const NeverScrollableScrollPhysics(),\n'
+     '          itemCount: _boxes.length,\n          itemBuilder: (context, i) => box(i),\n'
+     '          onReorderItem: (from, to) => unawaited(_session.reorder(from, to)),\n'
+     '          proxyDecorator: (child, _, _) => Material(type: MaterialType.transparency, child: child),\n'
+     '        ),\n      ),\n',
+     'test/readings/interpretation_page_test.dart', 'a box dragged to the edge reaches a place off screen'),
     ('A976', 'lib/journal/night.dart',
      'readings == null && opening == null) throw',
      'readings == null) throw',
