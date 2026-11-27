@@ -700,7 +700,7 @@ void main() {
           return (readings: [Reading(0, '[STAND-IN · 1]')], band: Band(), usage: null);
         },
         openNight: OpeningSend(
-          mirror: (body) async => (dreams: n.dreams, usage: null),
+          mirror: (body) async => (dreams: n.dreams, splits: const <MirrorSplit>[], usage: null),
           next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
         ),
       ),
@@ -738,7 +738,7 @@ void main() {
         openNight: OpeningSend(
           mirror: (body) async {
             sent.add('mirror');
-            return (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null);
+            return (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null);
           },
           next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
         ),
@@ -776,7 +776,7 @@ void main() {
         read: isRead,
         readNight: (body) async => (readings: long, band: Band(), usage: null),
         openNight: OpeningSend(
-          mirror: (body) async => (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null),
+          mirror: (body) async => (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null),
           next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
         ),
         reflectNight: (_) async => (text: '[r]', quotes: const <Quote>[], usage: null),
@@ -817,7 +817,7 @@ void main() {
         read: isRead,
         readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], band: Band(), usage: null),
         openNight: OpeningSend(
-          mirror: (body) async => (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null),
+          mirror: (body) async => (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null),
           next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
         ),
       ),
@@ -866,7 +866,7 @@ void main() {
         openNight: OpeningSend(
           mirror: (body) async {
             sent.add('mirror');
-            return (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null);
+            return (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null);
           },
           next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
         ),

@@ -212,8 +212,8 @@ async function givePainting(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   };
 }
 
-// One night's dreams read back (D164): 200 with the dreams and the call;
-// the count alone logged, never a word (R3).
+// One night's dreams read back (D164): 200 with the dreams, step A's
+// splits (D174) and the call; the count alone logged, never a word (R3).
 async function giveMirror(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   const parsed = parseMirror(bodyOf(event));
   if ('refused' in parsed) {
@@ -231,7 +231,7 @@ async function giveMirror(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ dreams: mirrored.dreams, usage: mirrored.usage }),
+    body: JSON.stringify({ dreams: mirrored.dreams, splits: mirrored.splits, usage: mirrored.usage }),
   };
 }
 

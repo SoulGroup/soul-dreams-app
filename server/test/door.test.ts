@@ -22,6 +22,7 @@ import { SonioxFailure } from '../src/soniox.ts';
 const KEY = 'Ab0'.repeat(16);
 const ZERO = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
 const MIRROR_USAGE = [{ step: 'mirror', model: 'stand-in-mirror', ...ZERO }] as const;
+const SPLITS = [{ recording: 1, after_char: [3] }];
 const OPENING_USAGE = [{ step: 'opening', model: 'stand-in-opening', ...ZERO }] as const;
 const NEXT = { kind: 'question', line: '[STAND-IN · question 1]', image: null } as const;
 const REFLECTION_USAGE = [{ step: 'reflection', model: 'stand-in-reflection', ...ZERO }] as const;
@@ -83,7 +84,7 @@ function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
       },
       mirrorNight: async (request) => {
         calls.mirrored.push(request);
-        return { dreams: request.dreams, usage: MIRROR_USAGE };
+        return { dreams: request.dreams, splits: SPLITS, usage: MIRROR_USAGE };
       },
       openNight: async (request) => {
         calls.opened.push(request);
@@ -454,13 +455,13 @@ const dreams = JSON.stringify({ lang: 'en', dreams: ['A red door.', 'A field.'] 
 const turns = [{ kind: 'stoodOut', line: null, image: null, answer: 'The door.' }];
 const asked = JSON.stringify({ lang: 'en', dreams: ['A red door.'], turns });
 
-test('a mirror: 200, the dreams, its calls, its count', async () => {
+test('a mirror: 200, the dreams, the splits, its calls, its count', async () => {
   const d = deps();
   const reply = await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${KEY}`, dreams));
   assert.deepEqual(reply, {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ dreams: ['A red door.', 'A field.'], usage: MIRROR_USAGE }),
+    body: JSON.stringify({ dreams: ['A red door.', 'A field.'], splits: SPLITS, usage: MIRROR_USAGE }),
   });
   assert.deepEqual(d.calls.mirrored, [{ lang: 'en', dreams: ['A red door.', 'A field.'] }]);
   assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);

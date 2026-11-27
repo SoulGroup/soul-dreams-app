@@ -83,10 +83,53 @@ const answerOf = (text: string, key: string): unknown => {
   return Object.keys(json).join() === key ? json[key] : undefined;
 };
 
+// The mirror's answer: its dreams and, from step A, its splits (D174).
+const mirroredOf = (text: string): Record<string, unknown> | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
+  const json = parsed as Record<string, unknown>;
+  return Object.keys(json).every((k) => k === 'dreams' || k === 'splits') ? json : undefined;
+};
+
 /** The model's text as [count] dreams read back, none blank; or null. */
 export function parseMirrored(text: string, count: number): string[] | null {
-  const dreams = answerOf(text, 'dreams');
+  const dreams = mirroredOf(text)?.['dreams'];
   return dreamsOf(dreams) && dreams.length === count ? dreams : null;
+}
+
+/**
+ * Step A's split of one recording into its dreams (D174; head's message
+ * 38): offsets only, never text. The phone checks them against the words
+ * it sent and cuts; the server only passes them on.
+ */
+export interface Split {
+  readonly recording: number;
+  readonly after_char: readonly number[];
+}
+
+const SPLIT_KEYS = ['after_char', 'recording'].join();
+
+const splitOf = (x: unknown, count: number): x is Split => {
+  if (typeof x !== 'object' || x === null || Object.keys(x).sort().join() !== SPLIT_KEYS) return false;
+  const { recording, after_char: at } = x as Record<string, unknown>;
+  return (
+    Number.isInteger(recording) &&
+    (recording as number) >= 0 &&
+    (recording as number) < count &&
+    Array.isArray(at) &&
+    at.every((k) => Number.isInteger(k))
+  );
+};
+
+/** The model's splits for [count] recordings, shape checked only; any misshapen, none. */
+export function splitsOf(text: string, count: number): Split[] {
+  const splits = mirroredOf(text)?.['splits'];
+  return Array.isArray(splits) && splits.every((x) => splitOf(x, count)) ? splits : [];
 }
 
 const NEXT_KEYS = ['image', 'kind', 'line'].join();
@@ -100,9 +143,10 @@ export function parseNext(text: string): Next | null {
   return { kind: kind as Next['kind'], line: line as string | null, image: image as string | null };
 }
 
-/** A night's dreams read back, and the call that made them. */
+/** A night's dreams read back, step A's splits, and the call that made them. */
 export interface Mirrored {
   readonly dreams: readonly string[];
+  readonly splits: readonly Split[];
   readonly usage: readonly Call[];
 }
 
@@ -111,7 +155,7 @@ export async function mirrorNight(instructions: readonly Instruction[], request:
   const { text, call } = await ask('mirror', promptOf(instructions, request));
   const dreams = parseMirrored(text, request.dreams.length);
   if (dreams === null) throw new Error('mirror-unreadable');
-  return { dreams, usage: [call] };
+  return { dreams, splits: splitsOf(text, request.dreams.length), usage: [call] };
 }
 
 /** The opening's next turn, and the call that chose it. */
@@ -159,11 +203,14 @@ function wordsOf(prompt: Prompt): Record<string, unknown> {
   return json as Record<string, unknown>;
 }
 
-/** The mirror's stand-in: each dream handed back word for word, nothing added or removed. */
+/**
+ * The mirror's stand-in: each dream handed back word for word, nothing
+ * added or removed, and no split by rule: it never imitates step A (D174).
+ */
 export const standInMirrorCaller: Caller = async (_choice, prompt) => {
   const dreams = wordsOf(prompt)['dreams'];
   if (!strings(dreams)) throw new Error('stand-in-unreadable');
-  return { text: JSON.stringify({ dreams }), usage: ZERO };
+  return { text: JSON.stringify({ dreams, splits: [] }), usage: ZERO };
 };
 
 /** The opening's stand-in: [standInNext] from the turns' kinds alone. */

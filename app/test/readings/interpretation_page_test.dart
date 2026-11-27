@@ -99,7 +99,7 @@ void main() {
 
   // The mirror read back as sent: the stand-in's way (Part 4).
   Future<void> mirror(WidgetTester tester) async {
-    server.answer((dreams: n.dreams, usage: null));
+    server.answer((dreams: n.dreams, splits: const <MirrorSplit>[], usage: null));
     await tester.pumpAndSettle();
   }
 
@@ -184,6 +184,21 @@ void main() {
     expect(find.byKey(InterpretationPage.looksRightKey), findsOneWidget);
     expect(find.text(Lines.MP_16.text(Lang.en)), findsOneWidget);
     expect(find.byKey(InterpretationPage.fieldKey), findsNothing);
+  });
+
+  // D174: a recording told as several dreams, cut at step A's offsets.
+  testWidgets("one recording cut at step A's offsets: a box each", (tester) async {
+    await open(tester, key: 'one-dream-sv');
+    final told = n.dreams.single;
+    final at = told.indexOf(' ');
+    server.answer((dreams: n.dreams, splits: [(recording: 0, afterChar: [at])], usage: null));
+    await tester.pumpAndSettle();
+    expect(find.text(Lines.W6.text(Lang.en)), findsOneWidget);
+    for (final (i, d) in [told.substring(0, at), told.substring(at + 1)].indexed) {
+      expect(find.text(Lines.MP_34(n: i + 1).text(Lang.en)), findsOneWidget);
+      expect(find.descendant(of: find.byKey(InterpretationPage.boxKey(i)), matching: find.text(d)), findsOneWidget);
+    }
+    expect(find.byKey(InterpretationPage.boxKey(2)), findsNothing);
   });
 
   testWidgets('one dream: no W6, no controls between boxes', (tester) async {
@@ -559,7 +574,7 @@ void main() {
     await open(tester);
     await tester.tap(find.byKey(BackControl.buttonKey));
     await tester.pumpAndSettle();
-    server.answer((dreams: n.dreams, usage: null));
+    server.answer((dreams: n.dreams, splits: const <MirrorSplit>[], usage: null));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect((await h.journal.night(n.id))!.opening, isNull);

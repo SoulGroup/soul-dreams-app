@@ -14,6 +14,7 @@ import {
   parseMirrored,
   parseNext,
   parseOpening,
+  splitsOf,
   standInMirrorCaller,
   standInNext,
   standInOpeningCaller,
@@ -57,10 +58,34 @@ test("the mirror's answer: as many dreams, none blank, or null", () => {
   }
 });
 
+// Step A's splits (D174; head's message 38): offsets only, passed through
+// when well shaped, every one dropped when any is not; never a failure.
+const SPLIT = [{ recording: 1, after_char: [3, 9] }];
+test("the mirror's splits: offsets passed through, the dreams kept", () => {
+  const text = JSON.stringify({ dreams: ['x', 'y'], splits: SPLIT });
+  assert.deepEqual(parseMirrored(text, 2), ['x', 'y']);
+  assert.deepEqual(splitsOf(text, 2), SPLIT);
+  assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'], splits: [] }), 2), []);
+  assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'] }), 2), []);
+});
+
+test('a malformed split drops them all, never the mirror', () => {
+  const at = (s: unknown): string => JSON.stringify({ dreams: ['x', 'y'], splits: s });
+  for (const bad of ['x', null, {}, [null], [1], [{ recording: 2, after_char: [3] }],
+    [{ recording: -1, after_char: [3] }], [{ recording: 0.5, after_char: [3] }], [{ recording: '0', after_char: [3] }],
+    [{ recording: 0 }], [{ after_char: [3] }], [{ recording: 0, after_char: 3 }], [{ recording: 0, after_char: ['3'] }],
+    [{ recording: 0, after_char: [1.5] }], [{ recording: 0, after_char: [3], text: 'x' }], [...SPLIT, 'x']]) {
+    assert.deepEqual(splitsOf(at(bad), 2), [], JSON.stringify(bad));
+    assert.deepEqual(parseMirrored(at(bad), 2), ['x', 'y'], JSON.stringify(bad));
+  }
+  assert.deepEqual(splitsOf('x', 2), []);
+});
+
 test("the mirror's stand-in hands each dream back word for word", async () => {
   const words = JSON.stringify({ lang: 'en', dreams: ['Um, a red door.', 'A field.'] });
   const one = await standInMirrorCaller({ model: 'stand-in-mirror' }, { fixed: ['x'], words }, false);
-  assert.deepEqual(one, { text: JSON.stringify({ dreams: ['Um, a red door.', 'A field.'] }), usage: ZERO });
+  const text = JSON.stringify({ dreams: ['Um, a red door.', 'A field.'], splits: [] });
+  assert.deepEqual(one, { text, usage: ZERO });
   await assert.rejects(standInMirrorCaller({ model: 'stand-in-mirror' }, { fixed: [], words: 'x' }, false));
 });
 
@@ -72,7 +97,17 @@ test('a night mirrored: the mirror step, its prompt, one call', async () => {
     return { text: JSON.stringify({ dreams: ['x'] }), call: { step, model: 'stand-in-mirror', cost: 0, ...ZERO } };
   });
   assert.deepEqual(seen, [['mirror', { fixed: ['one'], words: JSON.stringify(request) }]]);
-  assert.deepEqual(got, { dreams: ['x'], usage: [{ step: 'mirror', model: 'stand-in-mirror', cost: 0, ...ZERO }] });
+  assert.deepEqual(got, { dreams: ['x'], splits: [], usage: [{ step: 'mirror', model: 'stand-in-mirror', cost: 0, ...ZERO }] });
+});
+
+test("a night mirrored: the model's splits passed through, unread", async () => {
+  const request = { lang: 'en' as const, dreams: ['A red door.', 'A field.'] };
+  const got = await mirrorNight([], request, async (step) => ({
+    text: JSON.stringify({ dreams: request.dreams, splits: SPLIT }),
+    call: { step, model: 'stand-in-mirror', cost: 0, ...ZERO },
+  }));
+  assert.deepEqual(got.splits, SPLIT);
+  assert.deepEqual(got.dreams, request.dreams);
 });
 
 test('a mirror answer not of the night fails it', async () => {

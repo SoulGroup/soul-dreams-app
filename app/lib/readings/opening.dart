@@ -24,9 +24,43 @@ import '../journal/night.dart';
 import '../words/lines.g.dart';
 import 'readings.dart';
 
-/// The mirror's answer: the dreams read back, and the call's counts where
-/// kept.
-typedef MirrorAnswer = ({List<String> dreams, List<ModelUsage>? usage});
+/// Step A's split of the recording at [recording] into its dreams (D174;
+/// head's message 38): the cut falls after each code point in [afterChar].
+typedef MirrorSplit = ({int recording, List<int> afterChar});
+
+/// The mirror's answer: the dreams read back, step A's splits, and the
+/// call's counts where kept.
+typedef MirrorAnswer = ({List<String> dreams, List<MirrorSplit> splits, List<ModelUsage>? usage});
+
+final _space = RegExp(r'^\s$');
+
+// [told] cut after each code point in [at], each part trimmed; null unless
+// every offset is in it, increasing, on whitespace, and no part is blank.
+List<String>? _cut(String told, List<int> at) {
+  final points = told.runes.toList();
+  if (at.isEmpty) return null;
+  final parts = <String>[];
+  var from = 0;
+  for (final k in at) {
+    if (k < from || k >= points.length - 1 || !_space.hasMatch(String.fromCharCode(points[k]))) return null;
+    parts.add(String.fromCharCodes(points, from, k + 1).trim());
+    from = k + 1;
+  }
+  parts.add(String.fromCharCodes(points, from).trim());
+  return parts.any((p) => p.isEmpty) ? null : parts;
+}
+
+/// The mirror's boxes, one per dream (D174): each recording read back, cut
+/// at step A's offsets only when they hold against [told], the words sent,
+/// and the read-back is those words unchanged; a recording whose split is
+/// off in any way, or named twice, keeps its one box. Nothing is guessed.
+List<String> cutMirror(List<String> told, List<String> readBack, List<MirrorSplit> splits) => [
+  for (final (i, dream) in readBack.indexed)
+    ...switch (splits.where((s) => s.recording == i).toList()) {
+      [final split] when i < told.length && told[i] == dream => _cut(dream, split.afterChar) ?? [dream],
+      _ => [dream],
+    },
+];
 
 /// The next turn: one to ask, or null for the readings.
 typedef Next = Turn?;
@@ -43,6 +77,7 @@ final class OpeningSend {
 }
 
 const _mirrorKeys = {'dreams', 'usage'};
+const _splitKeys = {'recording', 'after_char'};
 const _nextKeys = {'next', 'usage'};
 const _turnKeys = {'kind', 'line', 'image'};
 final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
@@ -65,19 +100,37 @@ List<ModelUsage>? _calls(Object? x) {
   return usage.contains(null) ? null : usage.cast<ModelUsage>();
 }
 
+// Step A's splits in [x], each of its shape; none when any is not, or
+// when there are none (D174): never a refusal of the mirror.
+List<MirrorSplit> _splitsOf(Object? x) {
+  if (x is! List<Object?>) return const [];
+  final splits = <MirrorSplit>[];
+  for (final s in x) {
+    if (s is! Map<String, Object?> || !setEquals(s.keys.toSet(), _splitKeys)) return const [];
+    if (s case {'recording': final int recording, 'after_char': final List<Object?> at} when at.every((k) => k is int)) {
+      splits.add((recording: recording, afterChar: at.cast<int>()));
+    } else {
+      return const [];
+    }
+  }
+  return splits;
+}
+
 /// Sends [body] to [server]'s /mirror; completes with the read-back, one
-/// whole dream for each sent.
+/// whole dream for each sent, and step A's splits as given.
 Future<MirrorAnswer> postMirror(Uri server, String betaKey, Map<String, Object?> body) async {
   final json = await postJson(server, 'mirror', betaKey, body);
   final sent = body['dreams'];
-  if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _mirrorKeys)) throw const ReadingFailure(-1);
+  if (json is! Map<String, Object?> || !setEquals(json.keys.toSet()..remove('splits'), _mirrorKeys)) {
+    throw const ReadingFailure(-1);
+  }
   final dreams = json['dreams'];
   final usage = _calls(json['usage']);
   if (usage == null || dreams is! List<Object?> || sent is! List<Object?> || dreams.length != sent.length) {
     throw const ReadingFailure(-1);
   }
   if (dreams.any((d) => d is! String || d.trim().isEmpty)) throw const ReadingFailure(-1);
-  return (dreams: dreams.cast<String>(), usage: usage);
+  return (dreams: dreams.cast<String>(), splits: _splitsOf(json['splits']), usage: usage);
 }
 
 // The next turn in [x], or (null,) for the readings; null when it is
@@ -116,7 +169,7 @@ OpeningSend liveOpening({required String betaKey, String server = Hosts.server, 
   return OpeningSend(
     mirror: (body) async {
       final a = await postMirror(at(), betaKey, body);
-      return (dreams: a.dreams, usage: keepUsage ? a.usage : null);
+      return (dreams: a.dreams, splits: a.splits, usage: keepUsage ? a.usage : null);
     },
     next: (body) async {
       final a = await postOpening(at(), betaKey, body);
@@ -271,8 +324,9 @@ final class Session extends ChangeNotifier {
       return _fail(LogEvent.openingFailed, [0, e is ReadingFailure ? e.status : -3]);
     }
     if (_closed) return;
-    _mirror = [...answer.dreams];
-    if (await _keep(Opening(mirror: answer.dreams, built: n.dreams), _plus(n.usage, answer.usage))) _to(Stage.mirror);
+    // One box per dream (D174); the dreams told stay what it was built from.
+    _mirror = cutMirror(n.dreams, answer.dreams, answer.splits);
+    if (await _keep(Opening(mirror: _mirror, built: n.dreams), _plus(n.usage, answer.usage))) _to(Stage.mirror);
   }
 
   // Keeps [opening] and [usage] in the night, and [dreams] with them. False

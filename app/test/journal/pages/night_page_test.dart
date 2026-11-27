@@ -987,7 +987,7 @@ void main() {
       send: OpeningSend(
         mirror: (body) async {
           sent.add('mirror');
-          return (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null);
+          return (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null);
         },
         next: (body) async {
           sent.add('opening');
