@@ -40,27 +40,36 @@ final _space = RegExp(r'^\s$');
 /// respect to the filler rule, align this one function (head's message 39).
 String mirrorSearchText(String told) => told;
 
-// [text] cut before each phrase in [starts], each part trimmed; null unless
-// every phrase is found exactly once, after whitespace and before whitespace
-// or the end, after the previous phrase (so not at the text's start, and not
-// inside the one before), and no part is blank. Only whitespace is lost.
+// Where [phrase] begins in [text] when it is a start (head's message 41):
+// found exactly once, code point for code point except that any whitespace
+// run matches any whitespace run, at or after [floor] (so never at the text's
+// first character), just after whitespace. Else null.
+int? _startOf(String text, String phrase, int floor) {
+  if (phrase.isEmpty || phrase != phrase.trim()) return null;
+  final words = phrase.split(RegExp(r'\s+')).map(RegExp.escape);
+  final found = RegExp(words.join(r'\s+'));
+  final first = found.firstMatch(text);
+  if (first == null || first.start < floor) return null;
+  if (found.allMatches(text, first.start + 1).isNotEmpty || !_space.hasMatch(text[first.start - 1])) return null;
+  return first.start;
+}
+
+// [text] cut immediately before each start in [starts] that holds, each part
+// trimmed; a start that fails is ignored and the others stand. A start must
+// come after the previous accepted cut and leave a part with words before it.
+// Null when none holds. Only whitespace is lost.
 List<String>? _cut(String text, List<String> starts) {
-  if (starts.isEmpty) return null;
   final parts = <String>[];
   var from = 0;
-  var floor = 1; // The text's first character cannot begin a phrase: text[at - 1] must exist.
   for (final phrase in starts) {
-    if (phrase.isEmpty || phrase != phrase.trim()) return null;
-    final at = text.indexOf(phrase);
-    if (at < floor || text.indexOf(phrase, at + 1) != -1 || !_space.hasMatch(text[at - 1])) return null;
-    final end = at + phrase.length;
-    if (end < text.length && !_space.hasMatch(text[end])) return null;
+    final at = _startOf(text, phrase, from + 1);
+    if (at == null || text.substring(from, at).trim().isEmpty) continue;
     parts.add(text.substring(from, at).trim());
     from = at;
-    floor = end;
   }
+  if (parts.isEmpty) return null;
   parts.add(text.substring(from).trim());
-  return parts.any((p) => p.isEmpty) ? null : parts;
+  return parts;
 }
 
 final _blanks = RegExp(r'\s');

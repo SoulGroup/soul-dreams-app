@@ -265,11 +265,7 @@ void main() {
       // The cut searches the text it is given by that function, and keeps
       // only a cut whose boxes hold the recording's words as they are.
       String wide(String t) => t.replaceAll(' ', '  ');
-      expect(cutMirror([told], [told], [at(['a  fox  sold  tea'])], searchText: wide), [
-        'a  door  then',
-        'a  fox  sold  tea  then  the  sea',
-      ]);
-      expect(cutMirror([told], [told], [at([fox])], searchText: wide), [told]);
+      expect(cutMirror([told], [told], [at([fox])], searchText: wide), ['a  door  then', 'a  fox  sold  tea  then  the  sea']);
       String lossy(String t) => t.replaceAll('then ', '');
       expect(cutMirror([told], [told], [at([fox])], searchText: lossy), [told]);
     });
@@ -281,26 +277,13 @@ void main() {
       expect(cutMirror([told], [told], [at(['a fox sold'])]), ['a door then', 'a fox sold tea then the sea']);
     });
 
-    test('every invalid split is ignored, the box stays whole', () {
+    test('a split that is not for this recording leaves it whole', () {
       for (final (name, text, split) in [
         ('recording out of range', told, at([sea], 1)),
         ('recording below zero', told, at([sea], -1)),
         ('no phrase', told, at([])),
         ('no phrase, a padded text', '  a door  ', at([])),
-        ('a phrase inside the one before', told, at(['a fox sold tea then the sea', 'the sea'])),
-        ('a blank phrase', told, at(['', sea])),
-        ('a phrase with a space at its start', told, at([' $sea'])),
-        ('a phrase with a space at its end', 'x y  z', at(['y '])),
-        ('a phrase at the recording start', told, at(['a door'])),
-        ('a phrase not found', told, at(['a bird sang'])),
-        ('one of two not found', told, at([fox, 'a bird sang'])),
-        ('a phrase found twice', 'x one two y one two z', at(['one two'])),
-        ('a phrase found twice, overlapping', 'x aa aa aa', at(['aa aa'])),
-        ('out of order', told, at([sea, fox])),
-        ('the same twice', told, at([fox, fox])),
-        ('inside a word', told, at(['ox sold tea'])),
-        ('ending inside a word', told, at(['a fox sold te'])),
-        ('a blank part before the phrase', ' $sea', at([sea])),
+        ('only phrases that fail', told, at(['a bird sang', '', ' $sea'])),
       ]) {
         expect(cutMirror([text], [text], [split]), [text], reason: name);
       }
@@ -310,20 +293,51 @@ void main() {
       expect(cutMirror([told], [told], [at([fox]), at([sea])]), [told]);
     });
 
-    test('the words around the phrases are trimmed', () {
+    // Head's message 41: a start that fails is ignored; the others stand.
+    test('a start that fails is ignored, the others stand', () {
+      const rest = ['a door then a fox sold tea then', 'the sea'];
+      const lone = ['a door then', 'a fox sold tea then the sea'];
+      for (final (name, text, split, want) in [
+        ('not found', told, at(['a bird sang', sea]), rest),
+        ('blank', told, at(['', sea]), rest),
+        ('a space at its start', told, at([' $fox', sea]), rest),
+        ('a space at its end', told, at(['$fox ', sea]), rest),
+        ('at the start', told, at(['a door', sea]), rest),
+        ('found twice', 'x one two y one two z the sea', at(['one two', sea]), ['x one two y one two z', 'the sea']),
+        ('found twice, overlapping', 'x aa aa aa the sea', at(['aa aa', sea]), ['x aa aa aa', 'the sea']),
+        ('inside a word', told, at(['ox sold tea', sea]), rest),
+        ('out of order', told, at([sea, fox]), rest),
+        ('the same twice', told, at([fox, fox]), lone),
+        ('ends inside a word', told, at(['a fox sold te']), lone),
+        ('inside the one before', told, at(['$fox then the sea', sea]), boxes),
+      ]) {
+        expect(cutMirror([text], [text], [split]), want, reason: name);
+      }
+    });
+
+    test('a blank part before a start ignores that start', () {
+      expect(cutMirror([' $sea'], [' $sea'], [at([sea])]), [' $sea']);
       expect(cutMirror(['  $told  '], ['  $told  '], [at([fox, sea])]), boxes);
     });
 
-    test('a phrase after any whitespace, the words kept whole', () {
-      const odd = 'one\ntwo then\u00A0three four';
-      expect(cutMirror([odd], [odd], [at(['two then'])]), ['one', 'two then\u00A0three four']);
-      expect(cutMirror([odd], [odd], [at(['three four'])]), ['one\ntwo then', 'three four']);
+    // Head's message 41: code-point exact, except that any whitespace run
+    // matches any whitespace run.
+    test('any whitespace run matches any whitespace run', () {
+      const odd = 'one\ntwo then\u00A0three  four\tfive';
+      expect(cutMirror([odd], [odd], [at(['two   then three four'])]), ['one', 'two then\u00A0three  four\tfive']);
+      expect(cutMirror([odd], [odd], [at(['three\nfour five'])]), ['one\ntwo then', 'three  four\tfive']);
+      expect(cutMirror([told], [told], [at(['a fox  sold\ttea'])]), ['a door then', 'a fox sold tea then the sea']);
+      expect(cutMirror([told], [told], [at(['afox sold tea'])]), [told]);
+      // A phrase is words, not a pattern: a dot is a dot.
+      expect(cutMirror(['q aXb r a.b s'], ['q aXb r a.b s'], [at(['a.b'])]), ['q aXb r', 'a.b s']);
+      expect(cutMirror([told], [told], [at(['A fox sold tea'])]), [told]);
     });
 
     test('emoji and combining characters are never cut inside', () {
       const moon = 'a moon\u{1F319} rose then \u{1F98A} ran off e\u0301 gone';
       expect(cutMirror([moon], [moon], [at(['\u{1F98A} ran off'])]), ['a moon\u{1F319} rose then', '\u{1F98A} ran off e\u0301 gone']);
-      expect(cutMirror([moon], [moon], [at(['\u{1F98A} ran off e'])]), [moon]);
+      expect(cutMirror([moon], [moon], [at(['\u{DE0A} ran off'])]), [moon]);
+      expect(cutMirror([moon], [moon], [at(['\u0301 gone'])]), [moon]);
     });
   });
 

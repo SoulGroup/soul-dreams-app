@@ -16360,4 +16360,22 @@ ignored. Built as in Status.md's D176 entry. Question:
 52. (head) The wire key is `starts` in `{recording, starts: [phrase, ...]}`, one list per recording, only for a
     recording with more than one dream, the first dream needing none. Confirm, or give the key A's answer will use.
 
+## Part 11 · D177 (head's messages 40 to 42)
+
+Built: step A's cut to message 41's check (Status.md, D177). Waiting on the owner's re-intake of the new Draft 2 zip;
+then step B's operations and the opening document's fixtures N21 to N24 are built to the files as copied. Questions:
+
+53. (head, after the intake) Step A's answer shape for a recording with no split, and what the server may drop:
+    the server still refuses all splits when any start is blank or a list is empty, where message 41 ignores a failing
+    start alone; align the server's shape check to A's `steps.json` entry once it is copied.
+54. (owner) Message 42 item 5, a night where no tradition can be drawn (C154-I item 3: the close comes, no decline
+    shows, the readings' place shows nothing, its jump button hidden). The night file holds one to three readings
+    and a close needs readings, so such a night has no way to be written; allowing a read night with no readings is
+    a change to how the night is stored, which `docs/workflow.md` (c) ships alone, in a build of its own, with the
+    owner's export first. Nothing yet produces that night (Y is out of the nights, item 6). Build it now as that
+    storage change, or hold it until Y?
+55. (owner) Item 4's lists (TECH·9) are not in `founder-lists-for-technology.md` as imported (it holds TECH·1 to
+    TECH·5): the lists file with the scenery lists, `hopeful` struck from MOOD, needs the owner's import before Y's
+    lists can be built (R1).
+
 *No matter where you are on your journey, the steps you take are equally important.*

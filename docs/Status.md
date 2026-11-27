@@ -629,7 +629,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 1167 app tests, 1377 app rows; 315 server tests, 393 server rows.
+  guard mutation checks; 1168 app tests, 1381 app rows; 315 server tests, 393 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2102,6 +2102,17 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   and The Close differ (the owner's ruling, question 2 gone to Interpretation through Product). Not built: marks
   (question 44), the heard read-back, the shimmer, the late telling, the cap note, counts across dreamers, anything
   needing a model.
+- D177 (head's messages 40 to 42; owner's ruling), built so far: step A's cut to message 41's check: one text only (the
+  recording as sent, which is the kept text; `mirrorSearchText` stays the one function to align); each start is
+  tried alone and a failing start is ignored while the others stand (it was: one bad start ignored the recording's
+  whole split); a start is found exactly once, code point for code point except that any whitespace run matches any
+  whitespace run, never at the text's first character, just after whitespace, after the previous accepted cut; no
+  end-of-word rule; the cut is immediately before the start; a start that leaves a blank part before it is ignored;
+  the boxes must still hold the recording's words exactly (blanks aside) or the recording stays whole. The key
+  `starts` is confirmed (message 40). Waiting for the owner's re-intake (the new Draft 2 zip): A's exact check in its
+  `steps.json` entry (to compare with the above), step B's operations and fixtures N21 to N24, which come with the
+  zip's `docs/model-work-opening-draft-2.md`; the scenery lists (TECH·9) are in a lists file not yet imported. Not
+  built: step B's ops, Y's lists, and item 5 (a night where no tradition can be drawn: question 54).
 - D175 (owner): a hold on the empty space after a short last line lifts the box; a hold counts as on the words only
   where a letter of its line is (A1449 to A1451; A1427 dropped, equivalent).
 - D176 (head's message 39 replaces message 38's offsets; owner's ruling): step A's splits are phrases, not offsets.
