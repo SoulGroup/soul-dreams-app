@@ -629,7 +629,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 1168 app tests, 1381 app rows; 315 server tests, 393 server rows.
+  guard mutation checks; 1250 app tests, 1482 app rows; 342 server tests, 431 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2124,9 +2124,11 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   joined emoji); `Session.correct(utterance)` sends the mirror's boxes, keeps the new ones, and gives back the words left
   unplaced, the model's first. Not built: any screen (the mirror has no utterance field, line or microphone: question
   59), the `add` op (every `add` shows its text unplaced: question 57), fixtures N21 to N24 (question 60). Guesses to
-  confirm: questions 56 and 61. Counts: server 342 tests (26 more), app 1246 tests (78 more); server rows S404 to
-  S440, app rows A1472 to A1568 (A1486 dropped) and A1459 to A1465 and A1467 moved to the shared matcher, targeted
-  runs only.
+  confirm: questions 56 and 61. The review (D91, one loop): no word is lost; fixed: a huge dream number in an op
+  (the server now takes safe integers only), the model's `unapplied` and a failing op's text shown as the dreamer's
+  only when they were said (else the utterance whole, once), a replace that changes a word edge refused; asked of the
+  head: an anchor ending inside a word (62), a replace that wipes a dream (63). Counts: server 342 tests, app 1250
+  tests; server rows S404 to S441, app rows A1472 to A1575 (A1486 dropped), targeted runs only.
 - D175 (owner): a hold on the empty space after a short last line lifts the box; a hold counts as on the words only
   where a letter of its line is (A1449 to A1451; A1427 dropped, equivalent).
 - D176 (head's message 39 replaces message 38's offsets; owner's ruling): step A's splits are phrases, not offsets.

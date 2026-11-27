@@ -1222,6 +1222,8 @@ ROWS = [
     ('S440', 'src/safe-log.ts', "  'correctionGiven',\n  'correctionRefused',\n",
      "  'correctionRefused',\n  'correctionGiven',\n",
      'test', 'the events are these'),
+    ('S441', 'src/correction.ts', "Number.isSafeInteger(x) ||", "Number.isInteger(x) ||",
+     'test', 'one malformed operation fails the whole answer, the good ones too'),
 ]
 
 

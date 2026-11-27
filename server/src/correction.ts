@@ -51,7 +51,7 @@ const SHAPES: Readonly<Record<Op['op'], Readonly<Record<string, Kind>>>> = {
 };
 
 const holds = (kind: Kind, x: unknown): boolean =>
-  kind === 'string' ? typeof x === 'string' : Number.isInteger(x) || (kind === 'integer-or-null' && x === null);
+  kind === 'string' ? typeof x === 'string' : Number.isSafeInteger(x) || (kind === 'integer-or-null' && x === null);
 
 const opOf = (x: unknown): x is Op => {
   if (typeof x !== 'object' || x === null || Array.isArray(x)) return false;

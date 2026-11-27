@@ -223,6 +223,12 @@ List<String>? _replace(List<String> list, ReplaceOp op, String utterance) {
   if (i < 0 || i >= list.length || !_said(op.replacement, utterance)) return null;
   final at = _once(list[i], op.old);
   if (at < 0) return null;
+  // The edges stay as they were: whitespace dropped or added at an edge would
+  // glue two words or split one.
+  if (_space.hasMatch(op.old[0]) != _space.hasMatch(op.replacement[0]) ||
+      _space.hasMatch(op.old[op.old.length - 1]) != _space.hasMatch(op.replacement[op.replacement.length - 1])) {
+    return null;
+  }
   final end = at + op.old.length;
   if (_inside(list[i], at) || _inside(list[i], end)) return null;
   return [...list]..[i] = '${list[i].substring(0, at)}${op.replacement}${list[i].substring(end)}';
@@ -283,7 +289,8 @@ bool _sameBut(List<String> before, List<String> after, int i) =>
 
 /// [dreams] with [ops] applied, each on its own, in order, on the list as it
 /// stands (see [numberingList]); a failing operation is not applied, and the
-/// text it would have placed, [utterance]'s words, is in `unplaced`: an
+/// text it would have placed, [utterance]'s words, is in `unplaced` (the
+/// utterance whole when that text is not in it): an
 /// insert's, a replace's or an add's (a split, merge or move has none). The
 /// ones that pass stand. [dreams] is never changed.
 ({List<String> dreams, List<String> unplaced}) applyOps(List<String> dreams, String utterance, List<Op> ops) {
@@ -310,7 +317,14 @@ bool _sameBut(List<String> before, List<String> after, int i) =>
       AddOp() => op.text,
       _ => '',
     };
-    if (!_blank(text)) unplaced.add(text);
+    // Only words the dreamer said are shown as theirs: the text of a failing
+    // op that is not in the utterance shows the utterance whole, once.
+    if (_blank(text)) continue;
+    if (utterance.contains(text)) {
+      unplaced.add(text);
+    } else if (!unplaced.contains(utterance)) {
+      unplaced.add(utterance);
+    }
   }
   return (dreams: list, unplaced: unplaced);
 }

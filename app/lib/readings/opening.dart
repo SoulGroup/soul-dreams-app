@@ -480,7 +480,9 @@ final class Session extends ChangeNotifier {
       }
       _mirror = applied.dreams;
       notifyListeners();
-      left = [if (!_blank(answer.unapplied)) answer.unapplied, ...applied.unplaced];
+      // The model's own words are shown only when the dreamer said them.
+      final own = _blank(answer.unapplied) ? null : (utterance.contains(answer.unapplied) ? answer.unapplied : utterance);
+      left = [...{?own, ...applied.unplaced}];
     });
     return left;
   }

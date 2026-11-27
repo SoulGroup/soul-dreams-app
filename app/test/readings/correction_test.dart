@@ -113,6 +113,10 @@ void main() {
       }
     });
 
+    test('a trimmed character that is no space is no cut', () {
+      expect(apply(['alpha\u0085 beta'], 'x', [SplitOp(dream: 1, before: 'beta')]).dreams, ['alpha\u0085 beta']);
+    });
+
     test('a first part with no words is no cut', () {
       expect(apply(['  \n heron and owl'], 'x', [SplitOp(dream: 1, before: 'heron and')]).dreams, ['  \n heron and owl']);
     });
@@ -173,17 +177,28 @@ void main() {
       expect(r.unplaced, ['x']);
     });
 
-    test('text that is not in the utterance fails, and shows unplaced', () {
+    test('text not in the utterance fails, the utterance shows whole', () {
       final r = apply(['the heron stood'], 'the owl flew', [InsertOp(dream: 1, after: 'the heron', text: 'a fox')]);
       expect(r.dreams, ['the heron stood']);
-      expect(r.unplaced, ['a fox']);
+      expect(r.unplaced, ['the owl flew']);
+    });
+
+    test('words never said are never shown: once the utterance, once', () {
+      final r = apply(['the heron stood'], 'the owl flew', [
+        InsertOp(dream: 1, after: 'the heron', text: 'a fox'),
+        ReplaceOp(dream: 1, old: 'heron', replacement: 'cat'),
+        AddOp(dream: null, text: 'flew'),
+        AddOp(dream: null, text: 'a bird'),
+      ]);
+      expect(r.dreams, ['the heron stood']);
+      expect(r.unplaced, ['the owl flew', 'flew']);
     });
 
     test('text must be exact: case and a changed space fail', () {
       for (final text in ['The Owl', 'the  owl']) {
         final r = apply(['the heron stood'], 'make it say the owl', [InsertOp(dream: 1, after: 'the heron', text: text)]);
         expect(r.dreams, ['the heron stood'], reason: text);
-        expect(r.unplaced, [text], reason: text);
+        expect(r.unplaced, ['make it say the owl'], reason: text);
       }
     });
 
@@ -242,10 +257,19 @@ void main() {
     test('new that is not in the utterance, or blank, fails', () {
       final r = apply(['a dog barked'], 'it was a fox', [ReplaceOp(dream: 1, old: 'dog', replacement: 'cat')]);
       expect(r.dreams, ['a dog barked']);
-      expect(r.unplaced, ['cat']);
+      expect(r.unplaced, ['it was a fox']);
       final b = apply(['a dog barked'], 'it was a fox', [ReplaceOp(dream: 1, old: 'dog', replacement: ' ')]);
       expect(b.dreams, ['a dog barked']);
       expect(b.unplaced, isEmpty);
+    });
+
+    test('a replace that changes a word edge is no replace', () {
+      for (final (old, now) in [('red ', 'blue'), ('red', 'blue '), (' red', 'blue'), ('red', ' blue')]) {
+        final r = apply(['the red cat sat'], 'it was $now', [ReplaceOp(dream: 1, old: old, replacement: now)]);
+        expect(r.dreams, ['the red cat sat'], reason: '[$old] [$now]');
+      }
+      final same = apply(['the red cat sat'], 'it was blue ', [ReplaceOp(dream: 1, old: 'red ', replacement: 'blue ')]);
+      expect(same.dreams, ['the blue cat sat']);
     });
 
     test('empty old fails', () {
@@ -624,6 +648,17 @@ void main() {
       expect(night.opening!.built, n.dreams);
       expect(night.dreams, n.dreams);
       expect(night.usage, usage);
+    });
+
+    test('the models own words are shown only when said', () async {
+      final s = session(nights[3]);
+      await s.start();
+      answer = (body) => (ops: <Op>[], unapplied: 'the heron', usage: null);
+      expect(await s.correct('a fox and the heron'), ['the heron']);
+      answer = (body) => (ops: <Op>[], unapplied: 'a bird that was never said', usage: null);
+      expect(await s.correct('a fox and the heron'), ['a fox and the heron']);
+      answer = (body) => (ops: [AddOp(dream: null, text: 'a ghost')], unapplied: 'a bird', usage: null);
+      expect(await s.correct('a fox and the heron'), ['a fox and the heron']);
     });
 
     test('the listeners hear of the new boxes once', () async {

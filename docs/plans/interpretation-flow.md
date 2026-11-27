@@ -1,3 +1,17 @@
+61. (head) Two small guesses in the phone's checks, to confirm: a cut or insertion never falls inside a mark, a joiner,
+    a skin tone or a surrogate pair (the files say code point exact); and, after the review, words are shown as the
+    dreamer's unplaced words only when the dreamer said them: the model's `unapplied`, and a failing op's text, show as
+    they are when they are in the utterance, else the utterance whole once (the files say "its words").
+62. (head) An insert's `after` anchor need not end at a word's end in the check as written, so an anchor that ends
+    inside a word splits that word (the anchor `the ca` and the text `X` make `the ca X t`). The cut of step A has the
+    same freedom. Built to the letter; the lean is to refuse an anchor or a start that does not end before whitespace
+    or the end of the text. Which?
+63. (head) A `replace` whose `old` is a whole dream, with a short `new`, removes that dream's words from the account
+    and shows nothing; nothing in the check forbids it. Allow, or refuse a replace that removes more than some share?
+64. (head, review) A replace whose `old` and `new` differ in whitespace at an edge would glue or split words; the phone
+    refuses such a replace (its text unplaced). A move to its own place, or a replace of a text by itself, changes
+    nothing and shows nothing.
+
 # Plan: the interpretation journey, part one: the opening (interpretation-flow)
 
 Branch `interpretation-flow`, from `main` at `33abaca` (`painting` merged). Investigation, spec and plan in one
