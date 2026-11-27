@@ -5,10 +5,12 @@
 // from SETUP, its caller from [callers] (the stand-ins' until Claude's
 // come; all switched off until the models are live), handed the
 // instructions read once from the folder beside the code, each step only
-// its own letter's (steps.ts), the status logged once;
+// its own letter's (steps.ts; the correction, step B, B.md alone), the
+// status logged once;
 // and to Black Forest Labs for the painting ([send], [clock]). What it
 // decides is in door.ts, feedback.ts, reading.ts, painting.ts, opening.ts,
-// turns.ts, reflection.ts and models.ts.
+// turns.ts, reflection.ts, correction.ts and models.ts.
+import { correctNight, standInCorrectionCaller } from './correction.ts';
 import { makeDoor } from './door.ts';
 import { FEEDBACK_BUCKET_VARIABLE } from './feedback.ts';
 import { makeFeedbackStore, putToS3, type Put } from './feedback-store.ts';
@@ -32,13 +34,23 @@ import {
   standInCaller,
   standInSceneryCaller,
 } from './models.ts';
-import { mirrorNight, openNight, standInMirrorCaller, standInOpeningCaller } from './opening.ts';
+import { mirrorNight, openNight, standInMirrorCaller, standInOpeningCaller, wordsOf } from './opening.ts';
 import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } from './painting.ts';
 import { type Ask, readNight } from './reading.ts';
 import { reflectNight, standInReflectionCaller } from './reflection.ts';
 import { safeLog } from './safe-log.ts';
 import { requestTemporaryKey } from './soniox.ts';
-import { LETTERS, instructionsFor } from './steps.ts';
+import { LETTERS, instructionOfLetter, instructionsFor } from './steps.ts';
+
+/**
+ * The mirror's stand-in model answers two steps' calls, A's mirror and B's
+ * correction (B runs on the mirror's step): a request with an utterance is
+ * the correction's, any other the mirror's.
+ */
+export const standInMirrorOrCorrectionCaller: Caller = (choice, prompt, cache) =>
+  'utterance' in wordsOf(prompt)
+    ? standInCorrectionCaller(choice, prompt, cache)
+    : standInMirrorCaller(choice, prompt, cache);
 
 /** The door, wired: [env] names the feedback bucket, [put] sends to it. */
 export function wire(
@@ -48,7 +60,7 @@ export function wire(
   callers: Readonly<Partial<Record<ModelName, Caller>>> = {
     'stand-in': standInCaller,
     'stand-in-scenery': standInSceneryCaller,
-    'stand-in-mirror': standInMirrorCaller,
+    'stand-in-mirror': standInMirrorOrCorrectionCaller,
     'stand-in-opening': standInOpeningCaller,
     'stand-in-reflection': standInReflectionCaller,
   },
@@ -77,6 +89,7 @@ export function wire(
     mirrorNight: (request) => mirrorNight(instructionsFor('mirror', all(), letters), request, ask),
     openNight: (request) => openNight(instructionsFor('opening', all(), letters), request, ask),
     reflectNight: (request) => reflectNight(instructionsFor('reflection', all(), letters), request, ask),
+    correctNight: (request) => correctNight(instructionOfLetter('B', all()), request, ask),
     now: () => new Date(),
   });
 }

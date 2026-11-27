@@ -16362,8 +16362,9 @@ ignored. Built as in Status.md's D176 entry. Question:
 
 ## Part 11 · D177 (head's messages 40 to 42)
 
-Built: step A's cut to message 41's check (Status.md, D177). Waiting on the owner's re-intake of the new Draft 2 zip;
-then step B's operations and the opening document's fixtures N21 to N24 are built to the files as copied. Questions:
+Built: step A's cut to message 41's check (Status.md, D177); step B's plumbing, from the copied `B.md` and `steps.json`
+(Status.md, D177): `POST /correction`, the phone's checked application of the operations, `Session.correct`; no screen.
+The opening document's fixtures N21 to N24 are not copied. Questions:
 
 53. (head, after the intake) Step A's answer shape for a recording with no split, and what the server may drop:
     the server still refuses all splits when any start is blank or a list is empty, where message 41 ignores a failing
@@ -16377,5 +16378,25 @@ then step B's operations and the opening document's fixtures N21 to N24 are buil
 55. (owner) Item 4's lists (TECH·9) are not in `founder-lists-for-technology.md` as imported (it holds TECH·1 to
     TECH·5): the lists file with the scenery lists, `hopeful` struck from MOOD, needs the owner's import before Y's
     lists can be built (R1).
+56. (head) Dream numbers in step B's operations are counted from one and refer to the list as it stands when the
+    operation is applied, after the earlier ones in the same answer (so a split makes the later numbers move up);
+    `move`'s `to` is a place counted from one, after the dream leaves (as the reorder). The files do not say; each is
+    one named constant or function in `correction.dart` (`dreamNumberBase`, `numberingList`). Confirm, or give the
+    other base or the list as shown.
+57. (head) The `add` operation's meaning: it is not applied in this build (every `add` shows its text unplaced). Does
+    `add` with a dream join that dream, after its last word, and with `null` become a box of its own at the end of the
+    night, and with which joining, and does it count towards the one-box-per-dream rule?
+58. (head) A and B both map to the step `mirror` in `STEP_RUNS`, so `instructionsFor('mirror')` cannot tell them apart
+    and would hand both letters to one call once `LETTERS` is filled. Until then the correction asks for `B.md` alone
+    (`instructionOfLetter('B')`) and the mirror's route is unchanged. Does B get a step of its own in the interface,
+    or does the mirror route select `A.md` alone?
+59. (owner, through Product) The mirror has no utterance field, line or microphone yet: the phone's `Session.correct`
+    is built and tested but nothing calls it, and R1 forbids a line of mine. It needs a handle in the register for the
+    field's hint and for the words that stay unplaced.
+60. (head) Fixtures N21 to N24 live in the Opening document §6, which the intake records but does not copy. Send their
+    text for the tests, or say how to read them; until then the tests name behaviour only and use invented words.
+61. (head) Two small guesses in the phone's checks, to confirm: a failing op's text is shown unplaced even when it is
+    not a part of the utterance (the files say "its words"); and a cut or insertion never falls inside a mark, a
+    joiner, a skin tone or a surrogate pair (the files say code point exact).
 
 *No matter where you are on your journey, the steps you take are equally important.*

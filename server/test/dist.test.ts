@@ -14,6 +14,7 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
   assert.deepEqual(files, [
     'bedrock.js',
     'beta-key.js',
+      'correction.js',
     'door.js',
     'feedback-store.js',
     'feedback.js',

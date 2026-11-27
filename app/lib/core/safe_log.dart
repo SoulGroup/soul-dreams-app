@@ -134,8 +134,8 @@ enum LogEvent {
   readingFailed,
   readingKeepFailed,
 
-  /// The opening (D164): a step that failed, the mirror (0) or a turn (1),
-  /// with the server's status as a reading's; the opening that could not be
+  /// The opening (D164): a step that failed, the mirror (0), a turn (1) or
+  /// the mirror's correction (2, step B), with the server's status as a reading's; the opening that could not be
   /// kept in the night.
   openingFailed,
   openingKeepFailed,

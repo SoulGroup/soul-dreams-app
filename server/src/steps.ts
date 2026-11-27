@@ -25,3 +25,12 @@ export function instructionsFor(
     })
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
+
+/**
+ * One letter's own instruction file (`B.md`), from [all]: the file when it
+ * is there, else none. For a step that is a letter of its own while the
+ * interface has no step for it (B, the correction, runs on the mirror's).
+ */
+export function instructionOfLetter(letter: string, all: readonly Instruction[]): Instruction[] {
+  return all.filter((i) => i.name === `${letter}.md`);
+}

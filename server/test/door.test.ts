@@ -10,6 +10,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { type DoorDeps, type DoorEvent, makeDoor } from '../src/door.ts';
 import { PaintingFailure } from '../src/painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from '../src/parameter-names.ts';
+import type { CorrectionRequest } from '../src/correction.ts';
 import type { MirrorRequest, OpeningRequest } from '../src/opening.ts';
 import type { ReflectionRequest } from '../src/reflection.ts';
 import { type ReadingRequest, STAND_IN_BAND, STAND_IN_READINGS } from '../src/reading.ts';
@@ -25,6 +26,7 @@ const MIRROR_USAGE = [{ step: 'mirror', model: 'stand-in-mirror', ...ZERO }] as 
 const SPLITS = [{ recording: 1, starts: ['A field'] }];
 const OPENING_USAGE = [{ step: 'opening', model: 'stand-in-opening', ...ZERO }] as const;
 const NEXT = { kind: 'question', line: '[STAND-IN · question 1]', image: null } as const;
+const CORRECTION = { ops: [{ op: 'move', dream: 2, to: 1 }], unapplied: 'left over' } as const;
 const REFLECTION_USAGE = [{ step: 'reflection', model: 'stand-in-reflection', ...ZERO }] as const;
 const REFLECTION = { text: '[STAND-IN · reflection 2]', quotes: [] };
 const PROJECT = 'project-key-in-a-test';
@@ -56,10 +58,11 @@ interface Calls {
   mirrored: MirrorRequest[];
   opened: OpeningRequest[];
   reflected: ReflectionRequest[];
+  corrected: CorrectionRequest[];
 }
 
 function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
-  const calls: Calls = { read: [], soniox: [], kept: [], nights: [], painted: [], mirrored: [], opened: [], reflected: [] };
+  const calls: Calls = { read: [], soniox: [], kept: [], nights: [], painted: [], mirrored: [], opened: [], reflected: [], corrected: [] };
   return {
     calls,
     deps: {
@@ -89,6 +92,10 @@ function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
       openNight: async (request) => {
         calls.opened.push(request);
         return { next: NEXT, usage: OPENING_USAGE };
+      },
+      correctNight: async (request) => {
+        calls.corrected.push(request);
+        return { ...CORRECTION, invalid: false, usage: MIRROR_USAGE };
       },
       reflectNight: async (request) => {
         calls.reflected.push(request);
@@ -598,4 +605,73 @@ test('a reflection: the model failing: 502 and a code', async () => {
   const reply = await makeDoor(d.deps)(event('POST', '/reflection', `Bearer ${KEY}`, JSON.stringify(handOver)));
   assert.deepEqual(reply, { statusCode: 502 });
   assert.deepEqual(lines, ['reflectionFailed']);
+});
+
+// The correction (step B; head's message 42): the dreams as shown and what
+// the dreamer said, to the mirror's step; 200 with the operations, what was
+// not placed and the call; numbers alone logged (R3).
+const said = JSON.stringify({ lang: 'en', dreams: ['A red door.', 'A field.'], utterance: 'It was a fox.' });
+
+test('a correction: 200, its operations, what is left, its call', async () => {
+  const d = deps();
+  const reply = await makeDoor(d.deps)(event('POST', '/correction', `Bearer ${KEY}`, said));
+  assert.deepEqual(reply, {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ops: CORRECTION.ops, unapplied: 'left over', usage: MIRROR_USAGE }),
+  });
+  assert.deepEqual(d.calls.corrected, [{ lang: 'en', dreams: ['A red door.', 'A field.'], utterance: 'It was a fox.' }]);
+  assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);
+  assert.deepEqual([d.calls.nights, d.calls.opened, d.calls.mirrored, d.calls.painted], [[], [], [], []]);
+  assert.deepEqual(lines, ['correctionGiven 1 0']);
+});
+
+test('a correction that failed whole: no ops, a one', async () => {
+  const d = deps({ correctNight: async (request) => ({ ops: [], unapplied: request.utterance, invalid: true, usage: MIRROR_USAGE }) });
+  const reply = await makeDoor(d.deps)(event('POST', '/correction', `Bearer ${KEY}`, said));
+  assert.equal(reply.body, JSON.stringify({ ops: [], unapplied: 'It was a fox.', usage: MIRROR_USAGE }));
+  assert.deepEqual(lines, ['correctionGiven 0 1']);
+});
+
+test('a correction: a bad key refused before the body is read', async () => {
+  const d = deps();
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/correction', 'Bearer short')), { statusCode: 401 });
+  assert.deepEqual(d.calls.corrected, []);
+  assert.deepEqual(lines, ['keyRefused']);
+});
+
+test('a correction: a wrong key refused too', async () => {
+  const d = deps();
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/correction', `Bearer ${'Cd1'.repeat(16)}`, said)), {
+    statusCode: 401,
+  });
+  assert.deepEqual(d.calls.corrected, []);
+  assert.deepEqual(lines, ['keyRefused']);
+});
+
+test('a correction: refused, nothing corrected, its status logged', async () => {
+  const over = JSON.stringify({ lang: 'en', dreams: ['a'], utterance: 'a'.repeat(262144) });
+  for (const [body, status] of [['', 400], [JSON.stringify({ lang: 'en', dreams: ['a'] }), 400], [over, 413]] as const) {
+    const d = deps();
+    lines = [];
+    assert.deepEqual(await makeDoor(d.deps)(event('POST', '/correction', `Bearer ${KEY}`, body)), { statusCode: status });
+    assert.deepEqual(d.calls.corrected, []);
+    assert.deepEqual(lines, [`correctionRefused ${status}`]);
+  }
+});
+
+test('a correction: the model failing: 502 and a code', async () => {
+  const d = deps({
+    correctNight: async () => {
+      throw new Error('invented failure text');
+    },
+  });
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/correction', `Bearer ${KEY}`, said)), { statusCode: 502 });
+  assert.deepEqual(lines, ['correctionFailed']);
+});
+
+test('a correction: only a POST is answered', async () => {
+  const d = deps();
+  assert.deepEqual(await makeDoor(d.deps)(event('GET', '/correction', `Bearer ${KEY}`, said)), { statusCode: 404 });
+  assert.deepEqual(lines, ['notFound']);
 });

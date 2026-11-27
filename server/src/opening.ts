@@ -34,7 +34,7 @@ const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) =
 const dreamsOf = (x: unknown): x is string[] => strings(x) && x.length > 0 && x.every((d) => d.trim() !== '');
 
 // The body as a JSON object of only [keys] with a language and dreams; or the status.
-function objectOf(body: string, keys: readonly string[]): Record<string, unknown> | 400 | 413 {
+export function objectOf(body: string, keys: readonly string[]): Record<string, unknown> | 400 | 413 {
   if (body.length > MIRROR_LIMIT) return 413;
   let parsed: unknown;
   try {
@@ -202,7 +202,7 @@ export function standInNext(kinds: readonly Kind[]): Next {
 }
 
 // The request in a prompt's words, as JSON; the stand-ins' only reading of it.
-function wordsOf(prompt: Prompt): Record<string, unknown> {
+export function wordsOf(prompt: Prompt): Record<string, unknown> {
   const json: unknown = JSON.parse(prompt.words);
   if (typeof json !== 'object' || json === null) throw new Error('stand-in-unreadable');
   return json as Record<string, unknown>;

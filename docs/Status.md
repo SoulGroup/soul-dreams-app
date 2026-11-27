@@ -2113,6 +2113,20 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   `steps.json` entry (to compare with the above), step B's operations and fixtures N21 to N24, which come with the
   zip's `docs/model-work-opening-draft-2.md`; the scenery lists (TECH·9) are in a lists file not yet imported. Not
   built: step B's ops, Y's lists, and item 5 (a night where no tradition can be drawn: question 54).
+- D177, step B's plumbing (head's message 42; built from the copied `B.md` and `steps.json` B): `POST /correction`
+  (`server/src/correction.ts`) takes `{lang, dreams, utterance}` and answers `{ops, unapplied, usage}`, one call on the
+  mirror's step with `B.md` alone (`instructionOfLetter`); the server checks each op's shape only, and an answer of any
+  other shape gives no op and the utterance whole as `unapplied`; the stand-in does the same; the log events are
+  `correctionGiven`, `correctionRefused`, `correctionFailed`. The phone (`app/lib/readings/correction.dart`,
+  `opening.dart`): `postCorrection` reads the answer strictly; `applyOps` checks and applies each op on its own, in
+  order, on the list as it stands, and a failing one's text is unplaced (split, insert and the anchor share one matcher
+  with step A's cut; an insertion adds a single space only beside a non-space; nothing is cut inside a mark or a
+  joined emoji); `Session.correct(utterance)` sends the mirror's boxes, keeps the new ones, and gives back the words left
+  unplaced, the model's first. Not built: any screen (the mirror has no utterance field, line or microphone: question
+  59), the `add` op (every `add` shows its text unplaced: question 57), fixtures N21 to N24 (question 60). Guesses to
+  confirm: questions 56 and 61. Counts: server 342 tests (26 more), app 1246 tests (78 more); server rows S404 to
+  S440, app rows A1472 to A1568 (A1486 dropped) and A1459 to A1465 and A1467 moved to the shared matcher, targeted
+  runs only.
 - D175 (owner): a hold on the empty space after a short last line lifts the box; a hold counts as on the words only
   where a letter of its line is (A1449 to A1451; A1427 dropped, equivalent).
 - D176 (head's message 39 replaces message 38's offsets; owner's ruling): step A's splits are phrases, not offsets.

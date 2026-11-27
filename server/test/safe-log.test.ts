@@ -44,6 +44,9 @@ test('the events are these', () => {
     'reflectionGiven',
     'reflectionRefused',
     'reflectionFailed',
+    'correctionGiven',
+    'correctionRefused',
+    'correctionFailed',
     'scriptStep',
     'scriptEnd',
   ]);

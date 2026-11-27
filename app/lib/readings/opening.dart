@@ -22,6 +22,7 @@ import '../core/safe_log.dart';
 import '../journal/journal.dart';
 import '../journal/night.dart';
 import '../words/lines.g.dart';
+import 'correction.dart';
 import 'readings.dart';
 
 /// Step A's split of the recording at [recording] into its dreams (D176;
@@ -33,26 +34,10 @@ typedef MirrorSplit = ({int recording, List<String> starts});
 /// call's counts where kept.
 typedef MirrorAnswer = ({List<String> dreams, List<MirrorSplit> splits, List<ModelUsage>? usage});
 
-final _space = RegExp(r'^\s$');
-
 /// The text step A's phrases are searched in, and the cut is made in: the
 /// recording as sent. When The Model Work states what A receives with
 /// respect to the filler rule, align this one function (head's message 39).
 String mirrorSearchText(String told) => told;
-
-// Where [phrase] begins in [text] when it is a start (head's message 41):
-// found exactly once, code point for code point except that any whitespace
-// run matches any whitespace run, at or after [floor] (so never at the text's
-// first character), just after whitespace. Else null.
-int? _startOf(String text, String phrase, int floor) {
-  if (phrase.isEmpty || phrase != phrase.trim()) return null;
-  final words = phrase.split(RegExp(r'\s+')).map(RegExp.escape);
-  final found = RegExp(words.join(r'\s+'));
-  final first = found.firstMatch(text);
-  if (first == null || first.start < floor) return null;
-  if (found.allMatches(text, first.start + 1).isNotEmpty || !_space.hasMatch(text[first.start - 1])) return null;
-  return first.start;
-}
 
 // [text] cut immediately before each start in [starts] that holds, each part
 // trimmed; a start that fails is ignored and the others stand. A start must
@@ -62,7 +47,7 @@ List<String>? _cut(String text, List<String> starts) {
   final parts = <String>[];
   var from = 0;
   for (final phrase in starts) {
-    final at = _startOf(text, phrase, from + 1);
+    final at = startOf(text, phrase, from + 1);
     if (at == null || text.substring(from, at).trim().isEmpty) continue;
     parts.add(text.substring(from, at).trim());
     from = at;
@@ -106,17 +91,26 @@ typedef Next = Turn?;
 /// A turn's answer: the next turn, and the call's counts where kept.
 typedef NextAnswer = ({Next next, List<ModelUsage>? usage});
 
-/// What the opening sends our server: the mirror, and each turn.
+/// The correction's answer (step B): the operations, the words the model
+/// could not place, and the call's counts where kept.
+typedef CorrectionAnswer = ({List<Op> ops, String unapplied, List<ModelUsage>? usage});
+
+/// What the opening sends our server: the mirror, each turn and, where a
+/// build has the mirror's correction, [correct] (step B).
 final class OpeningSend {
-  const OpeningSend({required this.mirror, required this.next});
+  const OpeningSend({required this.mirror, required this.next, this.correct});
 
   final Future<MirrorAnswer> Function(Map<String, Object?> body) mirror;
   final Future<NextAnswer> Function(Map<String, Object?> body) next;
+
+  /// The correction at the mirror; null where a build has none.
+  final Future<CorrectionAnswer> Function(Map<String, Object?> body)? correct;
 }
 
 const _mirrorKeys = {'dreams', 'usage'};
 const _splitKeys = {'recording', 'starts'};
 const _nextKeys = {'next', 'usage'};
+const _correctionKeys = {'ops', 'unapplied', 'usage'};
 const _turnKeys = {'kind', 'line', 'image'};
 final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
 
@@ -195,6 +189,21 @@ Future<NextAnswer> postOpening(Uri server, String betaKey, Map<String, Object?> 
   return (next: next.$1, usage: usage);
 }
 
+/// Sends [body] to [server]'s /correction; completes with the operations as
+/// given, the words left and the call. An answer of another shape, a
+/// malformed operation included, is -1 (the server never sends one).
+Future<CorrectionAnswer> postCorrection(Uri server, String betaKey, Map<String, Object?> body) async {
+  final json = await postJson(server, 'correction', betaKey, body);
+  if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _correctionKeys)) throw const ReadingFailure(-1);
+  final list = json['ops'];
+  final unapplied = json['unapplied'];
+  final usage = _calls(json['usage']);
+  if (list is! List<Object?> || unapplied is! String || usage == null) throw const ReadingFailure(-1);
+  final ops = [for (final o in list) opFromJson(o)];
+  if (ops.contains(null)) throw const ReadingFailure(-1);
+  return (ops: ops.cast<Op>(), unapplied: unapplied, usage: usage);
+}
+
 /// SoulDreams Dev's own: our server, with the build's beta key; with no
 /// server or a beta key not of its shape, every step fails (-2). The calls'
 /// counts are kept only when [keepUsage] (head's message 34).
@@ -209,6 +218,10 @@ OpeningSend liveOpening({required String betaKey, String server = Hosts.server, 
     next: (body) async {
       final a = await postOpening(at(), betaKey, body);
       return (next: a.next, usage: keepUsage ? a.usage : null);
+    },
+    correct: (body) async {
+      final a = await postCorrection(at(), betaKey, body);
+      return (ops: a.ops, unapplied: a.unapplied, usage: keepUsage ? a.usage : null);
     },
   );
 }
@@ -247,6 +260,8 @@ String lineOf(Turn turn, Lang lang) =>
 
 /// Where a session stands.
 enum Stage { idle, waiting, mirror, turn, read, failed, nothing, gone }
+
+bool _blank(String s) => s.trim().isEmpty;
 
 /// What a session waits for, so its label can say (AI·7, AI·1, AI·2, AI·3).
 enum Wait { mirror, first, next, readings }
@@ -433,6 +448,41 @@ final class Session extends ChangeNotifier {
   Future<void> edit(int i, String text) async {
     if (i < 0 || i >= _mirror.length) return;
     await _change([..._mirror]..[i] = text);
+  }
+
+  /// What the dreamer said at the mirror, turned into operations by the
+  /// model and applied to the boxes as they stand (step B). The new boxes
+  /// are kept; completes with the words left unplaced, the model's own first
+  /// (head's message 42). Null, and nothing changed, when it is not the
+  /// mirror, a send is under way, the page is gone, there is nothing said, a
+  /// box is blank, the build has no correction, or the send failed.
+  Future<List<String>?> correct(String utterance) async {
+    final correct = send.correct;
+    if (_closed || _busy || _stage != Stage.mirror || correct == null) return null;
+    if (_blank(utterance) || _mirror.any(_blank)) return null;
+    List<String>? left;
+    await _once(() async {
+      final CorrectionAnswer answer;
+      try {
+        answer = await correct({'lang': _night!.lang.name, 'dreams': [..._mirror], 'utterance': utterance});
+      } on Object catch (e) {
+        // Only a log: the boxes and the night stay as they were.
+        if (!_closed) SafeLog.event(LogEvent.openingFailed, [2, e is ReadingFailure ? e.status : -3]);
+        return;
+      }
+      if (_closed) return;
+      final applied = applyOps(_mirror, utterance, answer.ops);
+      if (!await _keep(
+        Opening(mirror: applied.dreams, built: _night?.opening?.built),
+        _plus(_night?.usage, answer.usage),
+      )) {
+        return;
+      }
+      _mirror = applied.dreams;
+      notifyListeners();
+      left = [if (!_blank(answer.unapplied)) answer.unapplied, ...applied.unplaced];
+    });
+    return left;
   }
 
   /// "Looks right": the mirror becomes the night's dreams, then the first

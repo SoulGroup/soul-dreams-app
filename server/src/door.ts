@@ -6,12 +6,15 @@
 // /painting with it paints one night's picture from nothing of the night
 // (painting.ts, D162); POST /mirror reads a night's dreams back and POST
 // /opening asks its next turn (opening.ts, D164); POST /reflection
-// reflects one hand-over of the close (reflection.ts, D171); anything else
+// reflects one hand-over of the close (reflection.ts, D171); POST
+// /correction turns what the dreamer said at the mirror into operations
+// (correction.ts, step B); anything else
 // gets nothing. It reads the method, the path and one header, and the body only
-// for feedback, a reading, a painting, a mirror, an opening and a
+// for feedback, a reading, a painting, a mirror, an opening, a correction and a
 // reflection, after the key: never the caller's network address or any other
 // header. It logs codes and numbers only (R3, R4).
 import { isBetaKeyShape, sameKey } from './beta-key.ts';
+import { type Corrected, type CorrectionRequest, parseCorrection } from './correction.ts';
 import { parseFeedback, utcDay } from './feedback.ts';
 import { type Mirrored, type MirrorRequest, type Opened, type OpeningRequest, parseMirror, parseOpening } from './opening.ts';
 import { PaintingFailure, paintingRefused, type Painted } from './painting.ts';
@@ -54,11 +57,13 @@ export interface DoorDeps {
   readonly openNight: (request: OpeningRequest) => Promise<Opened>;
   /** One hand-over's reflection or the empty case, and the call (D171). */
   readonly reflectNight: (request: ReflectionRequest) => Promise<Reflected>;
+  /** What the dreamer said at the mirror as operations, and the call (step B). */
+  readonly correctNight: (request: CorrectionRequest) => Promise<Corrected>;
   readonly now: () => Date;
 }
 
 const BEARER = 'Bearer ';
-const PATHS = new Set(['/', '/feedback', '/reading', '/painting', '/mirror', '/opening', '/reflection']);
+const PATHS = new Set(['/', '/feedback', '/reading', '/painting', '/mirror', '/opening', '/reflection', '/correction']);
 
 export function makeDoor(deps: DoorDeps): (event: DoorEvent) => Promise<Reply> {
   return async (event) => {
@@ -85,6 +90,7 @@ async function answer(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   if (path === '/mirror') return giveMirror(event, deps);
   if (path === '/opening') return giveOpening(event, deps);
   if (path === '/reflection') return giveReflection(event, deps);
+  if (path === '/correction') return giveCorrection(event, deps);
   return path === '/reading' ? giveReading(event, deps) : givePainting(event, deps);
 }
 
@@ -284,5 +290,29 @@ async function giveReflection(event: DoorEvent, deps: DoorDeps): Promise<Reply> 
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ reflection: reflected.reflection, usage: reflected.usage }),
+  };
+}
+
+// What the dreamer said at the mirror (step B): 200 with the operations,
+// the words left unplaced and the call; the count of operations and whether
+// the answer failed whole logged, never a word (R3).
+async function giveCorrection(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
+  const parsed = parseCorrection(bodyOf(event));
+  if ('refused' in parsed) {
+    safeLog('correctionRefused', [parsed.refused]);
+    return { statusCode: parsed.refused };
+  }
+  let corrected: Corrected;
+  try {
+    corrected = await deps.correctNight(parsed.request);
+  } catch {
+    safeLog('correctionFailed');
+    return { statusCode: 502 };
+  }
+  safeLog('correctionGiven', [corrected.ops.length, corrected.invalid ? 1 : 0]);
+  return {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ops: corrected.ops, unapplied: corrected.unapplied, usage: corrected.usage }),
   };
 }

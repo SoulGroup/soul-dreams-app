@@ -53,6 +53,12 @@ export const LOG_EVENTS = [
   'reflectionGiven',
   'reflectionRefused',
   'reflectionFailed',
+  // The correction at the mirror (step B; head's message 42): given (with
+  // its count of operations and 1 when the answer failed whole, else 0);
+  // refused (with its status, 400 or 413); the model failing. Never a word.
+  'correctionGiven',
+  'correctionRefused',
+  'correctionFailed',
   // The scripts for the day AWS opens (D170 item 4): one model call (the
   // entry's place in the table, the model's place in the Claude names, the
   // night's place, its input and output tokens and its cost), and the end
