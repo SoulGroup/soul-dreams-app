@@ -186,15 +186,16 @@ void main() {
     expect(find.byKey(InterpretationPage.fieldKey), findsNothing);
   });
 
-  // D174: a recording told as several dreams, cut at step A's offsets.
-  testWidgets("one recording cut at step A's offsets: a box each", (tester) async {
+  // D176: a recording told as several dreams, cut at step A's phrases.
+  testWidgets("one recording cut at step A's phrase: a box each", (tester) async {
     await open(tester, key: 'one-dream-sv');
     final told = n.dreams.single;
-    final at = told.indexOf(' ');
-    server.answer((dreams: n.dreams, splits: [(recording: 0, afterChar: [at])], usage: null));
+    final at = told.indexOf(' ', told.indexOf(' ') + 1);
+    final phrase = told.substring(at + 1);
+    server.answer((dreams: n.dreams, splits: [(recording: 0, starts: [phrase])], usage: null));
     await tester.pumpAndSettle();
     expect(find.text(Lines.W6.text(Lang.en)), findsOneWidget);
-    for (final (i, d) in [told.substring(0, at), told.substring(at + 1)].indexed) {
+    for (final (i, d) in [told.substring(0, at), phrase].indexed) {
       expect(find.text(Lines.MP_34(n: i + 1).text(Lang.en)), findsOneWidget);
       expect(find.descendant(of: find.byKey(InterpretationPage.boxKey(i)), matching: find.text(d)), findsOneWidget);
     }

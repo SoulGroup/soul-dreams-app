@@ -104,25 +104,27 @@ export function parseMirrored(text: string, count: number): string[] | null {
 
 /**
  * Step A's split of one recording into its dreams (D174; head's message
- * 38): offsets only, never text. The phone checks them against the words
- * it sent and cuts; the server only passes them on.
+ * 39): the first words of each dream after the first, verbatim. The phone
+ * finds each phrase in the words it sent and cuts before it; the server
+ * only checks the shape and passes them on.
  */
 export interface Split {
   readonly recording: number;
-  readonly after_char: readonly number[];
+  readonly starts: readonly string[];
 }
 
-const SPLIT_KEYS = ['after_char', 'recording'].join();
+const SPLIT_KEYS = ['recording', 'starts'].join();
 
 const splitOf = (x: unknown, count: number): x is Split => {
   if (typeof x !== 'object' || x === null || Object.keys(x).sort().join() !== SPLIT_KEYS) return false;
-  const { recording, after_char: at } = x as Record<string, unknown>;
+  const { recording, starts } = x as Record<string, unknown>;
   return (
     Number.isInteger(recording) &&
     (recording as number) >= 0 &&
     (recording as number) < count &&
-    Array.isArray(at) &&
-    at.every((k) => Number.isInteger(k))
+    Array.isArray(starts) &&
+    starts.length > 0 &&
+    starts.every((k) => typeof k === 'string' && k.trim() !== '')
   );
 };
 

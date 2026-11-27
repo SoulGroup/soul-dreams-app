@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { type Converse, bedrockCaller } from '../src/bedrock.ts';
+import { splitsOf } from '../src/opening.ts';
 import { setSink } from '../src/safe-log.ts';
 import { parseTable } from '../src/steps-table.ts';
 import { knownBad, type KnownBad } from '../scripts/known-bad.ts';
@@ -153,6 +154,26 @@ test('three dreams told in one recording: step A gets it whole', async () => {
   const a = requests.filter((r) => r.system.includes('[placeholder for A.md]'));
   assert.equal(a.length, 3);
   assert.ok(a.every((r) => r.words === telling.dreams[0]));
+});
+
+// D176 (head's message 39): what step A should answer for that telling, the
+// first words of the second and third dreams, verbatim: each found once,
+// after a space, in order, never at the start (the phone's own rule).
+const TELLING_STARTS = ['a fox in a green coat sold umbrellas', 'a kitchen where every cup'];
+
+test("the telling's expected phrases: each once, after a space, in order", () => {
+  const told = telling.dreams[0]!;
+  let from = 0;
+  for (const phrase of TELLING_STARTS) {
+    const at = told.indexOf(phrase);
+    assert.ok(at > from, phrase);
+    assert.equal(told.indexOf(phrase, at + 1), -1, phrase);
+    assert.match(told[at - 1]!, /\s/);
+    from = at;
+  }
+  assert.deepEqual(splitsOf(JSON.stringify({ dreams: [told], splits: [{ recording: 0, starts: TELLING_STARTS }] }), 1), [
+    { recording: 0, starts: TELLING_STARTS },
+  ]);
 });
 
 test('the runner reads its nights from the fixtures file', () => {

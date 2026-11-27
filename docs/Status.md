@@ -629,7 +629,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 1161 app tests, 1369 app rows; 314 server tests, 391 server rows.
+  guard mutation checks; 1167 app tests, 1374 app rows; 315 server tests, 393 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2102,11 +2102,26 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   and The Close differ (the owner's ruling, question 2 gone to Interpretation through Product). Not built: marks
   (question 44), the heard read-back, the shimmer, the late telling, the cap note, counts across dreamers, anything
   needing a model.
+- D175 (owner): a hold on the empty space after a short last line lifts the box; a hold counts as on the words only
+  where a letter of its line is (A1449 to A1451; A1427 dropped, equivalent).
+- D176 (head's message 39 replaces message 38's offsets; owner's ruling): step A's splits are phrases, not offsets.
+  `/mirror` answers `splits: [{recording, starts: [phrase, ...]}]` only when there are some (the key is mine: the
+  message gave none; question 52); `starts` are the first five to eight words of each dream after the first in a
+  recording, verbatim, and the server checks the shape only (non-blank strings, at least one) and passes them on; the
+  stand-in gives none. The phone finds each phrase exactly once in the recording's text, after the previous cut (so
+  not at the text's start, and out of order is ignored), beginning just after whitespace and ending before whitespace
+  or the end, and cuts before it; each part is trimmed (only whitespace is lost); a phrase not found, found more than
+  once, out of order, blank, with a space at its edge, or one that leaves a blank part, ignores that recording's whole
+  split, never a guess. The text it searches is one named function, `mirrorSearchText` in
+  `app/lib/readings/opening.dart` (the recording as sent today), and `cutMirror` takes it as a parameter, so a test
+  proves the cut searches that text; align it when The Model Work states what A receives with respect to the filler
+  rule. The invented three-dreams telling has its expected phrases in `server/test/scripts.test.ts`. MP·35 in two
+  parts is queued for Product's weekly batch.
 - D174 (owner; head's message 38): (1) a mirror box lifts after a 0.4 s hold anywhere but on the text itself (the tag,
   the padding, the margins); a hold on a word selects text as iOS does, so the scissor's caret placing works; no grip
   mark. (D175, owner: the empty space after a short last line is not text, so a hold there lifts the box; a hold counts as
   on the words only where a letter of its line is.) MP·35 goes to the head to be filed in two parts
-  (move up, move down); the zero-width-space workaround stays until then. (2) Step A's splits: `/mirror` answers
+  (move up, move down); the zero-width-space workaround stays until then. (2) (Superseded by D176: phrases, not offsets.) Step A's splits: `/mirror` answers
   `{dreams, usage}` and, only when step A gave any, `splits: [{recording, after_char: [...]}]`, offsets only, shape
   checked on the server and passed through (the stand-in gives none, so it leaves the key out, and a phone built before
   D174 still reads the answer). The phone validates (each offset a Unicode code point index inside its recording, on

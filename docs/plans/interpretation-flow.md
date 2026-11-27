@@ -8188,7 +8188,7 @@ and shows one box per dream; an invented three-dreams-in-one-recording night is 
 
 49. (owner, answered D175) The empty space after a short last line lifts the box.
 50. (head) MP·35 to be filed in two parts, move up and move down (queued for Product's weekly batch, D176).
-51. (head) The unit of the offsets: superseded by head's message 39 (phrases, not offsets; Part 10).
+51. (head) The unit of the offsets: gone with message 39 (phrases, not offsets; Part 10).
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -16350,5 +16350,14 @@ and shows one box per dream; an invented three-dreams-in-one-recording night is 
     sent and every split is ignored.
 51. (owner) A hold on the empty space after a short last line selects text (it is inside the field); say if it should
     lift the box.
+
+## Part 10 · D176 (step A's phrases)
+
+Head's message 39 replaces the offsets of message 38: step A returns each later dream's first words, verbatim; the
+phone finds each exactly once after the previous cut, just after whitespace, and cuts before it; anything else is
+ignored. Built as in Status.md's D176 entry. Question:
+
+52. (head) The wire key is `starts` in `{recording, starts: [phrase, ...]}`, one list per recording, only for a
+    recording with more than one dream, the first dream needing none. Confirm, or give the key A's answer will use.
 
 *No matter where you are on your journey, the steps you take are equally important.*

@@ -24,9 +24,10 @@ import '../journal/night.dart';
 import '../words/lines.g.dart';
 import 'readings.dart';
 
-/// Step A's split of the recording at [recording] into its dreams (D174;
-/// head's message 38): the cut falls after each code point in [afterChar].
-typedef MirrorSplit = ({int recording, List<int> afterChar});
+/// Step A's split of the recording at [recording] into its dreams (D176;
+/// head's message 39): [starts] are the first words of each dream after the
+/// first, verbatim; the cut falls before each.
+typedef MirrorSplit = ({int recording, List<String> starts});
 
 /// The mirror's answer: the dreams read back, step A's splits, and the
 /// call's counts where kept.
@@ -34,30 +35,46 @@ typedef MirrorAnswer = ({List<String> dreams, List<MirrorSplit> splits, List<Mod
 
 final _space = RegExp(r'^\s$');
 
-// [told] cut after each code point in [at], each part trimmed; null unless
-// every offset is in it, increasing, on whitespace, and no part is blank.
-List<String>? _cut(String told, List<int> at) {
-  final points = told.runes.toList();
-  if (at.isEmpty) return null;
+/// The text step A's phrases are searched in, and the cut is made in: the
+/// recording as sent. When The Model Work states what A receives with
+/// respect to the filler rule, align this one function (head's message 39).
+String mirrorSearchText(String told) => told;
+
+// [text] cut before each phrase in [starts], each part trimmed; null unless
+// every phrase is found exactly once, after whitespace and before whitespace
+// or the end, after the previous cut (so not at the text's start), and no
+// part is blank. Only whitespace is lost.
+List<String>? _cut(String text, List<String> starts) {
+  if (starts.isEmpty) return null;
   final parts = <String>[];
   var from = 0;
-  for (final k in at) {
-    if (k < from || k >= points.length - 1 || !_space.hasMatch(String.fromCharCode(points[k]))) return null;
-    parts.add(String.fromCharCodes(points, from, k + 1).trim());
-    from = k + 1;
+  for (final phrase in starts) {
+    if (phrase.isEmpty || phrase != phrase.trim()) return null;
+    final at = text.indexOf(phrase);
+    if (at <= from || text.indexOf(phrase, at + 1) != -1 || !_space.hasMatch(text[at - 1])) return null;
+    final end = at + phrase.length;
+    if (end < text.length && !_space.hasMatch(text[end])) return null;
+    parts.add(text.substring(from, at).trim());
+    from = at;
   }
-  parts.add(String.fromCharCodes(points, from).trim());
+  parts.add(text.substring(from).trim());
   return parts.any((p) => p.isEmpty) ? null : parts;
 }
 
-/// The mirror's boxes, one per dream (D174): each recording read back, cut
-/// at step A's offsets only when they hold against [told], the words sent,
+/// The mirror's boxes, one per dream (D176): each recording read back, cut
+/// at step A's phrases only when they hold against [told], the words sent,
 /// and the read-back is those words unchanged; a recording whose split is
 /// off in any way, or named twice, keeps its one box. Nothing is guessed.
-List<String> cutMirror(List<String> told, List<String> readBack, List<MirrorSplit> splits) => [
+/// The cut searches the text [searchText] gives for a recording.
+List<String> cutMirror(
+  List<String> told,
+  List<String> readBack,
+  List<MirrorSplit> splits, {
+  String Function(String) searchText = mirrorSearchText,
+}) => [
   for (final (i, dream) in readBack.indexed)
     ...switch (splits.where((s) => s.recording == i).toList()) {
-      [final split] when i < told.length && told[i] == dream => _cut(dream, split.afterChar) ?? [dream],
+      [final split] when i < told.length && told[i] == dream => _cut(searchText(dream), split.starts) ?? [dream],
       _ => [dream],
     },
 ];
@@ -77,7 +94,7 @@ final class OpeningSend {
 }
 
 const _mirrorKeys = {'dreams', 'usage'};
-const _splitKeys = {'recording', 'after_char'};
+const _splitKeys = {'recording', 'starts'};
 const _nextKeys = {'next', 'usage'};
 const _turnKeys = {'kind', 'line', 'image'};
 final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
@@ -107,8 +124,8 @@ List<MirrorSplit> _splitsOf(Object? x) {
   final splits = <MirrorSplit>[];
   for (final s in x) {
     if (s is! Map<String, Object?> || !setEquals(s.keys.toSet(), _splitKeys)) return const [];
-    if (s case {'recording': final int recording, 'after_char': final List<Object?> at} when at.every((k) => k is int)) {
-      splits.add((recording: recording, afterChar: at.cast<int>()));
+    if (s case {'recording': final int recording, 'starts': final List<Object?> at} when at.every((k) => k is String)) {
+      splits.add((recording: recording, starts: at.cast<String>()));
     } else {
       return const [];
     }

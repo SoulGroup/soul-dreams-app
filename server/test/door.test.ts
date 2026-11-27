@@ -22,7 +22,7 @@ import { SonioxFailure } from '../src/soniox.ts';
 const KEY = 'Ab0'.repeat(16);
 const ZERO = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
 const MIRROR_USAGE = [{ step: 'mirror', model: 'stand-in-mirror', ...ZERO }] as const;
-const SPLITS = [{ recording: 1, after_char: [3] }];
+const SPLITS = [{ recording: 1, starts: ['A field'] }];
 const OPENING_USAGE = [{ step: 'opening', model: 'stand-in-opening', ...ZERO }] as const;
 const NEXT = { kind: 'question', line: '[STAND-IN · question 1]', image: null } as const;
 const REFLECTION_USAGE = [{ step: 'reflection', model: 'stand-in-reflection', ...ZERO }] as const;

@@ -119,32 +119,34 @@ void main() {
       expect(await failure(postMirror(server.url, beta, {'dreams': ['[a]']})), 502);
     });
 
-    // Step A's splits (D174): read when well shaped; any other shape is
+    // Step A's splits (D176): read when well shaped; any other shape is
     // none, and never refuses the mirror.
     test("the mirror's splits: read when well shaped, else none", () async {
       final sent = {'dreams': ['[a]', '[b]']};
       server.reply = jsonEncode({
         'dreams': ['[a]', '[b]'],
-        'splits': [{'recording': 1, 'after_char': [2, 5]}],
+        'splits': [{'recording': 1, 'starts': ['a fox', 'the sea']}],
         'usage': [],
       });
       final read = await postMirror(server.url, beta, sent);
       expect(read.splits.single.recording, 1);
-      expect(read.splits.single.afterChar, [2, 5]);
+      expect(read.splits.single.starts, ['a fox', 'the sea']);
       for (final splits in [
         'x',
         null,
-        {'recording': 0, 'after_char': [1]},
+        {'recording': 0, 'starts': ['a fox']},
         [null],
-        [{'recording': '0', 'after_char': [1]}],
-        [{'recording': 0.5, 'after_char': [1]}],
-        [{'recording': 0, 'after_char': 1}],
-        [{'recording': 0, 'after_char': [1.5]}],
-        [{'recording': 0, 'after_char': ['1']}],
+        [{'recording': '0', 'starts': ['a fox']}],
+        [{'recording': 0.5, 'starts': ['a fox']}],
+        [{'recording': 0, 'starts': 'a fox'}],
+        [{'recording': 0, 'starts': [1]}],
+        [{'recording': 0, 'starts': [null]}],
         [{'recording': 0}],
-        [{'recording': 0, 'after_char': [1], 'text': '[a]'}],
-        [{'recording': 0, 'after_char': [1]}, null],
-        [{'recording': 0, 'after_char': [1]}, {'recording': '0', 'after_char': [1]}],
+        [{'recording': 0, 'after_char': [1]}],
+        [{'recording': 0, 'starts': ['a fox'], 'after_char': [1]}],
+        [{'recording': 0, 'starts': ['a fox'], 'text': '[a]'}],
+        [{'recording': 0, 'starts': ['a fox']}, null],
+        [{'recording': 0, 'starts': ['a fox']}, {'recording': '0', 'starts': ['a fox']}],
       ]) {
         server.reply = jsonEncode({'dreams': ['[a]', '[b]'], 'splits': splits, 'usage': []});
         final a = await postMirror(server.url, beta, sent);
@@ -191,14 +193,14 @@ void main() {
     test("Dev's own: our server, with a well-shaped beta key", () async {
       server.reply = jsonEncode({
         'dreams': ['[a]'],
-        'splits': [{'recording': 0, 'after_char': [1]}],
+        'splits': [{'recording': 0, 'starts': ['a fox']}],
         'usage': [mirrorCall],
       });
       final kept = liveOpening(betaKey: beta, server: '${server.url}', keepUsage: true);
       final one = {'dreams': ['[a]']};
       final mirrored = await kept.mirror(one);
       expect(mirrored.usage, hasLength(1));
-      expect(mirrored.splits.single.afterChar, [1]);
+      expect(mirrored.splits.single.starts, ['a fox']);
       expect((await liveOpening(betaKey: beta, server: '${server.url}').mirror(one)).usage, isNull);
       expect(await failure(liveOpening(betaKey: 'short', server: '${server.url}').mirror({})), -2);
       expect(await failure(liveOpening(betaKey: beta, server: '').next({})), -2);
@@ -248,48 +250,75 @@ void main() {
     });
   });
 
-  // D174: step A's offsets, each checked against the dream told; one box
-  // per dream, or the recording's own box when anything is off.
-  group("the mirror cut at step A's offsets", () {
-    // [text]'s offset [i] in code units as code points.
-    int cp(String text, int i) => text.substring(0, i).runes.length;
-    const told = '[a] [b] [c]';
-    MirrorSplit at(List<int> afterChar, [int recording = 0]) => (recording: recording, afterChar: afterChar);
+  // D176 (head's message 39): step A's phrases, each found in the dream
+  // told; one box per dream, or the recording's own box when anything is
+  // off. Nothing is guessed.
+  group("the mirror cut at step A's phrases", () {
+    const told = 'a door then a fox sold tea then the sea';
+    const fox = 'a fox sold tea';
+    const sea = 'the sea';
+    MirrorSplit at(List<String> starts, [int recording = 0]) => (recording: recording, starts: starts);
+    final boxes = ['a door then', 'a fox sold tea then', 'the sea'];
 
-    test('a recording of three dreams, two offsets: three boxes', () {
-      expect(cutMirror([told], [told], [at([3, 7])]), ['[a]', '[b]', '[c]']);
-      expect(cutMirror(['[x]', told], ['[x]', told], [at([3, 7], 1)]), ['[x]', '[a]', '[b]', '[c]']);
+    test('the cut searches one named function', () {
+      expect(mirrorSearchText(told), told);
+      // The cut searches, and cuts, the text it is given by that function.
+      String upper(String t) => t.toUpperCase();
+      expect(cutMirror([told], [told], [at([fox.toUpperCase()])], searchText: upper), [
+        'A DOOR THEN',
+        'A FOX SOLD TEA THEN THE SEA',
+      ]);
+      expect(cutMirror([told], [told], [at([fox])], searchText: upper), [told]);
+    });
+
+    test('a recording of three dreams, two phrases: three boxes', () {
+      expect(cutMirror([told], [told], [at([fox, sea])]), boxes);
+      expect(cutMirror(['[x]', told], ['[x]', told], [at([fox, sea], 1)]), ['[x]', ...boxes]);
       expect(cutMirror([told, '[x]'], [told, '[x]'], const []), [told, '[x]']);
+      expect(cutMirror([told], [told], [at(['a fox sold'])]), ['a door then', 'a fox sold tea then the sea']);
     });
 
     test('every invalid split is ignored, the box stays whole', () {
-      final blank = '[a]  [b]';
-      for (final (name, readBack, split) in [
-        ('index out of range', told, at([3], 1)),
-        ('index below zero', told, at([3], -1)),
-        ('no offset', told, at([])),
-        ('not increasing', told, at([7, 3])),
-        ('repeated', told, at([3, 3])),
-        ('not on whitespace', told, at([4])),
-        ('below zero', told, at([-1, 3])),
-        ('the last character', told, at([10])),
-        ('past the end', told, at([3, 11])),
-        ('a read-back that differs', '[a] [b] [d]', at([3, 7])),
+      for (final (name, text, split) in [
+        ('recording out of range', told, at([sea], 1)),
+        ('recording below zero', told, at([sea], -1)),
+        ('no phrase', told, at([])),
+        ('a blank phrase', told, at(['', sea])),
+        ('a phrase with a space at its start', told, at([' $sea'])),
+        ('a phrase with a space at its end', 'x y  z', at(['y '])),
+        ('a phrase at the recording start', told, at(['a door'])),
+        ('a phrase not found', told, at(['a bird sang'])),
+        ('one of two not found', told, at([fox, 'a bird sang'])),
+        ('a phrase found twice', 'x one two y one two z', at(['one two'])),
+        ('a phrase found twice, overlapping', 'x aa aa aa', at(['aa aa'])),
+        ('out of order', told, at([sea, fox])),
+        ('the same twice', told, at([fox, fox])),
+        ('inside a word', told, at(['ox sold tea'])),
+        ('ending inside a word', told, at(['a fox sold te'])),
+        ('a blank part before the phrase', ' $sea', at([sea])),
       ]) {
-        expect(cutMirror([told], [readBack], [split]), [readBack], reason: name);
+        expect(cutMirror([text], [text], [split]), [text], reason: name);
       }
-      expect(cutMirror([blank], [blank], [at([3, 4])]), [blank]);
-      expect(cutMirror([' [a]'], [' [a]'], [at([0])]), [' [a]']);
-      expect(cutMirror([' [a] '], [' [a] '], [at([])]), [' [a] ']);
-      expect(cutMirror([told], [told], [at([3]), at([7])]), [told]);
+      const other = 'a door then a fox sold tea then the lake';
+      expect(cutMirror([told], [other], [at([fox])]), [other]);
+      expect(cutMirror([other], [told], [at([fox])]), [told]);
+      expect(cutMirror([told], [told], [at([fox]), at([sea])]), [told]);
     });
 
-    test('emoji and combining characters counted as code points', () {
-      const moon = '[a]\u{1F319} [b]\u0301 [c]';
-      final cuts = [cp(moon, moon.indexOf(' ')), cp(moon, moon.lastIndexOf(' '))];
-      expect(cuts, [4, 9]);
-      expect(cutMirror([moon], [moon], [at(cuts)]), ['[a]\u{1F319}', '[b]\u0301', '[c]']);
-      expect(cutMirror([moon], [moon], [at([moon.indexOf(' '), moon.lastIndexOf(' ')])]), [moon]);
+    test('the words around the phrases are trimmed', () {
+      expect(cutMirror(['  $told  '], ['  $told  '], [at([fox, sea])]), boxes);
+    });
+
+    test('a phrase after any whitespace, the words kept whole', () {
+      const odd = 'one\ntwo then\u00A0three four';
+      expect(cutMirror([odd], [odd], [at(['two then'])]), ['one', 'two then\u00A0three four']);
+      expect(cutMirror([odd], [odd], [at(['three four'])]), ['one\ntwo then', 'three four']);
+    });
+
+    test('emoji and combining characters are never cut inside', () {
+      const moon = 'a moon\u{1F319} rose then \u{1F98A} ran off e\u0301 gone';
+      expect(cutMirror([moon], [moon], [at(['\u{1F98A} ran off'])]), ['a moon\u{1F319} rose then', '\u{1F98A} ran off e\u0301 gone']);
+      expect(cutMirror([moon], [moon], [at(['\u{1F98A} ran off e'])]), [moon]);
     });
   });
 
@@ -371,11 +400,11 @@ void main() {
 
     // D174: one box per dream told in one recording; the dreams told kept
     // as built, so a return compares with them (D169).
-    test("step A's offsets: one box per dream, kept, resumed", () async {
-      final n = nights.firstWhere((n) => n.dreams.length == 1 && n.opening == null && n.readings == null);
+    test("step A's phrases: one box per dream, kept, resumed", () async {
+      final n = nights.last;
       final told = n.dreams.single;
-      final first = told.indexOf(' ');
-      final second = told.indexOf(' ', first + 1);
+      const first = 'a fox in a green coat sold umbrellas';
+      const second = 'a kitchen where every cup';
       Session cut() => Session(
         journal: journal,
         id: n.id,
@@ -384,7 +413,7 @@ void main() {
             sent.add(('mirror', body));
             return (
               dreams: n.dreams,
-              splits: [(recording: 0, afterChar: [first, second])],
+              splits: [(recording: 0, starts: [first, second])],
               usage: null,
             );
           },
@@ -392,7 +421,7 @@ void main() {
         ),
         reader: Reader((body) async => (readings: readings, band: band, usage: null), () async => null),
       );
-      final boxes = [told.substring(0, first), told.substring(first + 1, second), told.substring(second + 1)];
+      final boxes = [for (final p in [told.substring(0, told.indexOf(first)), told.substring(told.indexOf(first), told.indexOf(second)), told.substring(told.indexOf(second))]) p.trim()];
       final s = cut();
       await s.start();
       expect(s.mirror, boxes);

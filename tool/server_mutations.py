@@ -1077,12 +1077,12 @@ ROWS = [
      "reflection: ['U-read', 'U-unread', 'U-check'],",
      'test', 'the reflection runs U-read and U-unread; U-check with the checks'),
     ('S389', 'src/opening.ts', "k === 'dreams' || k === 'splits'", "k === 'dreams'",
-     'test', "the mirror's splits: offsets passed through, the dreams kept"),
+     'test', "the mirror's splits: phrases passed through, the dreams kept"),
     ('S390', 'src/opening.ts', '(recording as number) < count &&', '(recording as number) <= count &&',
      'test', 'a malformed split drops them all, never the mirror'),
     ('S391', 'src/opening.ts', '(recording as number) >= 0 &&', '(recording as number) >= -1 &&',
      'test', 'a malformed split drops them all, never the mirror'),
-    ('S392', 'src/opening.ts', 'at.every((k) => Number.isInteger(k))', "at.every((k) => typeof k === 'number')",
+    ('S392', 'src/opening.ts', "typeof k === 'string' && k.trim() !== ''", "typeof k === 'string'",
      'test', 'a malformed split drops them all, never the mirror'),
     ('S393', 'src/opening.ts', '    Number.isInteger(recording) &&\n', "    typeof recording === 'number' &&\n",
      'test', 'a malformed split drops them all, never the mirror'),
@@ -1104,6 +1104,10 @@ ROWS = [
      'test', 'three dreams told in one recording: step A gets it whole'),
     ('S401', 'src/door.ts', 'mirrored.splits.length > 0 ?', 'true ?',
      'test', 'a mirror with no splits: the answer leaves the key out'),
+    ('S402', 'src/opening.ts', '    starts.length > 0 &&\n', '',
+     'test', 'a malformed split drops them all, never the mirror'),
+    ('S403', 'src/opening.ts', '    Array.isArray(starts) &&\n', '',
+     'check', 'src/opening.ts'),
 ]
 
 
