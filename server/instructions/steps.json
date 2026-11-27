@@ -18,7 +18,7 @@
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
     "fixed_user_blocks": [],
     "dynamic_tail": [
-     "recordings (after filler rule)"
+     "each recording's KEPT TEXT: the transcript after the filler rule, the same text the read-back shows and the phone cuts"
     ]
    },
    "check_step": null,
@@ -30,10 +30,11 @@
     "model": "claude-haiku-5-5",
     "thinking_budget": 0
    },
-   "max_output_tokens": 200,
-   "runs": "Start Interpretation",
-   "on_failure": "no split; nothing shown",
-   "cohort_0": true
+   "max_output_tokens": 300,
+   "runs": "Start Interpretation, after the filler rule",
+   "on_failure": "invalid JSON: no split, nothing shown; a failed start: that start ignored, the rest stand",
+   "cohort_0": true,
+   "exact_check": "for each recording, take its starts in order: a start is accepted when it occurs exactly once in the recording's kept text, begins after a whitespace character (never at position 0), and lies after the previous accepted cut; matching is code-point exact, except that any run of whitespace in the start matches any run of whitespace in the text; the phone cuts immediately before each accepted start. A start that fails is ignored; the accepted ones stand."
   },
   {
    "id": "B",
@@ -46,8 +47,8 @@
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
     "fixed_user_blocks": [],
     "dynamic_tail": [
-     "dreams as shown",
-     "utterance (after filler rule)"
+     "dreams as shown, numbered (the kept text after the filler rule and any applied edits)",
+     "the utterance (after the filler rule)"
     ]
    },
    "check_step": null,
@@ -59,10 +60,11 @@
     "model": "claude-haiku-5-5",
     "thinking_budget": 0
    },
-   "max_output_tokens": 400,
+   "max_output_tokens": 500,
    "runs": "each utterance at the mirror",
-   "on_failure": "nothing applied; utterance stays the dreamer's, unplaced (edit record only)",
-   "cohort_0": true
+   "on_failure": "invalid JSON: nothing applied, the whole utterance shows unplaced; a failing op: not applied, its words unplaced, the rest stand; left unplaced at Looks right: edit record only",
+   "cohort_0": true,
+   "exact_check": "split: 'before' occurs exactly once in dream n, never at position 0, begins after whitespace; the phone cuts immediately before it. insert: 'after' occurs exactly once in dream n; 'text' is a contiguous verbatim substring of the utterance; the phone places 'text' immediately after the anchor, adding a single space on either side only where the neighbouring character is not already whitespace, and changing no existing character. Anchor matching for split and insert: code-point exact, any run of whitespace matching any run of whitespace, as for A. replace, merge, move, add: unchanged from Draft 2 (replace's 'old' occurs exactly once in dream n; 'new' and add's 'text' verbatim substrings of the utterance; dream numbers exist). Each op is checked and applied on its own, in order; a failing op is not applied and its words stay on screen, unplaced (Q2); the ops that pass stand. After applying: every character of the account comes from the telling or the utterance, except single joining spaces added by the phone."
   },
   {
    "id": "C",
