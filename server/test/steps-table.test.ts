@@ -116,7 +116,18 @@ test('the reflection runs U-read and U-unread; U-check with the checks', () => {
   assert.deepEqual(STEP_RUNS.reflection, ['U-read', 'U-unread']);
   assert.deepEqual(STEP_RUNS.readings, ['K', 'L', 'N', 'O', 'P', 'Q']);
   assert.ok(STEP_RUNS.checks.includes('U-check'));
-  assert.equal(Object.keys(STEP_RUNS).at(-1), 'reflection');
+  assert.equal(Object.keys(STEP_RUNS).at(-1), 'correction');
+});
+
+// Head's message 43, item 58: A and B are steps of their own, so each call
+// is given only its own letter's files.
+test("the mirror runs A alone, the correction B alone", () => {
+  assert.deepEqual(STEP_RUNS.mirror, ['A']);
+  assert.deepEqual(STEP_RUNS.correction, ['B']);
+  const steps = readTable(new URL('../instructions/', import.meta.url));
+  for (const id of [...STEP_RUNS.mirror, ...STEP_RUNS.correction]) {
+    assert.equal(steps.find((s) => s.id === id)?.cohort0, true, id);
+  }
 });
 
 test("an entry's files: its role's preface, then its own", () => {

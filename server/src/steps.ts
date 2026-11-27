@@ -2,7 +2,8 @@
 // file by its step's letter (`A.md`), its check model's as the letter with
 // "-check" (`A-check.md`). One table maps each letter to a step of the one
 // interface (models.ts); it is empty until the intake (the plan's Task 12),
-// so until then no step is given any instruction.
+// so until then no step is given any instruction. A is the mirror's step and B
+// the correction's (a step of its own), so neither call is given the other's file.
 import type { Instruction } from './instructions.ts';
 import type { Step } from './models.ts';
 
@@ -24,13 +25,4 @@ export function instructionsFor(
       return m !== null && letters[m[1] ?? ''] === step && (m[2] !== undefined) === (kind === 'check');
     })
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-}
-
-/**
- * One letter's own instruction file (`B.md`), from [all]: the file when it
- * is there, else none. For a step that is a letter of its own while the
- * interface has no step for it (B, the correction, runs on the mirror's).
- */
-export function instructionOfLetter(letter: string, all: readonly Instruction[]): Instruction[] {
-  return all.filter((i) => i.name === `${letter}.md`);
 }

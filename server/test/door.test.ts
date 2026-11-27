@@ -22,6 +22,7 @@ import { SonioxFailure } from '../src/soniox.ts';
 
 const KEY = 'Ab0'.repeat(16);
 const ZERO = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
+const CORRECTION_USAGE = [{ step: 'correction', model: 'stand-in-correction', ...ZERO }] as const;
 const MIRROR_USAGE = [{ step: 'mirror', model: 'stand-in-mirror', ...ZERO }] as const;
 const SPLITS = [{ recording: 1, starts: ['A field'] }];
 const OPENING_USAGE = [{ step: 'opening', model: 'stand-in-opening', ...ZERO }] as const;
@@ -95,7 +96,7 @@ function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
       },
       correctNight: async (request) => {
         calls.corrected.push(request);
-        return { ...CORRECTION, invalid: false, usage: MIRROR_USAGE };
+        return { ...CORRECTION, invalid: false, usage: CORRECTION_USAGE };
       },
       reflectNight: async (request) => {
         calls.reflected.push(request);
@@ -618,7 +619,7 @@ test('a correction: 200, its operations, what is left, its call', async () => {
   assert.deepEqual(reply, {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ops: CORRECTION.ops, unapplied: 'left over', usage: MIRROR_USAGE }),
+    body: JSON.stringify({ ops: CORRECTION.ops, unapplied: 'left over', usage: CORRECTION_USAGE }),
   });
   assert.deepEqual(d.calls.corrected, [{ lang: 'en', dreams: ['A red door.', 'A field.'], utterance: 'It was a fox.' }]);
   assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);
@@ -627,9 +628,9 @@ test('a correction: 200, its operations, what is left, its call', async () => {
 });
 
 test('a correction that failed whole: no ops, a one', async () => {
-  const d = deps({ correctNight: async (request) => ({ ops: [], unapplied: request.utterance, invalid: true, usage: MIRROR_USAGE }) });
+  const d = deps({ correctNight: async (request) => ({ ops: [], unapplied: request.utterance, invalid: true, usage: CORRECTION_USAGE }) });
   const reply = await makeDoor(d.deps)(event('POST', '/correction', `Bearer ${KEY}`, said));
-  assert.equal(reply.body, JSON.stringify({ ops: [], unapplied: 'It was a fox.', usage: MIRROR_USAGE }));
+  assert.equal(reply.body, JSON.stringify({ ops: [], unapplied: 'It was a fox.', usage: CORRECTION_USAGE }));
   assert.deepEqual(lines, ['correctionGiven 0 1']);
 });
 

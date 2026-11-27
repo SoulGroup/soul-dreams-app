@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STEPS } from '../src/models.ts';
-import { LETTERS, instructionOfLetter, instructionsFor } from '../src/steps.ts';
+import { LETTERS, instructionsFor } from '../src/steps.ts';
 
 const all = [
   { name: 'A-check.md', text: 'a check' },
@@ -39,10 +39,11 @@ test('the table is empty until the intake, and names only steps', () => {
   assert.deepEqual(instructionsFor('readings', all), []);
 });
 
-test("one letter's own file, whatever the table says", () => {
-  assert.deepEqual(instructionOfLetter('B', all), [{ name: 'B.md', text: 'b' }]);
-  assert.deepEqual(instructionOfLetter('A', all), [{ name: 'A.md', text: 'a' }]);
-  assert.deepEqual(instructionOfLetter('C', all), []);
-  assert.deepEqual(instructionOfLetter('B', []), []);
-  assert.deepEqual(instructionOfLetter('Z', all), [{ name: 'Z.md', text: 'z' }]);
+test("A for the mirror, B for the correction, each alone", () => {
+  const own = { A: 'mirror', B: 'correction' } as const;
+  assert.deepEqual(instructionsFor('mirror', all, own), [{ name: 'A.md', text: 'a' }]);
+  assert.deepEqual(instructionsFor('correction', all, own), [{ name: 'B.md', text: 'b' }]);
+  assert.deepEqual(instructionsFor('mirror', all, own, 'check'), [{ name: 'A-check.md', text: 'a check' }]);
+  assert.deepEqual(instructionsFor('correction', all, own, 'check'), []);
+  assert.deepEqual(instructionsFor('correction', all, { A: 'mirror' }), []);
 });

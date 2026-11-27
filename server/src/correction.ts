@@ -99,15 +99,14 @@ export interface Corrected extends Edits {
 }
 
 /**
- * Corrects one night: one call to the mirror step (B has no step of its
- * own), through [ask]; an answer not of the shape is given whole as unapplied.
+ * Corrects one night: one call to the correction step (B's own), through [ask]; an answer not of the shape is given whole as unapplied.
  */
 export async function correctNight(
   instructions: readonly Instruction[],
   request: CorrectionRequest,
   ask: Ask,
 ): Promise<Corrected> {
-  const { text, call } = await ask('mirror', promptOf(instructions, request));
+  const { text, call } = await ask('correction', promptOf(instructions, request));
   return { ...parseCorrected(text, request.utterance), usage: [call] };
 }
 

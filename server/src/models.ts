@@ -15,9 +15,10 @@ import { safeLog } from './safe-log.ts';
 /**
  * The steps that call a model: the mirror, the opening, the readings, the
  * checks, the scenery, recurrence, the reflection (D171, Q1: last, so no
- * logged place moves).
+ * logged place moves), the correction (step B, head's message 43: after
+ * them, so no logged place moves).
  */
-export const STEPS = ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection'] as const;
+export const STEPS = ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection', 'correction'] as const;
 export type Step = (typeof STEPS)[number];
 
 /** The Claude models of Draft 2's settings table, through Bedrock (D170 item 4). */
@@ -31,6 +32,7 @@ export const MODELS = [
   'stand-in-mirror',
   'stand-in-opening',
   'stand-in-reflection',
+  'stand-in-correction',
   ...CLAUDE_NAMES,
 ] as const;
 export type ModelName = (typeof MODELS)[number];
@@ -53,6 +55,7 @@ export const STAND_INS: Readonly<Record<Step, ModelName>> = Object.freeze({
   scenery: 'stand-in-scenery',
   recurrence: 'stand-in',
   reflection: 'stand-in-reflection',
+  correction: 'stand-in-correction',
 });
 
 const standIns = (): Setup =>
@@ -112,6 +115,7 @@ export const PRICES: Readonly<Record<ModelName, Price>> = Object.freeze({
   'stand-in-mirror': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   'stand-in-opening': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   'stand-in-reflection': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  'stand-in-correction': { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 });
 
 /** One call's counts and cost (millionths of a dollar), as the phone keeps them. */

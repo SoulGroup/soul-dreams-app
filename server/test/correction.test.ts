@@ -138,7 +138,7 @@ test("the utterance goes through whole when the answer fails, as sent", () => {
 
 test("the correction: the correction step's call, its answer and its usage", async () => {
   const seen: { step: string; prompt: Prompt }[] = [];
-  const call = { step: 'mirror', model: 'stand-in-mirror', input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: 0 } as const;
+  const call = { step: 'correction', model: 'stand-in-correction', input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: 0 } as const;
   const corrected = await correctNight(
     [{ name: 'B.md', text: 'instruction b' }],
     { lang: 'en', dreams: ['a', 'b'], utterance: UTTERANCE },
@@ -149,13 +149,13 @@ test("the correction: the correction step's call, its answer and its usage", asy
   );
   assert.deepEqual(corrected, { ops: GOOD.slice(0, 1), unapplied: 'left', invalid: false, usage: [call] });
   assert.equal(seen.length, 1);
-  assert.equal(seen[0]?.step, 'mirror');
+  assert.equal(seen[0]?.step, 'correction');
   assert.deepEqual(seen[0]?.prompt.fixed, ['instruction b']);
   assert.deepEqual(JSON.parse(seen[0]?.prompt.words ?? ''), { lang: 'en', dreams: ['a', 'b'], utterance: UTTERANCE });
 });
 
 test("the correction: an invalid answer still gives the call's usage", async () => {
-  const call = { step: 'mirror', model: 'stand-in-mirror', input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: 0 } as const;
+  const call = { step: 'correction', model: 'stand-in-correction', input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: 0 } as const;
   const corrected = await correctNight([], { lang: 'sv', dreams: ['a'], utterance: UTTERANCE }, async () => ({
     text: 'not json',
     call,
@@ -174,7 +174,7 @@ test("the correction: a model that fails fails the correction", async () => {
 
 test("the stand-in: no operation, the utterance whole unplaced, nothing counted", async () => {
   const prompt: Prompt = { fixed: [], words: JSON.stringify({ lang: 'en', dreams: ['a'], utterance: ' as  said ' }) };
-  const answered = await standInCorrectionCaller({ model: 'stand-in-mirror' }, prompt, false);
+  const answered = await standInCorrectionCaller({ model: 'stand-in-correction' }, prompt, false);
   assert.deepEqual(JSON.parse(answered.text), { ops: [], unapplied: ' as  said ' });
   assert.deepEqual(answered.usage, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
   assert.deepEqual(parseCorrected(answered.text, 'x'), { ops: [], unapplied: ' as  said ', invalid: false });
@@ -182,5 +182,5 @@ test("the stand-in: no operation, the utterance whole unplaced, nothing counted"
 
 test("the stand-in: a prompt with no utterance fails", async () => {
   const prompt: Prompt = { fixed: [], words: JSON.stringify({ lang: 'en', dreams: ['a'] }) };
-  await assert.rejects(standInCorrectionCaller({ model: 'stand-in-mirror' }, prompt, false), { message: 'stand-in-unreadable' });
+  await assert.rejects(standInCorrectionCaller({ model: 'stand-in-correction' }, prompt, false), { message: 'stand-in-unreadable' });
 });

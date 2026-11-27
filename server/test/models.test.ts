@@ -39,13 +39,14 @@ afterEach(() => {
 const prompt = { fixed: ['instructions'], words: '{"dreams":["a"]}' };
 
 test('the steps, and one setting naming each step its model', () => {
-  assert.deepEqual(STEPS, ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection']);
+  assert.deepEqual(STEPS, ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection', 'correction']);
   assert.deepEqual(MODELS, [
     'stand-in',
     'stand-in-scenery',
     'stand-in-mirror',
     'stand-in-opening',
     'stand-in-reflection',
+    'stand-in-correction',
     'claude-opus-5-5',
     'claude-sonnet-5-5',
     'claude-haiku-5-5',
@@ -76,6 +77,7 @@ test('the models are switched off: every step has its stand-in', () => {
     scenery: 'stand-in-scenery',
     recurrence: 'stand-in',
     reflection: 'stand-in-reflection',
+    correction: 'stand-in-correction',
   });
   assert.ok(Object.isFrozen(STAND_INS));
 });
@@ -118,6 +120,17 @@ test('each call logs its step, model, tokens and cost, numbers only', async () =
   const caller: Caller = async () => ({ text: 'never logged', usage: { input: 7, output: 5, cacheRead: 1, cacheWrite: 2 } });
   await callModel('scenery', prompt, { setup: SETUP, callers: { 'stand-in': standInCaller, 'stand-in-scenery': caller }, caching: false, live: false });
   assert.deepEqual(lines, ['modelUsage 4 1 7 5 1 2 0']);
+});
+
+test("the correction step: its stand-in, usage name and place", async () => {
+  const caller: Caller = async () => ({ text: 'x', usage: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 } });
+  const answered = await callModel('correction', prompt, { setup: SETUP, callers: { 'stand-in-correction': caller }, caching: false, live: false });
+  assert.equal(answered.call.step, 'correction');
+  assert.equal(answered.call.model, 'stand-in-correction');
+  assert.deepEqual(lines, ['modelUsage 7 5 1 2 0 0 0']);
+  assert.deepEqual(SETUP.correction, { model: 'stand-in-correction' });
+  assert.deepEqual(SETUPS.B.correction, { model: 'stand-in-correction' });
+  assert.deepEqual(PRICES['stand-in-correction'], { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
 });
 
 test('the cost: each count at its price, in millionths', () => {

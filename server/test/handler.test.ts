@@ -247,8 +247,8 @@ test("the correction: the stand-in places nothing and hands the words back", asy
   const body = JSON.parse(reply.body ?? '');
   assert.deepEqual(body.ops, []);
   assert.equal(body.unapplied, ' It was a fox. ');
-  assert.deepEqual(body.usage, [{ step: 'mirror', model: 'stand-in-mirror', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 }]);
-  assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 0 2 0 0 0 0 0', 'correctionGiven 0 0']);
+  assert.deepEqual(body.usage, [{ step: 'correction', model: 'stand-in-correction', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 }]);
+  assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 7 5 0 0 0 0 0', 'correctionGiven 0 0']);
 });
 
 test("the correction and the mirror each keep their own stand-in", async () => {
@@ -259,23 +259,24 @@ test("the correction and the mirror each keep their own stand-in", async () => {
   assert.deepEqual(JSON.parse(corrected.body ?? '').unapplied, 'x');
 });
 
-test("the correction gets B.md only, whatever the table says", async () => {
+test("the correction gets B.md, the mirror A.md, each its own", async () => {
   const seen: unknown[] = [];
   const caller: Caller = async (choice, prompt) => {
     seen.push(prompt.fixed);
-    return standInCorrectionCaller(choice, prompt, false);
+    return choice.model === 'stand-in-correction'
+      ? standInCorrectionCaller(choice, prompt, false)
+      : standInMirrorCaller(choice, prompt, false);
   };
   const files = () => [
     { name: 'A.md', text: 'a' },
     { name: 'B.md', text: 'b' },
     { name: 'C.md', text: 'c' },
   ];
-  const door = wire({}, async () => {}, async () => KEY, { 'stand-in-mirror': caller }, files, undefined, undefined, {
-    A: 'mirror',
-    B: 'mirror',
-  });
+  const callers = { 'stand-in-mirror': caller, 'stand-in-correction': caller };
+  const door = wire({}, async () => {}, async () => KEY, callers, files, undefined, undefined, { A: 'mirror', B: 'correction' });
   await post(door, '/correction', { lang: 'en', dreams: ['a'], utterance: 'x' });
-  assert.deepEqual(seen, [['b']]);
+  await post(door, '/mirror', { lang: 'en', dreams: ['a'] });
+  assert.deepEqual(seen, [['b'], ['a']]);
 });
 
 test("the correction with no B file: no instruction, still an answer", async () => {
@@ -284,7 +285,11 @@ test("the correction with no B file: no instruction, still an answer", async () 
     seen.push(prompt.fixed);
     return standInCorrectionCaller(choice, prompt, false);
   };
-  const door = wire({}, async () => {}, async () => KEY, { 'stand-in-mirror': caller }, () => [{ name: 'A.md', text: 'a' }]);
+  const files = () => [{ name: 'A.md', text: 'a' }];
+  const door = wire({}, async () => {}, async () => KEY, { 'stand-in-correction': caller }, files, undefined, undefined, {
+    A: 'mirror',
+    B: 'correction',
+  });
   const reply = await post(door, '/correction', { lang: 'en', dreams: ['a'], utterance: 'x' });
   assert.equal(reply.statusCode, 200);
   assert.deepEqual(seen, [[]]);
