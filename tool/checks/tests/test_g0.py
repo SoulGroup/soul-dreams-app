@@ -41,6 +41,14 @@ class G0(GuardTest):
                      'server/instructions/A.md': 'x\n'})
         self.refused({'server/instructions/notes.txt': 'x\n'}, 'unknown-kind')
 
+    # Head's message 43, item 60: the Draft 2 fixtures' fingerprints, by exact path.
+    def test_draft2_fingerprints_known_by_path_only(self):
+        self.passed({'server/scripts/draft2/FINGERPRINTS.txt': 'x\n',
+                     'server/scripts/draft2/doc.fixtures.md': 'x\n'})
+        self.refused({'server/scripts/draft2/notes.txt': 'x\n'}, 'unknown-kind')
+        self.refused({'server/scripts/FINGERPRINTS.txt': 'x\n'}, 'unknown-kind')
+        self.refused({'server/scripts/draft2/sub/FINGERPRINTS.txt': 'x\n'}, 'unknown-kind')
+
     def test_a_font_is_binary(self):
         self.passed({'app/assets/fonts/A-Regular.ttf': b'\x00\x01font'})
 

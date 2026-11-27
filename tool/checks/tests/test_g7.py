@@ -49,6 +49,15 @@ class G7(GuardTest):
         for path in ('app/docs/source/a.md', 'docs/sources/a.md', 'docs/source.md'):
             self.refused({path: 'file ' + RANDOM + '\n'}, 'high-entropy')
 
+    # Head's message 43, item 60: the Draft 2 copies are scanned like the
+    # instructions: their recorded hashes are hex and pass, key shapes and
+    # a random-looking run are refused.
+    def test_draft2_fingerprints_pass_and_copies_are_scanned(self):
+        self.passed({'server/scripts/draft2/FINGERPRINTS.txt':
+                     'zip ' + ('ab12' * 16) + '\n' + ('9f' * 32) + '  doc.fixtures.md\n'})
+        self.refused({'server/scripts/draft2/doc.fixtures.md': 'row ' + RANDOM + '\n'}, 'high-entropy')
+        self.refused({'server/scripts/draft2/doc.known-bad.md': 'row ' + AWS + '\n'}, 'aws-key')
+
     def test_lockfile_other_lines_still_scanned(self):
         self.refused({'server/package-lock.json': '"x": "' + RANDOM + '"\n'}, 'high-entropy')
 

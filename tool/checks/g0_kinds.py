@@ -12,7 +12,7 @@
 # model's instructions' fingerprints, by exact path.
 import posixpath
 
-from guardlib import (FONTS, INSTRUCTION_PRINTS, LOCKFILES, MARKER, PAINTING_PRINTS, PENDING_FINGERPRINT,
+from guardlib import (DRAFT2_PRINTS, FONTS, INSTRUCTION_PRINTS, LOCKFILES, MARKER, PAINTING_PRINTS, PENDING_FINGERPRINT,
                       SCREEN_PRINTS, SOURCES, STRINGS_EN, STRINGS_SV, Finding)
 
 CODE = 'G0'
@@ -25,8 +25,11 @@ UNSCANNED_NAMES = ('.gitignore',) + LOCKFILES
 # The paintings' fingerprints, by exact path: G2 proves them (D147).
 # The instructions' fingerprints, by exact path: G2 proves them (head's
 # message 35).
+# The Draft 2 fixtures' fingerprints, by exact path: G2 proves them (head's
+# message 43, item 60).
 UNSCANNED_PATHS = (SOURCES, MARKER, STRINGS_EN, STRINGS_SV, PENDING_FINGERPRINT, SCREEN_PRINTS,
                    PAINTING_PRINTS, INSTRUCTION_PRINTS)
+UNSCANNED_PATHS += (DRAFT2_PRINTS,)
 
 
 def known(src, path):

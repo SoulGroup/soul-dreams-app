@@ -11,11 +11,15 @@
 # with it, every file at the folder's top is listed with its sha256 and
 # matches it, nothing listed is missing, the placeholder is gone, and its
 # second line says DRAFT or APPROVED. The lens files below it are G10's.
+# The Draft 2 documents' fixtures and known-bad tables (head's message 43,
+# item 60), armed or not: with no DRAFT2 folder nothing is proven; with
+# it, see draft2_findings.
 import re
 
-from guardlib import (CSV, FINGERPRINT, FINGERPRINTS, FONTS, INSTRUCTION_PLACEHOLDER, INSTRUCTION_PRINTS,
-                      INSTRUCTIONS, LENSES, LISTS, MARKER, PAINTING_PRINTS, PAINTINGS, SCREEN_PRINTS,
-                      SCREENS, SOURCES, Finding, parse_sources, sha256)
+from guardlib import (CSV, DRAFT2, DRAFT2_HEAD, DRAFT2_PRINTS, FINGERPRINT, FINGERPRINTS, FONTS,
+                      INSTRUCTION_PLACEHOLDER, INSTRUCTION_PRINTS, INSTRUCTIONS, LENSES, LISTS, MARKER,
+                      PAINTING_PRINTS, PAINTINGS, SCREEN_PRINTS, SCREENS, SOURCES, Finding,
+                      parse_sources, sha256)
 
 CODE = 'G2'
 NAME = 'copies'
@@ -100,6 +104,63 @@ def instruction_findings(src):
     return findings
 
 
+DRAFT2_ZIP = re.compile(r'^zip ([0-9a-f]{64})$')
+DRAFT2_NONE = re.compile(r'^# none: (\S.*) (fixtures|known-bad)$')
+DRAFT2_KINDS = ('fixtures', 'known-bad')
+
+
+def draft2_findings(src):
+    # The Draft 2 documents' fixtures and known-bad tables (head's message
+    # 43, item 60): with no folder nothing is proven. With it, every file
+    # is listed and matches, the header and the zip line are there, and the
+    # zip and the documents are the ones INSTRUCTION_PRINTS records: the
+    # same checked zip. Each document and kind has its file or its none line.
+    files = [p for p in src.paths if p.startswith(DRAFT2) and p != DRAFT2_PRINTS]
+    if not src.has(DRAFT2_PRINTS):
+        return [Finding(p, 0, 'draft2-unlisted') for p in files]
+    lines = (src.text(DRAFT2_PRINTS) or '').split('\n')
+    findings = []
+    if len(lines) < 2 or lines[0] != DRAFT2_HEAD or not DRAFT2_ZIP.match(lines[1]):
+        findings.append(Finding(DRAFT2_PRINTS, 1, 'draft2-fingerprints-malformed'))
+    listed, documents, none = {}, [], []
+    for n, line in enumerate(lines[2:], 3):
+        if not line:
+            continue
+        m = FINGERPRINT.match(line)
+        if INSTRUCTION_DOCUMENT.match(line):
+            documents.append(line)
+        elif DRAFT2_NONE.match(line) and line not in none:
+            none.append(line)
+        elif m and DRAFT2 + m.group(2) not in listed:
+            listed[DRAFT2 + m.group(2)] = m.group(1)
+        else:
+            findings.append(Finding(DRAFT2_PRINTS, n, 'draft2-fingerprints-malformed'))
+    record = (src.text(INSTRUCTION_PRINTS) or '').split('\n')
+    if lines[1:2] != [l for l in record if DRAFT2_ZIP.match(l)]:
+        findings.append(Finding(DRAFT2_PRINTS, 2, 'draft2-zip-differs'))
+    if sorted(documents) != sorted(l for l in record if INSTRUCTION_DOCUMENT.match(l)):
+        findings.append(Finding(DRAFT2_PRINTS, 0, 'draft2-document-differs'))
+    names = [d.split('  ', 1)[1] for d in documents]
+    expected = {DRAFT2 + n[:-3] + '.' + k + '.md': '# none: %s %s' % (n, k)
+                for n in names for k in DRAFT2_KINDS}
+    # Each document and kind has its file or its none line, never both and
+    # never neither; nothing is listed or none-listed for another document.
+    odd = [p for p, line in expected.items() if (p in listed) == (line in none)]
+    odd += [p for p in listed if p not in expected]
+    odd += [l for l in none if l not in expected.values()]
+    if odd:
+        findings.append(Finding(DRAFT2_PRINTS, 0, 'draft2-fingerprints-malformed'))
+    for path in files:
+        if path not in listed:
+            findings.append(Finding(path, 0, 'draft2-unlisted'))
+        elif listed[path] != sha256(src.read(path) or b''):
+            findings.append(Finding(path, 0, 'draft2-hash-mismatch'))
+    for path in sorted(listed):
+        if not src.has(path):
+            findings.append(Finding(path, 0, 'draft2-missing'))
+    return findings
+
+
 def font_findings(src):
     return fingerprint_findings(src, FONTS, FINGERPRINTS, 'font')
 
@@ -110,6 +171,7 @@ def check(src):
     refused += fingerprint_findings(src, SCREENS, SCREEN_PRINTS, 'screen')
     refused += fingerprint_findings(src, PAINTINGS, PAINTING_PRINTS, 'painting')
     refused += instruction_findings(src)
+    refused += draft2_findings(src)
     in_dir = [p for p in src.paths if p.startswith(DIR)]
     if src.has(MARKER):
         if in_dir:

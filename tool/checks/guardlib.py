@@ -56,6 +56,14 @@ INSTRUCTIONS = 'server/instructions/'
 INSTRUCTION_PRINTS = 'server/instructions/FINGERPRINTS.txt'
 INSTRUCTION_PLACEHOLDER = 'server/instructions/AWAITING-INSTRUCTIONS.md'
 LENSES = 'server/instructions/lenses/'
+# The Draft 2 documents' fixtures and known-bad tables (head's message 43,
+# item 60): the owner's second intake copies those sections here and lists
+# each in DRAFT2_PRINTS, which G2 proves against INSTRUCTION_PRINTS (the
+# same checked zip); G0 knows that one .txt file.
+DRAFT2 = 'server/scripts/draft2/'
+DRAFT2_PRINTS = 'server/scripts/draft2/FINGERPRINTS.txt'
+DRAFT2_HEAD = ('# Copied by tool/import_draft2_fixtures.sh from the checked zip.'
+               + ' Never edited by hand.')
 
 CODE_EXT = {'.dart': 'dart', '.ts': 'ts', '.js': 'ts', '.mjs': 'ts', '.cjs': 'ts',
             '.swift': 'swift', '.py': 'py', '.sh': 'sh'}

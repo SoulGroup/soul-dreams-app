@@ -38,6 +38,12 @@ class G4(GuardTest):
         self.passed({'server/instructions/settings.json': '{"a": "%s"}\n' % sentence(30)})
         self.refused({'server/settings.json': '{"a": "%s"}\n' % sentence(12)}, 'long-literal')
 
+    # Head's message 43, item 60: the Draft 2 fixtures folder, whatever its files' kind.
+    def test_draft2_folder_exempt(self):
+        self.passed({'server/scripts/draft2/doc.json': '{"a": "%s"}\n' % sentence(30)})
+        self.refused({'server/scripts/doc.json': '{"a": "%s"}\n' % sentence(12)}, 'long-literal')
+        self.refused({'server/scripts/draft2x/doc.json': '{"a": "%s"}\n' % sentence(12)}, 'long-literal')
+
     def test_hand_written_xcconfig_refused(self):
         self.refused({'app/ios/Flutter/founder.xcconfig': 'X = %s\n' % sentence(12)},
                      'long-literal')
