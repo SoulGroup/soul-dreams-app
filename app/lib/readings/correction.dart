@@ -178,19 +178,36 @@ int? startAt(String text, int at, int floor) {
   return at;
 }
 
-// A mark, a joiner or an emoji's skin tone, which cannot begin a cluster.
-final _joins = RegExp(r'^[\p{M}\u200D\u{1F3FB}-\u{1F3FF}]', unicode: true);
+// What cannot begin a cluster: a mark, a zero-width joiner or non-joiner, an
+// emoji's skin tone, a tag character of a flag sequence, a Hangul vowel or
+// final jamo.
+final _joins = RegExp(r'^[\p{M}\u200C\u200D\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\u1160-\u11FF\uD7B0-\uD7FF]', unicode: true);
+
+final _regional = RegExp(r'^[\u{1F1E6}-\u{1F1FF}]', unicode: true);
+
+// Whether [at] falls between the two halves of a flag: before a regional
+// indicator that follows an odd run of them.
+bool _flagSplit(String text, int at) {
+  if (!_regional.hasMatch(text.substring(at))) return false;
+  var run = 0;
+  for (final r in text.substring(0, at).runes.toList().reversed) {
+    if (r < 0x1F1E6 || r > 0x1F1FF) break;
+    run++;
+  }
+  return run.isOdd;
+}
 
 // Whether a cut or an insertion at [at] would fall inside what is one
-// character on the screen: between the halves of a surrogate pair, before a
-// mark or a skin tone, or beside a joiner. A guess at the clusters that
-// matter; flags are not looked at.
+// character on the screen: between the halves of a surrogate pair or a flag,
+// before a mark, a skin tone, a tag character or a jamo, or beside a joiner.
+// A guess at the clusters that matter, with no package; Indic and prepended
+// clusters are not looked at.
 bool _inside(String text, int at) {
   if (at <= 0 || at >= text.length) return false;
   final before = text.codeUnitAt(at - 1);
   final after = text.codeUnitAt(at);
   if (before >= 0xD800 && before <= 0xDBFF && after >= 0xDC00 && after <= 0xDFFF) return true;
-  return before == 0x200D || _joins.hasMatch(text.substring(at));
+  return before == 0x200D || _joins.hasMatch(text.substring(at)) || _flagSplit(text, at);
 }
 
 String _words(Iterable<String> parts) => parts.join().replaceAll(_blanks, '');
@@ -337,6 +354,8 @@ _Step? _replace(List<_Box> boxes, ReplaceOp op, String utterance) {
   if (op.old.trim() == dream.trim()) return null;
   final text = '${dream.substring(0, at)}${op.replacement}${dream.substring(end)}';
   if (_blank(text)) return null;
+  // The new words join the old at characters too.
+  if (_inside(text, at) || _inside(text, at + op.replacement.length)) return null;
   return (
     boxes: [...boxes]..[one.box] = _Box(text, boxes[one.box].origins),
     resolved: ReplaceOp(dream: one.box + dreamNumberBase, old: op.old, replacement: op.replacement),
@@ -357,11 +376,11 @@ _Step? _insert(List<_Box> boxes, InsertOp op, String utterance) {
   final spaceAfter = end < dream.length && !_space.hasMatch(dream[end]) && !_space.hasMatch(text[text.length - 1]);
   final lead = spaceBefore ? ' ' : '';
   final trail = spaceAfter ? ' ' : '';
+  final result = [dream.substring(0, end), lead, text, trail, dream.substring(end)].join();
+  final from = end + lead.length;
+  if (_inside(result, from) || _inside(result, from + text.length)) return null;
   return (
-    boxes: [...boxes]..[one.box] = _Box(
-      [dream.substring(0, end), lead, text, trail, dream.substring(end)].join(),
-      boxes[one.box].origins,
-    ),
+    boxes: [...boxes]..[one.box] = _Box(result, boxes[one.box].origins),
     resolved: InsertOp(dream: one.box + dreamNumberBase, after: op.after, text: op.text),
   );
 }

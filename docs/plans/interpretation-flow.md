@@ -16413,4 +16413,23 @@ The opening document's fixtures N21 to N24 are not copied. Questions:
     not a part of the utterance (the files say "its words"); and a cut or insertion never falls inside a mark, a
     joiner, a skin tone or a surrogate pair (the files say code point exact).
 
+## Part 12 · D177, head's message 43
+
+Answers to 56 to 64 built (Status.md, D177). 56 to 58, 61 to 64 are closed; 59 (the utterance field's line) is queued
+for Product's weekly batch, and the mirror shows a handle until then; 60 is built as the second intake and waits for
+the owner's run. Open questions:
+
+65. (head) The other steps that still hand several letters to one call once `LETTERS` is filled: opening (C D E F G I
+    J), readings (K L N O P Q), recurrence (W X), reflection (U-read, U-unread) and the checks. Each needs its own
+    step id, or the orchestration's letter-per-call selection; only A and B are separate now.
+66. (owner) Cuts and insertions use no package, so full grapheme clusters (Indic conjuncts, prepended characters) are
+    not looked at; a package that does (`characters`, already in Flutter's own tree) is a new dependency, R10's
+    question. Is the guess enough for Cohort 0?
+67. (head) `move`'s `to` is a position in the current list (after earlier ops); the numbers of the dreams are the
+    shown list's. Confirm, or say that `to` is also the shown list's.
+68. (owner) R2: the copied fixtures sections in `server/scripts/draft2/` hold invented nights written by Interpretation
+    outside `fixtures/invented-nights.json`. Item 60 rules it (head's message 43); confirm it is fine under R2.
+69. (head) Two replaces in a row can still empty a dream (`replace` has the whole-dream refusal only), and a replace
+    has no word-boundary rule (`cat` becomes `dog` inside `concatenate`). Add rules, or accept.
+
 *No matter where you are on your journey, the steps you take are equally important.*

@@ -41,6 +41,7 @@ import { reflectNight, standInReflectionCaller } from './reflection.ts';
 import { safeLog } from './safe-log.ts';
 import { requestTemporaryKey } from './soniox.ts';
 import { LETTERS, instructionsFor } from './steps.ts';
+import { STEP_RUNS } from './steps-table.ts';
 
 /** The door, wired: [env] names the feedback bucket, [put] sends to it. */
 export function wire(
@@ -70,7 +71,13 @@ export function wire(
     return held;
   };
   const ask: Ask = (step, prompt) =>
-    callModel(step, prompt, { setup: SETUP, callers, caching: PROMPT_CACHING, live: MODELS_LIVE });
+    callModel(step, prompt, {
+      setup: SETUP,
+      callers,
+      caching: PROMPT_CACHING,
+      live: MODELS_LIVE,
+      instructed: (s) => STEP_RUNS[s].length > 0,
+    });
   return makeDoor({
     readParameter: read,
     temporaryKey: (projectKey) => requestTemporaryKey(projectKey),

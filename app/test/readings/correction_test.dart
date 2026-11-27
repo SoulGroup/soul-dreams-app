@@ -346,6 +346,36 @@ void main() {
       expect(same.dreams, ['the blue cat sat']);
     });
 
+    // Head's message 43, item 61: a cut only between characters as they show.
+    test('a cut never splits a tag sequence, flag or jamo', () {
+      const tags = '\u{1F3F4}\u{E0067}\u{E0062}\u{E007F}';
+      expect(apply(['a $tags b'], 'q', [ReplaceOp(dream: 1, old: '\u{1F3F4}', replacement: 'q')]).dreams, ['a $tags b']);
+      expect(apply(['a $tags b'], 'q', [ReplaceOp(dream: 1, old: tags, replacement: 'q')]).dreams, ['a q b']);
+      const flags = 'flag \u{1F1F8}\u{1F1EA}\u{1F1F3}\u{1F1F4} here';
+      expect(apply([flags], 'x', [ReplaceOp(dream: 1, old: '\u{1F1F8}', replacement: 'x')]).dreams, [flags]);
+      expect(apply([flags], 'x', [ReplaceOp(dream: 1, old: '\u{1F1EA}', replacement: 'x')]).dreams, [flags]);
+      expect(apply([flags], 'x', [ReplaceOp(dream: 1, old: '\u{1F1F8}\u{1F1EA}', replacement: 'x')]).dreams, [
+        'flag x\u{1F1F3}\u{1F1F4} here',
+      ]);
+      expect(apply([flags], 'x', [ReplaceOp(dream: 1, old: '\u{1F1F3}', replacement: 'x')]).dreams, [flags]);
+      const jamo = 'x \u1100\u1161 y';
+      expect(apply([jamo], 'z', [ReplaceOp(dream: 1, old: '\u1100', replacement: 'z')]).dreams, [jamo]);
+      expect(apply([jamo], 'z', [ReplaceOp(dream: 1, old: '\u1100\u1161', replacement: 'z')]).dreams, ['x z y']);
+      const zwnj = 'a b\u200Cc d';
+      expect(apply([zwnj], 'x', [ReplaceOp(dream: 1, old: 'b', replacement: 'x')]).dreams, [zwnj]);
+    });
+
+    test('text with a mark first or a joiner last is refused', () {
+      expect(apply(['cafe now'], '\u0301z', [ReplaceOp(dream: 1, old: 'now', replacement: '\u0301z')]).dreams, ['cafe now']);
+      expect(apply(['a now b'], 'x\u200D', [ReplaceOp(dream: 1, old: 'now', replacement: 'x\u200D')]).dreams, ['a now b']);
+      expect(apply(['the heron stood'], '\u0301', [InsertOp(dream: 1, after: 'the heron', text: '\u0301')]).dreams, [
+        'the heron stood',
+      ]);
+      expect(apply(['the heron stood'], 'x\u200D', [InsertOp(dream: 1, after: 'the heron', text: 'x\u200D')]).dreams, [
+        'the heron stood',
+      ]);
+    });
+
     test('empty old fails', () {
       final r = apply(['a dog barked'], 'fox', [ReplaceOp(dream: 1, old: '', replacement: 'fox')]);
       expect(r.dreams, ['a dog barked']);

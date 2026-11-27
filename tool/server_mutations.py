@@ -1246,6 +1246,13 @@ ROWS = [
     ('S449', 'src/handler.ts', "'stand-in-correction': standInCorrectionCaller,",
      "'stand-in-correction': standInMirrorCaller || standInCorrectionCaller,",
      'test', 'the correction: the stand-in places nothing and hands the words back'),
+    ('S450', 'src/models.ts', "if (deps.live && deps.instructed?.(step) === true && prompt.fixed.length === 0) throw",
+     "if (false && deps.instructed?.(step) === true && prompt.fixed.length === 0) throw",
+     'test', 'a live call with no instruction files fails closed'),
+    ('S451', 'src/models.ts', 'deps.instructed?.(step) === true && prompt.fixed.length === 0', 'deps.instructed?.(step) === true',
+     'test', 'a live call with no instruction files fails closed'),
+    ('S452', 'src/models.ts', 'if (deps.live && deps.instructed', 'if (deps.instructed',
+     'test', 'a live call with no instruction files fails closed'),
 ]
 
 

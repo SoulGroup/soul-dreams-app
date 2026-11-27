@@ -628,8 +628,8 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   `## ` headings of sections 3, 4, 5, 6 and 11 in `server/instructions/lenses/` (head's messages 33 and 35; C155-I
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
-  refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 1250 app tests, 1482 app rows; 342 server tests, 431 server rows.
+  refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 438 guard tests and 268
+  guard mutation checks; 1283 app tests, 1523 app rows; 345 server tests, 442 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2129,6 +2129,29 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   only when they were said (else the utterance whole, once), a replace that changes a word edge refused; asked of the
   head: an anchor ending inside a word (62), a replace that wipes a dream (63). Counts: server 342 tests, app 1250
   tests; server rows S404 to S441, app rows A1472 to A1575 (A1486 dropped), targeted runs only.
+- D177, head's message 43 (answers to 56 to 64), built: (56) step B's dream numbers are the shown list's: the phone
+  carries each box's origin numbers through split (both halves keep them), merge (the union) and move, so a number
+  finds its box or boxes; a text anchor must occur once across all of them, a merge joins the last box of the first
+  number to the first box of the second and they must be side by side, a move needs one box (`to`: a position in
+  the current list: still a question); (57) `add` appends verbatim at the end of dream n (null: the night's last
+  box) with a joining space only where needed, never a new dream, behind `addIsApplied = false` (until B.md states
+  it; `applyOps(..., applyAdd:)` runs it in tests), so every add still shows unplaced; (58) `correction` is a step
+  of its own with step id and stand-in, `STEP_RUNS` is mirror: A, correction: B, each call gets only its own
+  files, and a live call of a step with instruction files that was given none fails closed (`no-instructions`);
+  (61) cuts and insertions only at character boundaries: not inside a mark, a joiner (also the non-joiner), a skin
+  tone, a tag character, a surrogate pair, a flag (the cut between regional indicators), a Hangul vowel or final
+  jamo, and not where new text that starts with a mark or ends with a joiner would join old text; no package, so
+  Indic and prepended clusters are not looked at (question 66); unapplied words show only if said, else the
+  utterance whole, once; (62) an insert anchor must end at whitespace, punctuation or the dream's end; (63) a
+  replace whose old text is all of a dream's words is refused (a heuristic: `alpha beta`, then `gamma`, in two
+  replaces can still empty one); (64) a replace that changes whitespace at its edges is refused. (60) The second
+  intake, `tool/import_draft2_fixtures.sh`, copies each document's fixtures section and known-bad section
+  byte-exact into `server/scripts/draft2/` with `FINGERPRINTS.txt` under the same checked zip; G2, G0 and G4 know
+  the folder; headings found by ATX hash or by underline, a section by its heading's level; ambiguity refuses.
+  Not yet: fixtures N21 to N24 and the known-bad tables as tests, which wait for the owner's run of that intake.
+  The review of these (D91, one loop) fixed: cluster cases above, setext headings in the intake, the live-call
+  check. Note: the new stand-in model sits before the Claude names, so the Claude models' places in the
+  `modelUsage` log move by one (nothing live).
 - D175 (owner): a hold on the empty space after a short last line lifts the box; a hold counts as on the words only
   where a letter of its line is (A1449 to A1451; A1427 dropped, equivalent).
 - D176 (head's message 39 replaces message 38's offsets; owner's ruling): step A's splits are phrases, not offsets.

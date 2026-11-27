@@ -43,7 +43,9 @@ DOCUMENT_LINE = re.compile(r'document ([0-9a-f]{64})  (\S.*)')
 HEADING = re.compile(r'^ {0,3}(#{1,6})(?=[ \t]|$)(.*)$')
 CLOSING = re.compile(r'(^|[ \t]+)#+[ \t]*$')
 FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
-SIX = re.compile(r'§?\s*6(?:(?![\w.])|\.(?!\d))')
+SETEXT = re.compile(r'^ {0,3}(=+|-+)[ \t]*$')
+NOT_A_PARAGRAPH = re.compile(r'^(\s*$| {4}|\t|\s*[|>]|\s{0,3}([-*+]|\d+[.)])[ \t])')
+SIX =re.compile(r'§?\s*6(?:(?![\w.])|\.(?!\d))')
 KNOWN_BAD = re.compile(r'known[ -]bad', re.I)
 BOM = '﻿'
 
@@ -147,6 +149,16 @@ def headings_of(lines):
         m = HEADING.match(line)
         if m:
             found.append((i, len(m.group(1)), CLOSING.sub('', m.group(2).strip()).strip()))
+            continue
+        # An underlined line is a heading too (level 1 for =, 2 for -): the
+        # one line above, when it is a paragraph of its own; a paragraph of
+        # several lines is ambiguous, refused.
+        if SETEXT.match(line) and i > 0 and not (NOT_A_PARAGRAPH.match(lines[i - 1])
+                                                  or HEADING.match(lines[i - 1]) or FENCE.match(lines[i - 1])):
+            if i > 1 and not (NOT_A_PARAGRAPH.match(lines[i - 2]) or HEADING.match(lines[i - 2])
+                              or FENCE.match(lines[i - 2])):
+                raise Refused('ambiguous-section')
+            found.append((i - 1, 1 if line.lstrip()[0] == '=' else 2, lines[i - 1].strip()))
     if fence is not None:
         raise Refused('ambiguous-section')
     return found

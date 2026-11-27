@@ -152,10 +152,17 @@ export interface CallDeps {
   readonly live: boolean;
   /** Prices in place of PRICES (the tests'; AWS's, once read). */
   readonly prices?: Readonly<Partial<Record<ModelName, Price>>>;
+  /**
+   * Whether a step is run by instruction files. A live call of such a step
+   * that was given none fails before any request: never a model with no
+   * instructions.
+   */
+  readonly instructed?: (step: Step) => boolean;
 }
 
 /** Asks [step]'s model; logs the call's counts and cost, numbers only. */
 export async function callModel(step: Step, prompt: Prompt, deps: CallDeps): Promise<{ text: string; call: Call }> {
+  if (deps.live && deps.instructed?.(step) === true && prompt.fixed.length === 0) throw new Error('no-instructions');
   const choice: ModelChoice = deps.live ? deps.setup[step] : { model: STAND_INS[step] };
   const caller = deps.callers[choice.model];
   if (caller === undefined) throw new Error('no-caller');

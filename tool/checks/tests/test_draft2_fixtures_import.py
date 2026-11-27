@@ -289,6 +289,30 @@ class Draft2(unittest.TestCase):
         rc, out, fixtures, bad = self.one(text)
         self.assertEqual((rc, fixtures), (0, b'## 6. Fixtures\n\nrow\n'))
 
+    # An underlined line is a heading as much as a hashed one.
+    def test_a_setext_heading_ends_a_section(self):
+        for under in ('---------', '=========', '--'):
+            rc, out, fixtures, bad = self.one('# T\n\n## 6. Fixtures\n\nrow\n\nNext part\n' + under + '\n\nother\n')
+            self.assertEqual((rc, fixtures), (0, b'## 6. Fixtures\n\nrow\n'), under)
+
+    def test_a_setext_heading_can_be_the_section(self):
+        rc, out, fixtures, bad = self.one('# T\n\nThe fixtures\n---------\n\nrow\n\n## 7. Last\n\nx\n')
+        self.assertEqual((rc, fixtures), (0, b'The fixtures\n---------\n\nrow\n'))
+        rc, out, fixtures, bad = self.one('# T\n\nKnown-bad rows\n---------\n\nrow\n\n## 7. Last\n\nx\n')
+        self.assertEqual((rc, bad), (0, b'Known-bad rows\n---------\n\nrow\n'))
+
+    def test_a_paragraph_of_two_lines_before_an_underline_is_ambiguous(self):
+        self.refused_text('# T\n\n## 6. Fixtures\n\nrow\n\nfirst\nsecond\n-----\n')
+
+    def test_a_hashed_heading_with_a_rule_below_stays_one_heading(self):
+        rc, out, fixtures, bad = self.one('# T\n\n## 6. Fixtures\n---\nrow\n')
+        self.assertEqual((rc, fixtures), (0, b'## 6. Fixtures\n---\nrow\n'))
+
+    def test_a_table_and_a_break_are_no_heading(self):
+        text = '## 6. Fixtures\n\n|a|b|\n|-|-|\n|1|2|\n\n---\n\nmore\n'
+        rc, out, fixtures, bad = self.one('# T\n\n' + text)
+        self.assertEqual((rc, fixtures), (0, text.encode('utf-8')))
+
     def test_none_found_writes_no_file_and_is_recorded(self):
         rc, out, fixtures, bad = self.one('# T\n\nonly prose\n')
         self.assertEqual(rc, 0, out)

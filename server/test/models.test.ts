@@ -97,6 +97,27 @@ test("while off, a call goes to its step's stand-in", async () => {
   assert.equal(on.call.model, 'stand-in-scenery');
 });
 
+// A live call whose step is run by instruction files and is given none fails
+// before any request: never a model with no instructions.
+test('a live call with no instruction files fails closed', async () => {
+  let asked = 0;
+  const caller: Caller = async () => {
+    asked++;
+    return { text: 'x', usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
+  };
+  const deps = { setup: SETUP, callers: { 'stand-in-mirror': caller }, caching: false };
+  const bare = { fixed: [], words: 'w' };
+  const given = { fixed: ['an instruction'], words: 'w' };
+  const needs = () => true;
+  await assert.rejects(callModel('mirror', bare, { ...deps, live: true, instructed: needs }), { message: 'no-instructions' });
+  assert.equal(asked, 0);
+  await callModel('mirror', given, { ...deps, live: true, instructed: needs });
+  await callModel('mirror', bare, { ...deps, live: false, instructed: needs });
+  await callModel('mirror', bare, { ...deps, live: true, instructed: () => false });
+  await callModel('mirror', bare, { ...deps, live: true });
+  assert.equal(asked, 4);
+});
+
 test('prompt caching is off until confirmed', () => {
   assert.equal(PROMPT_CACHING, false);
 });
