@@ -629,7 +629,7 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
   refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 354 guard tests and 186
-  guard mutation checks; 1167 app tests, 1374 app rows; 315 server tests, 393 server rows.
+  guard mutation checks; 1167 app tests, 1377 app rows; 315 server tests, 393 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2115,7 +2115,10 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   split, never a guess. The text it searches is one named function, `mirrorSearchText` in
   `app/lib/readings/opening.dart` (the recording as sent today), and `cutMirror` takes it as a parameter, so a test
   proves the cut searches that text; align it when The Model Work states what A receives with respect to the filler
-  rule. The invented three-dreams telling has its expected phrases in `server/test/scripts.test.ts`. MP·35 in two
+  rule. The review of D175 and D176 (D91, one loop): no word can be lost, duplicated or reordered; the cut now also
+  keeps a result only when its boxes hold the recording's words exactly (blanks aside), so a later search text that
+  differs from the words cannot lose any, and a phrase may not fall inside the one before. A hold between lines of
+  words was checked and is not a defect (the glyph boxes of neighbouring lines meet). The invented three-dreams telling has its expected phrases in `server/test/scripts.test.ts`. MP·35 in two
   parts is queued for Product's weekly batch.
 - D174 (owner; head's message 38): (1) a mirror box lifts after a 0.4 s hold anywhere but on the text itself (the tag,
   the padding, the margins); a hold on a word selects text as iOS does, so the scissor's caret placing works; no grip

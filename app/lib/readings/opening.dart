@@ -42,24 +42,36 @@ String mirrorSearchText(String told) => told;
 
 // [text] cut before each phrase in [starts], each part trimmed; null unless
 // every phrase is found exactly once, after whitespace and before whitespace
-// or the end, after the previous cut (so not at the text's start), and no
-// part is blank. Only whitespace is lost.
+// or the end, after the previous phrase (so not at the text's start, and not
+// inside the one before), and no part is blank. Only whitespace is lost.
 List<String>? _cut(String text, List<String> starts) {
   if (starts.isEmpty) return null;
   final parts = <String>[];
   var from = 0;
+  var floor = 1; // The text's first character cannot begin a phrase: text[at - 1] must exist.
   for (final phrase in starts) {
     if (phrase.isEmpty || phrase != phrase.trim()) return null;
     final at = text.indexOf(phrase);
-    if (at <= from || text.indexOf(phrase, at + 1) != -1 || !_space.hasMatch(text[at - 1])) return null;
+    if (at < floor || text.indexOf(phrase, at + 1) != -1 || !_space.hasMatch(text[at - 1])) return null;
     final end = at + phrase.length;
     if (end < text.length && !_space.hasMatch(text[end])) return null;
     parts.add(text.substring(from, at).trim());
     from = at;
+    floor = end;
   }
   parts.add(text.substring(from).trim());
   return parts.any((p) => p.isEmpty) ? null : parts;
 }
+
+final _blanks = RegExp(r'\s');
+
+// The words of [parts] with every blank removed, as one string.
+String _words(Iterable<String> parts) => parts.join().replaceAll(_blanks, '');
+
+// The boxes [cut] made of [dream], only when they hold its words exactly, in
+// order (blanks aside), as the dreamer told them; else the dream whole.
+List<String> _held(String dream, List<String>? cut) =>
+    cut != null && _words(cut) == _words([dream]) ? cut : [dream];
 
 /// The mirror's boxes, one per dream (D176): each recording read back, cut
 /// at step A's phrases only when they hold against [told], the words sent,
@@ -74,7 +86,7 @@ List<String> cutMirror(
 }) => [
   for (final (i, dream) in readBack.indexed)
     ...switch (splits.where((s) => s.recording == i).toList()) {
-      [final split] when i < told.length && told[i] == dream => _cut(searchText(dream), split.starts) ?? [dream],
+      [final split] when i < told.length && told[i] == dream => _held(dream, _cut(searchText(dream), split.starts)),
       _ => [dream],
     },
 ];

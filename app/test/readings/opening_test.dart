@@ -262,13 +262,16 @@ void main() {
 
     test('the cut searches one named function', () {
       expect(mirrorSearchText(told), told);
-      // The cut searches, and cuts, the text it is given by that function.
-      String upper(String t) => t.toUpperCase();
-      expect(cutMirror([told], [told], [at([fox.toUpperCase()])], searchText: upper), [
-        'A DOOR THEN',
-        'A FOX SOLD TEA THEN THE SEA',
+      // The cut searches the text it is given by that function, and keeps
+      // only a cut whose boxes hold the recording's words as they are.
+      String wide(String t) => t.replaceAll(' ', '  ');
+      expect(cutMirror([told], [told], [at(['a  fox  sold  tea'])], searchText: wide), [
+        'a  door  then',
+        'a  fox  sold  tea  then  the  sea',
       ]);
-      expect(cutMirror([told], [told], [at([fox])], searchText: upper), [told]);
+      expect(cutMirror([told], [told], [at([fox])], searchText: wide), [told]);
+      String lossy(String t) => t.replaceAll('then ', '');
+      expect(cutMirror([told], [told], [at([fox])], searchText: lossy), [told]);
     });
 
     test('a recording of three dreams, two phrases: three boxes', () {
@@ -283,6 +286,8 @@ void main() {
         ('recording out of range', told, at([sea], 1)),
         ('recording below zero', told, at([sea], -1)),
         ('no phrase', told, at([])),
+        ('no phrase, a padded text', '  a door  ', at([])),
+        ('a phrase inside the one before', told, at(['a fox sold tea then the sea', 'the sea'])),
         ('a blank phrase', told, at(['', sea])),
         ('a phrase with a space at its start', told, at([' $sea'])),
         ('a phrase with a space at its end', 'x y  z', at(['y '])),
