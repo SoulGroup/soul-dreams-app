@@ -6,9 +6,14 @@
 // real client is wired on the day AWS opens (a package question, Part 4).
 // Fixed text goes first as the system and the dreamer's words last as the
 // only user turn, never cached (D158: caching off until AWS's pages say it
-// fits retention mode "none"). A model's profile id and price are read from
+// fits retention mode "none"). Thinking is asked for as an effort level,
+// never a budget, as on the Anthropic adapter (head's message 46, answer 50;
+// effort.ts, provisional); where Converse carries Anthropic's own fields
+// (additionalModelRequestFields) is to be confirmed on AWS's page at
+// activation. A model's profile id and price are read from
 // AWS's own pages at activation, never assumed: both are unset here, and a
 // call with either unset fails. Every error is a code, never a word (R3).
+import { type Effort, THINKING_ROOM, type Thinking, thinkingFor } from './effort.ts';
 import type { Answer, Caller, ClaudeName, ModelChoice, Prompt } from './models.ts';
 
 /** The part of Bedrock's Converse request this adapter uses. */
@@ -20,8 +25,9 @@ export interface ConverseInput {
     readonly content: readonly { readonly text: string }[];
   }[];
   readonly inferenceConfig: { readonly maxTokens: number };
-  readonly additionalModelRequestFields?: {
-    readonly thinking: { readonly type: 'enabled'; readonly budget_tokens: number };
+  readonly additionalModelRequestFields: {
+    readonly output_config: { readonly effort: Effort };
+    readonly thinking?: Thinking['thinking'];
   };
 }
 
@@ -43,13 +49,13 @@ export type ProfileIds = Readonly<Partial<Record<ClaudeName, string>>>;
 export const PROFILE_IDS: ProfileIds = Object.freeze({});
 
 /**
- * The output cap sent with a call: the step's own cap, and its reasoning
- * budget on top where it has one, since Bedrock counts the thinking within
- * the cap. To be confirmed on AWS's page at activation (Part 4, question 33).
+ * The output cap sent with a call: the step's own cap and the room for
+ * thinking on top (effort.ts), as the thinking counts within the cap. To be
+ * confirmed on AWS's page at activation (Part 4, question 33).
  */
 export function tokensFor(choice: ModelChoice): number {
   if (choice.maxOutputTokens === undefined) throw new Error('no-max');
-  return choice.maxOutputTokens + (choice.reasoningCap ?? 0);
+  return choice.maxOutputTokens + THINKING_ROOM;
 }
 
 function count(n: number | undefined, required: boolean): number {
@@ -69,13 +75,13 @@ export function bedrockCaller(converse: Converse, profiles: ProfileIds = PROFILE
     if (modelId === undefined) throw new Error('no-profile');
     const maxTokens = tokensFor(choice);
     if (prompt.words === '') throw new Error('no-words');
-    const reasoning = choice.reasoningCap ?? 0;
+    const { effort, thinking } = thinkingFor(choice.model as ClaudeName, choice.reasoningCap ?? 0);
     const reply = await converse({
       modelId,
       system: prompt.fixed.map((text) => ({ text })),
       messages: [{ role: 'user', content: [{ text: prompt.words }] }],
       inferenceConfig: { maxTokens },
-      ...(reasoning > 0 ? { additionalModelRequestFields: { thinking: { type: 'enabled' as const, budget_tokens: reasoning } } } : {}),
+      additionalModelRequestFields: { output_config: { effort }, ...(thinking === undefined ? {} : { thinking }) },
     });
     const text = (reply.output?.message?.content ?? []).map((part) => part.text ?? '').join('');
     if (text === '') throw new Error('no-text');
