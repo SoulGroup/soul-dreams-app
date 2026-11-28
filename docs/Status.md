@@ -628,8 +628,8 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   `## ` headings of sections 3, 4, 5, 6 and 11 in `server/instructions/lenses/` (head's messages 33 and 35; C155-I
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
-  refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 438 guard tests and 268
-  guard mutation checks; 1283 app tests, 1523 app rows; 345 server tests, 442 server rows.
+  refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 439 guard tests and 268
+  guard mutation checks; 1304 app tests, 1530 app rows; 348 server tests, 449 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2152,6 +2152,29 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   The review of these (D91, one loop) fixed: cluster cases above, setext headings in the intake, the live-call
   check. Note: the new stand-in model sits before the Claude names, so the Claude models' places in the
   `modelUsage` log move by one (nothing live).
+- D178 (owner: no `characters` package now, English and Swedish only (question 66); Model Work's fixtures are
+  invented (68); merge with version 5, no journal on the Cohort 0 app yet; head's messages 44 and 45), built: (65)
+  one step id per letter everywhere: `LETTER_STEPS` (C D E F G I J, K L N O P Q, W X, U-read, U-unread and the eleven
+  checks) are steps of the one interface after the old eight (no logged place moves), each with a stand-in and one
+  setup entry, `STEP_RUNS` runs the letter itself; the group names (opening, readings, checks, recurrence,
+  reflection) stay as the places the routes call until the orchestration calls the letters and run none, and every
+  step but the curated scenery takes instruction files (`takesInstructions`, so a live call with none fails closed);
+  `checkLetters` refuses a letters table that gives one step two letters; a file is named by its stem (`A`,
+  `A-check`, `U-read`) and `LETTERS` maps each stem to its one step (the Opus review's finding: the check and
+  reflection steps could not get their own files). (67) The phone applies B's ops in a fixed order: every move
+  first, all of them against the list as shown (the moved dreams take their places, the others fill the places
+  left; two moves claiming one place are both refused: question 74), then replace, insert and add, then split and
+  merge, each number mapped through what came before; a dream named in more than one move has every move refused;
+  a merge naming a dream a split names is refused; an add with no number respects a blocked last dream. (69, 45) Empty means no letter or digit left: an op that
+  would leave a box empty is refused with every later op on that dream (its words unplaced); the whole-dream test is
+  gone, judged on the result; a replace's old must start and end at word boundaries, neither old nor new begins or
+  ends with whitespace, and an empty new removes old and one adjacent space (the one before it, else the one after:
+  question 70). The flag test was dropped (unreachable now). N21 to N24 are tests (`draft2_cases_test.dart`) that
+  read the checked copy in `server/scripts/draft2/` (`draft2_fixtures.dart`; the mutation runner's copies carry the
+  folder). Not yet: B aligned to its `exact_check`, N25 and N26, and the known-bad tables as tests: they wait for
+  the owner's re-run of both intakes on the zip of message 45. Rows: A1624 to A1650 new; A1571, A1572, A1611, A1612,
+  A1618, A1619 went with their code, and A1519, A1582, A1583, A1584, A1586, A1595, A1627, A1637, A1643 are
+  equivalent now (noted in `app_mutations.py`); S453 to S462 (S388, S217, S218 dropped with the code they broke).
 - D175 (owner): a hold on the empty space after a short last line lifts the box; a hold counts as on the words only
   where a letter of its line is (A1449 to A1451; A1427 dropped, equivalent).
 - D176 (head's message 39 replaces message 38's offsets; owner's ruling): step A's splits are phrases, not offsets.

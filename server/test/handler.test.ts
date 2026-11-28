@@ -139,6 +139,11 @@ test("a reading goes to its step's model with the folder's instructions", async 
   assert.deepEqual(lines, ['instructionsStatus 1', 'modelUsage 2 0 3 2 0 0 0', 'readingGiven 1']);
 });
 
+test('a table with two letters on one step is refused', () => {
+  const callers = { 'stand-in': async () => ({ text: '', usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }) };
+  assert.throws(() => wire({}, async () => {}, async () => KEY, callers, () => [], undefined, undefined, { A: 'readings', B: 'readings' }), { message: 'letters' });
+});
+
 test('the handler reads with the stand-in, and the instructions once', async () => {
   let reads = 0;
   const door = wire({}, async () => {}, async () => KEY, undefined, () => {

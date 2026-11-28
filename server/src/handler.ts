@@ -40,8 +40,8 @@ import { type Ask, readNight } from './reading.ts';
 import { reflectNight, standInReflectionCaller } from './reflection.ts';
 import { safeLog } from './safe-log.ts';
 import { requestTemporaryKey } from './soniox.ts';
-import { LETTERS, instructionsFor } from './steps.ts';
-import { STEP_RUNS } from './steps-table.ts';
+import { LETTERS, checkLetters, instructionsFor } from './steps.ts';
+import { takesInstructions } from './steps-table.ts';
 
 /** The door, wired: [env] names the feedback bucket, [put] sends to it. */
 export function wire(
@@ -62,6 +62,7 @@ export function wire(
   letters: Readonly<Partial<Record<string, Step>>> = LETTERS,
   status: () => InstructionsStatus = () => instructionsStatus(INSTRUCTIONS),
 ) {
+  checkLetters(letters);
   let held: readonly Instruction[] | undefined;
   const all = (): readonly Instruction[] => {
     if (held === undefined) {
@@ -76,7 +77,7 @@ export function wire(
       callers,
       caching: PROMPT_CACHING,
       live: MODELS_LIVE,
-      instructed: (s) => STEP_RUNS[s].length > 0,
+      instructed: takesInstructions,
     });
   return makeDoor({
     readParameter: read,

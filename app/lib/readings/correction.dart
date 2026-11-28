@@ -183,22 +183,8 @@ int? startAt(String text, int at, int floor) {
 // final jamo.
 final _joins = RegExp(r'^[\p{M}\u200C\u200D\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\u1160-\u11FF\uD7B0-\uD7FF]', unicode: true);
 
-final _regional = RegExp(r'^[\u{1F1E6}-\u{1F1FF}]', unicode: true);
-
-// Whether [at] falls between the two halves of a flag: before a regional
-// indicator that follows an odd run of them.
-bool _flagSplit(String text, int at) {
-  if (!_regional.hasMatch(text.substring(at))) return false;
-  var run = 0;
-  for (final r in text.substring(0, at).runes.toList().reversed) {
-    if (r < 0x1F1E6 || r > 0x1F1FF) break;
-    run++;
-  }
-  return run.isOdd;
-}
-
 // Whether a cut or an insertion at [at] would fall inside what is one
-// character on the screen: between the halves of a surrogate pair or a flag,
+// character on the screen: between the halves of a surrogate pair,
 // before a mark, a skin tone, a tag character or a jamo, or beside a joiner.
 // A guess at the clusters that matter, with no package; Indic and prepended
 // clusters are not looked at.
@@ -207,12 +193,19 @@ bool _inside(String text, int at) {
   final before = text.codeUnitAt(at - 1);
   final after = text.codeUnitAt(at);
   if (before >= 0xD800 && before <= 0xDBFF && after >= 0xDC00 && after <= 0xDFFF) return true;
-  return before == 0x200D || _joins.hasMatch(text.substring(at)) || _flagSplit(text, at);
+  return before == 0x200D || _joins.hasMatch(text.substring(at));
 }
 
 String _words(Iterable<String> parts) => parts.join().replaceAll(_blanks, '');
 
 bool _blank(String s) => s.trim().isEmpty;
+
+// Empty, as the head's message 45 says it: no letter or digit left.
+final _wordChar = RegExp(r'[\p{L}\p{N}]', unicode: true);
+bool _empty(String s) => !_wordChar.hasMatch(s);
+
+// Whitespace at either edge of [s].
+bool _edgeSpace(String s) => s.isNotEmpty && (_space.hasMatch(s[0]) || _space.hasMatch(s[s.length - 1]));
 
 // Two dreams as one, a single space between.
 String _joined(String a, String b) => '${a.trim()} ${b.trim()}';
@@ -227,6 +220,10 @@ final _wordEnd = RegExp(r'^[\s\p{P}]', unicode: true);
 // before whitespace or punctuation.
 bool _atWordEnd(String text, int at) => at >= text.length || _wordEnd.hasMatch(text.substring(at));
 
+// The same at a word's start: at the text's start, or after whitespace or punctuation.
+final _wordStart = RegExp(r'[\s\p{P}]$', unicode: true);
+bool _atWordStart(String text, int at) => at <= 0 || _wordStart.hasMatch(text.substring(0, at));
+
 // A box of the mirror, with the numbers of the shown dreams it came from.
 @immutable
 class _Box {
@@ -237,8 +234,10 @@ class _Box {
 }
 
 // An operation applied: the new boxes, and the operation with its numbers
-// counted in the list it was applied to, as [conserved] reads it.
-typedef _Step = ({List<_Box> boxes, Op resolved});
+// counted in the list it was applied to, as [conserved] reads it. [empties]
+// says the result would leave a box with no letter or digit: refused, and
+// its dream with every later operation on it (head's message 44, item 69).
+typedef _Step = ({List<_Box> boxes, Op resolved, bool empties});
 
 List<String> _texts(List<_Box> boxes) => [for (final b in boxes) b.text];
 
@@ -297,6 +296,7 @@ _Step? _split(List<_Box> boxes, SplitOp op) {
   return (
     boxes: [...boxes]..replaceRange(one.box, one.box + 1, [_Box(first, box.origins), _Box(second, box.origins)]),
     resolved: SplitOp(dream: one.box + dreamNumberBase, before: op.before),
+    empties: _empty(first) || _empty(second),
   );
 }
 
@@ -313,52 +313,78 @@ _Step? _merge(List<_Box> boxes, MergeOp op) {
   return (
     boxes: [...boxes]..replaceRange(a, a + 2, [merged]),
     resolved: MergeOp(first: a + dreamNumberBase, second: a + 1 + dreamNumberBase),
+    empties: false,
   );
 }
 
-// QUESTION (to the head, plan Part 11): where a move's `to` puts the box. A
-// guess that the files do not settle: a place in the current list, counted
-// from the same base as the dream numbers, in the list as it is once the box
-// has left (so the last place is the list's length). The place in the list
-// without the box, or null when there is none.
-int? _moveTo(int to, int length) {
-  final i = _index(to);
-  return i < 0 || i >= length ? null : i;
-}
-
-_Step? _move(List<_Box> boxes, MoveOp op) {
-  final found = _candidates(boxes, op.dream);
-  if (found.length != 1) return null;
-  final to = _moveTo(op.to, boxes.length);
-  if (to == null) return null;
-  final moved = [...boxes];
-  moved.insert(to, moved.removeAt(found.single));
-  return (boxes: moved, resolved: MoveOp(dream: found.single + dreamNumberBase, to: op.to));
+// The moves, all of them against the list as shown (head's message 44, item
+// 67): each names a shown dream and a place in the shown list, counted from
+// the same base as the dream numbers. A dream named in more than one move, a
+// dream or place out of range, and two moves claiming one place are refused;
+// the dreams of the others sit in their places and the dreams not moved fill
+// the places left, in their order. Moves run first, so the boxes are the shown
+// dreams, one each.
+List<_Box> _moved(List<_Box> boxes, List<MoveOp> moves) {
+  final named = [for (final m in moves) m.dream];
+  final valid = [
+    for (final m in moves)
+      if (named.where((d) => d == m.dream).length == 1 && _candidates(boxes, m.dream).length == 1)
+        if (_index(m.to) >= 0 && _index(m.to) < boxes.length) m,
+  ];
+  final held = [
+    for (final m in valid)
+      if (valid.where((o) => o.to == m.to).length == 1) m,
+  ];
+  if (held.isEmpty) return boxes;
+  final result = List<_Box?>.filled(boxes.length, null);
+  final moved = <_Box>{};
+  for (final m in held) {
+    final box = boxes[_candidates(boxes, m.dream).single];
+    result[_index(m.to)] = box;
+    moved.add(box);
+  }
+  final rest = boxes.where((b) => !moved.contains(b)).iterator;
+  return [
+    for (final slot in result)
+      slot ?? (rest.moveNext() ? rest.current : throw StateError('moves')),
+  ];
 }
 
 _Step? _replace(List<_Box> boxes, ReplaceOp op, String utterance) {
-  if (!_said(op.replacement, utterance)) return null;
+  // Neither text begins or ends with whitespace (head's message 45); new may
+  // be empty, and then it is said by nothing.
+  if (op.old.isEmpty || _edgeSpace(op.old) || _edgeSpace(op.replacement)) return null;
+  if (op.replacement.isNotEmpty && !_said(op.replacement, utterance)) return null;
   final one = _plainOne(boxes, _candidates(boxes, op.dream), op.old);
   if (one == null) return null;
   final dream = boxes[one.box].text;
   final at = one.at;
-  // The edges stay as they were: whitespace dropped or added at an edge would
-  // glue two words or split one.
-  if (_space.hasMatch(op.old[0]) != _space.hasMatch(op.replacement[0]) ||
-      _space.hasMatch(op.old[op.old.length - 1]) != _space.hasMatch(op.replacement[op.replacement.length - 1])) {
-    return null;
-  }
   final end = at + op.old.length;
   if (_inside(dream, at) || _inside(dream, end)) return null;
-  // Taking a dream away is the dreamer's own act: never the whole of it.
-  if (op.old.trim() == dream.trim()) return null;
-  final text = '${dream.substring(0, at)}${op.replacement}${dream.substring(end)}';
-  if (_blank(text)) return null;
+  // Old begins and ends at word boundaries, as an insert's anchor does
+  // (head's message 44, item 69).
+  if (!_atWordStart(dream, at) || !_atWordEnd(dream, end)) return null;
+  // New empty: old goes, and one space beside it, the one before it when
+  // there is one, else the one after.
+  var from = at;
+  var to = end;
+  if (op.replacement.isEmpty) {
+    if (at > 0 && _space.hasMatch(dream[at - 1])) {
+      from = at - 1;
+    } else if (end < dream.length && _space.hasMatch(dream[end])) {
+      to = end + 1;
+    }
+  }
+  final text = '${dream.substring(0, from)}${op.replacement}${dream.substring(to)}';
   // The new words join the old at characters too.
-  if (_inside(text, at) || _inside(text, at + op.replacement.length)) return null;
+  final joined = op.replacement.isEmpty
+      ? _inside(text, from)
+      : _inside(text, at) || _inside(text, at + op.replacement.length);
+  if (joined) return null;
   return (
     boxes: [...boxes]..[one.box] = _Box(text, boxes[one.box].origins),
     resolved: ReplaceOp(dream: one.box + dreamNumberBase, old: op.old, replacement: op.replacement),
+    empties: _empty(text),
   );
 }
 
@@ -382,6 +408,7 @@ _Step? _insert(List<_Box> boxes, InsertOp op, String utterance) {
   return (
     boxes: [...boxes]..[one.box] = _Box(result, boxes[one.box].origins),
     resolved: InsertOp(dream: one.box + dreamNumberBase, after: op.after, text: op.text),
+    empties: false,
   );
 }
 
@@ -407,6 +434,7 @@ _Step? _add(List<_Box> boxes, AddOp op, String utterance) {
   return (
     boxes: [...boxes]..[i] = _Box(text, boxes[i].origins),
     resolved: AddOp(dream: i + dreamNumberBase, text: op.text),
+    empties: false,
   );
 }
 
@@ -450,13 +478,33 @@ bool _sameBut(List<String> before, List<String> after, int i) =>
     [for (final (j, d) in before.indexed) if (j != i) d].join('\u0000') ==
     [for (final (j, d) in after.indexed) if (j != i) d].join('\u0000');
 
-/// [dreams] with [ops] applied, each on its own, in order; a failing operation
-/// is not applied, and the text it would have placed, [utterance]'s words, is
-/// in `unplaced` (the utterance whole when that text is not in it): an
-/// insert's, a replace's or an add's (a split, merge or move has none). The
-/// ones that pass stand. The dream numbers are those of [dreams], the list as
-/// shown to the model, whatever the operations before did to it. An add is
-/// applied only when [applyAdd] is true. [dreams] is never changed.
+bool _text(Op op) => op is ReplaceOp || op is InsertOp || op is AddOp;
+bool _cut(Op op) => op is SplitOp || op is MergeOp;
+
+// The shown dreams an operation names, for what a refusal blocks.
+List<int> _named(Op op) => switch (op) {
+  SplitOp() => [op.dream],
+  MergeOp() => [op.first, op.second],
+  MoveOp() => [op.dream],
+  ReplaceOp() => [op.dream],
+  InsertOp() => [op.dream],
+  AddOp() => [if (op.dream != null) op.dream!],
+};
+
+/// [dreams] with [ops] applied, each on its own; a failing operation is not
+/// applied, and the text it would have placed, [utterance]'s words, is in
+/// `unplaced` (the utterance whole when that text is not in it): an insert's,
+/// a replace's or an add's (a split, merge or move has none). The ones that
+/// pass stand. The dream numbers, and a move's place, are those of [dreams],
+/// the list as shown to the model, whatever the operations before did to it.
+/// The order is fixed (head's message 44, item 67): every move first, against
+/// the list as shown; then the replaces, inserts and adds; then the splits and
+/// merges; each kind in the order given. Each is checked against the text at
+/// the moment it is applied. A dream named by more than one move has every
+/// move refused; a merge naming a dream a split names is refused; an operation
+/// that would leave a dream with no letter or digit is refused, and so is
+/// every later operation on that dream (item 69). An add is applied only when
+/// [applyAdd] is true. [dreams] is never changed.
 ({List<String> dreams, List<String> unplaced}) applyOps(
   List<String> dreams,
   String utterance,
@@ -465,17 +513,28 @@ bool _sameBut(List<String> before, List<String> after, int i) =>
 }) {
   var boxes = [for (final (i, d) in dreams.indexed) _Box(d, {i + dreamNumberBase})];
   final unplaced = <String>[];
-  for (final op in ops) {
-    final _Step? step = switch (op) {
-      SplitOp() => _split(boxes, op),
-      MergeOp() => _merge(boxes, op),
-      MoveOp() => _move(boxes, op),
-      ReplaceOp() => _replace(boxes, op, utterance),
-      InsertOp() => _insert(boxes, op, utterance),
-      // Its meaning is a question: applied only when asked.
-      AddOp() => applyAdd ? _add(boxes, op, utterance) : null,
-    };
-    if (step != null && conserved(step.resolved, _texts(boxes), _texts(step.boxes))) {
+  final split = {for (final op in ops) if (op is SplitOp) op.dream};
+  final blocked = <int>{};
+  boxes = _moved(boxes, ops.whereType<MoveOp>().toList());
+  final ordered = [...ops.where(_text), ...ops.where(_cut)];
+  for (final op in ordered) {
+    final refused =
+        _named(op).any(blocked.contains) ||
+        (op is AddOp && op.dream == null && boxes.isNotEmpty && boxes.last.origins.any(blocked.contains)) ||
+        (op is MergeOp && (split.contains(op.first) || split.contains(op.second)));
+    final _Step? step = refused
+        ? null
+        : switch (op) {
+            SplitOp() => _split(boxes, op),
+            MergeOp() => _merge(boxes, op),
+            MoveOp() => null,
+            ReplaceOp() => _replace(boxes, op, utterance),
+            InsertOp() => _insert(boxes, op, utterance),
+            // Its meaning is a question: applied only when asked.
+            AddOp() => applyAdd ? _add(boxes, op, utterance) : null,
+          };
+    if (step != null && step.empties) blocked.addAll(_named(op));
+    if (step != null && !step.empties && conserved(step.resolved, _texts(boxes), _texts(step.boxes))) {
       boxes = step.boxes;
       continue;
     }

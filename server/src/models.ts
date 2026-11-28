@@ -13,12 +13,38 @@
 import { safeLog } from './safe-log.ts';
 
 /**
+ * One step for each of Draft 2's other letters, its id the table's own (head's
+ * message 44, item 65): the opening's, the readings', the recurrence's, the
+ * reflection's and every check's, so a call is given only its own files. A
+ * and B are the mirror's and the correction's. They come after the others, so
+ * no logged place moves; the names above them stay the places the routes call
+ * until the orchestration calls the letters.
+ */
+export const LETTER_STEPS = [
+  'C', 'D', 'E', 'F', 'G', 'I', 'J',
+  'K', 'L', 'N', 'O', 'P', 'Q',
+  'W', 'X',
+  'U-read', 'U-unread',
+  'C-check', 'D-check', 'E-check', 'G-check', 'I-check', 'L-check', 'N-check', 'P-check', 'Q-check', 'U-check', 'X-check',
+] as const;
+
+/**
  * The steps that call a model: the mirror, the opening, the readings, the
  * checks, the scenery, recurrence, the reflection (D171, Q1: last, so no
  * logged place moves), the correction (step B, head's message 43: after
  * them, so no logged place moves).
  */
-export const STEPS = ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection', 'correction'] as const;
+export const STEPS = [
+  'mirror',
+  'opening',
+  'readings',
+  'checks',
+  'scenery',
+  'recurrence',
+  'reflection',
+  'correction',
+  ...LETTER_STEPS,
+] as const;
 export type Step = (typeof STEPS)[number];
 
 /** The Claude models of Draft 2's settings table, through Bedrock (D170 item 4). */
@@ -56,6 +82,7 @@ export const STAND_INS: Readonly<Record<Step, ModelName>> = Object.freeze({
   recurrence: 'stand-in',
   reflection: 'stand-in-reflection',
   correction: 'stand-in-correction',
+  ...(Object.fromEntries(LETTER_STEPS.map((l) => [l, 'stand-in'])) as Record<(typeof LETTER_STEPS)[number], ModelName>),
 });
 
 const standIns = (): Setup =>

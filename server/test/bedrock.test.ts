@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Converse, type ConverseInput, PROFILE_IDS, bedrockCaller, tokensFor } from '../src/bedrock.ts';
-import { CLAUDE_NAMES, MODELS, MODELS_LIVE, PRICES, STAND_INS, callModel, validPrice, type CallDeps } from '../src/models.ts';
+import { CLAUDE_NAMES, MODELS, MODELS_LIVE, PRICES, STAND_INS, STEPS, callModel, validPrice, type CallDeps, type ModelChoice } from '../src/models.ts';
 
 const PROFILES = {
   'claude-opus-5-5': 'profile-opus',
@@ -92,10 +92,12 @@ test('missing cache counts read none; client failures show', async () => {
   await assert.rejects(() => failing(choice, prompt, false), { message: 'client' });
 });
 
+const every = (c: ModelChoice) => Object.fromEntries(STEPS.map((step) => [step, c])) as CallDeps['setup'];
+
 test('through the interface: a price costs it, none fails', async () => {
   const priced = { input: 5, output: 25, cacheRead: 0, cacheWrite: 0 };
   const deps = (price: typeof priced | undefined): CallDeps => ({
-    setup: { mirror: choice, opening: choice, readings: choice, checks: choice, scenery: choice, recurrence: choice, reflection: choice, correction: choice },
+    setup: every(choice),
     callers: { 'claude-opus-5-5': bedrockCaller(answered, PROFILES) },
     caching: false,
     live: true,
@@ -133,7 +135,7 @@ test('no price: the request is never sent', async () => {
     return answered(input);
   };
   const base: CallDeps = {
-    setup: { mirror: choice, opening: choice, readings: choice, checks: choice, scenery: choice, recurrence: choice, reflection: choice, correction: choice },
+    setup: every(choice),
     callers: { 'claude-opus-5-5': bedrockCaller(counting, PROFILES) },
     caching: false,
     live: true,

@@ -166,6 +166,9 @@ LOGGING_FVM = '\n'.join([
     'if [ -n "${NEED_FIXTURES:-}" ]; then',
     '  [ -f ../fixtures/n.json ] || exit 1',
     'fi',
+    'if [ -n "${NEED_DRAFT2:-}" ]; then',
+    '  [ -f ../server/scripts/draft2/d.md ] || exit 1',
+    'fi',
     'exit 0',
     '',
 ])
@@ -188,6 +191,9 @@ class Parallel(unittest.TestCase):
         os.makedirs(os.path.join(self.top, 'fixtures'))
         with open(os.path.join(self.top, 'fixtures', 'n.json'), 'w') as f:
             f.write('{}')
+        os.makedirs(os.path.join(self.top, 'server', 'scripts', 'draft2'))
+        with open(os.path.join(self.top, 'server', 'scripts', 'draft2', 'd.md'), 'w') as f:
+            f.write('x\n')
         self.tmp = os.path.join(self.top, 'tmp')
         os.makedirs(self.tmp)
         self.addCleanup(setattr, tempfile, 'tempdir', tempfile.tempdir)
@@ -203,7 +209,7 @@ class Parallel(unittest.TestCase):
         self.addCleanup(lambda: (os.environ.clear(), os.environ.update(saved)))
         os.environ['PATH'] = bin_dir + os.pathsep + os.environ.get('PATH', '')
         os.environ['RUNS'] = self.runs
-        for name in ('TOLERANT', 'SLOW_A', 'NEED_FIXTURES'):
+        for name in ('TOLERANT', 'SLOW_A', 'NEED_FIXTURES', 'NEED_DRAFT2'):
             os.environ.pop(name, None)
         rows = [('X1', 'lib/a.dart', 'old', 'new', 'test/a_test.dart', 'named'),
                 ('X2', 'lib/b.dart', 'old', 'new', 'test/b_test.dart', 'named'),
@@ -277,6 +283,11 @@ class Parallel(unittest.TestCase):
         kinds = {kind for _, kind in self.logged()}
         self.assertNotIn('has-build', kinds)
         self.assertNotIn('has-flutter-build', kinds)
+
+    def test_the_second_intakes_folder_is_copied_too(self):
+        os.environ['NEED_DRAFT2'] = '1'
+        code, lines = self.main('--jobs', '2')
+        self.assertEqual(lines[-1], 'app mutations: 3 run, 3 caught')
 
     def test_verdicts_come_in_the_rows_order(self):
         # X1 and X3 are slow and caught; X2 changes nothing, so it

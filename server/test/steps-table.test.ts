@@ -9,8 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { STEPS } from '../src/models.ts';
-import { CLAUDE_MODELS, PREFACES, STEP_RUNS, TABLE, filesFor, parseTable, readTable } from '../src/steps-table.ts';
+import { LETTER_STEPS, STEPS } from '../src/models.ts';
+import { CLAUDE_MODELS, PREFACES, STEP_RUNS, TABLE, filesFor, parseTable, readTable, takesInstructions } from '../src/steps-table.ts';
 
 const setup = (model = 'claude-opus-5-5', budget = 0) => ({ model, thinking_budget: budget });
 const step = (id: string, over: Record<string, unknown> = {}) => ({
@@ -91,32 +91,32 @@ test("Draft 2's table and its folder agree", () => {
   assert.ok(steps.every((s) => s.checkStep === null || steps.some((c) => c.id === s.checkStep)));
 });
 
-// Q30 (D168, D170 item 4): the interface's steps run the table's entries.
-// Every entry run in Cohort 0 belongs to exactly one interface step; M is
-// run by none; the checks step runs every check entry; scenery runs none
-// (the painting stays curated).
-test('each Cohort 0 entry belongs to one step; M to none', () => {
+// Head's message 44, item 65: one step for each letter, everywhere, so each
+// call is given only its own files. Every Cohort 0 entry is run by exactly one
+// step; M by none; scenery by none (the painting stays curated); the groups
+// the routes call today (opening, readings, checks, recurrence, reflection)
+// run none: the orchestration will call the letters.
+test('each Cohort 0 entry runs in one step; M in none', () => {
   const steps = readTable(new URL('../instructions/', import.meta.url));
   assert.deepEqual(Object.keys(STEP_RUNS), [...STEPS]);
   const run = Object.values(STEP_RUNS).flat();
   assert.equal(new Set(run).size, run.length);
   assert.deepEqual([...run].sort(), steps.filter((s) => s.cohort0).map((s) => s.id).sort());
   assert.ok(!run.includes('M'));
-  assert.deepEqual(STEP_RUNS.checks, steps.filter((s) => s.role === 'check').map((s) => s.id));
+  for (const runs of Object.values(STEP_RUNS)) assert.ok(runs.length <= 1);
   assert.deepEqual(STEP_RUNS.scenery, []);
-  const composing = [...STEP_RUNS.opening, ...STEP_RUNS.readings, ...STEP_RUNS.recurrence, ...STEP_RUNS.reflection];
-  for (const id of [...STEP_RUNS.mirror, ...composing]) {
-    assert.notEqual(steps.find((s) => s.id === id)?.role, 'check', id);
+  for (const group of ['opening', 'readings', 'checks', 'recurrence', 'reflection'] as const) {
+    assert.deepEqual(STEP_RUNS[group], [], group);
   }
 });
 
-// Q1 (D171): the reflection is a step of its own, U-read and U-unread;
-// U-check stays with the checks.
-test('the reflection runs U-read and U-unread; U-check with the checks', () => {
-  assert.deepEqual(STEP_RUNS.reflection, ['U-read', 'U-unread']);
-  assert.deepEqual(STEP_RUNS.readings, ['K', 'L', 'N', 'O', 'P', 'Q']);
-  assert.ok(STEP_RUNS.checks.includes('U-check'));
-  assert.equal(Object.keys(STEP_RUNS).at(-1), 'correction');
+test('a letter step runs the entry of its own id', () => {
+  const steps = readTable(new URL('../instructions/', import.meta.url));
+  assert.deepEqual([...LETTER_STEPS].sort(), steps.filter((s) => s.cohort0 && s.id !== 'A' && s.id !== 'B').map((s) => s.id).sort());
+  for (const id of LETTER_STEPS) assert.deepEqual(STEP_RUNS[id], [id]);
+  for (const id of ['U-read', 'U-unread', 'K', 'L', 'W', 'X']) assert.ok(LETTER_STEPS.includes(id as never), id);
+  assert.ok(LETTER_STEPS.includes('U-check'));
+  assert.equal(steps.find((s) => s.id === 'U-check')?.role, 'check');
 });
 
 // Head's message 43, item 58: A and B are steps of their own, so each call
@@ -128,6 +128,10 @@ test("the mirror runs A alone, the correction B alone", () => {
   for (const id of [...STEP_RUNS.mirror, ...STEP_RUNS.correction]) {
     assert.equal(steps.find((s) => s.id === id)?.cohort0, true, id);
   }
+});
+
+test('every step takes instruction files but the curated scenery', () => {
+  for (const step of STEPS) assert.equal(takesInstructions(step), step !== 'scenery', step);
 });
 
 test("an entry's files: its role's preface, then its own", () => {

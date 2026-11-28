@@ -16432,4 +16432,28 @@ the owner's run. Open questions:
 69. (head) Two replaces in a row can still empty a dream (`replace` has the whole-dream refusal only), and a replace
     has no word-boundary rule (`cat` becomes `dog` inside `concatenate`). Add rules, or accept.
 
+## Part 13 · D178 (head's messages 44 and 45)
+
+Answers to 65, 67 and 69 built, 66 and 68 answered by the owner (Status.md, D178). Open questions:
+
+70. (head) An empty `new` removes `old` and one adjacent space. Which one when both sides have a space? Built: the
+    one before it, else the one after (`red cat` loses `red `; `the red cat` loses ` red`). B.md's `exact_check` may
+    say otherwise; it is read after the re-run of the intakes.
+71. (head) A merge naming a dream that a split op in the same answer names is refused whether or not that split holds
+    (built as written: "a dream split in the same utterance"). Say if a merge should stand when its split is refused.
+72. (head) A file is now named by its stem (`A`, `A-check`, `U-read`) and `LETTERS` maps each stem to one step, so a
+    check step and a letter step each get only their own file; the table is filled on the AWS day. Confirm that
+    `U-read`, `U-unread` and `U-check` are three files of those names, as the folder has them.
+73. (head) The old group names (opening, readings, checks, recurrence, reflection) stay as steps only because the
+    routes call them today; they carry no instruction file and a live call fails closed. Remove them when the
+    orchestration calls the letters?
+74. (head) Several moves in one answer: each is read against the list as shown, so the moved dreams take their places
+    and the others fill the places left in their order; two moves claiming one place are both refused (built so;
+    the message did not say). Confirm, or say which of the two stands.
+75. (head) An empty `new` follows the rule to the letter, so `well` out of `a well-known road` gives `a-known road`
+    and `dog` out of `the dog's bone` gives `the's bone`. Refuse a removal that leaves a word touching punctuation
+    it was not touching, or accept?
+76. (head) Replaces, inserts and adds run as one group, in the order given. If the order is kind by kind (all
+    replaces, then all inserts, then all adds), say so.
+
 *No matter where you are on your journey, the steps you take are equally important.*

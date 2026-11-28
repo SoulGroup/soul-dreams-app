@@ -8,7 +8,7 @@
 // interface's steps each entry belongs to waits for the orchestration (the
 // plan's question 30).
 import { readFileSync } from 'node:fs';
-import type { Step } from './models.ts';
+import { LETTER_STEPS, type Step } from './models.ts';
 
 /** The table's file name in the instructions folder. */
 export const TABLE = 'steps.json';
@@ -100,25 +100,28 @@ export function readTable(dir: URL): readonly TableStep[] {
 }
 
 /**
- * The table entries each of the interface's steps runs, in order (Q30;
- * D170 item 4). M is run by none (not run in Cohort 0); scenery runs none
- * (the painting stays curated); the checks are the entries whose role is a
- * check; the reflection runs U-read and U-unread (D171, Q1), its check
- * staying with the checks; A is the mirror's and B the correction's, each its
- * own step so a call is given only its own letter's files (head's message
- * 43, item 58). The orchestration that feeds each entry its dynamic tail is not
- * built (part four).
+ * The table entries each of the interface's steps runs (Q30; D170 item 4;
+ * head's messages 43 and 44): one step for each letter, so a call is given
+ * only its own letter's files. A is the mirror's and B the correction's; every
+ * other entry run in Cohort 0 is a step of its own id. M is run by none (not
+ * run in Cohort 0); scenery runs none (the painting stays curated); the groups
+ * the routes call today (opening, readings, checks, recurrence, reflection)
+ * run none, as the orchestration will call the letters (part four).
  */
 export const STEP_RUNS = Object.freeze({
   mirror: ['A'],
-  opening: ['C', 'D', 'E', 'F', 'G', 'I', 'J'],
-  readings: ['K', 'L', 'N', 'O', 'P', 'Q'],
-  checks: ['C-check', 'D-check', 'E-check', 'G-check', 'I-check', 'L-check', 'N-check', 'P-check', 'Q-check', 'U-check', 'X-check'],
+  opening: [],
+  readings: [],
+  checks: [],
   scenery: [],
-  recurrence: ['W', 'X'],
-  reflection: ['U-read', 'U-unread'],
+  recurrence: [],
+  reflection: [],
   correction: ['B'],
+  ...(Object.fromEntries(LETTER_STEPS.map((l) => [l, [l]])) as unknown as { [L in (typeof LETTER_STEPS)[number]]: readonly [L] }),
 } satisfies Record<Step, readonly string[]>);
+
+/** Whether [step] is given instruction files: every step but the curated scenery. */
+export const takesInstructions = (step: Step): boolean => step !== 'scenery';
 
 /**
  * The preface each role's calls begin with: a composing preface for every

@@ -16,6 +16,7 @@ import {
   STAND_INS,
   STAND_IN_SCENERY,
   STAND_IN_TEXT,
+  LETTER_STEPS,
   STEPS,
   callModel,
   costOf,
@@ -39,7 +40,10 @@ afterEach(() => {
 const prompt = { fixed: ['instructions'], words: '{"dreams":["a"]}' };
 
 test('the steps, and one setting naming each step its model', () => {
-  assert.deepEqual(STEPS, ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection', 'correction']);
+  assert.deepEqual(STEPS.slice(0, 8), ['mirror', 'opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection', 'correction']);
+  // Head's message 44, item 65: one step for each letter after them, so no logged place moves.
+  assert.deepEqual(STEPS.slice(8), LETTER_STEPS);
+  assert.equal(new Set(STEPS).size, STEPS.length);
   assert.deepEqual(MODELS, [
     'stand-in',
     'stand-in-scenery',
@@ -78,6 +82,7 @@ test('the models are switched off: every step has its stand-in', () => {
     recurrence: 'stand-in',
     reflection: 'stand-in-reflection',
     correction: 'stand-in-correction',
+    ...Object.fromEntries(LETTER_STEPS.map((l) => [l, 'stand-in'])),
   });
   assert.ok(Object.isFrozen(STAND_INS));
 });

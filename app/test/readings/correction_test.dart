@@ -130,6 +130,21 @@ void main() {
 
     test('a first part with no words is no cut', () {
       expect(apply(['  \n heron and owl'], 'x', [SplitOp(dream: 1, before: 'heron and')]).dreams, ['  \n heron and owl']);
+      // It is no emptying either: a later cut of the same dream still holds.
+      final later = apply(['  \n heron and owl'], 'x', [
+        SplitOp(dream: 1, before: 'heron and'),
+        SplitOp(dream: 1, before: 'owl'),
+      ]);
+      expect(later.dreams, ['heron and', 'owl']);
+    });
+
+    test('a part with no letter or digit blocks the dream', () {
+      final r = apply(['... heron and owl'], 'x', [
+        SplitOp(dream: 1, before: 'heron'),
+        SplitOp(dream: 1, before: 'owl'),
+      ]);
+      expect(r.dreams, ['... heron and owl']);
+      expect(apply(['... heron and owl'], 'x', [SplitOp(dream: 1, before: 'owl')]).dreams, ['... heron and', 'owl']);
     });
 
     test('a cut never falls inside a mark or a joined emoji', () {
@@ -337,13 +352,78 @@ void main() {
       expect(b.unplaced, isEmpty);
     });
 
-    test('a replace that changes a word edge is no replace', () {
-      for (final (old, now) in [('red ', 'blue'), ('red', 'blue '), (' red', 'blue'), ('red', ' blue')]) {
+    // Head's message 45: neither old nor new begins or ends with whitespace.
+    test('old or new with whitespace at an edge is no replace', () {
+      for (final (old, now) in [('red ', 'blue'), ('red', 'blue '), (' red', 'blue'), ('red', ' blue'), ('red ', 'blue '), (' red', ' blue')]) {
         final r = apply(['the red cat sat'], 'it was $now', [ReplaceOp(dream: 1, old: old, replacement: now)]);
         expect(r.dreams, ['the red cat sat'], reason: '[$old] [$now]');
       }
-      final same = apply(['the red cat sat'], 'it was blue ', [ReplaceOp(dream: 1, old: 'red ', replacement: 'blue ')]);
-      expect(same.dreams, ['the blue cat sat']);
+    });
+
+    // Head's message 44, item 69: old begins and ends at word boundaries.
+    test('old begins and ends at a word boundary', () {
+      expect(apply(['the red cat sat'], 'blue', [ReplaceOp(dream: 1, old: 'red', replacement: 'blue')]).dreams, ['the blue cat sat']);
+      expect(apply(['the red, cat sat'], 'blue', [ReplaceOp(dream: 1, old: 'red', replacement: 'blue')]).dreams, ['the blue, cat sat']);
+      expect(apply(['say "red" now'], 'blue', [ReplaceOp(dream: 1, old: 'red', replacement: 'blue')]).dreams, ['say "blue" now']);
+      expect(apply(['red cat'], 'blue', [ReplaceOp(dream: 1, old: 'red', replacement: 'blue')]).dreams, ['blue cat']);
+      expect(apply(['cat red'], 'blue', [ReplaceOp(dream: 1, old: 'red', replacement: 'blue')]).dreams, ['cat blue']);
+      for (final old in ['re', 'ed', 'ca']) {
+        final r = apply(['the red cat sat'], 'blue', [ReplaceOp(dream: 1, old: old, replacement: 'blue')]);
+        expect(r.dreams, ['the red cat sat'], reason: old);
+        expect(r.unplaced, ['blue'], reason: old);
+      }
+      final inside = apply(['the redder cat'], 'blue', [ReplaceOp(dream: 1, old: 'red', replacement: 'blue')]);
+      expect(inside.dreams, ['the redder cat']);
+    });
+
+    // Head's message 45: a new that is empty removes old and one adjacent
+    // space, the one before it when there is one, else the one after.
+    test('an empty new removes old and one adjacent space', () {
+      ReplaceOp cut(String old) => ReplaceOp(dream: 1, old: old, replacement: '');
+      expect(apply(['the red cat sat'], 'x', [cut('red')]).dreams, ['the cat sat']);
+      expect(apply(['red cat sat'], 'x', [cut('red')]).dreams, ['cat sat']);
+      expect(apply(['the red cat'], 'x', [cut('cat')]).dreams, ['the red']);
+      expect(apply(['the red, cat'], 'x', [cut('red')]).dreams, ['the, cat']);
+      expect(apply(['the  red  cat'], 'x', [cut('red')]).dreams, ['the   cat']);
+      expect(apply(['the red cat sat'], 'x', [cut('red')]).unplaced, isEmpty);
+      expect(apply(['the red cat sat'], 'x', [cut('re')]).dreams, ['the red cat sat']);
+    });
+
+    // Head's message 44, item 69 (a), message 45: judged on the result, and
+    // empty means no letter or digit left.
+    test('a replace that leaves no letter or digit is refused', () {
+      final cut = ReplaceOp(dream: 1, old: 'dog', replacement: '');
+      expect(apply(['dog'], 'x', [cut]).dreams, ['dog']);
+      expect(apply(['a dog'], 'x', [ReplaceOp(dream: 1, old: 'a dog', replacement: '...')]).dreams, ['a dog']);
+      expect(apply(['dog'], '...', [ReplaceOp(dream: 1, old: 'dog', replacement: '...')]).dreams, ['dog']);
+      expect(apply(['dog'], '...', [ReplaceOp(dream: 1, old: 'dog', replacement: '...')]).unplaced, ['...']);
+      expect(apply(['dog'], 'cat', [ReplaceOp(dream: 1, old: 'dog', replacement: 'cat')]).dreams, ['cat']);
+      expect(apply(['dog'], '7', [ReplaceOp(dream: 1, old: 'dog', replacement: '7')]).dreams, ['7']);
+    });
+
+    test('a refused emptying blocks the dream, every later op on it', () {
+      final r = apply(['dog', 'cat'], 'fox', [
+        ReplaceOp(dream: 1, old: 'dog', replacement: ''),
+        ReplaceOp(dream: 1, old: 'dog', replacement: 'fox'),
+        InsertOp(dream: 1, after: 'dog', text: 'fox'),
+        ReplaceOp(dream: 2, old: 'cat', replacement: 'fox'),
+      ]);
+      expect(r.dreams, ['dog', 'fox']);
+      expect(r.unplaced, ['fox', 'fox']);
+      // A refusal for another cause blocks nothing.
+      final s = apply(['dog and cat'], 'fox', [
+        ReplaceOp(dream: 1, old: 'mouse', replacement: ''),
+        ReplaceOp(dream: 1, old: 'dog', replacement: 'fox'),
+      ]);
+      expect(s.dreams, ['fox and cat']);
+    });
+
+    test('a second replace that would empty the dream is refused', () {
+      final r = apply(['red cat'], 'x', [
+        ReplaceOp(dream: 1, old: 'red', replacement: ''),
+        ReplaceOp(dream: 1, old: 'cat', replacement: ''),
+      ]);
+      expect(r.dreams, ['cat']);
     });
 
     // Head's message 43, item 61: a cut only between characters as they show.
@@ -354,8 +434,9 @@ void main() {
       const flags = 'flag \u{1F1F8}\u{1F1EA}\u{1F1F3}\u{1F1F4} here';
       expect(apply([flags], 'x', [ReplaceOp(dream: 1, old: '\u{1F1F8}', replacement: 'x')]).dreams, [flags]);
       expect(apply([flags], 'x', [ReplaceOp(dream: 1, old: '\u{1F1EA}', replacement: 'x')]).dreams, [flags]);
-      expect(apply([flags], 'x', [ReplaceOp(dream: 1, old: '\u{1F1F8}\u{1F1EA}', replacement: 'x')]).dreams, [
-        'flag x\u{1F1F3}\u{1F1F4} here',
+      expect(apply([flags], 'x', [ReplaceOp(dream: 1, old: '\u{1F1F8}\u{1F1EA}', replacement: 'x')]).dreams, [flags]);
+      expect(apply([flags], 'x', [ReplaceOp(dream: 1, old: '\u{1F1F8}\u{1F1EA}\u{1F1F3}\u{1F1F4}', replacement: 'x')]).dreams, [
+        'flag x here',
       ]);
       expect(apply([flags], 'x', [ReplaceOp(dream: 1, old: '\u{1F1F3}', replacement: 'x')]).dreams, [flags]);
       const jamo = 'x \u1100\u1161 y';
@@ -399,24 +480,17 @@ void main() {
       expect(r.unplaced, ['y']);
     });
 
-    test('a replace of the whole dream is no replace', () {
-      for (final (dream, old) in [('a dog', 'a dog'), (' a dog\n', 'a dog'), (' a dog', ' a dog'), ('dog', 'dog'), ('a dog \n', 'a dog \n')]) {
-        // The new text keeps the old text's edges, so only the whole-dream rule can refuse it.
-        final lead = old.substring(0, old.length - old.trimLeft().length);
-        final trail = old.substring(old.trimRight().length);
-        final fox = '${lead}a fox$trail';
-        final r = apply([dream], fox, [ReplaceOp(dream: 1, old: old, replacement: fox)]);
-        expect(r.dreams, [dream], reason: '[$dream] [$old]');
-        expect(r.unplaced, [fox], reason: '[$dream] [$old]');
-      }
-    });
-
-    test('a replace of all but a word is a replace', () {
-      expect(apply(['a dog'], 'a fox', [ReplaceOp(dream: 1, old: 'a dog', replacement: 'a fox')]).dreams, ['a dog']);
+    // Judged on the result (head's message 44, item 69): the whole dream's
+    // words replaced by other words leave a dream, so it stands.
+    test('a replace of the whole dream by other words stands', () {
+      expect(apply(['a dog'], 'a fox', [ReplaceOp(dream: 1, old: 'a dog', replacement: 'a fox')]).dreams, ['a fox']);
+      expect(apply([' a dog\n'], 'a fox', [ReplaceOp(dream: 1, old: 'a dog', replacement: 'a fox')]).dreams, [' a fox\n']);
       expect(apply(['a dog sat'], 'a fox', [ReplaceOp(dream: 1, old: 'a dog', replacement: 'a fox')]).dreams, ['a fox sat']);
     });
 
-    test('old in the second half is found by the original number', () {
+    // Head's message 44, item 67: the replaces run before the splits, so they
+    // are checked against the dream as it was shown.
+    test('a replace runs before a split of the same dream', () {
       final r = apply(['one dog two three'], 'cat', [
         SplitOp(dream: 1, before: 'two'),
         ReplaceOp(dream: 1, old: 'dog', replacement: 'cat'),
@@ -425,7 +499,7 @@ void main() {
       expect(r.dreams, ['one cat', 'two cat']);
     });
 
-    test('old found once in each half is found twice', () {
+    test('old found twice is refused though a split parts them', () {
       final r = apply(['dog x a dog'], 'cat', [
         SplitOp(dream: 1, before: 'a'),
         ReplaceOp(dream: 1, old: 'dog', replacement: 'cat'),
@@ -451,8 +525,20 @@ void main() {
     });
 
     test('overlapping old found twice fails', () {
-      final r = apply(['aaa'], 'b', [ReplaceOp(dream: 1, old: 'aa', replacement: 'b')]);
-      expect(r.dreams, ['aaa']);
+      final r = apply(['a a a'], 'b', [ReplaceOp(dream: 1, old: 'a a', replacement: 'b')]);
+      expect(r.dreams, ['a a a']);
+      expect(apply(['a a b'], 'x', [ReplaceOp(dream: 1, old: 'a a', replacement: 'x')]).dreams, ['x b']);
+    });
+
+    test('old never starts with a mark, ends in a joiner', () {
+      for (final mark in ['\u0301', '\u200C', '\u200D', '\u{1F3FD}', '\u{E0067}', '\u1161', '\uD7B0']) {
+        final orphan = apply(['a ${mark}x b'], 'z', [ReplaceOp(dream: 1, old: '${mark}x', replacement: 'z')]);
+        expect(orphan.dreams, ['a ${mark}x b'], reason: mark);
+      }
+      final joiner = apply(['x a\u200D b'], 'z', [ReplaceOp(dream: 1, old: 'a\u200D', replacement: 'z')]);
+      expect(joiner.dreams, ['x a\u200D b']);
+      final cut = apply(['a\u200D red b'], 'x', [ReplaceOp(dream: 1, old: 'red', replacement: '')]);
+      expect(cut.dreams, ['a\u200D red b']);
     });
   });
 
@@ -475,14 +561,17 @@ void main() {
       expect(apply(['one', ' '], 'x', [MergeOp(first: 1, second: 2)]).dreams, ['one', ' ']);
     });
 
-    test('after a split of the first, its last half joins', () {
-      final r = apply(['a b', 'c'], 'x', [SplitOp(dream: 1, before: 'b'), MergeOp(first: 1, second: 2)]);
-      expect(r.dreams, ['a', 'b c']);
-    });
-
-    test('a split second dream joins its first half', () {
-      final r = apply(['a', 'b c'], 'x', [SplitOp(dream: 2, before: 'c'), MergeOp(first: 1, second: 2)]);
-      expect(r.dreams, ['a b', 'c']);
+    // Head's message 45: a merge naming a dream split in the same utterance
+    // is refused, whichever comes first.
+    test('a merge naming a split dream is refused', () {
+      final a = apply(['a b', 'c'], 'x', [SplitOp(dream: 1, before: 'b'), MergeOp(first: 1, second: 2)]);
+      expect(a.dreams, ['a', 'b', 'c']);
+      final b = apply(['a', 'b c'], 'x', [SplitOp(dream: 2, before: 'c'), MergeOp(first: 1, second: 2)]);
+      expect(b.dreams, ['a', 'b', 'c']);
+      final c = apply(['a', 'b c'], 'x', [MergeOp(first: 1, second: 2), SplitOp(dream: 2, before: 'c')]);
+      expect(c.dreams, ['a', 'b', 'c']);
+      final other = apply(['a b', 'c', 'd'], 'x', [SplitOp(dream: 1, before: 'b'), MergeOp(first: 2, second: 3)]);
+      expect(other.dreams, ['a', 'b', 'c d']);
     });
 
     test('two numbers whose boxes became one are no merge', () {
@@ -496,12 +585,8 @@ void main() {
     });
 
     test('a merged box answers to both numbers', () {
-      final r = apply(['a dog', 'b cat'], 'fox', [
-        MergeOp(first: 1, second: 2),
-        ReplaceOp(dream: 2, old: 'cat', replacement: 'fox'),
-        ReplaceOp(dream: 1, old: 'dog', replacement: 'fox'),
-      ]);
-      expect(r.dreams, ['a fox b fox']);
+      expect(apply(['a', 'b', 'c'], 'x', [MergeOp(first: 1, second: 2), MergeOp(first: 2, second: 3)]).dreams, ['a b c']);
+      expect(apply(['a', 'b', 'c'], 'x', [MergeOp(first: 2, second: 3), MergeOp(first: 1, second: 2)]).dreams, ['a b c']);
     });
   });
 
@@ -512,21 +597,76 @@ void main() {
       expect(apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 2, to: 2)]).dreams, ['a', 'b', 'c']);
     });
 
-    test('a dream split earlier is no move, whichever half', () {
+    // Head's message 44, item 67: moves run first, against the list as shown.
+    test('a move runs before a split of the same dream', () {
       final r = apply(['a b', 'c'], 'x', [SplitOp(dream: 1, before: 'b'), MoveOp(dream: 1, to: 2)]);
-      expect(r.dreams, ['a', 'b', 'c']);
+      expect(r.dreams, ['c', 'a', 'b']);
     });
 
-    test('the other dream moves by its shown number', () {
+    test('a place is a place in the list as shown', () {
       final one = apply(['a b', 'c'], 'x', [SplitOp(dream: 1, before: 'b'), MoveOp(dream: 2, to: 2)]);
-      expect(one.dreams, ['a', 'c', 'b']);
-      final two = apply(['a', 'b c'], 'x', [SplitOp(dream: 2, before: 'c'), MoveOp(dream: 1, to: 3)]);
-      expect(two.dreams, ['b', 'c', 'a']);
+      expect(one.dreams, ['a', 'b', 'c']);
+      final two = apply(['a', 'b c', 'd'], 'x', [SplitOp(dream: 2, before: 'c'), MoveOp(dream: 1, to: 3)]);
+      expect(two.dreams, ['b', 'c', 'd', 'a']);
     });
 
-    test('a place past the current list is no move', () {
-      final r = apply(['a b', 'c'], 'x', [SplitOp(dream: 1, before: 'b'), MoveOp(dream: 2, to: 4)]);
+    test('a place past the list as shown is no move', () {
+      final r = apply(['a b', 'c'], 'x', [SplitOp(dream: 1, before: 'b'), MoveOp(dream: 2, to: 3)]);
       expect(r.dreams, ['a', 'b', 'c']);
+    });
+
+    test('a dream named in two moves has both refused', () {
+      final r = apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 1, to: 3), MoveOp(dream: 1, to: 2)]);
+      expect(r.dreams, ['a', 'b', 'c']);
+      final other = apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 1, to: 3), MoveOp(dream: 1, to: 2), MoveOp(dream: 3, to: 1)]);
+      expect(other.dreams, ['c', 'a', 'b']);
+    });
+
+    test('a text across a cut is placed before the cut', () {
+      final r = apply(['a b c'], 'x', [SplitOp(dream: 1, before: 'b'), ReplaceOp(dream: 1, old: 'a b', replacement: 'x')]);
+      expect(r.dreams, ['x c']);
+      final m = apply(['a', 'b', 'c'], 'x', [MergeOp(first: 2, second: 3), MoveOp(dream: 1, to: 3)]);
+      expect(m.dreams, ['b c', 'a']);
+    });
+
+    test('an add after a move finds its shown dream', () {
+      final add = apply(['a', 'b'], 'x', [MoveOp(dream: 1, to: 2), AddOp(dream: 1, text: 'x')], add: true);
+      expect(add.dreams, ['b', 'a x']);
+      final insert = apply(['a b', 'c d'], 'x', [MoveOp(dream: 1, to: 2), InsertOp(dream: 1, after: 'a', text: 'x')]);
+      expect(insert.dreams, ['c d', 'a x b']);
+    });
+
+    // The review of message 44: every move is read against the list as shown.
+    test('several moves each take their place in the list as shown', () {
+      expect(apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 1, to: 2), MoveOp(dream: 3, to: 1)]).dreams, ['c', 'a', 'b']);
+      expect(apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 3, to: 1), MoveOp(dream: 1, to: 2)]).dreams, ['c', 'a', 'b']);
+      expect(apply(['a', 'b', 'c', 'd'], 'x', [MoveOp(dream: 1, to: 4), MoveOp(dream: 4, to: 1)]).dreams, ['d', 'b', 'c', 'a']);
+    });
+
+    test('two moves claiming one place are both refused, the others stand', () {
+      expect(apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 1, to: 3), MoveOp(dream: 2, to: 3)]).dreams, ['a', 'b', 'c']);
+      final r = apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 1, to: 3), MoveOp(dream: 2, to: 3), MoveOp(dream: 3, to: 1)]);
+      expect(r.dreams, ['c', 'a', 'b']);
+    });
+
+    test('an add with no dream number respects a blocked last dream', () {
+      final r = apply(['a', 'dog'], 'x fox', [
+        ReplaceOp(dream: 2, old: 'dog', replacement: ''),
+        AddOp(dream: null, text: 'fox'),
+      ], add: true);
+      expect(r.dreams, ['a', 'dog']);
+      expect(r.unplaced, ['fox']);
+    });
+
+    test('the kinds run in a fixed order', () {
+      final r = apply(['one two', 'three four', 'five'], 'big', [
+        MergeOp(first: 2, second: 3),
+        SplitOp(dream: 1, before: 'two'),
+        InsertOp(dream: 3, after: 'five', text: 'big'),
+        ReplaceOp(dream: 2, old: 'four', replacement: 'big'),
+        MoveOp(dream: 3, to: 1),
+      ]);
+      expect(r.dreams, ['five big', 'one', 'two', 'three big']);
     });
 
     test('a dream or place out of range is no move', () {
@@ -654,7 +794,7 @@ void main() {
         InsertOp(dream: 2, after: 'no such words', text: 'it was grey'),
         MergeOp(first: 1, second: 2),
         AddOp(dream: null, text: 'and it was grey'),
-        SplitOp(dream: 1, before: 'missing'),
+        MoveOp(dream: 9, to: 1),
       ]);
       expect(r.dreams, ['a fox barked the door']);
       expect(r.unplaced, ['it was grey', 'and it was grey']);
