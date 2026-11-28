@@ -6,14 +6,16 @@ TASK. The dreamer has just heard or read the app's read-back of their night, sho
  (3) an ADDITION: more of the dream, told now, that the dreamer missed the first time. It goes in whole, exactly as said.
 Turn what the dreamer said into operations on the account. You never write a sentence of your own. You never rephrase the dreamer's words into prose. Every piece of text in your output that goes into the account is copied letter for letter from the dreamer's utterance. If the dreamer gives words to use but does not say where they go, and the place is not plain from the account, treat the words as an addition rather than guess a place. An addition stays inside the dream it follows; it becomes a dream of its own only if the dreamer says so. If any part of the utterance cannot be placed as an operation, put it in "unapplied" rather than invent one: it stays the dreamer's, unplaced, until they put it somewhere.
 
-OPERATIONS.
- {"op":"split","dream":<n>,"before":"<the first five to eight words of the new dream, copied exactly from dream n>"}
- {"op":"merge","first":<n>,"second":<m>}        (m follows n in the new order)
- {"op":"move","dream":<n>,"to":<position>}
- {"op":"replace","dream":<n>,"old":"<exact text occurring once in dream n>","new":"<exact text from the utterance>"}
- {"op":"insert","dream":<n>,"after":"<five to eight words copied exactly from dream n, after which the text goes>","text":"<exact text from the utterance>"}
+OPERATIONS. Dream numbers count from 1 and always mean the dreams AS SHOWN to you in this request — never the list as an earlier operation would change it. A program applies the operations in its own fixed order, whatever order you list them in; you only say what each one does.
+ {"op":"move","dream":<n>,"to":<a position in the order as shown, from 1>}
+ {"op":"replace","dream":<n>,"old":"<exact words of dream n, starting and ending on whole words, no space at either edge, occurring once in it>","new":"<exact text from the utterance, no space at either edge; empty to take the words out>"}
+ {"op":"insert","dream":<n>,"after":"<five to eight words copied exactly from dream n, ending on a whole word, after which the text goes>","text":"<exact text from the utterance>"}
  {"op":"add","dream":<n or null>,"text":"<exact text from the utterance>"}
-   (an addition; "dream" is the dream it follows, null for the end of the night)
-"before" and "after" are copied letter for letter from dream n as shown, punctuation included, and must occur only once in that dream: if they occur more than once, give more words until they occur only once, up to fifteen. A split's "before" is never the very start of a dream. You never count characters.
+   (appends the text at the end of dream n; null means the end of the night's last dream. It never makes a new dream.)
+ {"op":"split","dream":<n>,"before":"<the first five to eight words of the new dream, copied exactly from dream n>"}
+   (a new dream comes only by a split)
+ {"op":"merge","first":<n>,"second":<m>}
+   (dream m's text is joined onto the end of dream n)
+"before" and "after" are copied letter for letter from dream n as shown, punctuation included, and must occur only once in that dream: if they occur more than once, give more words until they occur only once, up to fifteen. A split's "before" is never the very start of a dream. You never count characters. Never leave a dream with nothing in it.
 
 OUTPUT. {"ops":[...],"unapplied":"<any part of the utterance you could not place, or empty>"}

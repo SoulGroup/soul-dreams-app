@@ -1,8 +1,8 @@
 # The model's instructions, as the owner's intake copied them (tool/import_instructions.sh).
-# DRAFT: Model Work Draft 2, 2026-11-27 (not approved; the approved filing replaces it). Never edited by hand.
-zip 5b3912dc53af64f02ca64f0a6ca9692dfa1cef4458f84e9d2056d4bc19a50191
+# DRAFT: Model Work Draft 2, revised (head's message 45) (not approved; the approved filing replaces it). Never edited by hand.
+zip ab1761608d05482622545d7d803eb7768ae9d9e5034c9bd022b4355e49b054fe
 65963072d7c7c13a18d50377c41b3d678dafebce97b2de962503aae471226219  A.md
-88779a936aab6f2896d16d9f46c1179d1e668fc6965004c76f4bb04f592ce228  B.md
+0a52dc4570779546c5cba738f0a6a8991ab99d6ec2b1e43f8faed7c738b31949  B.md
 0a135afbf626dfb22aa6c5361f3246c0750d5a53126a38048dcde1648e906290  C-check.md
 2c2d4a1a5658c2e0ce606066961724a5922065ecd24dfa80a3bb912ae8d7401a  C.md
 521253637cc88c214b415f1dc12481666ee2b3d1c525f0928c1e06706dd4bc0e  D-check.md
@@ -35,9 +35,9 @@ a4592aac3394f99359c674110d01d57a04e927f59ce0cff08714c78871999573  Q-vectors.md
 301f21c9494e3c31386805806c191174ffa7b4f4b035fe0a906075d106d987fd  _limits.md
 ad8b144fda4a0a0890526fc986edb419d4858993d85339db78489fcee63dfa5f  _preface-composing.md
 52afdc11d708f9875123d08389b17c262ad4b987b70f4739b6d2527ae465c132  _preface-data.md
-42180fad128ddf8839f06658058e988345c17b2c3246296f3e28accae1aa1c18  steps.json
+1c62025bc126023799786f72423dbb887c3c9427f0c23fd383d56fd541671d5a  steps.json
 document 2263c2e8279efa750a2fecf006b780a6a028e843dc4c3c8344a450cb89d4ba3e  model-work-close-draft-2.md
-document 5e856eb29e608d95bddfacdefbdfcec3444672c781110e6a0f087f537ed0c1f5  model-work-lens-practice-draft-2.md
-document 14f5b10e0ef358cf14162ac70aef957844927a859aac353992f6491e769951ec  model-work-life-context-and-image-draft-1.md
-document 303448b59c1c9e4068de1ab58d6679b8e7b84201b64f40a61e6b88a79698b674  model-work-opening-draft-2.md
+document ac058196ab17cf26793ec23e888d992d11eba351facf7197d274078dfb88a700  model-work-lens-practice-draft-2.md
+document 119fcb0f6494a5a732a3e81707746984029190bb22e46ddd03f21ec8bfb8a261  model-work-life-context-and-image-draft-1.md
+document 9a828bc1333d33fd853b46675fcba5e3972e0b3ae367b2e578ce3f3d0ab5f90f  model-work-opening-draft-2.md
 document 03996f239ae69baaa3c9d411e0e2839ce067076f6d9b97651a7765a5966a45ff  model-work-recurrence-draft-2.md
