@@ -6442,6 +6442,23 @@ ROWS = [
      '        openNight: widget.openNight,',
      '        openNight: null,',
      'test/journal/pages/journal_home_test.dart', "Dev's sender for the opening is handed to the journal"),
+    # D180: SoulDreams Dev calls the Cohort 0 server alone.
+    ('A1656', 'lib/main_dev.dart',
+     '    server: server,\n    connection: ChannelConnection(),',
+     '    connection: ChannelConnection(),',
+     'test/server_per_flavour_test.dart', 'Dev sends every call to the Cohort 0 server'),
+    ('A1657', 'lib/main_dev.dart',
+     'const server = Hosts.cohort0Server;',
+     'const server = Hosts.server;',
+     'test/server_per_flavour_test.dart', 'Dev sends every call to the Cohort 0 server'),
+    ('A1658', 'lib/core/hosts.dart',
+     "static const cohort0Server = '';",
+     'static const cohort0Server = server;',
+     'test/core/hosts_test.dart', 'the Cohort 0 server: empty until its deploy, then its own'),
+    ('A1659', 'lib/core/gate.dart',
+     'static const anthropicTermsSaved = false;',
+     'static const anthropicTermsSaved = true;',
+     'test/server_per_flavour_test.dart', "the gate is shut: the founder's app never names it"),
 ]
 
 
