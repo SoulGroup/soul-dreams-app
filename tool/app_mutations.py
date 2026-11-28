@@ -4375,7 +4375,7 @@ ROWS = [
      '      usage: usage);\n\n  /// The same night holding [dreams]',
      '      before: null,\n      readings: readings,\n      opening: opening,\n'
      '      usage: usage);\n\n  /// The same night holding [dreams]',
-     'test/journal/keep_close_test.dart', 'kept in an unread night; null drops it'),
+     'test/journal/keep_close_test.dart', 'kept in an unread night; null only where none is kept'),
     ('A1188', 'lib/journal/night.dart',
      "'band': n.band?.toJson(),",
      "'band': null,",

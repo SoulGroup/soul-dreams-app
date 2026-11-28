@@ -628,8 +628,11 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   `## ` headings of sections 3, 4, 5, 6 and 11 in `server/instructions/lenses/` (head's messages 33 and 35; C155-I
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
-  refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 444 guard tests and 273
-  guard mutation checks; 1312 app tests, 1526 app rows; 355 server tests, 453 server rows.
+  refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 444 guard tests and 272
+  guard mutation checks (273 was a miscount of mine; the list holds 272, and the owner's run caught all 272); 1312 app tests, 1526 app rows; 355 server tests, 453 server rows. The owner's full runs
+  each showed one row not caught, both stale rows, not survivors (D67): A1187 named a test renamed in `b1920bc`
+  ("...; null only where none is kept"), and S378's pattern predated `/correction` in the path list (`37eda69`); each
+  is repointed to the current test or line, and both are caught.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
