@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as hosts from '../src/hosts.ts';
 
-test("Soniox's and Black Forest Labs' EU hosts only", () => {
+test("Soniox's, Black Forest Labs' and Anthropic's hosts only", () => {
   assert.deepEqual(Object.keys(hosts).sort(), [
     'AI_SOURCE_TYPE',
+    'ANTHROPIC_MESSAGES_URL',
     'BFL_API_URL',
     'BFL_HOST_SUFFIX',
     'HOSTS',
@@ -14,7 +15,7 @@ test("Soniox's and Black Forest Labs' EU hosts only", () => {
     'XMP_IPTC_EXT',
     'XMP_RDF',
   ]);
-  assert.deepEqual(hosts.HOSTS, ['api.eu.soniox.com', 'api.eu.bfl.ai']);
+  assert.deepEqual(hosts.HOSTS, ['api.eu.soniox.com', 'api.eu.bfl.ai', 'api.anthropic.com']);
   assert.ok(Object.isFrozen(hosts.HOSTS));
 });
 
@@ -31,6 +32,15 @@ test("BFL's address is the EU endpoint's, a host of the server", () => {
   assert.equal(url.host, 'api.eu.bfl.ai');
   assert.equal(url.pathname, '/v1');
   assert.ok(url.host.endsWith(hosts.BFL_HOST_SUFFIX));
+  assert.ok(hosts.HOSTS.includes(url.host));
+});
+
+test("Anthropic's address is its Messages API, over https", () => {
+  const url = new URL(hosts.ANTHROPIC_MESSAGES_URL);
+  assert.equal(url.protocol, 'https:');
+  assert.equal(url.host, 'api.anthropic.com');
+  assert.equal(url.pathname, '/v1/messages');
+  assert.equal(url.search, '');
   assert.ok(hosts.HOSTS.includes(url.host));
 });
 
