@@ -6463,6 +6463,14 @@ ROWS = [
      'String server = Hosts.server,',
      'String server = Hosts.cohort0Server,',
      'test/server_per_flavour_test.dart', 'only hosts.dart and main_dev.dart name it in lib/'),
+    ('A1661', 'lib/core/hosts.dart',
+     "static const cohort0Server = '';",
+     "static const cohort0Server = '';\n  static const founderServer = cohort0Server;",
+     'test/server_per_flavour_test.dart', 'hosts.dart names it once, aliased nowhere'),
+    ('A1662', 'lib/main_founder.dart',
+     '  requireFlavour(Flavour.founder);\n',
+     "  requireFlavour(Flavour.founder);\n  const String.fromEnvironment('SERVER');\n",
+     'test/server_per_flavour_test.dart', "while shut, the founder's app takes no address or define"),
 ]
 
 

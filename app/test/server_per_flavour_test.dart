@@ -38,4 +38,15 @@ void main() {
     ]..sort();
     expect(named, ['lib/core/hosts.dart', 'lib/main_dev.dart']);
   });
+
+  test('hosts.dart names it once, aliased nowhere', () {
+    expect(RegExp(r'\bcohort0Server\b').allMatches(_code('lib/core/hosts.dart')).length, 1);
+  });
+
+  test("while shut, the founder's app takes no address or define", () {
+    expect(Gate.anthropicTermsSaved, isFalse);
+    final founder = _code('lib/main_founder.dart');
+    expect(founder.contains('server:'), isFalse);
+    expect(founder.contains('fromEnvironment'), isFalse);
+  });
 }
