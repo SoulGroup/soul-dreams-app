@@ -122,6 +122,19 @@ export interface Answer {
   readonly usage: Usage;
 }
 
+/**
+ * A model call that failed, by its code only, never a word (R3): an HTTP
+ * status as itself, or one of its adapter's own negative codes.
+ */
+export class ModelFailure extends Error {
+  readonly code: number;
+
+  constructor(code: number) {
+    super('model');
+    this.code = code;
+  }
+}
+
 /** One model's way of answering a prompt. */
 export type Caller = (choice: ModelChoice, prompt: Prompt, cache: boolean) => Promise<Answer>;
 
@@ -197,7 +210,14 @@ export async function callModel(step: Step, prompt: Prompt, deps: CallDeps): Pro
   // any request is sent.
   const price = deps.prices?.[choice.model] ?? PRICES[choice.model];
   if (!validPrice(price)) throw new Error('no-price');
-  const answer = await caller(choice, prompt, deps.caching);
+  let answer: Answer;
+  try {
+    answer = await caller(choice, prompt, deps.caching);
+  } catch (failure) {
+    // Its code alone, with the step's and the model's places (R3).
+    if (failure instanceof ModelFailure) safeLog('modelFailed', [STEPS.indexOf(step), MODELS.indexOf(choice.model), failure.code]);
+    throw failure;
+  }
   const { input, output, cacheRead, cacheWrite } = answer.usage;
   const cost = costOf(price, answer.usage);
   safeLog('modelUsage', [STEPS.indexOf(step), MODELS.indexOf(choice.model), input, output, cacheRead, cacheWrite, cost]);

@@ -65,6 +65,9 @@ export const LOG_EVENTS = [
   // of a known-bad run (shown, missing, not shown). Numbers only.
   'scriptStep',
   'scriptEnd',
+  // A model call that failed (D179): its step's and model's places, and
+  // its code (models.ts ModelFailure). Never a word.
+  'modelFailed',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

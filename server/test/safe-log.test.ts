@@ -49,6 +49,7 @@ test('the events are these', () => {
     'correctionFailed',
     'scriptStep',
     'scriptEnd',
+    'modelFailed',
   ]);
 });
 

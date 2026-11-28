@@ -12,10 +12,12 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
   const files = readdirSync(CODE, { recursive: true }).map(String).sort();
   const shipped = readdirSync(SOURCE).map((name) => `instructions/${name}`);
   assert.deepEqual(files, [
+    'anthropic.js',
     'bedrock.js',
     'beta-key.js',
       'correction.js',
     'door.js',
+    'effort.js',
     'feedback-store.js',
     'feedback.js',
     'handler.js',

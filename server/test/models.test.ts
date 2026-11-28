@@ -9,6 +9,7 @@ import {
   type Caller,
   MODELS,
   MODELS_LIVE,
+  ModelFailure,
   PRICES,
   PROMPT_CACHING,
   SETUP,
@@ -178,6 +179,17 @@ test("a model failing: the call fails, nothing logged", async () => {
     callModel('readings', prompt, { setup: SETUP, callers: { 'stand-in': caller, 'stand-in-scenery': caller }, caching: false, live: false }),
   );
   assert.deepEqual(lines, []);
+});
+
+test('a model failing by code: the call fails, its code logged', async () => {
+  const caller: Caller = async () => {
+    throw new ModelFailure(-2);
+  };
+  await assert.rejects(
+    callModel('mirror', prompt, { setup: SETUP, callers: { 'stand-in-mirror': caller }, caching: false, live: false }),
+    (e: unknown) => e instanceof ModelFailure && e.code === -2 && e.message === 'model',
+  );
+  assert.deepEqual(lines, ['modelFailed 0 2 -2']);
 });
 
 test('the stand-in: the same placeholder, zero tokens, whatever asked', async () => {
