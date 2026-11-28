@@ -4,13 +4,26 @@
 // reasoning budgets, and its output cap. Made-up tables only here; the last
 // test reads the copied one. No model is called (MODELS_LIVE stays false).
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { LETTER_STEPS, STEPS } from '../src/models.ts';
-import { CLAUDE_MODELS, PREFACES, STEP_RUNS, TABLE, filesFor, parseTable, readTable, takesInstructions } from '../src/steps-table.ts';
+import { LETTER_STEPS, STAND_INS, STEPS } from '../src/models.ts';
+import {
+  CLAUDE_MODELS,
+  PREFACES,
+  STEP_RUNS,
+  TABLE,
+  filesFor,
+  liveEntry,
+  markOf,
+  parseTable,
+  readTable,
+  setupsFrom,
+  systemOf,
+  takesInstructions,
+} from '../src/steps-table.ts';
 
 const setup = (model = 'claude-opus-5-5', budget = 0) => ({ model, thinking_budget: budget });
 const step = (id: string, over: Record<string, unknown> = {}) => ({
@@ -153,4 +166,79 @@ test("build-time inserts are counted; none when the field is absent", () => {
   const real = readTable(new URL('../instructions/', import.meta.url));
   assert.ok(real.find((s) => s.id === 'D')!.inserts > 0);
   assert.equal(real.find((s) => s.id === 'A')!.inserts, 0);
+});
+
+const files = (map: Record<string, string>) => (name: string): string => {
+  const text = map[name];
+  if (text === undefined) throw new Error('no-file');
+  return text;
+};
+
+test("a system prompt: the preface put where its mark stands", () => {
+  const [a] = parseTable(table(step('A', { role: 'data' })));
+  assert.ok(a !== undefined);
+  assert.equal(markOf('_preface-data.md'), '\u27e8_preface-data.md\u27e9');
+  const read = files({ 'A.md': `${markOf('_preface-data.md')}\n\nTASK one.`, '_preface-data.md': 'PREFACE.' });
+  assert.equal(systemOf(a, read), 'PREFACE.\n\nTASK one.');
+});
+
+test('no preface mark, two marks, or another mark left: refused', () => {
+  const [a] = parseTable(table(step('A', { role: 'data' })));
+  assert.ok(a !== undefined);
+  const mark = markOf('_preface-data.md');
+  const run = (text: string) => () => systemOf(a, files({ 'A.md': text, '_preface-data.md': 'P' }));
+  assert.throws(run('TASK.'), /no-preface-mark/);
+  assert.throws(run(`${mark} ${mark}`), /no-preface-mark/);
+  assert.throws(run(`${markOf('_preface-composing.md')} TASK.`), /no-preface-mark/);
+  assert.throws(run(`${mark} TASK ${markOf('W1 Must')}`), /inserts/);
+});
+
+test("Draft 2's A and B compose; only they run live", () => {
+  const here = new URL('../instructions/', import.meta.url);
+  const real = readTable(here);
+  const read = (f: string) => readFileSync(new URL(f, here), 'utf8');
+  for (const step of ['mirror', 'correction'] as const) {
+    const entry = liveEntry(step, real);
+    assert.ok(entry !== undefined);
+    const text = systemOf(entry, read);
+    assert.ok(text.startsWith(read('_preface-data.md')));
+    assert.ok(text.endsWith(read(entry.system).split('\u27e9')[1] ?? 'x'));
+  }
+  assert.equal(liveEntry('mirror', real)?.id, 'A');
+  assert.equal(liveEntry('correction', real)?.id, 'B');
+  for (const step of ['opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection'] as const) {
+    assert.equal(liveEntry(step, real), undefined);
+  }
+});
+
+test('live: one Cohort 0 entry, no inserts', () => {
+  const steps = parseTable(
+    table(step('A', { role: 'data' }), step('B', { role: 'data', cohort_0: false }), step('C', { role: 'data', inserts_at_build: ['x'] })),
+  );
+  assert.equal(liveEntry('mirror', steps)?.id, 'A');
+  assert.equal(liveEntry('correction', steps), undefined);
+  assert.equal(liveEntry('C', steps), undefined);
+  assert.equal(liveEntry('D', steps), undefined);
+  assert.equal(liveEntry('readings', steps), undefined);
+});
+
+test("Draft 2's setups: A all Opus, B its own", () => {
+  const real = readTable(new URL('../instructions/', import.meta.url));
+  const { A, B } = setupsFrom(real);
+  assert.deepEqual(A.mirror, { model: 'claude-opus-5-5', reasoningCap: 0, maxOutputTokens: 300 });
+  assert.deepEqual(B.mirror, { model: 'claude-haiku-5-5', reasoningCap: 0, maxOutputTokens: 300 });
+  assert.deepEqual(A.correction, { model: 'claude-opus-5-5', reasoningCap: 0, maxOutputTokens: 500 });
+  assert.deepEqual(B.correction, { model: 'claude-haiku-5-5', reasoningCap: 0, maxOutputTokens: 500 });
+  for (const s of STEPS) {
+    const entry = liveEntry(s, real);
+    if (entry === undefined) {
+      assert.deepEqual(A[s], { model: STAND_INS[s] });
+      assert.deepEqual(B[s], { model: STAND_INS[s] });
+    } else {
+      assert.equal(A[s].model, 'claude-opus-5-5');
+      assert.equal(B[s].model, entry.setups.B.model);
+      assert.equal(B[s].reasoningCap, entry.setups.B.thinkingBudget);
+    }
+  }
+  assert.ok(Object.isFrozen(A) && Object.isFrozen(A.mirror));
 });

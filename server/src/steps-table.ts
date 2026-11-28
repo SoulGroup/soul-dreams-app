@@ -8,7 +8,7 @@
 // interface's steps each entry belongs to waits for the orchestration (the
 // plan's question 30).
 import { readFileSync } from 'node:fs';
-import { LETTER_STEPS, type Step } from './models.ts';
+import { LETTER_STEPS, type ModelChoice, type Setup, STAND_INS, STEPS, type Step } from './models.ts';
 
 /** The table's file name in the instructions folder. */
 export const TABLE = 'steps.json';
@@ -137,4 +137,54 @@ export const PREFACES: Readonly<Record<Role, string>> = Object.freeze({
 /** [step]'s instruction files, in the order its system prompt is made of them. */
 export function filesFor(step: TableStep): readonly string[] {
   return [PREFACES[step.role], step.system];
+}
+
+/** The mark in an instruction file where its preface goes: the preface's file name in angle brackets. */
+export const markOf = (file: string): string => `\u27e8${file}\u27e9`;
+
+/** Any mark of a build-time insert, the preface's included. */
+const MARK = /\u27e8[^\u27e9]*\u27e9/;
+
+/**
+ * [step]'s system prompt as one text (D179; the plan's question 4): its
+ * instruction file with its role's preface put where the file marks it,
+ * exactly once. A file with no such mark, or with any other mark left (a
+ * build-time insert not built yet), is refused: never a model given half its
+ * instructions. Nothing is written here; only the copied files are joined.
+ */
+export function systemOf(step: TableStep, read: (file: string) => string): string {
+  const preface = PREFACES[step.role];
+  const parts = read(step.system).split(markOf(preface));
+  if (parts.length !== 2) throw new Error('no-preface-mark');
+  const text = parts.join(read(preface));
+  if (MARK.test(text)) throw new Error('inserts');
+  return text;
+}
+
+/** The one table entry [step] runs live, or undefined: one entry, run in Cohort 0, with no inserts. */
+export function liveEntry(step: Step, table: readonly TableStep[]): TableStep | undefined {
+  const runs: readonly string[] = STEP_RUNS[step];
+  if (runs.length !== 1) return undefined;
+  const entry = table.find((t) => t.id === runs[0]);
+  return entry !== undefined && entry.cohort0 && entry.inserts === 0 ? entry : undefined;
+}
+
+/**
+ * The two setups of [table] (head's message 35; D179): each step that runs
+ * one entry live takes that entry's model, thinking budget and output cap in
+ * the setup; every other step keeps its stand-in.
+ */
+export function setupsFrom(table: readonly TableStep[]): Readonly<Record<'A' | 'B', Setup>> {
+  const setup = (which: 'A' | 'B'): Setup =>
+    Object.freeze(
+      Object.fromEntries(
+        STEPS.map((step): [Step, ModelChoice] => {
+          const entry = liveEntry(step, table);
+          if (entry === undefined) return [step, Object.freeze({ model: STAND_INS[step] })];
+          const s = entry.setups[which];
+          return [step, Object.freeze({ model: s.model, reasoningCap: s.thinkingBudget, maxOutputTokens: entry.maxOutputTokens })];
+        }),
+      ) as Record<Step, ModelChoice>,
+    );
+  return Object.freeze({ A: setup('A'), B: setup('B') });
 }
