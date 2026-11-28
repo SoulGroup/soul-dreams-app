@@ -171,7 +171,8 @@ test("the telling's expected phrases: each once, after a space, in order", () =>
     assert.match(told[at - 1]!, /\s/);
     from = at;
   }
-  assert.deepEqual(splitsOf(JSON.stringify({ dreams: [told], splits: [{ recording: 0, starts: TELLING_STARTS }] }), 1), [
+  // A names the one recording 1; the phone takes it as its first, place 0 (head's message 47).
+  assert.deepEqual(splitsOf(JSON.stringify({ dreams: [told], splits: [{ recording: 1, starts: TELLING_STARTS }] }), 1), [
     { recording: 0, starts: TELLING_STARTS },
   ]);
 });

@@ -60,30 +60,43 @@ test("the mirror's answer: as many dreams, none blank, or null", () => {
 
 // Step A's splits (D174; head's message 39): each later dream's first
 // words, verbatim, passed through when well shaped, every one dropped when
-// any is not; never a failure.
-const SPLIT = [{ recording: 1, starts: ['a red door', 'then a field of snow'] }];
+// any is not; never a failure. A counts its recordings from 1, in the order
+// sent (head's message 47); the phone's are its list's places, from 0, so
+// the server hands each split on one place lower.
+const SPLIT = [{ recording: 2, starts: ['a red door', 'then a field of snow'] }];
+const PHONE_SPLIT = [{ recording: 1, starts: ['a red door', 'then a field of snow'] }];
 test("the mirror's splits: phrases passed through, the dreams kept", () => {
   const text = JSON.stringify({ dreams: ['x', 'y'], splits: SPLIT });
   assert.deepEqual(parseMirrored(text, 2), ['x', 'y']);
-  assert.deepEqual(splitsOf(text, 2), SPLIT);
+  assert.deepEqual(splitsOf(text, 2), PHONE_SPLIT);
   assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'], splits: [] }), 2), []);
   assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'] }), 2), []);
 });
 
+test("A's recording 1 is the first sent, 2 the second", () => {
+  const at = (recording: number) => JSON.stringify({ splits: [{ recording, starts: ['a b'] }] });
+  assert.deepEqual(splitsOf(at(1), 2), [{ recording: 0, starts: ['a b'] }]);
+  assert.deepEqual(splitsOf(at(2), 2), [{ recording: 1, starts: ['a b'] }]);
+  assert.deepEqual(splitsOf(at(0), 2), []);
+  assert.deepEqual(splitsOf(at(3), 2), []);
+  assert.deepEqual(splitsOf(at(1), 1), [{ recording: 0, starts: ['a b'] }]);
+});
+
 test('a malformed split is dropped alone, never the mirror', () => {
   const at = (s: unknown): string => JSON.stringify({ dreams: ['x', 'y'], splits: s });
-  const good = { recording: 1, starts: ['a red door'] };
+  const good = { recording: 2, starts: ['a red door'] };
+  const handed = { recording: 1, starts: ['a red door'] };
   for (const bad of ['x', null, {}, 1]) {
     assert.deepEqual(splitsOf(at(bad), 2), [], JSON.stringify(bad));
     assert.deepEqual(parseMirrored(at(bad), 2), ['x', 'y'], JSON.stringify(bad));
   }
-  for (const bad of [null, 1, 'x', [], { recording: 2, starts: ['a b'] }, { recording: -1, starts: ['a b'] },
-    { recording: 0.5, starts: ['a b'] }, { recording: '0', starts: ['a b'] }, { recording: 0 }, { starts: ['a b'] },
-    { recording: 0, starts: 'a b' }, { recording: 0, starts: [3] }, { recording: 0, starts: [null] },
-    { recording: 0, after_char: [3] }, { recording: 0, starts: ['a b'], after_char: [3] },
-    { recording: 0, starts: ['a b'], text: 'x' }]) {
-    assert.deepEqual(splitsOf(at([bad, good]), 2), [good], JSON.stringify(bad));
-    assert.deepEqual(splitsOf(at([good, bad]), 2), [good], JSON.stringify(bad));
+  for (const bad of [null, 1, 'x', [], { recording: 3, starts: ['a b'] }, { recording: 0, starts: ['a b'] },
+    { recording: -1, starts: ['a b'] }, { recording: 1.5, starts: ['a b'] }, { recording: '1', starts: ['a b'] },
+    { recording: 1 }, { starts: ['a b'] }, { recording: 1, starts: 'a b' }, { recording: 1, starts: [3] },
+    { recording: 1, starts: [null] }, { recording: 1, after_char: [3] }, { recording: 1, starts: ['a b'], after_char: [3] },
+    { recording: 1, starts: ['a b'], text: 'x' }]) {
+    assert.deepEqual(splitsOf(at([bad, good]), 2), [handed], JSON.stringify(bad));
+    assert.deepEqual(splitsOf(at([good, bad]), 2), [handed], JSON.stringify(bad));
     assert.deepEqual(parseMirrored(at([bad, good]), 2), ['x', 'y'], JSON.stringify(bad));
   }
   assert.deepEqual(splitsOf('x', 2), []);
@@ -92,8 +105,11 @@ test('a malformed split is dropped alone, never the mirror', () => {
 // Head's message 41: a failing start is the phone's to ignore, and a
 // recording with no starts is no split; the server keeps both as given.
 test('blank starts and an empty list are passed on', () => {
-  const given = [{ recording: 0, starts: [] }, { recording: 1, starts: ['', ' ', 'a field'] }];
-  assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'], splits: given }), 2), given);
+  const given = [{ recording: 1, starts: [] }, { recording: 2, starts: ['', ' ', 'a field'] }];
+  assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'], splits: given }), 2), [
+    { recording: 0, starts: [] },
+    { recording: 1, starts: ['', ' ', 'a field'] },
+  ]);
 });
 
 test("the mirror's stand-in hands each dream back word for word", async () => {
@@ -121,8 +137,28 @@ test("a night mirrored: the model's splits passed through, unread", async () => 
     text: JSON.stringify({ dreams: request.dreams, splits: SPLIT }),
     call: { step, model: 'stand-in-mirror', cost: 0, ...ZERO },
   }));
-  assert.deepEqual(got.splits, SPLIT);
+  assert.deepEqual(got.splits, PHONE_SPLIT);
   assert.deepEqual(got.dreams, request.dreams);
+});
+
+test("step A's answer, splits alone: the dreams are those sent", async () => {
+  const request = { lang: 'en' as const, dreams: ['A red door.', 'A field.'] };
+  const answer = (text: string) => async () => ({ text, call: { step: 'mirror' as const, model: 'claude-opus-5-5' as const, cost: 0, ...ZERO } });
+  const got = await mirrorNight([], request, answer(JSON.stringify({ splits: SPLIT })));
+  assert.deepEqual(got.dreams, request.dreams);
+  assert.notEqual(got.dreams, request.dreams);
+  assert.deepEqual(got.splits, PHONE_SPLIT);
+  const none = await mirrorNight([], request, answer(JSON.stringify({ splits: [] })));
+  assert.deepEqual(none.dreams, request.dreams);
+  assert.deepEqual(none.splits, []);
+});
+
+test('neither dreams nor splits, or another key: the mirror fails', async () => {
+  const request = { lang: 'en' as const, dreams: ['a'] };
+  for (const text of ['{}', JSON.stringify({ splits: [], more: 1 }), JSON.stringify({ starts: [] }), 'splits']) {
+    const ask = async () => ({ text, call: { step: 'mirror' as const, model: 'stand-in' as const, cost: 0, ...ZERO } });
+    await assert.rejects(mirrorNight([], request, ask), /mirror-unreadable/, text);
+  }
 });
 
 test('a mirror answer not of the night fails it', async () => {
