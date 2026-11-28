@@ -4,7 +4,9 @@
 // its logs kept 7 days, with no access logs, no tracing and no identifier;
 // its one variable is the feedback bucket's name. It reads three
 // SecureStrings the owner makes, and puts feedback in its bucket, and
-// nothing else. No
+// nothing else. The same stack, deployed a second time as the Cohort 0
+// server (D180), has its own function URL, bucket, logs and beta key, a
+// second variable naming it, and alone may read Anthropic's key. No
 // reserved concurrency yet (D71 Q12: the account's quota must allow it
 // first; a first-deploy checklist line returns it).
 //
@@ -21,7 +23,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import type { Construct } from 'constructs';
 import { FEEDBACK_BUCKET_VARIABLE } from '../src/feedback.ts';
-import { PARAMETERS } from '../src/parameter-names.ts';
+import { type Deployment, DEPLOYMENT_VARIABLE, PARAMETERS_OF } from '../src/parameter-names.ts';
 
 export const REGION = 'eu-north-1';
 
@@ -30,6 +32,8 @@ export interface ServerStackProps {
   readonly account: string | undefined;
   /** The compiled code, dist/src. */
   readonly codeDir: string;
+  /** Which deployment (D180): the testers' server, or the Cohort 0 server. */
+  readonly deployment: Deployment;
 }
 
 export class ServerStack extends Stack {
@@ -49,12 +53,12 @@ export class ServerStack extends Stack {
       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
     });
     logGroup.grantWrite(role);
-    // The three keys, by name, and their decryption through Parameter Store
-    // only (D69).
+    // Its own keys, by name, and their decryption through Parameter Store
+    // only (D69; D180).
     role.addToPrincipalPolicy(
       new iam.PolicyStatement({
         actions: ['ssm:GetParameter'],
-        resources: PARAMETERS.map((name) =>
+        resources: PARAMETERS_OF[props.deployment].map((name) =>
           this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: name.slice(1) }),
         ),
       }),
@@ -92,7 +96,10 @@ export class ServerStack extends Stack {
       // A cold start, then Parameter Store, then Soniox or S3 (D71 Q20); a
       // painting waits for BFL up to 30 seconds, each request up to 10 (D162).
       timeout: Duration.seconds(60),
-      environment: { [FEEDBACK_BUCKET_VARIABLE]: feedback.bucketName },
+      environment: {
+        [FEEDBACK_BUCKET_VARIABLE]: feedback.bucketName,
+        ...(props.deployment === 'cohort0' ? { [DEPLOYMENT_VARIABLE]: 'cohort0' } : {}),
+      },
     });
     const url = fn.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
     // The owner reads the address after the deploy, for app/lib/core/hosts.dart.

@@ -13,6 +13,7 @@ const app = new App({ context: { 'aws:cdk:version-reporting': true } });
 const stack = new ServerStack(app, 'Test', {
   account: undefined,
   codeDir: fileURLToPath(new URL('../dist/src/', import.meta.url)),
+  deployment: 'testers',
 });
 const template = Template.fromStack(stack);
 
@@ -214,4 +215,40 @@ test('cdk.json switches off the three reports', () => {
   assert.equal(cdk.notices, false);
   assert.equal(cdk.context['cli-telemetry'], false);
   assert.equal(cdk.app, 'node infra/app.ts');
+});
+
+// The Cohort 0 server (D180): the same stack, its own variable, and the only
+// role that may read Anthropic's key.
+const cohort0 = Template.fromStack(
+  new ServerStack(new App({ context: { 'aws:cdk:version-reporting': true } }), 'TestCohort0', {
+    account: undefined,
+    codeDir: fileURLToPath(new URL('../dist/src/', import.meta.url)),
+    deployment: 'cohort0',
+  }),
+);
+const grants = (t: Template): unknown => {
+  const policy = Object.values(t.findResources('AWS::IAM::Policy'))[0] as { Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } } };
+  return policy.Properties.PolicyDocument.Statement.find((s) => s['Action'] === 'ssm:GetParameter')?.['Resource'];
+};
+const arn = (name: string) => ({
+  'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':ssm:eu-north-1:', { Ref: 'AWS::AccountId' }, `:parameter/souldreams/${name}`]],
+});
+
+test('the Cohort 0 server: the same resources, its own', () => {
+  const types = (t: Template) => Object.values(t.toJSON()['Resources'] as Record<string, Resource>).map((r) => r.Type).sort();
+  assert.deepEqual(types(cohort0), types(template));
+});
+
+test("the Cohort 0 server's keys: its own beta key, and Anthropic's", () => {
+  assert.deepEqual(grants(cohort0), ['cohort0/beta-key', 'soniox-key', 'bfl-key', 'anthropic-key'].map(arn));
+  assert.deepEqual(grants(template), ['beta-key', 'soniox-key', 'bfl-key'].map(arn));
+});
+
+test('the Cohort 0 server names itself; the testers one sets nothing', () => {
+  const variables = (t: Template) =>
+    (Object.values(t.findResources('AWS::Lambda::Function'))[0] as { Properties: { Environment: { Variables: Record<string, unknown> } } })
+      .Properties.Environment.Variables;
+  assert.deepEqual(Object.keys(variables(cohort0)).sort(), ['FEEDBACK_BUCKET', 'SOULDREAMS_DEPLOYMENT']);
+  assert.equal(variables(cohort0)['SOULDREAMS_DEPLOYMENT'], 'cohort0');
+  assert.deepEqual(Object.keys(variables(template)), ['FEEDBACK_BUCKET']);
 });

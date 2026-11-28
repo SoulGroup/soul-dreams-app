@@ -358,6 +358,6 @@ function stacksOf(context: Record<string, unknown>): string[] {
 }
 
 test('the app makes the trial only when asked', () => {
-  assert.deepEqual(stacksOf({}), ['SoulDreamsServer']);
-  assert.deepEqual(stacksOf({ imageTrial: 'both' }), ['SoulDreamsImageTrial', 'SoulDreamsServer']);
+  assert.deepEqual(stacksOf({}), ['SoulDreamsCohort0', 'SoulDreamsServer']);
+  assert.deepEqual(stacksOf({ imageTrial: 'both' }), ['SoulDreamsCohort0', 'SoulDreamsImageTrial', 'SoulDreamsServer']);
 });
