@@ -105,4 +105,56 @@ void main() {
       }
     });
   });
+
+  group('N25 known-bad: emptying', () {
+    final q = quotesOf('N25', 13);
+    final dreams = [q[0], q[1]];
+    final ops = [
+      ReplaceOp(dream: 2, old: q[3], replacement: q[4]),
+      ReplaceOp(dream: 2, old: q[5], replacement: q[6]),
+      InsertOp(dream: 2, after: q[7], text: q[8]),
+    ];
+
+    test('a second replace leaving no letter or digit is refused', () {
+      expect([q[4], q[6]], ['', '']);
+      final out = applyOps(dreams, q[2], ops);
+      expect(out.dreams, [dreams[0], q[9]]);
+      expect(q[10], '.');
+      expect(out.unplaced, [q[8]]);
+    });
+
+    test('the first replace alone applies', () {
+      expect(applyOps(dreams, q[2], [ops[0]]).dreams, [dreams[0], q[9]]);
+    });
+
+    test('the second replace alone is the emptying', () {
+      expect(applyOps([dreams[0], q[9]], q[2], [ops[1]]).dreams, [dreams[0], q[9]]);
+    });
+  });
+
+  // Dreams are abstract in N26 (A, B, C), so invented words stand for them.
+  group('N26 numbers as shown and the fixed order', () {
+    test('the entry is the one this test reads', () {
+      final text = entryText('N26');
+      expect(text, contains('split {1,'));
+      expect(text, contains('move {3, to 1}'));
+      expect(text, contains('merge {first 2, second 3}'));
+      expect(text, contains('A move to position 4 is refused'));
+    });
+
+    test('move first, then the merge by shown numbers, the split last', () {
+      final dreams = ['a red door', 'a blue lake', 'a green hill'];
+      final out = applyOps(dreams, 'x', [
+        SplitOp(dream: 1, before: 'door'),
+        MoveOp(dream: 3, to: 1),
+        MergeOp(first: 2, second: 3),
+      ]);
+      expect(out.dreams, ['a red', 'door', 'a blue lake a green hill']);
+    });
+
+    test('a move to position 4 of three is refused', () {
+      final dreams = ['a red door', 'a blue lake', 'a green hill'];
+      expect(applyOps(dreams, 'x', [MoveOp(dream: 3, to: 4)]).dreams, dreams);
+    });
+  });
 }

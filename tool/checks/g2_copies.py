@@ -105,13 +105,12 @@ def instruction_findings(src):
 
 
 DRAFT2_ZIP = re.compile(r'^zip ([0-9a-f]{64})$')
-DRAFT2_NONE = re.compile(r'^# none: (\S.*) (fixtures|known-bad)$')
-DRAFT2_KINDS = ('fixtures', 'known-bad')
+DRAFT2_NONE = re.compile(r'^# (none|waiting): (\S.*) tests$')
 
 
 def draft2_findings(src):
-    # The Draft 2 documents' fixtures and known-bad tables (head's message
-    # 43, item 60): with no folder nothing is proven. With it, every file
+    # The Draft 2 documents' tests sections, fixtures and known-bad tables
+    # together (head's messages 43 and 45): with no folder nothing is proven. With it, every file
     # is listed and matches, the header and the zip line are there, and the
     # zip and the documents are the ones INSTRUCTION_PRINTS records: the
     # same checked zip. Each document and kind has its file or its none line.
@@ -141,13 +140,15 @@ def draft2_findings(src):
     if sorted(documents) != sorted(l for l in record if INSTRUCTION_DOCUMENT.match(l)):
         findings.append(Finding(DRAFT2_PRINTS, 0, 'draft2-document-differs'))
     names = [d.split('  ', 1)[1] for d in documents]
-    expected = {DRAFT2 + n[:-3] + '.' + k + '.md': '# none: %s %s' % (n, k)
-                for n in names for k in DRAFT2_KINDS}
-    # Each document and kind has its file or its none line, never both and
-    # never neither; nothing is listed or none-listed for another document.
-    odd = [p for p, line in expected.items() if (p in listed) == (line in none)]
+    expected = {DRAFT2 + n[:-3] + '.fixtures.md': ('# none: %s tests' % n, '# waiting: %s tests' % n)
+                for n in names}
+    # Each document has its file, or one none or waiting line (head's message
+    # 45: a pointer to review/fixtures.md waits), never both and never
+    # neither; nothing is listed or none-listed for another document.
+    odd = [p for p, lines in expected.items() if (p in listed) == (sum(l in none for l in lines) > 0)]
+    odd += [p for p, lines in expected.items() if sum(l in none for l in lines) > 1]
     odd += [p for p in listed if p not in expected]
-    odd += [l for l in none if l not in expected.values()]
+    odd += [l for l in none if l not in [x for lines in expected.values() for x in lines]]
     if odd:
         findings.append(Finding(DRAFT2_PRINTS, 0, 'draft2-fingerprints-malformed'))
     for path in files:

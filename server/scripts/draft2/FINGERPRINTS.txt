@@ -9,9 +9,4 @@ document 03996f239ae69baaa3c9d411e0e2839ce067076f6d9b97651a7765a5966a45ff  model
 a6921e4c094656e2cdea712f2447ccd2c7e867c5e7aadaca8a1f1ed43085bcbe  model-work-lens-practice-draft-2.fixtures.md
 efb6242ff97feb2b191b2cb46113a9ffc3b83df1eb117aece98caac4bfcf5a03  model-work-opening-draft-2.fixtures.md
 8bbf3318cfb4a4d0449684d877dcd4663aa7b0f5b28b8cea47907f9a4ce8beed  model-work-recurrence-draft-2.fixtures.md
-# none: model-work-close-draft-2.md known-bad
-# none: model-work-lens-practice-draft-2.md known-bad
-# none: model-work-life-context-and-image-draft-1.md fixtures
-# none: model-work-life-context-and-image-draft-1.md known-bad
-# none: model-work-opening-draft-2.md known-bad
-# none: model-work-recurrence-draft-2.md known-bad
+# waiting: model-work-life-context-and-image-draft-1.md tests

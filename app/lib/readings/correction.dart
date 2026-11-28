@@ -300,19 +300,23 @@ _Step? _split(List<_Box> boxes, SplitOp op) {
   );
 }
 
-// The last box of the first dream and the first of the second, which must be
-// two boxes side by side, in that order.
+// Dream m's text joined onto the end of dream n's, wherever each sits (head's
+// message 45, B's exact_check): the box of n holds both, the box of m goes.
+// The same dream, or a dream not there, is no merge.
 _Step? _merge(List<_Box> boxes, MergeOp op) {
   final firsts = _candidates(boxes, op.first);
   final seconds = _candidates(boxes, op.second);
-  if (firsts.isEmpty || seconds.isEmpty) return null;
-  final a = firsts.last;
-  if (seconds.first != a + 1) return null;
-  if (_blank(boxes[a].text) || _blank(boxes[a + 1].text)) return null;
-  final merged = _Box(_joined(boxes[a].text, boxes[a + 1].text), {...boxes[a].origins, ...boxes[a + 1].origins});
+  if (firsts.length != 1 || seconds.length != 1) return null;
+  final a = firsts.single;
+  final b = seconds.single;
+  if (a == b || _blank(boxes[a].text) || _blank(boxes[b].text)) return null;
+  final merged = _Box(_joined(boxes[a].text, boxes[b].text), {...boxes[a].origins, ...boxes[b].origins});
   return (
-    boxes: [...boxes]..replaceRange(a, a + 2, [merged]),
-    resolved: MergeOp(first: a + dreamNumberBase, second: a + 1 + dreamNumberBase),
+    boxes: [
+      for (final (i, box) in boxes.indexed)
+        if (i == a) merged else if (i != b) box,
+    ],
+    resolved: MergeOp(first: a + dreamNumberBase, second: b + dreamNumberBase),
     empties: false,
   );
 }
@@ -415,17 +419,12 @@ _Step? _insert(List<_Box> boxes, InsertOp op, String utterance) {
 // An add: [AddOp.text] at the very end of the last box of dream n, or of the
 // night, a single space between only where both characters are not
 // whitespace; never a new dream.
-_Step? _add(List<_Box> boxes, AddOp op, String utterance) {
+_Step? _add(List<_Box> boxes, AddOp op, String utterance, int shown) {
   if (boxes.isEmpty || !_said(op.text, utterance)) return null;
-  final n = op.dream;
-  final int i;
-  if (n == null) {
-    i = boxes.length - 1;
-  } else {
-    final found = _candidates(boxes, n);
-    if (found.isEmpty) return null;
-    i = found.last;
-  }
+  // No number: the last dream as shown, wherever a move has put it.
+  final found = _candidates(boxes, op.dream ?? shown + dreamNumberBase - 1);
+  if (found.isEmpty) return null;
+  final i = found.last;
   final dream = boxes[i].text;
   final glue = dream.isNotEmpty && !_space.hasMatch(dream[dream.length - 1]) && !_space.hasMatch(op.text[0]);
   final gap = glue ? ' ' : '';
@@ -448,8 +447,16 @@ bool conserved(Op op, List<String> before, List<String> after) {
   switch (op) {
     case SplitOp():
       return after.length == before.length + 1 && _words(after) == _words(before);
-    case MergeOp():
-      return after.length == before.length - 1 && _words(after) == _words(before);
+    case MergeOp(:final first, :final second):
+      final i = _index(first);
+      final j = _index(second);
+      if (i < 0 || j < 0 || i >= before.length || j >= before.length || i == j) return false;
+      if (after.length != before.length - 1) return false;
+      final wanted = [
+        for (final (k, d) in before.indexed)
+          if (k == i) _words([d, before[j]]) else if (k != j) _words([d]),
+      ];
+      return listEquals(wanted, [for (final d in after) _words([d])]);
     case MoveOp():
       return listEquals([...after]..sort(), [...before]..sort());
     case AddOp(:final dream, :final text):
@@ -520,7 +527,7 @@ List<int> _named(Op op) => switch (op) {
   for (final op in ordered) {
     final refused =
         _named(op).any(blocked.contains) ||
-        (op is AddOp && op.dream == null && boxes.isNotEmpty && boxes.last.origins.any(blocked.contains)) ||
+        (op is AddOp && op.dream == null && blocked.contains(dreams.length + dreamNumberBase - 1)) ||
         (op is MergeOp && (split.contains(op.first) || split.contains(op.second)));
     final _Step? step = refused
         ? null
@@ -531,7 +538,7 @@ List<int> _named(Op op) => switch (op) {
             ReplaceOp() => _replace(boxes, op, utterance),
             InsertOp() => _insert(boxes, op, utterance),
             // Its meaning is a question: applied only when asked.
-            AddOp() => applyAdd ? _add(boxes, op, utterance) : null,
+            AddOp() => applyAdd ? _add(boxes, op, utterance, dreams.length) : null,
           };
     if (step != null && step.empties) blocked.addAll(_named(op));
     if (step != null && !step.empties && conserved(step.resolved, _texts(boxes), _texts(step.boxes))) {

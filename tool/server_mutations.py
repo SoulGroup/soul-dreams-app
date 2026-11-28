@@ -1278,6 +1278,18 @@ ROWS = [
      'test', 'the reflection steps and their check each get their own file'),
     ('S462', 'src/steps.ts', "letters[m[1] ?? ''] === step", "(letters[m[1] ?? ''] === step || m[0] === 'A-check.md')",
      'test', "a check step gets its own file only"),
+    ('S463', 'scripts/known-bad-table.ts', "while (at(head).trim() !== '' && !at(head).startsWith('|')) head++;",
+     '',
+     'test', 'a table row and an inline label give the output'),
+    ('S464', 'scripts/known-bad-table.ts', "while (at(i + 1).trim() !== '') parts.push",
+     'while (false) parts.push',
+     'test', 'a table row and an inline label give the output'),
+    ('S465', 'scripts/known-bad-table.ts', 'if (!HEADER.test(at(head)) ||',
+     'if (',
+     'test', 'no label or another header is no table'),
+    ('S466', 'scripts/known-bad-table.ts', 'CHECK = /^([A-Z]-check)\\b/',
+     'CHECK = /([A-Z]-check)\\b/',
+     'test', 'a check name is its id, or null'),
 ]
 
 

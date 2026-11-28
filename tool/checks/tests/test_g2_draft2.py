@@ -17,10 +17,8 @@ HEAD = '# Copied by tool/import_draft2_fixtures.sh from the checked zip.' + ' Ne
 ZIP = 'zip ' + 'a' * 64 + '\n'
 DOCS = [('b' * 64, 'doc-one-draft-2.md'), ('c' * 64, 'doc-two-draft-1.md')]
 DOCUMENT_LINES = ''.join('document %s  %s\n' % d for d in DOCS)
-FILES = {'doc-one-draft-2.fixtures.md': '## 6. Fixtures\nplaceholder\n',
-         'doc-one-draft-2.known-bad.md': '### Known-bad\nplaceholder\n',
-         'doc-two-draft-1.fixtures.md': '## Fixtures\nplaceholder\n'}
-NONE = '# none: doc-two-draft-1.md known-bad\n'
+FILES = {'doc-one-draft-2.fixtures.md': '## 6. Tests\nplaceholder\n'}
+NONE = '# none: doc-two-draft-1.md tests\n'
 RECORD = "# The model's instructions, as the owner's intake copied them.\n" + '# DRAFT: x\n'
 
 
@@ -73,6 +71,20 @@ class G2Draft2(GuardTest):
     def test_a_malformed_none_line_refused(self):
         self.refused(tree(extra='# none: doc-two-draft-1.md other\n'), 'draft2-fingerprints-malformed')
 
+    # Head's message 45: a document that points to review/fixtures.md is
+    # waiting for it, recorded in place of a file; it is no error.
+    def test_a_waiting_line_stands_in_for_a_file(self):
+        self.passed(tree(none='# waiting: doc-two-draft-1.md tests\n'))
+
+    def test_a_waiting_and_a_none_line_for_one_document_refused(self):
+        self.refused(tree(extra='# waiting: doc-two-draft-1.md tests\n'), 'draft2-fingerprints-malformed')
+
+    def test_a_waiting_line_for_a_document_with_a_file_refused(self):
+        self.refused(tree(extra='# waiting: doc-one-draft-2.md tests\n'), 'draft2-fingerprints-malformed')
+
+    def test_a_waiting_line_for_no_document_refused(self):
+        self.refused(tree(extra='# waiting: other.md tests\n'), 'draft2-fingerprints-malformed')
+
     def test_a_listed_twice_refused(self):
         t = tree()
         first = 'doc-one-draft-2.fixtures.md'
@@ -80,13 +92,13 @@ class G2Draft2(GuardTest):
         self.refused(t, 'draft2-fingerprints-malformed')
 
     def test_a_file_and_its_none_line_refused(self):
-        self.refused(tree(extra='# none: doc-one-draft-2.md fixtures\n'), 'draft2-fingerprints-malformed')
+        self.refused(tree(extra='# none: doc-one-draft-2.md tests\n'), 'draft2-fingerprints-malformed')
 
     def test_neither_a_file_nor_a_none_line_refused(self):
         self.refused(tree(none=''), 'draft2-fingerprints-malformed')
 
     def test_a_none_line_for_no_document_refused(self):
-        self.refused(tree(extra='# none: other.md fixtures\n'), 'draft2-fingerprints-malformed')
+        self.refused(tree(extra='# none: other.md tests\n'), 'draft2-fingerprints-malformed')
 
     def test_a_file_for_no_document_refused(self):
         files = dict(FILES)
@@ -108,7 +120,7 @@ class G2Draft2(GuardTest):
 
     def test_listed_missing_refused(self):
         t = tree()
-        del t[DIR + 'doc-one-draft-2.known-bad.md']
+        del t[DIR + 'doc-one-draft-2.fixtures.md']
         self.refused(t, 'draft2-missing')
 
     def test_another_zip_refused(self):

@@ -2,17 +2,18 @@
 # The owner runs it, through tool/import_draft2_fixtures.sh, on the same zip
 # the instructions intake checked: Claude Code never reads the zip (R6; R7).
 # From each of the five documents in the zip's docs/ folder it copies, byte
-# for byte, two kinds of section into server/scripts/draft2/, where the test
-# scripts read them: the FIXTURES section (the level-2 heading that begins
-# with the number 6 as a section number, or has the word fixture in it) and
-# the KNOWN-BAD section (a level-2 or level-3 heading with known-bad or
-# known bad in it). A section runs from its heading to the next heading of
-# the same or a higher level; headings inside fenced code blocks (``` and
-# ~~~) are not headings. Only ATX headings (#) are read. More than one
-# candidate for a kind in a document, a heading that is a candidate for both
-# kinds, a section with nothing under its heading, or a fence never closed
-# is ambiguous: it refuses and writes nothing. No candidate is allowed: the
-# file is not written and FINGERPRINTS.txt says `# none:` for it.
+# for byte, the whole TESTS section (the level-2 heading that begins with the
+# number 6 as a section number, or has the word fixture in it) into
+# server/scripts/draft2/, where the test scripts read it (head's message 45).
+# The fixtures and the known-bad tables are in it together: the tables sit
+# under bold labels, not headings. A section runs from its heading to the next
+# heading of the same or a higher level; headings inside fenced code blocks
+# (``` and ~~~) are not headings. ATX (#) and underlined headings are read.
+# More than one candidate in a document, a section with nothing under its
+# heading, or a fence never closed is ambiguous: it refuses and writes
+# nothing. No candidate is allowed: the file is not written and
+# FINGERPRINTS.txt says `# none:` for it, or `# waiting:` when the document
+# points to review/fixtures.md (which stays out: no error).
 # The only change made to a section's text: a byte order mark at the start of
 # the document is dropped, every line end (CRLF, or a lone CR) becomes LF,
 # the blank lines after the section's last line are dropped, and one newline
@@ -36,7 +37,6 @@ from instructions_import import (COUNT_LIMIT, DOCUMENTS, HEX, MEMBER_LIMIT, SECT
                                  TO_RECORD, TOTAL_LIMIT, document_name_ok, entries_of, read_zip)
 
 KEYS = ('--zip', '--sha')
-KINDS = ('fixtures', 'known-bad')
 OUTPUT_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*')
 ZIP_LINE = re.compile(r'zip ([0-9a-f]{64})')
 DOCUMENT_LINE = re.compile(r'document ([0-9a-f]{64})  (\S.*)')
@@ -45,8 +45,8 @@ CLOSING = re.compile(r'(^|[ \t]+)#+[ \t]*$')
 FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
 SETEXT = re.compile(r'^ {0,3}(=+|-+)[ \t]*$')
 NOT_A_PARAGRAPH = re.compile(r'^(\s*$| {4}|\t|\s*[|>]|\s{0,3}([-*+]|\d+[.)])[ \t])')
-SIX =re.compile(r'§?\s*6(?:(?![\w.])|\.(?!\d))')
-KNOWN_BAD = re.compile(r'known[ -]bad', re.I)
+SIX = re.compile(r'§?\s*6(?:(?![\w.])|\.(?!\d))')
+POINTER = 'review/fixtures.md'
 BOM = '﻿'
 
 
@@ -165,11 +165,13 @@ def headings_of(lines):
 
 
 def candidates(found):
+    # The tests section: the one level-2 heading that begins with the number
+    # 6 or has fixture in it. The known-bad tables sit inside it (head's
+    # message 45), so they come with it and are no section of their own.
     fixtures = [h for h in found if h[1] == 2 and (SIX.match(h[2]) or 'fixture' in h[2].casefold())]
-    known = [h for h in found if h[1] in (2, 3) and KNOWN_BAD.search(h[2])]
-    if any(h in known for h in fixtures) or len(fixtures) > 1 or len(known) > 1:
+    if len(fixtures) > 1:
         raise Refused('ambiguous-section')
-    return {'fixtures': fixtures, 'known-bad': known}
+    return fixtures
 
 
 def section_of(lines, found, heading):
@@ -187,24 +189,27 @@ def section_of(lines, found, heading):
     return ('\n'.join(body) + '\n').encode('utf-8')
 
 
-def sections_of(body):
-    # {kind: bytes or None} for one document's text.
+def section_state(body):
+    # (the tests section's bytes or None, 'copied', 'waiting' or 'none') for
+    # one document's text. With no section, a pointer to review/fixtures.md
+    # says the document waits for it (head's message 45): no error.
     text = body.decode('utf-8')
     if text.startswith(BOM):
         text = text[1:]
     lines = text.replace('\r\n', '\n').replace('\r', '\n').split('\n')
     found = headings_of(lines)
-    out = {}
-    for kind, heads in candidates(found).items():
-        out[kind] = section_of(lines, found, heads[0]) if heads else None
-    return out
+    heads = candidates(found)
+    if heads:
+        return section_of(lines, found, heads[0]), 'copied'
+    return None, 'waiting' if POINTER in text else 'none'
 
 
 def prints_text(digest, documents, written, none):
+    # [none]: (name, 'none' or 'waiting') for each document with no section.
     lines = [DRAFT2_HEAD + '\n', 'zip %s\n' % digest]
     lines += ['document %s  %s\n' % (sha256(documents[n]), n) for n in sorted(documents)]
     lines += ['%s  %s\n' % (sha256(written[n]), n) for n in sorted(written)]
-    lines += ['# none: %s %s\n' % item for item in none]
+    lines += ['# %s: %s tests\n' % (state, name) for name, state in none]
     return ''.join(lines).encode('utf-8')
 
 
@@ -222,16 +227,16 @@ def run(path, digest):
     documents = documents_of(data)
     if any(sha256(body) not in recorded_documents for body in documents.values()):
         raise Refused('document-not-recorded')
-    if any(not OUTPUT_NAME.fullmatch(name[:-3] + '.known-bad.md') for name in documents):
+    if any(not OUTPUT_NAME.fullmatch(name[:-3] + '.fixtures.md') for name in documents):
         raise Refused('bad-output-name')
     written = {}
     none = []
     for name in sorted(documents):
-        for kind, body in sections_of(documents[name]).items():
-            if body is None:
-                none.append((name, kind))
-            else:
-                written[name[:-3] + '.' + kind + '.md'] = body
+        body, state = section_state(documents[name])
+        if body is None:
+            none.append((name, state))
+        else:
+            written[name[:-3] + '.fixtures.md'] = body
     for name in sorted(written):
         write_atomic(DRAFT2 + name, written[name])
     write_atomic(DRAFT2_PRINTS, prints_text(digest, documents, written, none))
@@ -242,8 +247,11 @@ def run(path, digest):
         if name not in keep and os.path.isfile(full) and not os.path.islink(full):
             os.unlink(full)
     report('draft2: copied %d files from %d documents' % (len(written), len(documents)))
-    for name, kind in none:
-        report('draft2: none for %s %s' % (name, kind))
+    for name, state in none:
+        if state == 'waiting':
+            report('draft2: waiting for %s tests (%s)' % (name, POINTER))
+        else:
+            report('draft2: none for %s tests' % name)
     return 0
 
 

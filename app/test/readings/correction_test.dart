@@ -549,8 +549,16 @@ void main() {
       expect(apply([' one\n', '\n two '], 'x', [MergeOp(first: 1, second: 2)]).dreams, ['one two']);
     });
 
-    test('not the next one, or not there, is no merge', () {
-      for (final (a, b) in [(1, 3), (2, 1), (1, 1), (3, 4), (0, 1), (-1, 0)]) {
+    // Head's message 45 (B's exact_check): dream m's text is joined onto the
+    // end of dream n wherever each sits; the same dream, or one that is not
+    // there, is no merge.
+    test('a merge joins onto the end wherever it sits', () {
+      expect(apply(['one', 'two', 'three'], 'x', [MergeOp(first: 1, second: 3)]).dreams, ['one three', 'two']);
+      expect(apply(['one', 'two', 'three'], 'x', [MergeOp(first: 2, second: 1)]).dreams, ['two one', 'three']);
+    });
+
+    test('the same dream, or one not there, is no merge', () {
+      for (final (a, b) in [(1, 1), (3, 4), (0, 1), (-1, 0), (4, 1)]) {
         final r = apply(['one', 'two', 'three'], 'x', [MergeOp(first: a, second: b)]);
         expect(r.dreams, ['one', 'two', 'three'], reason: '$a $b');
         expect(r.unplaced, isEmpty);
@@ -570,6 +578,8 @@ void main() {
       expect(b.dreams, ['a', 'b', 'c']);
       final c = apply(['a', 'b c'], 'x', [MergeOp(first: 1, second: 2), SplitOp(dream: 2, before: 'c')]);
       expect(c.dreams, ['a', 'b', 'c']);
+      final d = apply(['a b', 'c'], 'x', [MergeOp(first: 1, second: 2), SplitOp(dream: 1, before: 'b')]);
+      expect(d.dreams, ['a', 'b', 'c']);
       final other = apply(['a b', 'c', 'd'], 'x', [SplitOp(dream: 1, before: 'b'), MergeOp(first: 2, second: 3)]);
       expect(other.dreams, ['a', 'b', 'c d']);
     });
@@ -587,6 +597,7 @@ void main() {
     test('a merged box answers to both numbers', () {
       expect(apply(['a', 'b', 'c'], 'x', [MergeOp(first: 1, second: 2), MergeOp(first: 2, second: 3)]).dreams, ['a b c']);
       expect(apply(['a', 'b', 'c'], 'x', [MergeOp(first: 2, second: 3), MergeOp(first: 1, second: 2)]).dreams, ['a b c']);
+      expect(apply(['a', 'b', 'c'], 'x', [MergeOp(first: 3, second: 1), MergeOp(first: 2, second: 3)]).dreams, ['b c a']);
     });
   });
 
@@ -649,6 +660,13 @@ void main() {
       expect(r.dreams, ['c', 'a', 'b']);
     });
 
+    // Head's message 45: null is the end of the night's last dream as shown,
+    // wherever a move has put it.
+    test('no number is the last dream as shown', () {
+      final r = apply(['a', 'b', 'c'], 'x', [MoveOp(dream: 3, to: 1), AddOp(dream: null, text: 'x')], add: true);
+      expect(r.dreams, ['c x', 'a', 'b']);
+    });
+
     test('an add with no dream number respects a blocked last dream', () {
       final r = apply(['a', 'dog'], 'x fox', [
         ReplaceOp(dream: 2, old: 'dog', replacement: ''),
@@ -666,7 +684,7 @@ void main() {
         ReplaceOp(dream: 2, old: 'four', replacement: 'big'),
         MoveOp(dream: 3, to: 1),
       ]);
-      expect(r.dreams, ['five big', 'one', 'two', 'three big']);
+      expect(r.dreams, ['one', 'two', 'three big five big']);
     });
 
     test('a dream or place out of range is no move', () {

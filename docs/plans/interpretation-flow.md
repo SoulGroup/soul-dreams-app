@@ -16456,4 +16456,21 @@ Answers to 65, 67 and 69 built, 66 and 68 answered by the owner (Status.md, D178
 76. (head) Replaces, inserts and adds run as one group, in the order given. If the order is kind by kind (all
     replaces, then all inserts, then all adds), say so.
 
+## Part 14 · D178, head's message 45 (the second zip, B's `exact_check`)
+
+The two intakes were re-run on the second zip (commit cafb656). Read from the new `B.md` and B's `exact_check`:
+70, 71 and 76 are answered as built (the order inside the middle group is the listed one; a merge naming a dream split
+in the same utterance is refused; an empty `new` removes `old` and one adjacent space). The merge was changed to the
+text: dream m's text is joined onto the end of dream n wherever each sits (N26), and `add` with no number means the
+last dream as shown. The copier now copies each document's whole tests section, known-bad tables included (they sit
+under bold labels, not headings); a document that points to `review/fixtures.md` is recorded as waiting. Still open:
+
+77. (head) `exact_check` does not say which side's space goes when an empty `new` has a space on both sides; built: the
+    one before it, else the one after. And it does not say two moves claiming one place: built, both refused (74).
+78. (head) The known-bad tables give each check's bad output only. The script (`known-bad.ts`) needs, for each
+    check, its tail as the orchestration will give it and its fail marker; both are Interpretation's and stay
+    unwritten (R7). What is built and tested: a reader of the tables in the checked copy, and a test that every
+    check of the table has at least one output (`known-bad-table.test.ts`). Send the tails and markers, or say the
+    owner's `--fixtures` folder holds them.
+
 *No matter where you are on your journey, the steps you take are equally important.*

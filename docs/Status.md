@@ -628,8 +628,8 @@ The owner's, in this order (D42 Q10, Q12, Q16; D44 d; D45; D71). The plan's Task
   `## ` headings of sections 3, 4, 5, 6 and 11 in `server/instructions/lenses/` (head's messages 33 and 35; C155-I
   item 8). The intake (`tool/import_instructions.sh`, run by the owner only) takes a zip of `instructions/` (copied,
   with its `steps.json`), `docs/` (exactly five documents, fingerprinted) and `review/` (left out, never read); it
-  refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 439 guard tests and 268
-  guard mutation checks; 1304 app tests, 1530 app rows; 348 server tests, 449 server rows.
+  refuses on any doubt and prints codes and counts only. Measured at `interpretation-flow`: 444 guard tests and 273
+  guard mutation checks; 1312 app tests, 1526 app rows; 355 server tests, 453 server rows.
 - Totals: 255 guard tests and 102 mutation checks (c18p-import: the generators' new forms, D118, D119). Measured at
   `curated-set`: 279 guard tests (276 at its start, 3 added by D147's Task 1; its plan said 274) and 2 more guard
   mutation checks. At `feedback`: 287 guard tests (`test_read_feedback.py`, 8).
@@ -2175,6 +2175,19 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   the owner's re-run of both intakes on the zip of message 45. Rows: A1624 to A1650 new; A1571, A1572, A1611, A1612,
   A1618, A1619 went with their code, and A1519, A1582, A1583, A1584, A1586, A1595, A1627, A1637, A1643 are
   equivalent now (noted in `app_mutations.py`); S453 to S462 (S388, S217, S218 dropped with the code they broke).
+- D178, head's message 45 (the second zip, both intakes re-run: cafb656; B.md and B's `exact_check` read): the second
+  intake copies each document's whole "## 6. Tests" section byte-exact (the known-bad tables sit inside it under
+  bold labels, so the separate known-bad kind is gone) and records `# none:` or, for a document that points to
+  `review/fixtures.md`, `# waiting:` (no error); G2 knows both lines. `FINGERPRINTS.txt` in `server/scripts/draft2/`
+  was brought to that line format by hand (hashes unchanged), so the owner's re-run should leave no diff. B is
+  aligned to its `exact_check`: a merge joins dream m's text onto the end of dream n wherever each sits (N26;
+  the neighbour rule is gone), `add` with no number is the last dream as shown, and N25 (emptying) and N26 are
+  tests in `draft2_cases_test.dart`, with N21 to N24, read from the copy. `server/scripts/known-bad-table.ts`
+  reads the known-bad tables from the copy and a test proves every check has at least one output; the checks' tails
+  and fail markers are Interpretation's and unwritten (question 78). The review (D91) of the first part found: two
+  moves of different dreams were read in the shifted list, the check and reflection steps could not get their own
+  files, an add with no number got past a blocked dream: all fixed. Rows: A1651 to A1655 and the rows named in
+  `app_mutations.py`'s note, S463 to S466, the copier's guard rows rewritten (known-bad rows out, waiting rows in).
 - D175 (owner): a hold on the empty space after a short last line lifts the box; a hold counts as on the words only
   where a letter of its line is (A1449 to A1451; A1427 dropped, equivalent).
 - D176 (head's message 39 replaces message 38's offsets; owner's ruling): step A's splits are phrases, not offsets.

@@ -2,9 +2,10 @@
 # throwaway app repository in $TMPDIR holding a copy of tool/checks. Every
 # zip is built here from invented placeholder text: never a fixture, never
 # a prompt, never a night. Nothing real is read. The intake copies the
-# fixtures section and the known-bad section of each document, byte-exact,
-# into server/scripts/draft2/, and records them beside the same checked
-# zip that server/instructions/FINGERPRINTS.txt records.
+# whole tests section (fixtures and known-bad tables together, head's
+# message 45) of each document, byte-exact, into server/scripts/draft2/, and
+# records them beside the same checked zip that
+# server/instructions/FINGERPRINTS.txt records.
 import os
 import shutil
 import subprocess
@@ -146,16 +147,16 @@ class Draft2(unittest.TestCase):
         data = make_zip(members())
         rc, out = self.go(self.put(data))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out, 'draft2: copied 10 files from 5 documents\n'
+        self.assertEqual(out, 'draft2: copied 5 files from 5 documents\n'
                               'draft2: review git status, then commit\n')
         expected = []
         for n in NAMES:
-            expected += [n[:-3] + '.fixtures.md', n[:-3] + '.known-bad.md']
+            expected += [n[:-3] + '.fixtures.md']
         self.assertEqual(self.folder(), sorted(expected + ['FINGERPRINTS.txt']))
         stem = NAMES[0][:-3]
         self.assertEqual(self.read(stem + '.fixtures.md'),
                          (FIXTURES + KNOWN).encode('utf-8'))
-        self.assertEqual(self.read(stem + '.known-bad.md'), KNOWN.encode('utf-8'))
+        self.assertNotIn(stem + '.known-bad.md', self.folder())
         lines = self.read('FINGERPRINTS.txt').decode('utf-8').split('\n')
         self.assertEqual(lines[0], HEAD)
         self.assertEqual(lines[1], 'zip ' + digest(data))
@@ -164,7 +165,7 @@ class Draft2(unittest.TestCase):
         files = ['%s  %s' % (digest(self.read(n)), n) for n in sorted(expected)]
         self.assertEqual(lines[7:], files + [''])
 
-    def test_the_two_sections_are_cut_by_heading_level(self):
+    def test_the_section_is_cut_by_heading_level(self):
         text = ('# T\n\n## 6. Fixtures\n\na\n\n### 6.1 Sub\n\n'
                 'b\n\n#### deeper\n\nc\n\n'
                 '### Known-bad rows\n\nd\n\n### Next\n\ne\n\n## 7. Last\n\nf\n')
@@ -172,14 +173,24 @@ class Draft2(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertEqual(fixtures, ('## 6. Fixtures\n\na\n\n### 6.1 Sub\n\nb\n\n#### deeper\n\nc\n\n'
                                     '### Known-bad rows\n\nd\n\n### Next\n\ne\n').encode('utf-8'))
-        self.assertEqual(bad, b'### Known-bad rows\n\nd\n')
+        self.assertIsNone(bad)
 
-    def test_a_known_bad_level_two_ends_at_the_next_level_two(self):
-        text = '# T\n\n## Known bad\n\nx\n\n' + '### inner\n\ny\n\n## Next\n\nz\n'
-        rc, out, fixtures, bad = self.one(text)
-        self.assertEqual(rc, 0, out)
-        self.assertEqual(bad, b'## Known bad\n\nx\n\n### inner\n\ny\n')
-        self.assertIsNone(fixtures)
+    # Head's message 45: the known-bad tables sit inside the tests section,
+    # under a bold label, and are copied with it; a heading of that name is
+    # no section of its own.
+    def test_a_known_bad_heading_is_no_section_of_its_own(self):
+        for head in ('## Known bad', '### Known-bad', '## Known-bad rows'):
+            rc, out, fixtures, bad = self.one('# T\n\n%s\n\nx\n\n## Next\n\nz\n' % head)
+            self.assertEqual((rc, fixtures, bad), (0, None, None), head)
+
+    def test_known_bad_material_under_a_bold_label_is_copied_whole(self):
+        body = ('## 6. Tests\n\n- **N1 — a case.** words\n\n'
+                '**Known-bad fixtures (C156-I §4).**\n'
+                '| Check | Known-bad output |\n'
+                '|---|---|\n| X | y |\n\n'
+                '**Known-bad (X-check).** "z" (q)\n\n---\n')
+        rc, out, fixtures, bad = self.one('# T\n\n' + body + '\n## 7. Last\n\nf\n')
+        self.assertEqual((rc, fixtures), (0, body.encode('utf-8')))
 
     def test_the_last_section_runs_to_the_end(self):
         rc, out, fixtures, bad = self.one('# T\n\n## 6 Fixtures\n\nrow\n')
@@ -227,19 +238,6 @@ class Draft2(unittest.TestCase):
         rc, out, fixtures, bad = self.one('# T\n\n## Rows #6\n\nrow\n')
         self.assertEqual((rc, fixtures), (0, None))
 
-    def test_known_bad_heading_variants_found(self):
-        for mark in ('##', '###'):
-            for head in ('Known-bad', 'known bad table', 'The KNOWN-BAD rows', 'Known Bad'):
-                text = '# T\n\n%s %s\n\nrow\n' % (mark, head)
-                rc, out, fixtures, bad = self.one(text)
-                self.assertEqual((rc, bad), (0, ('%s %s\n\nrow\n' % (mark, head)).encode('utf-8')), head)
-
-    def test_other_known_bad_headings_are_not_sections(self):
-        for text in ('#### Known-bad\n\nrow\n', '# Known-bad\n\nrow\n', '## Known good\n\nrow\n',
-                     '## Knownbad\n\nrow\n', '## Known  bad\n\nrow\n'):
-            rc, out, fixtures, bad = self.one('# T\n\n' + text)
-            self.assertEqual((rc, bad), (0, None), text)
-
     def test_closing_hashes_and_indent_are_a_heading(self):
         rc, out, fixtures, bad = self.one('# T\n\n   ## 6. Fixtures ##\n\nrow\n')
         self.assertEqual((rc, fixtures), (0, b'   ## 6. Fixtures ##\n\nrow\n'))
@@ -279,7 +277,7 @@ class Draft2(unittest.TestCase):
         files = {k: v for k, v in members().items() if k.startswith('docs/')}
         rc, out = self.intake(files)
         self.assertEqual(rc, 0, out)
-        self.assertIn('copied 10 files', out)
+        self.assertIn('copied 5 files', out)
 
     def test_a_fence_never_closed_is_ambiguous(self):
         self.refused_text('# T\n\n## 6. Fixtures\n\n```\nrow\n## 7. After\n')
@@ -298,8 +296,6 @@ class Draft2(unittest.TestCase):
     def test_a_setext_heading_can_be_the_section(self):
         rc, out, fixtures, bad = self.one('# T\n\nThe fixtures\n---------\n\nrow\n\n## 7. Last\n\nx\n')
         self.assertEqual((rc, fixtures), (0, b'The fixtures\n---------\n\nrow\n'))
-        rc, out, fixtures, bad = self.one('# T\n\nKnown-bad rows\n---------\n\nrow\n\n## 7. Last\n\nx\n')
-        self.assertEqual((rc, bad), (0, b'Known-bad rows\n---------\n\nrow\n'))
 
     def test_a_paragraph_of_two_lines_before_an_underline_is_ambiguous(self):
         self.refused_text('# T\n\n## 6. Fixtures\n\nrow\n\nfirst\nsecond\n-----\n')
@@ -317,25 +313,35 @@ class Draft2(unittest.TestCase):
         rc, out, fixtures, bad = self.one('# T\n\nonly prose\n')
         self.assertEqual(rc, 0, out)
         stem = NAMES[0][:-3]
-        self.assertEqual(out, 'draft2: copied 8 files from 5 documents\n'
-                              'draft2: none for %s fixtures\n'
-                              'draft2: none for %s known-bad\n'
-                              'draft2: review git status, then commit\n' % (NAMES[0], NAMES[0]))
+        self.assertEqual(out, 'draft2: copied 4 files from 5 documents\n'
+                              'draft2: none for %s tests\n'
+                              'draft2: review git status, then commit\n' % NAMES[0])
         self.assertNotIn(stem + '.fixtures.md', self.folder())
-        self.assertNotIn(stem + '.known-bad.md', self.folder())
         lines = self.read('FINGERPRINTS.txt').decode('utf-8').split('\n')
-        self.assertEqual(lines[-3:], ['# none: %s fixtures' % NAMES[0],
-                                      '# none: %s known-bad' % NAMES[0], ''])
+        self.assertEqual(lines[-2:], ['# none: %s tests' % NAMES[0], ''])
+
+    # Head's message 45: a document that points to review/fixtures.md waits
+    # for it; that is recorded, and is no error.
+    def test_a_pointer_to_the_review_folder_is_waiting_not_none(self):
+        rc, out, fixtures, bad = self.one('# T\n\nThe fixtures live in review/fixtures.md for now.\n')
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out, 'draft2: copied 4 files from 5 documents\n'
+                              'draft2: waiting for %s tests (review/fixtures.md)\n'
+                              'draft2: review git status, then commit\n' % NAMES[0])
+        self.assertIsNone(fixtures)
+        lines = self.read('FINGERPRINTS.txt').decode('utf-8').split('\n')
+        self.assertEqual(lines[-2:], ['# waiting: %s tests' % NAMES[0], ''])
+
+    def test_a_section_wins_over_a_pointer(self):
+        rc, out, fixtures, bad = self.one('# T\n\nsee review/fixtures.md\n\n## 6. Tests\n\nrow\n')
+        self.assertEqual((rc, fixtures), (0, b'## 6. Tests\n\nrow\n'))
+        self.assertNotIn('waiting', out)
 
     def test_ambiguity_refused_and_nothing_written(self):
         cases = ['# T\n\n## 6. Fixtures\n\na\n\n## Test fixtures\n\nb\n',
                  '# T\n\n## 6. Fixtures\n\na\n\n## 6 Rows\n\nb\n',
-                 '# T\n\n### Known-bad\n\na\n\n### Known bad\n\nb\n',
-                 '# T\n\n## Known-bad\n\na\n\n### Known-bad inner\n\nb\n',
-                 '# T\n\n## Known-bad fixtures\n\na\n',
                  '# T\n\n## 6. Fixtures\n\n## 7. After\n\nx\n',
                  '# T\n\n## 6. Fixtures\n\n   \n',
-                 '# T\n\n### Known-bad\n\n### Next\n\nx\n',
                  '# T\n\n## 6. Fixtures\n']
         for text in cases:
             self.refused_text(text)
@@ -351,12 +357,12 @@ class Draft2(unittest.TestCase):
         files['review/not a name.bin'] = b'\0'
         rc, out = self.intake(files)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(len(self.folder()), 11)
+        self.assertEqual(len(self.folder()), 6)
 
     def test_one_wrapping_folder_passes(self):
         rc, out = self.intake(members(top='model-work-draft-2/'))
         self.assertEqual(rc, 0, out)
-        self.assertIn('copied 10 files', out)
+        self.assertIn('copied 5 files', out)
 
     def test_finder_extras_are_skipped(self):
         files = members()
@@ -376,11 +382,10 @@ class Draft2(unittest.TestCase):
         rc, out = self.intake(members(docs))
         self.assertEqual(rc, 0, out)
         self.assertEqual(self.read(NAMES[0][:-3] + '.fixtures.md'), b'## 6. Fixtures\n\nnewer row\n')
-        self.assertIsNone(self.read(NAMES[0][:-3] + '.known-bad.md'))
         for name in stale:
             self.assertNotIn(name, self.folder())
         self.assertIn('sub', self.folder())
-        self.assertEqual(len(self.folder()), 11)
+        self.assertEqual(len(self.folder()), 7)
 
     def test_the_guards_accept_what_it_writes(self):
         self.intake(members(swapped(NAMES[0], '# T\n\nprose\n')))
@@ -397,7 +402,7 @@ class Draft2(unittest.TestCase):
         r = subprocess.run(['sh', os.path.join(self.app, 'tool', 'import_draft2_fixtures.sh'),
                             self.zip, sha], capture_output=True, env=ENV)
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertEqual(len(self.folder()), 11)
+        self.assertEqual(len(self.folder()), 6)
         r = subprocess.run(['sh', os.path.join(self.app, 'tool', 'import_draft2_fixtures.sh'), self.zip],
                            capture_output=True, env=ENV)
         self.assertEqual((r.returncode, r.stdout), (1, b'draft2: refused usage\n'))
