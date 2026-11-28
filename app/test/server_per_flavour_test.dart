@@ -30,4 +30,12 @@ void main() {
     expect(Gate.anthropicTermsSaved, isFalse);
     expect(_code('lib/main_founder.dart').contains('cohort0Server'), isFalse);
   });
+
+  test('only hosts.dart and main_dev.dart name it in lib/', () {
+    final named = [
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>())
+        if (f.path.endsWith('.dart') && _code(f.path).contains('cohort0Server')) f.path,
+    ]..sort();
+    expect(named, ['lib/core/hosts.dart', 'lib/main_dev.dart']);
+  });
 }

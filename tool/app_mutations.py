@@ -6459,6 +6459,10 @@ ROWS = [
      'static const anthropicTermsSaved = false;',
      'static const anthropicTermsSaved = true;',
      'test/server_per_flavour_test.dart', "the gate is shut: the founder's app never names it"),
+    ('A1660', 'lib/readings/readings.dart',
+     'String server = Hosts.server,',
+     'String server = Hosts.cohort0Server,',
+     'test/server_per_flavour_test.dart', 'only hosts.dart and main_dev.dart name it in lib/'),
 ]
 
 
