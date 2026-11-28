@@ -310,18 +310,19 @@ void main() {
     // Otherwise a night is read when it holds its readings (D155 item 2).
     expect(text, contains("bool.fromEnvironment('PREVIEW_READ') ? allRead : isRead"));
     expect(text, contains("betaKey: const String.fromEnvironment('BETA_KEY')"));
-    // Feedback, to our server with the same beta key (D152 item 5).
-    expect(text, contains("final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'));"));
+    // Feedback, to our server with the same beta key (D152 item 5): the
+    // Cohort 0 server's (D180).
+    expect(text, contains("final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'), server: server);"));
     // The readings, through our server with the same beta key (head's
     // message 33: SoulDreams Dev only).
     // Each night's calls' counts kept beside it (head's message 34).
-    expect(text, contains("liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);"));
+    expect(text, contains("liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);"));
     // The mirror and each turn, the same way (D164).
-    expect(text, contains("liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);"));
+    expect(text, contains("liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);"));
     // The close's reflections, the same way (D171).
-    expect(text, contains("liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);"));
+    expect(text, contains("liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);"));
     // A read night's own painting, through our server with the same key (D162).
-    expect(text, contains("final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY')));"));
+    expect(text, contains("final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY'), server: server));"));
   });
 
   testWidgets('a folder that cannot open: a blank page, a code', (tester) async {

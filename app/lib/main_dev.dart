@@ -18,6 +18,7 @@ import 'package:flutter/widgets.dart';
 
 import 'app.dart';
 import 'core/flavour.dart';
+import 'core/hosts.dart';
 import 'core/keyboard_check.dart';
 import 'core/safe_log.dart';
 import 'feedback/feedback.dart';
@@ -45,18 +46,21 @@ void main() {
   // Recording by voice (D69, D71): the beta key comes from the owner's
   // file through --dart-define-from-file (R5); with none, recording is off.
   // The phone's own connection status decides MP·15 at the tap (D93 Q4).
+  // Every call goes to the Cohort 0 server (D180), with its own beta key.
+  const server = Hosts.cohort0Server;
   final recording = Recording.live(
     microphone: RecordMicrophone(),
     betaKey: const String.fromEnvironment('BETA_KEY'),
+    server: server,
     connection: ChannelConnection(),
   );
-  final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'));
+  final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'), server: server);
   // Each night's calls' counts and cost kept beside it (head's message 34).
-  final readNight = liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);
-  final openNight = liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);
-  final reflectNight = liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);
+  final readNight = liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);
+  final openNight = liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);
+  final reflectNight = liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);
   const read = bool.fromEnvironment('PREVIEW_READ') ? allRead : isRead;
-  final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY')));
+  final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY'), server: server));
   // The keyboard check (D50 1): only in a build made with
   // --dart-define=KEYBOARD_CHECK=true.
   runApp(

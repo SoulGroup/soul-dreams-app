@@ -15,4 +15,9 @@ void main() {
     expect(_functionUrl.hasMatch('https://abc123.lambda-url.us-east-1.on.aws/'), isFalse);
     expect(_functionUrl.hasMatch('http://abc123.lambda-url.eu-north-1.on.aws/'), isFalse);
   });
+
+  test('the Cohort 0 server: empty until its deploy, then its own', () {
+    expect(Hosts.cohort0Server.isEmpty || _functionUrl.hasMatch(Hosts.cohort0Server), isTrue);
+    expect(Hosts.cohort0Server, isNot(Hosts.server));
+  });
 }
