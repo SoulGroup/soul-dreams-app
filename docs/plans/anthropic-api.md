@@ -12,7 +12,18 @@ holds Anthropic's key and the permission to read it; Dev and the founder's app p
 testers' server never reaches Anthropic and R4's wording stays; (3) the lean (`"us"`); (2) effort levels in place of
 thinking budgets and (5) step A's answer of splits alone go to the head with Model Work; (7) the founder is applying for
 zero data retention; (12) real readings need the orchestration, planned as the next branch right after this one,
-outlined in Part 8.
+outlined in Part 8. Then **head's message 46** (answers 49 and 50): D179 and D180 are an exception to C3-T 2c, 2d and 2l
+for Cohort 0 only, from its own deployment, the only one holding Anthropic's key; Bedrock stays Cohort 1's path, and
+switching Cohort 0 back is one line; **THE GATE** (C4-T item 3) now includes Anthropic's data processing terms: no real
+dream passes through the Anthropic adapter until the founder confirms they are saved (alongside Soniox's), built as a
+gate, invented nights only until then (Task 10); question 5 confirmed (A returns its splits alone; the phone cuts the
+kept text and builds the mirror's dreams); question 2 agreed: effort levels, not thinking budgets, on **both** adapters,
+the plan's values marked provisional until Model Work's restated per-step values arrive (Tasks 2 and 3). **Head's message
+47**: A's `recording` counts from 1, in the order the night's recordings are sent (as B's dream numbers do); Model Work
+states it in A.md (Task 6; not provisional). **D181** (owner): question 16 yes (both servers share Soniox's and BFL's
+keys); question 17 the lean (Cohort 0's feedback reader in the orchestration branch); question 13: Dev's define file is
+`~/.soul-dreams/recording-dev.json`, Dev's own, whose testers' beta key the Cohort 0 server's replaces when Dev points
+to it (Task 16 gives that paste).
 
 No implementation in this session; no AWS or Anthropic action by Claude Code. Every AWS and Anthropic step is an owner
 task with its exact command (Part 5). **No new package**, app or server (R10; question 10). No new guard, setting file,
@@ -21,11 +32,10 @@ Swift or storage change. No rule wording changes (D180 item 1).
 Status.md's first line names `interpretation-flow` (2026-11-27); this branch starts from that branch's head, whose
 last commits (D178, the second intake, `1c04150`) Status.md already records. Not a stop.
 
-**Nothing found is a D91 stop for writing the plan.** Two findings change what the existing code would do with a real
-model and are planned as their own tasks with a question each: Draft 2's step A answers its splits alone, which the
-mirror route refuses today (Task 5, question 5); and Draft 2's thinking budgets cannot be sent to Claude Opus, Sonnet
-or Haiku 5.5 as budgets at all (Task 2, question 2). Both are with the head and Model Work (D180) and must be answered
-before the switch is turned on; neither changes what a dreamer sees.
+**Nothing found is a D91 stop.** Two findings changed what the existing code would do with a real model, and both are
+now answered by the head (message 46): Draft 2's step A answers its splits alone, which the mirror route refused (Task
+6); and Draft 2's thinking budgets cannot be sent to Claude Opus, Sonnet or Haiku 5.5 at all, so both adapters send
+effort levels (Tasks 2 and 3, values provisional). Neither changes what a dreamer sees.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -39,7 +49,7 @@ Anthropic's own Messages API, called only from a second deployment of our server
 key; the testers' server (`SoulDreamsServer`) has neither the key nor the permission, and its code never builds the
 Anthropic caller. SoulDreams Dev points to the Cohort 0 server (the founder's app will when it calls a server; today it
 calls none, D167). With the one setting (`COHORT0_MODELS`) still on `stand-in`, the Cohort 0 server answers exactly as
-the testers' does. When the owner turns it on (Task 11, on his
+the testers' does. When the owner turns it on (Task 12, on his
 word, after the Cohort 0 server is deployed and the first scripted run on invented nights has been looked at), the two
 steps that already run one Draft 2 entry each, the mirror (A) and the correction (B), call Claude in setup A (all
 Opus 5.5) for Dev; every other step keeps its stand-in until the orchestration calls the letters (part four of the
@@ -99,36 +109,44 @@ or B, and Draft 2's cases N21, N23 and N25 on all three models, judged afterward
 2. **The Anthropic adapter**, `server/src/anthropic.ts` (Task 2): one `Caller` for the three Claude models, with no
    package (the runtime's `fetch`, as `painting.ts` does for BFL). Fixed text as system blocks, the dreamer's words
    last as the one user turn; no `cache_control`, no beta header, no `metadata`, no user id, no sampling field; the
-   step's thinking budget sent as effort (question 2); `max_tokens` the step's cap plus room for thinking; US-only
+   step's thinking budget sent as effort (`effort.ts`, shared with the Bedrock adapter; provisional values, question 2);
+   `max_tokens` the step's cap plus room for thinking; US-only
    inference, and an answer that does not say it ran there fails; only text blocks are read, never a thinking block;
    every failure a `ModelFailure` code, an error's body never read; a request over 90,000 bytes never sent. Its prices
    as read, times 1.1 in the US. `callModel` logs a failed call's code (`modelFailed`, numbers only).
-3. **Each live step's system prompt composed from the table** (`systemOf`, Task 3): the step's file with its role's
+3. **The Bedrock adapter speaks effort too** (Task 3; head's message 46): no thinking budget; `output_config.effort`
+   and the thinking type in `additionalModelRequestFields`, `maxTokens` the cap plus the same room; still switched off,
+   the fields' place on Converse to be confirmed on AWS's page at activation.
+4. **Each live step's system prompt composed from the table** (`systemOf`, Task 4): the step's file with its role's
    preface put where the file marks it (`⟨_preface-data.md⟩`); a file with no mark, or any other mark left (a
    build-time insert not built), is refused. `liveEntry` names the one entry a step may run live (one entry, Cohort 0,
    no inserts: today A and B); `setupsFrom` fills setups A and B from `steps.json` for those steps.
-4. **The second stack** (Task 4): `ServerStack` takes `deployment`; `infra/app.ts` makes `SoulDreamsServer`
+5. **The second stack** (Task 5): `ServerStack` takes `deployment`; `infra/app.ts` makes `SoulDreamsServer`
    (`testers`, unchanged: the same three grants, the same one variable) and `SoulDreamsCohort0` (`cohort0`: the same
    resources, its own; its role reads its four keys, Anthropic's included; its Lambda's second variable names it).
-5. **The mirror reads step A's answer** (Task 5): A answers its splits alone (`{"splits":[...]}`); the dreams are the
-   kept text as sent, which the phone cuts (question 5). A stand-in that hands the dreams back is read as before.
-6. **The wiring and the one setting** (Task 6): the door reads its own deployment's beta key (`betaKeyParameter`).
+6. **The mirror reads step A's answer** (Task 6): A answers its splits alone (`{"splits":[...]}`); the dreams are the
+   kept text as sent, which the phone cuts (head's message 46). A counts recordings from 1 in the order sent (head's
+   message 47); the server hands each split on as the phone's place, from 0 (A's 1 is the phone's 0), so the phone and
+   its protocol are unchanged. A stand-in that hands the dreams back is read as before.
+7. **The wiring and the one setting** (Task 7): the door reads its own deployment's beta key (`betaKeyParameter`).
    `COHORT0_MODELS` (`'stand-in'`, the owner's switch). Only in the Cohort 0 server and only on `'anthropic'`, the live
    steps call their models in the setup in force (`ACTIVE`, A) through Anthropic, with the composed system, Anthropic's
    key and its US prices; every other step keeps its stand-in. The testers' server never builds the Anthropic caller,
    whatever the setting. The table is read once, only when on.
-7. **The scripts** (Task 7): `run.ts --via anthropic --out <folder>` (the key read from Parameter Store with the owner's
+8. **The scripts** (Task 8): `run.ts --via anthropic --out <folder>` (the key read from Parameter Store with the owner's
    profile, no config file); `three-models` (all three models), `setup --setup A|B` (each step on its own model), and
    `cases` (N21, N23, N25 on all three models through the app's own routes). The three-model plan now sends the system
    and tail the app's route sends (it sent the raw dreams joined by blank lines and the preface and file as two blocks).
-8. **The phone judges the answers** (Task 8): `app/test/readings/live_cases_test.dart`, skipped unless
+9. **The phone judges the answers** (Task 9): `app/test/readings/live_cases_test.dart`, skipped unless
    `--dart-define=LIVE_CASES=<folder>` names the runner's folder: N21 cut into three dreams that join back to the kept
    text; N23's insert applied and its framing words nowhere; N25 no dream emptied; no account holding a word not told
    or said.
-9. **Hosts per flavour** (Task 9): `Hosts.cohort0Server` in `app/lib/core/hosts.dart` (empty until the owner's deploy;
-   Task 15 fills it); `main_dev.dart` sends every call (recording, feedback, reading, opening, reflection, painting)
-   there; `main.dart` and `main_founder.dart` never name it (a test reads them).
-10. **Mutation rows** S467 to S503 and A1656 to A1658 (Task 10).
+10. **Hosts per flavour, and THE GATE** (Task 10): `Hosts.cohort0Server` in `app/lib/core/hosts.dart` (empty until the
+    owner's deploy; Task 16 fills it); `main_dev.dart` sends every call (recording, feedback, reading, opening,
+    reflection, painting) there; `main.dart` never names it; `Gate.anthropicTermsSaved` (`app/lib/core/gate.dart`,
+    false) and a test: while it is false the founder's app never names the Cohort 0 server, so only Dev, with invented
+    nights only, reaches Anthropic. The founder opens the gate on his word, in a commit of its own.
+11. **Mutation rows** S467 to S507 and A1656 to A1659 (Task 11).
 
 ### What it does not build
 
@@ -141,7 +159,7 @@ or B, and Draft 2's cases N21, N23 and N25 on all three models, judged afterward
 - No prompt text, example reading or check rule (R7); no caching (question 8); no streaming; no fallbacks (question 9).
 - Nothing in the founder's app: it calls no server yet (D167); when its journey comes, it takes `Hosts.cohort0Server`.
 - No change to `tool/read_feedback.sh`, which reads the testers' stack's bucket only (banked B5).
-- The Bedrock adapter stays as it is, switched off (banked finding B1).
+- The Bedrock adapter stays switched off (it now speaks effort, Task 3).
 
 ### Worked examples (invented only, R2)
 
@@ -149,8 +167,8 @@ From `server/scripts/draft2/model-work-opening-draft-2.fixtures.md` (the checked
 `fixtures/invented-nights.json`; no case's words are written again here or in the code.
 
 - **N21** (one recording, three dreams): the runner sends `{"lang":"en","dreams":[<N21's kept text>]}` as the user turn
-  with A's composed system. A good answer is `{"splits":[{"recording":0,"starts":[<two starts>]}]}`; the route hands
-  back the kept text and the splits; the judge's `cutMirror` makes three boxes that join back to the kept text. A start
+  with A's composed system. A good answer is `{"splits":[{"recording":1,"starts":[<two starts>]}]}` (its one recording is 1); the route hands
+  back the kept text and the splits (recording 0, the phone's place); the judge's `cutMirror` makes three boxes that join back to the kept text. A start
   found twice (N21's fifth quote) leaves the recording whole: the judge fails it (proven, Part 6).
 - **N23** (an utterance at the mirror): `{"lang":"en","dreams":[<two dreams>],"utterance":<said>}` with B's system. The
   judge applies the model's ops with the phone's `applyOps`: the insert after N23's anchor lands, and the framing words
@@ -161,11 +179,12 @@ From `server/scripts/draft2/model-work-opening-draft-2.fixtures.md` (the checked
 
 ### The decisions, by number (the leans; Part 4 holds the questions)
 
-1 a separate Cohort 0 deployment (D180); 2 budget as effort, cap plus 8,000 (with the head); 3 `"us"` (D180); 4 the
-preface where it is marked; 5 A's answer is splits alone, the dreams as sent (with the head); 6 the 90,000-byte cap;
-7 the founder is applying for ZDR (D180), invented nights meanwhile; 8 caching off; 9 no fallbacks; 10 no package;
-11 setup A in Dev; 12 the orchestration next (D180, Part 8); 13 Dev's define file carries the Cohort 0 server's beta key
-as `BETA_KEY`; 14 a spend limit; 15 the geo check strict; 16 Soniox's and BFL's keys shared by both deployments.
+1 a separate Cohort 0 deployment (D180); 2 effort on both adapters, cap plus 8,000, provisional values (head's message
+46); 3 `"us"` (D180); 4 the preface where it is marked; 5 A's answer is splits alone, recordings from 1 (head's messages
+46, 47); 6 the 90,000-byte cap; 7 ZDR applied for (D180), and THE GATE (head's message 46): invented nights only;
+8 caching off; 9 no fallbacks; 10 no package; 11 setup A in Dev; 12 the orchestration next (D180, Part 8); 13 Dev's
+`recording-dev.json` carries the Cohort 0 server's beta key (D181); 14 a spend limit; 15 the geo check strict;
+16 Soniox's and BFL's keys shared (D181); 17 Cohort 0's feedback reader in the orchestration branch (D181).
 
 ### The tests (test-first, on the Mac)
 
@@ -181,7 +200,7 @@ and the judge against folders the fake run wrote (good answers pass, a bad split
   Claude prices `NaN` until read (`models.ts:134`). `SETUPS` A and B are stand-ins (`models.ts:92`).
 - The Bedrock adapter `server/src/bedrock.ts:65` sends `thinking: {type: 'enabled', budget_tokens}` where a budget is
   set (`bedrock.ts:78`) and `maxTokens = cap + budget` (`bedrock.ts:50`). Per Anthropic's Effort page these models
-  refuse `budget_tokens`; Bedrock's own page is still to be read (banked B1).
+  refuse `budget_tokens`; Task 3 makes it send effort (head's message 46).
 - One function URL for all three flavours: `app/lib/core/hosts.dart` `Hosts.server`. Only `main_dev.dart` calls the
   server (`BETA_KEY` from the define file, `main_dev.dart:50` to `59`), each sender taking `server` with
   `Hosts.server` as its default (`recording.dart:52`, `feedback.dart:65`, `readings.dart:149`, `opening.dart:210`,
@@ -200,7 +219,7 @@ and the judge against folders the fake run wrote (good answers pass, a bad split
   the files). `filesFor` sends the preface and the file (mark included) as two blocks (`steps-table.ts:138`).
 - Step A's file asks for `{"splits":[{"recording":<number>,"starts":[...]}]}` only (`A.md`, OUTPUT); the mirror route
   required `dreams` (`opening.ts:100`, `parseMirrored`) and so would fail every real A answer. The recording number is
-  0-based in the server (`opening.ts:124`) and the phone (`opening.dart:82`); A.md does not say (question 5).
+  0-based in the server (`opening.ts:124`) and the phone (`opening.dart:82`); A.md did not say (head's message 47: from 1).
 - The three-model script sent the dreams joined by blank lines (`three-models.ts:63` before this branch), not the
   route's JSON tail (`opening.ts:71`).
 - Draft 2's cases: N21 to N26 in the checked copy; the app's tests read them (`draft2_fixtures.dart`); N21, N23 and N25
@@ -220,11 +239,12 @@ git status --short && git log --oneline -1 && python3 -I -B tool/checks/guards.p
 
 Expected: nothing from `git status`; this plan's commit; `guards (tracked): all passed`; `No issues found!`;
 `+1312: All tests passed!`; `> tsc -p tsconfig.json`; `ℹ tests 355`, `ℹ fail 0`. Anything else: stop (R14).
-(Since `f79f9d1`, this plan's first version, no code has changed.)
+(Since `f79f9d1`, this plan's first version, no code has changed.) Each task's committed files must be identical to its
+block's result (`git diff` of the block's files against the proven snapshot shows nothing).
 
 Each task below is one commit. Apply its block with `git apply` from the repository root, then run
 `(cd server && npm run check | tail -1 && npm test 2>&1 | grep -E '^ℹ (tests|fail)') ; python3 -I -B tool/checks/guards.py | tail -1`
-(Task 9: `(cd app && fvm flutter analyze --no-pub | tail -1 && fvm flutter test --no-pub | tail -1)`).
+(Task 10: `(cd app && fvm flutter analyze --no-pub | tail -1 && fvm flutter test --no-pub | tail -1)`).
 Test-first: in each task, write the test files of its block first and see the named tests fail (or the build stop)
 before the source files.
 
@@ -232,9 +252,9 @@ before the source files.
 
 `api.anthropic.com` joins the server's hosts (R10, G9) with the one address, `ANTHROPIC_MESSAGES_URL`.
 `parameter-names.ts` gains the Cohort 0 server's own beta key (`/souldreams/cohort0/beta-key`), Anthropic's key
-(`/souldreams/anthropic-key`), each deployment's keys (`PARAMETERS_OF`; the testers' `PARAMETERS` unchanged) and its
-beta key (`BETA_KEY_OF`), and `deploymentOf` (D180). Tests first: `hosts.test.ts` (the hosts, the address over https)
-and the new `parameter-names.test.ts` (two). Expected after: `ℹ tests 358`, `ℹ fail 0`.
+(`/souldreams/anthropic-key`), each deployment's keys (`PARAMETERS_OF`; the testers' `PARAMETERS` unchanged; Soniox's
+and BFL's shared, D181) and its beta key (`BETA_KEY_OF`), and `deploymentOf` (D180). Tests first: `hosts.test.ts` (the
+hosts, the address over https) and the new `parameter-names.test.ts` (two). Expected after: `ℹ tests 358`, `ℹ fail 0`.
 
 ```diff
 diff --git a/server/src/hosts.ts b/server/src/hosts.ts
@@ -417,22 +437,23 @@ index 0000000..3a48fa9
 +});
 ```
 
-### Task 2 · Server: the Anthropic adapter, its prices, a failed call's code
+### Task 2 · Server: effort in place of budgets; the Anthropic adapter, its prices, a failed call's code
 
-`server/src/anthropic.ts` as Part 1 item 2 describes; `ModelFailure` in `models.ts` (a code, never a word) and
-`callModel` logging `modelFailed <step place> <model place> <code>` before it rethrows; `modelFailed` last in
-`LOG_EVENTS`. Tests first: `anthropic.test.ts` (16 tests: the exact request and headers, nothing identifying or cached,
-the geo both ways, effort for each model and budget, refusals before sending, the byte cap, each failure code, usage,
-the prices); one in `models.test.ts`; the log list; the compiled file list. Expected after: `ℹ tests 375`, `ℹ fail 0`.
-Under question 2 the effort table and `THINKING_ROOM` are one line each; `GEO` is one line (D180: `"us"`).
+`server/src/effort.ts` (shared by both adapters: `EFFORTS`, `THINKING_ROOM`, `thinkingFor`; values provisional until
+Model Work's restated per-step values, head's message 46) and `server/src/anthropic.ts` as Part 1 item 2 describes;
+`ModelFailure` in `models.ts` (a code, never a word) and `callModel` logging `modelFailed <step place> <model place>
+<code>` before it rethrows; `modelFailed` last in `LOG_EVENTS`. Tests first: `anthropic.test.ts` (16 tests: the exact
+request and headers, nothing identifying or cached, the geo both ways, effort for each model and budget, refusals before
+sending, the byte cap, each failure code, usage, the prices); one in `models.test.ts`; the log list; the compiled file
+list. Expected after: `ℹ tests 375`, `ℹ fail 0`.
 
 ```diff
 diff --git a/server/src/anthropic.ts b/server/src/anthropic.ts
 new file mode 100644
-index 0000000..f518cc2
+index 0000000..7595204
 --- /dev/null
 +++ b/server/src/anthropic.ts
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,168 @@
 +// The Anthropic adapter (D179): Claude through Anthropic's own Messages API,
 +// for the Cohort 0 builds only (SoulDreams Dev and the founder's app; the
 +// testers' never: door.ts routes by the key). One caller behind the one
@@ -447,6 +468,7 @@ index 0000000..f518cc2
 +// 2026-11-28: Models overview, API versions, Data residency, Effort, Errors,
 +// Handling stop reasons, Pricing, Prompt caching, API and data retention.]
 +import { ANTHROPIC_MESSAGES_URL } from './hosts.ts';
++import { THINKING_ROOM, thinkingFor } from './effort.ts';
 +import { type Answer, type Caller, CLAUDE_NAMES, type ClaudeName, type ModelChoice, ModelFailure, type Price, type Prompt } from './models.ts';
 +
 +/** The API version sent with every request [READ, API versions]. */
@@ -468,39 +490,6 @@ index 0000000..f518cc2
 + * [READ, Pricing, long context] (an assumption; the plan's question 6).
 + */
 +export const REQUEST_BYTES_LIMIT = 90000;
-+
-+/**
-+ * Room for the model's thinking on top of the step's output cap: thinking
-+ * counts within max_tokens [READ, Effort], and Claude Opus 5.5 always thinks
-+ * (the plan's question 2).
-+ */
-+export const THINKING_ROOM = 8000;
-+
-+export type Effort = 'low' | 'medium' | 'high';
-+
-+/** How a step's thinking budget in the table is sent: budget_tokens is refused by these models [READ, Effort]. */
-+export const EFFORTS: Readonly<Record<number, Effort>> = Object.freeze({ 0: 'low', 1024: 'medium', 2048: 'high' });
-+
-+export interface Thinking {
-+  readonly effort: Effort;
-+  readonly thinking?: { readonly type: 'adaptive' | 'disabled' | 'between_tools' };
-+}
-+
-+/**
-+ * The effort and thinking sent for [budget] on [model] (the plan's question
-+ * 2): no budget is the least thinking each model allows (Opus 5.5 cannot
-+ * stop thinking; Sonnet 5.5 stops with between_tools, Haiku 5.5 with
-+ * disabled, both at low effort [READ, Effort]); a budget is adaptive
-+ * thinking at its effort. A budget with no effort is refused.
-+ */
-+export function thinkingFor(model: ClaudeName, budget: number): Thinking {
-+  const effort = EFFORTS[budget];
-+  if (effort === undefined) throw new Error('no-effort');
-+  if (budget > 0) return { effort, thinking: { type: 'adaptive' } };
-+  if (model === 'claude-sonnet-5-5') return { effort, thinking: { type: 'between_tools' } };
-+  if (model === 'claude-haiku-5-5') return { effort, thinking: { type: 'disabled' } };
-+  return { effort };
-+}
 +
 +/** The request's body for [choice] and [prompt], in [geo]. */
 +export function requestOf(choice: ModelChoice, prompt: Prompt, geo: Geo): Record<string, unknown> {
@@ -633,6 +622,52 @@ index 0000000..f518cc2
 +    ) as Record<ClaudeName, Price>,
 +  );
 +}
+diff --git a/server/src/effort.ts b/server/src/effort.ts
+new file mode 100644
+index 0000000..20e00aa
+--- /dev/null
++++ b/server/src/effort.ts
+@@ -0,0 +1,40 @@
++// How a step's thinking is asked for, on both adapters (head's message 46,
++// answer 50; D179): as an effort level, never as a thinking budget, which
++// Claude Opus, Sonnet and Haiku 5.5 refuse [READ, platform.claude.com,
++// Effort, 2026-11-28]. Draft 2's table still gives budgets (0, 1024, 2048);
++// each is read here as an effort. PROVISIONAL: the plan's values, until the
++// Model Work worker's restated per-step values arrive and replace them.
++import type { ClaudeName } from './models.ts';
++
++/**
++ * Room for the model's thinking on top of the step's output cap: thinking
++ * counts within max_tokens [READ, Effort], and Claude Opus 5.5 always thinks
++ * (the plan's question 2; provisional).
++ */
++export const THINKING_ROOM = 8000;
++
++export type Effort = 'low' | 'medium' | 'high';
++
++/** How a step's thinking budget in the table is sent: budget_tokens is refused by these models [READ, Effort]. Provisional. */
++export const EFFORTS: Readonly<Record<number, Effort>> = Object.freeze({ 0: 'low', 1024: 'medium', 2048: 'high' });
++
++export interface Thinking {
++  readonly effort: Effort;
++  readonly thinking?: { readonly type: 'adaptive' | 'disabled' | 'between_tools' };
++}
++
++/**
++ * The effort and thinking sent for [budget] on [model] (the plan's question
++ * 2): no budget is the least thinking each model allows (Opus 5.5 cannot
++ * stop thinking; Sonnet 5.5 stops with between_tools, Haiku 5.5 with
++ * disabled, both at low effort [READ, Effort]); a budget is adaptive
++ * thinking at its effort. A budget with no effort is refused.
++ */
++export function thinkingFor(model: ClaudeName, budget: number): Thinking {
++  const effort = EFFORTS[budget];
++  if (effort === undefined) throw new Error('no-effort');
++  if (budget > 0) return { effort, thinking: { type: 'adaptive' } };
++  if (model === 'claude-sonnet-5-5') return { effort, thinking: { type: 'between_tools' } };
++  if (model === 'claude-haiku-5-5') return { effort, thinking: { type: 'disabled' } };
++  return { effort };
++}
 diff --git a/server/src/models.ts b/server/src/models.ts
 index 4fa0b69..de6ef65 100644
 --- a/server/src/models.ts
@@ -689,10 +724,10 @@ index afb0607..5687039 100644
  
 diff --git a/server/test/anthropic.test.ts b/server/test/anthropic.test.ts
 new file mode 100644
-index 0000000..1413125
+index 0000000..4c7c4ca
 --- /dev/null
 +++ b/server/test/anthropic.test.ts
-@@ -0,0 +1,240 @@
+@@ -0,0 +1,238 @@
 +// The Anthropic adapter (D179): the request as Anthropic's pages give it,
 +// with no identifier and nothing cached (R4); the answer's text blocks
 +// only; every failure a code (R3); the prices as read.
@@ -704,15 +739,13 @@ index 0000000..1413125
 +  type AnthropicSend,
 +  anthropicCaller,
 +  anthropicPrices,
-+  EFFORTS,
 +  GEO,
 +  GEOS,
 +  REQUEST_BYTES_LIMIT,
 +  REQUEST_MS,
 +  requestOf,
-+  THINKING_ROOM,
-+  thinkingFor,
 +} from '../src/anthropic.ts';
++import { EFFORTS, THINKING_ROOM, thinkingFor } from '../src/effort.ts';
 +import { ANTHROPIC_MESSAGES_URL } from '../src/hosts.ts';
 +import { CLAUDE_NAMES, ModelFailure } from '../src/models.ts';
 +
@@ -934,10 +967,10 @@ index 0000000..1413125
 +  }
 +});
 diff --git a/server/test/dist.test.ts b/server/test/dist.test.ts
-index 5bdc87c..c1c6580 100644
+index 5bdc87c..aa92e3c 100644
 --- a/server/test/dist.test.ts
 +++ b/server/test/dist.test.ts
-@@ -12,6 +12,7 @@ test('the compiled files, the marker and the instructions, nothing else', () =>
+@@ -12,10 +12,12 @@ test('the compiled files, the marker and the instructions, nothing else', () =>
    const files = readdirSync(CODE, { recursive: true }).map(String).sort();
    const shipped = readdirSync(SOURCE).map((name) => `instructions/${name}`);
    assert.deepEqual(files, [
@@ -945,6 +978,11 @@ index 5bdc87c..c1c6580 100644
      'bedrock.js',
      'beta-key.js',
        'correction.js',
+     'door.js',
++    'effort.js',
+     'feedback-store.js',
+     'feedback.js',
+     'handler.js',
 diff --git a/server/test/models.test.ts b/server/test/models.test.ts
 index 8bdd9b9..8d603d9 100644
 --- a/server/test/models.test.ts
@@ -989,9 +1027,134 @@ index 39a5504..8c98054 100644
  
 ```
 
-### Task 3 · Server: each live step's system prompt, the live entries, the setups
+### Task 3 · Server: the Bedrock adapter speaks effort too
 
-`systemOf`, `liveEntry` and `setupsFrom` in `steps-table.ts` (Part 1 item 3). Tests first: five in
+Head's message 46 (answer 50): no budget on either adapter. `bedrock.ts` asks `thinkingFor` (effort.ts) and sends
+`additionalModelRequestFields: {output_config: {effort}, thinking?}`, `maxTokens` the cap plus `THINKING_ROOM`; still
+switched off; where Converse carries these fields is to be confirmed on AWS's page at activation. Tests first: the two
+`bedrock.test.ts` tests that pinned the budget now pin effort (renamed "thinking as effort, never a budget, the room on
+top"). Expected after: `ℹ tests 375`, `ℹ fail 0`.
+
+```diff
+diff --git a/server/src/bedrock.ts b/server/src/bedrock.ts
+index d66cab1..0850b51 100644
+--- a/server/src/bedrock.ts
++++ b/server/src/bedrock.ts
+@@ -6,9 +6,14 @@
+ // real client is wired on the day AWS opens (a package question, Part 4).
+ // Fixed text goes first as the system and the dreamer's words last as the
+ // only user turn, never cached (D158: caching off until AWS's pages say it
+-// fits retention mode "none"). A model's profile id and price are read from
++// fits retention mode "none"). Thinking is asked for as an effort level,
++// never a budget, as on the Anthropic adapter (head's message 46, answer 50;
++// effort.ts, provisional); where Converse carries Anthropic's own fields
++// (additionalModelRequestFields) is to be confirmed on AWS's page at
++// activation. A model's profile id and price are read from
+ // AWS's own pages at activation, never assumed: both are unset here, and a
+ // call with either unset fails. Every error is a code, never a word (R3).
++import { type Effort, THINKING_ROOM, type Thinking, thinkingFor } from './effort.ts';
+ import type { Answer, Caller, ClaudeName, ModelChoice, Prompt } from './models.ts';
+ 
+ /** The part of Bedrock's Converse request this adapter uses. */
+@@ -20,8 +25,9 @@ export interface ConverseInput {
+     readonly content: readonly { readonly text: string }[];
+   }[];
+   readonly inferenceConfig: { readonly maxTokens: number };
+-  readonly additionalModelRequestFields?: {
+-    readonly thinking: { readonly type: 'enabled'; readonly budget_tokens: number };
++  readonly additionalModelRequestFields: {
++    readonly output_config: { readonly effort: Effort };
++    readonly thinking?: Thinking['thinking'];
+   };
+ }
+ 
+@@ -43,13 +49,13 @@ export type ProfileIds = Readonly<Partial<Record<ClaudeName, string>>>;
+ export const PROFILE_IDS: ProfileIds = Object.freeze({});
+ 
+ /**
+- * The output cap sent with a call: the step's own cap, and its reasoning
+- * budget on top where it has one, since Bedrock counts the thinking within
+- * the cap. To be confirmed on AWS's page at activation (Part 4, question 33).
++ * The output cap sent with a call: the step's own cap and the room for
++ * thinking on top (effort.ts), as the thinking counts within the cap. To be
++ * confirmed on AWS's page at activation (Part 4, question 33).
+  */
+ export function tokensFor(choice: ModelChoice): number {
+   if (choice.maxOutputTokens === undefined) throw new Error('no-max');
+-  return choice.maxOutputTokens + (choice.reasoningCap ?? 0);
++  return choice.maxOutputTokens + THINKING_ROOM;
+ }
+ 
+ function count(n: number | undefined, required: boolean): number {
+@@ -69,13 +75,13 @@ export function bedrockCaller(converse: Converse, profiles: ProfileIds = PROFILE
+     if (modelId === undefined) throw new Error('no-profile');
+     const maxTokens = tokensFor(choice);
+     if (prompt.words === '') throw new Error('no-words');
+-    const reasoning = choice.reasoningCap ?? 0;
++    const { effort, thinking } = thinkingFor(choice.model as ClaudeName, choice.reasoningCap ?? 0);
+     const reply = await converse({
+       modelId,
+       system: prompt.fixed.map((text) => ({ text })),
+       messages: [{ role: 'user', content: [{ text: prompt.words }] }],
+       inferenceConfig: { maxTokens },
+-      ...(reasoning > 0 ? { additionalModelRequestFields: { thinking: { type: 'enabled' as const, budget_tokens: reasoning } } } : {}),
++      additionalModelRequestFields: { output_config: { effort }, ...(thinking === undefined ? {} : { thinking }) },
+     });
+     const text = (reply.output?.message?.content ?? []).map((part) => part.text ?? '').join('');
+     if (text === '') throw new Error('no-text');
+diff --git a/server/test/bedrock.test.ts b/server/test/bedrock.test.ts
+index ad820a5..56bf5dd 100644
+--- a/server/test/bedrock.test.ts
++++ b/server/test/bedrock.test.ts
+@@ -6,6 +6,7 @@
+ import assert from 'node:assert/strict';
+ import { test } from 'node:test';
+ import { type Converse, type ConverseInput, PROFILE_IDS, bedrockCaller, tokensFor } from '../src/bedrock.ts';
++import { THINKING_ROOM } from '../src/effort.ts';
+ import { CLAUDE_NAMES, MODELS, MODELS_LIVE, PRICES, STAND_INS, STEPS, callModel, validPrice, type CallDeps, type ModelChoice } from '../src/models.ts';
+ 
+ const PROFILES = {
+@@ -44,13 +45,14 @@ test('a request: fixed text as the system, words last', async () => {
+     modelId: 'profile-opus',
+     system: [{ text: '[fixed one]' }, { text: '[fixed two]' }],
+     messages: [{ role: 'user', content: [{ text: '[the words]' }] }],
+-    inferenceConfig: { maxTokens: 200 },
++    inferenceConfig: { maxTokens: 200 + THINKING_ROOM },
++    additionalModelRequestFields: { output_config: { effort: 'low' } },
+   });
+   assert.equal(got.text, '[answer a][answer b]');
+   assert.deepEqual(got.usage, { input: 11, output: 7, cacheRead: 0, cacheWrite: 0 });
+ });
+ 
+-test('reasoning: a capped step asks for its budget', async () => {
++test('thinking as effort, never a budget, the room on top', async () => {
+   let seen: ConverseInput | undefined;
+   const caller = bedrockCaller(async (input) => {
+     seen = input;
+@@ -58,11 +60,13 @@ test('reasoning: a capped step asks for its budget', async () => {
+   }, PROFILES);
+   await caller({ model: 'claude-sonnet-5-5', reasoningCap: 1024, maxOutputTokens: 500 }, prompt, false);
+   assert.equal(seen?.modelId, 'profile-sonnet');
+-  assert.deepEqual(seen?.additionalModelRequestFields, { thinking: { type: 'enabled', budget_tokens: 1024 } });
+-  assert.equal(seen?.inferenceConfig.maxTokens, 1524);
+-  assert.equal(tokensFor({ model: 'claude-sonnet-5-5', reasoningCap: 1024, maxOutputTokens: 500 }), 1524);
+-  assert.equal(tokensFor({ model: 'claude-haiku-5-5', maxOutputTokens: 200 }), 200);
+-  assert.equal(tokensFor({ model: 'claude-haiku-5-5', reasoningCap: 0, maxOutputTokens: 200 }), 200);
++  assert.deepEqual(seen?.additionalModelRequestFields, { output_config: { effort: 'medium' }, thinking: { type: 'adaptive' } });
++  assert.equal(JSON.stringify(seen).includes('budget'), false);
++  assert.equal(seen?.inferenceConfig.maxTokens, 500 + THINKING_ROOM);
++  await caller({ model: 'claude-haiku-5-5', maxOutputTokens: 200 }, prompt, false);
++  assert.deepEqual(seen?.additionalModelRequestFields, { output_config: { effort: 'low' }, thinking: { type: 'disabled' } });
++  assert.equal(tokensFor({ model: 'claude-sonnet-5-5', reasoningCap: 1024, maxOutputTokens: 500 }), 500 + THINKING_ROOM);
++  assert.equal(tokensFor({ model: 'claude-haiku-5-5', maxOutputTokens: 200 }), 200 + THINKING_ROOM);
+ });
+ 
+ test('what fails, with a code and never a word', async () => {
+```
+
+### Task 4 · Server: each live step's system prompt, the live entries, the setups
+
+`systemOf`, `liveEntry` and `setupsFrom` in `steps-table.ts` (Part 1 item 4). Tests first: five in
 `steps-table.test.ts`, two of them on Draft 2's own table and files (A and B compose; only they run live; setup A all
 Opus, setup B its own models). Expected after: `ℹ tests 380`, `ℹ fail 0`.
 
@@ -1178,7 +1341,7 @@ index 6fec69e..dfc1398 100644
 +});
 ```
 
-### Task 4 · Infra: the Cohort 0 server, a second stack of the same code
+### Task 5 · Infra: the Cohort 0 server, a second stack of the same code
 
 `ServerStack` takes `deployment`; `SoulDreamsServer` stays the testers' (`testers`: its grants and its one variable
 unchanged, so its template is the same); `SoulDreamsCohort0` (`cohort0`) has the same resources, its own, its role
@@ -1343,17 +1506,66 @@ index 6e9e505..6969201 100644
 +});
 ```
 
-### Task 5 · Server: the mirror reads step A's answer, its splits alone
+### Task 6 · Server: the mirror reads step A's answer, its splits alone, recordings from 1
 
-`mirrorNight` takes an answer of splits alone as A's (Part 1 item 5); one with neither, or another key, still fails.
-Tests first: two in `opening.test.ts`. Expected after: `ℹ tests 385`, `ℹ fail 0`. Question 5 (with the head).
+`mirrorNight` takes an answer of splits alone as A's (head's message 46); one with neither, or another key, still
+fails. `splitsOf` reads A's `recording` from 1, in the order sent (head's message 47), and hands each split to the phone
+as its place, from 0; 0 or past the last recording is dropped. Tests first: three in `opening.test.ts` and the existing
+splits tests restated in A's numbers (the phone's expectations unchanged); the telling's test in `scripts.test.ts`
+gives A's 1. Expected after: `ℹ tests 386`, `ℹ fail 0`.
 
 ```diff
 diff --git a/server/src/opening.ts b/server/src/opening.ts
-index 30591d1..a4e059d 100644
+index 30591d1..7b06f82 100644
 --- a/server/src/opening.ts
 +++ b/server/src/opening.ts
-@@ -158,7 +158,12 @@ export interface Mirrored {
+@@ -106,7 +106,8 @@ export function parseMirrored(text: string, count: number): string[] | null {
+  * Step A's split of one recording into its dreams (D174; head's message
+  * 39): the first words of each dream after the first, verbatim. The phone
+  * finds each phrase in the words it sent and cuts before it; the server
+- * only checks the shape and passes them on.
++ * only checks the shape and passes them on. [recording] is the place in the
++ * phone's list, from 0.
+  */
+ export interface Split {
+   readonly recording: number;
+@@ -115,16 +116,17 @@ export interface Split {
+ 
+ const SPLIT_KEYS = ['recording', 'starts'].join();
+ 
+-const splitOf = (x: unknown, count: number): x is Split => {
+-  if (typeof x !== 'object' || x === null || Object.keys(x).sort().join() !== SPLIT_KEYS) return false;
++/**
++ * A's split as the phone takes it, or null: A counts the night's recordings
++ * from 1, in the order they are sent (head's message 47, as B's dream numbers
++ * do), so its recording n is the phone's place n - 1.
++ */
++const splitOf = (x: unknown, count: number): Split | null => {
++  if (typeof x !== 'object' || x === null || Object.keys(x).sort().join() !== SPLIT_KEYS) return null;
+   const { recording, starts } = x as Record<string, unknown>;
+-  return (
+-    Number.isInteger(recording) &&
+-    (recording as number) >= 0 &&
+-    (recording as number) < count &&
+-    Array.isArray(starts) &&
+-    starts.every((k) => typeof k === 'string')
+-  );
++  if (!Number.isInteger(recording) || (recording as number) < 1 || (recording as number) > count) return null;
++  if (!Array.isArray(starts) || !starts.every((k) => typeof k === 'string')) return null;
++  return { recording: (recording as number) - 1, starts: starts as string[] };
+ };
+ 
+ /**
+@@ -134,7 +136,7 @@ const splitOf = (x: unknown, count: number): x is Split => {
+  */
+ export function splitsOf(text: string, count: number): Split[] {
+   const splits = mirroredOf(text)?.['splits'];
+-  return Array.isArray(splits) ? splits.filter((x): x is Split => splitOf(x, count)) : [];
++  return Array.isArray(splits) ? splits.map((x) => splitOf(x, count)).filter((x): x is Split => x !== null) : [];
+ }
+ 
+ const NEXT_KEYS = ['image', 'kind', 'line'].join();
+@@ -158,7 +160,12 @@ export interface Mirrored {
  /** Mirrors one night: the mirror step, through [ask]; an answer not of the night fails. */
  export async function mirrorNight(instructions: readonly Instruction[], request: MirrorRequest, ask: Ask): Promise<Mirrored> {
    const { text, call } = await ask('mirror', promptOf(instructions, request));
@@ -1368,10 +1580,84 @@ index 30591d1..a4e059d 100644
    return { dreams, splits: splitsOf(text, request.dreams.length), usage: [call] };
  }
 diff --git a/server/test/opening.test.ts b/server/test/opening.test.ts
-index fb5e7bd..405d501 100644
+index fb5e7bd..d229d38 100644
 --- a/server/test/opening.test.ts
 +++ b/server/test/opening.test.ts
-@@ -125,6 +125,26 @@ test("a night mirrored: the model's splits passed through, unread", async () =>
+@@ -60,30 +60,43 @@ test("the mirror's answer: as many dreams, none blank, or null", () => {
+ 
+ // Step A's splits (D174; head's message 39): each later dream's first
+ // words, verbatim, passed through when well shaped, every one dropped when
+-// any is not; never a failure.
+-const SPLIT = [{ recording: 1, starts: ['a red door', 'then a field of snow'] }];
++// any is not; never a failure. A counts its recordings from 1, in the order
++// sent (head's message 47); the phone's are its list's places, from 0, so
++// the server hands each split on one place lower.
++const SPLIT = [{ recording: 2, starts: ['a red door', 'then a field of snow'] }];
++const PHONE_SPLIT = [{ recording: 1, starts: ['a red door', 'then a field of snow'] }];
+ test("the mirror's splits: phrases passed through, the dreams kept", () => {
+   const text = JSON.stringify({ dreams: ['x', 'y'], splits: SPLIT });
+   assert.deepEqual(parseMirrored(text, 2), ['x', 'y']);
+-  assert.deepEqual(splitsOf(text, 2), SPLIT);
++  assert.deepEqual(splitsOf(text, 2), PHONE_SPLIT);
+   assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'], splits: [] }), 2), []);
+   assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'] }), 2), []);
+ });
+ 
++test("A's recording 1 is the first sent, 2 the second", () => {
++  const at = (recording: number) => JSON.stringify({ splits: [{ recording, starts: ['a b'] }] });
++  assert.deepEqual(splitsOf(at(1), 2), [{ recording: 0, starts: ['a b'] }]);
++  assert.deepEqual(splitsOf(at(2), 2), [{ recording: 1, starts: ['a b'] }]);
++  assert.deepEqual(splitsOf(at(0), 2), []);
++  assert.deepEqual(splitsOf(at(3), 2), []);
++  assert.deepEqual(splitsOf(at(1), 1), [{ recording: 0, starts: ['a b'] }]);
++});
++
+ test('a malformed split is dropped alone, never the mirror', () => {
+   const at = (s: unknown): string => JSON.stringify({ dreams: ['x', 'y'], splits: s });
+-  const good = { recording: 1, starts: ['a red door'] };
++  const good = { recording: 2, starts: ['a red door'] };
++  const handed = { recording: 1, starts: ['a red door'] };
+   for (const bad of ['x', null, {}, 1]) {
+     assert.deepEqual(splitsOf(at(bad), 2), [], JSON.stringify(bad));
+     assert.deepEqual(parseMirrored(at(bad), 2), ['x', 'y'], JSON.stringify(bad));
+   }
+-  for (const bad of [null, 1, 'x', [], { recording: 2, starts: ['a b'] }, { recording: -1, starts: ['a b'] },
+-    { recording: 0.5, starts: ['a b'] }, { recording: '0', starts: ['a b'] }, { recording: 0 }, { starts: ['a b'] },
+-    { recording: 0, starts: 'a b' }, { recording: 0, starts: [3] }, { recording: 0, starts: [null] },
+-    { recording: 0, after_char: [3] }, { recording: 0, starts: ['a b'], after_char: [3] },
+-    { recording: 0, starts: ['a b'], text: 'x' }]) {
+-    assert.deepEqual(splitsOf(at([bad, good]), 2), [good], JSON.stringify(bad));
+-    assert.deepEqual(splitsOf(at([good, bad]), 2), [good], JSON.stringify(bad));
++  for (const bad of [null, 1, 'x', [], { recording: 3, starts: ['a b'] }, { recording: 0, starts: ['a b'] },
++    { recording: -1, starts: ['a b'] }, { recording: 1.5, starts: ['a b'] }, { recording: '1', starts: ['a b'] },
++    { recording: 1 }, { starts: ['a b'] }, { recording: 1, starts: 'a b' }, { recording: 1, starts: [3] },
++    { recording: 1, starts: [null] }, { recording: 1, after_char: [3] }, { recording: 1, starts: ['a b'], after_char: [3] },
++    { recording: 1, starts: ['a b'], text: 'x' }]) {
++    assert.deepEqual(splitsOf(at([bad, good]), 2), [handed], JSON.stringify(bad));
++    assert.deepEqual(splitsOf(at([good, bad]), 2), [handed], JSON.stringify(bad));
+     assert.deepEqual(parseMirrored(at([bad, good]), 2), ['x', 'y'], JSON.stringify(bad));
+   }
+   assert.deepEqual(splitsOf('x', 2), []);
+@@ -92,8 +105,11 @@ test('a malformed split is dropped alone, never the mirror', () => {
+ // Head's message 41: a failing start is the phone's to ignore, and a
+ // recording with no starts is no split; the server keeps both as given.
+ test('blank starts and an empty list are passed on', () => {
+-  const given = [{ recording: 0, starts: [] }, { recording: 1, starts: ['', ' ', 'a field'] }];
+-  assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'], splits: given }), 2), given);
++  const given = [{ recording: 1, starts: [] }, { recording: 2, starts: ['', ' ', 'a field'] }];
++  assert.deepEqual(splitsOf(JSON.stringify({ dreams: ['x', 'y'], splits: given }), 2), [
++    { recording: 0, starts: [] },
++    { recording: 1, starts: ['', ' ', 'a field'] },
++  ]);
+ });
+ 
+ test("the mirror's stand-in hands each dream back word for word", async () => {
+@@ -121,10 +137,30 @@ test("a night mirrored: the model's splits passed through, unread", async () =>
+     text: JSON.stringify({ dreams: request.dreams, splits: SPLIT }),
+     call: { step, model: 'stand-in-mirror', cost: 0, ...ZERO },
+   }));
+-  assert.deepEqual(got.splits, SPLIT);
++  assert.deepEqual(got.splits, PHONE_SPLIT);
    assert.deepEqual(got.dreams, request.dreams);
  });
  
@@ -1381,7 +1667,7 @@ index fb5e7bd..405d501 100644
 +  const got = await mirrorNight([], request, answer(JSON.stringify({ splits: SPLIT })));
 +  assert.deepEqual(got.dreams, request.dreams);
 +  assert.notEqual(got.dreams, request.dreams);
-+  assert.deepEqual(got.splits, SPLIT);
++  assert.deepEqual(got.splits, PHONE_SPLIT);
 +  const none = await mirrorNight([], request, answer(JSON.stringify({ splits: [] })));
 +  assert.deepEqual(none.dreams, request.dreams);
 +  assert.deepEqual(none.splits, []);
@@ -1398,18 +1684,32 @@ index fb5e7bd..405d501 100644
  test('a mirror answer not of the night fails it', async () => {
    const ask = async () => ({
      text: JSON.stringify({ dreams: ['x', 'y'] }),
+diff --git a/server/test/scripts.test.ts b/server/test/scripts.test.ts
+index 40bb4d5..24b2ae9 100644
+--- a/server/test/scripts.test.ts
++++ b/server/test/scripts.test.ts
+@@ -171,7 +171,8 @@ test("the telling's expected phrases: each once, after a space, in order", () =>
+     assert.match(told[at - 1]!, /\s/);
+     from = at;
+   }
+-  assert.deepEqual(splitsOf(JSON.stringify({ dreams: [told], splits: [{ recording: 0, starts: TELLING_STARTS }] }), 1), [
++  // A names the one recording 1; the phone takes it as its first, place 0 (head's message 47).
++  assert.deepEqual(splitsOf(JSON.stringify({ dreams: [told], splits: [{ recording: 1, starts: TELLING_STARTS }] }), 1), [
+     { recording: 0, starts: TELLING_STARTS },
+   ]);
+ });
 ```
 
-### Task 6 · Server: each deployment wired; the one setting
+### Task 7 · Server: each deployment wired; the one setting
 
 `DoorDeps.betaKeyParameter` (the door reads its deployment's own beta key; the testers' when none). `COHORT0_MODELS`
 (`'stand-in'`) and its type in `models.ts`. `wire` reads its deployment from its variables; only the Cohort 0 server
-with the setting on builds the Anthropic caller and the composed instructions (Part 1 item 6); a last parameter for
+with the setting on builds the Anthropic caller and the composed instructions (Part 1 item 7); a last parameter for
 tests (`Cohort0Wiring`: the setting, Anthropic's send, the table). Tests first: one in `door.test.ts`, seven in
-`handler.test.ts` (the testers' server never reaches Anthropic whatever the setting, and refuses the Cohort 0 server's beta key;
-the Cohort 0 server refuses the testers' key; off: stand-ins, nothing sent, the table unread; on: the mirror calls
-Opus with A composed and US prices, the correction B alone, an unwired step keeps its stand-in, a 529 is a 502 with
-its code logged). Expected after: `ℹ tests 393`, `ℹ fail 0`.
+`handler.test.ts` (the testers' server never reaches Anthropic whatever the setting, and refuses the Cohort 0 server's
+beta key; the Cohort 0 server refuses the testers' key; off: stand-ins, nothing sent, the table unread; on: the mirror
+calls Opus with A composed and US prices, the correction B alone, an unwired step keeps its stand-in, a 529 is a 502
+with its code logged). Expected after: `ℹ tests 394`, `ℹ fail 0`.
 
 ```diff
 diff --git a/server/src/door.ts b/server/src/door.ts
@@ -1741,13 +2041,14 @@ index 7d2cb3f..7d6a0ea 100644
 +});
 ```
 
-### Task 7 · Server: the scripts reach Anthropic; the setups and the cases
+### Task 8 · Server: the scripts reach Anthropic; the setups and the cases
 
-`run.ts --via anthropic` (Part 1 item 7; Bedrock's way unchanged), `three-models.ts` (`Pick`, `modelsFor`, the
+`run.ts --via anthropic` (Part 1 item 8; Bedrock's way unchanged), `three-models.ts` (`Pick`, `modelsFor`, the
 route's system and tail), `scripts/cases.ts` (N21, N23, N25 from the checked copy through the routes). The three
 existing tests that pinned the old tail and the two-block system now assert the route's (not weaker: the scripts must
 send what the app sends). Tests first: five new in `scripts.test.ts`, the runner's own test using the real table and
-files with a fake send. Expected after: `ℹ tests 398`, `ℹ fail 0`.
+files with a fake send; the fake's N21 answer names its recording 1, and the saved answer holds the phone's place 0.
+Expected after: `ℹ tests 399`, `ℹ fail 0`.
 
 ```diff
 diff --git a/server/scripts/cases.ts b/server/scripts/cases.ts
@@ -2082,7 +2383,7 @@ index 5f42394..383c1cf 100644
          deps.save(`three-models-${step.id}-${model}-${night}`, { step: step.id, model, night, text: answer.text, usage: answer.usage, cost });
          safeLog('scriptStep', [index, modelIndex, night, answer.usage.input, answer.usage.output, cost]);
 diff --git a/server/test/scripts.test.ts b/server/test/scripts.test.ts
-index 40bb4d5..5096ace 100644
+index 24b2ae9..7730bc2 100644
 --- a/server/test/scripts.test.ts
 +++ b/server/test/scripts.test.ts
 @@ -4,15 +4,19 @@
@@ -2146,7 +2447,7 @@ index 40bb4d5..5096ace 100644
  });
  
  // D176 (head's message 39): what step A should answer for that telling, the
-@@ -262,3 +269,132 @@ test('known-bad: a marker empty or in the input is refused', async () => {
+@@ -263,3 +270,133 @@ test('known-bad: a marker empty or in the input is refused', async () => {
    }
    assert.equal(requests.length, 0);
  });
@@ -2189,7 +2490,7 @@ index 40bb4d5..5096ace 100644
 +      ? words.includes(q23[2] ?? 'x')
 +        ? JSON.stringify({ ops: [{ op: 'insert', dream: 2, after: q23[3], text: q23[4] }], unapplied: '' })
 +        : 'not json'
-+      : JSON.stringify({ splits: [{ recording: 0, starts: [q21[2], q21[3]] }] });
++      : JSON.stringify({ splits: [{ recording: 1, starts: [q21[2], q21[3]] }] });
 +    return {
 +      status,
 +      json: async () => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 5, inference_geo: 'us' } }),
@@ -2225,6 +2526,7 @@ index 40bb4d5..5096ace 100644
 +  const n21 = saved[0]?.[1] as { answer: { dreams: string[]; splits: unknown[] } };
 +  assert.deepEqual(n21.answer.dreams, casesOf(copy)[0]?.dreams);
 +  assert.equal(n21.answer.splits.length, 1);
++  assert.equal((n21.answer.splits[0] as { recording: number }).recording, 0);
 +  const n23 = saved[3]?.[1] as { answer: { ops: unknown[]; invalid: boolean } };
 +  assert.deepEqual([n23.answer.ops.length, n23.answer.invalid], [1, false]);
 +  const n25 = saved[6]?.[1] as { answer: { invalid: boolean } };
@@ -2281,9 +2583,9 @@ index 40bb4d5..5096ace 100644
 +});
 ```
 
-### Task 8 · App: the phone's own code judges what the models answered
+### Task 9 · App: the phone's own code judges what the models answered
 
-`app/test/readings/live_cases_test.dart` (Part 1 item 8), nine tests, all skipped without `LIVE_CASES`. No app code
+`app/test/readings/live_cases_test.dart` (Part 1 item 9), nine tests, all skipped without `LIVE_CASES`. No app code
 changes, so no app row: the judge runs the code already guarded (`cutMirror`, `applyOps`, `opFromJson`). Expected
 after: `fvm flutter analyze` `No issues found!`; `fvm flutter test` `+1312 ~9: All tests passed!`. Proven against two
 folders the fake run wrote (Part 6).
@@ -2390,16 +2692,34 @@ index 0000000..d5a5c4a
 +}
 ```
 
-### Task 9 · App: SoulDreams Dev calls the Cohort 0 server
+### Task 10 · App: SoulDreams Dev calls the Cohort 0 server; THE GATE
 
-`Hosts.cohort0Server` (empty until Task 15); `main_dev.dart` passes `server: server` (that address) to every sender.
-Tests first: `hosts_test.dart` (empty or a function URL, never the testers'), the new `server_per_flavour_test.dart`
-(Dev's six senders all take it, never `Hosts.server`; `main.dart` and `main_founder.dart` never name it), and the
-strings `journal_home_test.dart` pins in `main_dev.dart` gain `server: server`. Expected after: `No issues found!`;
-`+1315 ~9: All tests passed!`. Until Task 15, a Dev build has its server off (an empty address): install nothing
-between.
+`Hosts.cohort0Server` (empty until Task 16); `main_dev.dart` passes `server: server` (that address) to every sender;
+`app/lib/core/gate.dart` with `Gate.anthropicTermsSaved = false` (head's message 46). Tests first: `hosts_test.dart`
+(empty or a function URL, never the testers'), the new `server_per_flavour_test.dart` (Dev's six senders all take it,
+never `Hosts.server`; `main.dart` never names it; the gate is shut and, while it is, `main_founder.dart` never names
+it), and the strings `journal_home_test.dart` pins in `main_dev.dart` gain `server: server`. Expected after: `No issues
+found!`; `+1316 ~9: All tests passed!`. Until Task 16, a Dev build has its server off (an empty address): install
+nothing between.
 
 ```diff
+diff --git a/app/lib/core/gate.dart b/app/lib/core/gate.dart
+new file mode 100644
+index 0000000..21ed451
+--- /dev/null
++++ b/app/lib/core/gate.dart
+@@ -0,0 +1,11 @@
++// THE GATE (C4-T item 3; head's message 46): no real dream passes through
++// the Anthropic adapter until the founder confirms that Anthropic's data
++// processing terms are saved, alongside Soniox's. Until then only SoulDreams
++// Dev, which holds invented nights only (R2), calls the Cohort 0 server, the
++// one deployment that may reach Anthropic (D180); the founder's app and the
++// testers' never name it (test/server_per_flavour_test.dart). The founder
++// opens it, on his word, in a commit of its own.
++abstract final class Gate {
++  /// Anthropic's data processing terms confirmed saved by the founder.
++  static const anthropicTermsSaved = false;
++}
 diff --git a/app/lib/core/hosts.dart b/app/lib/core/hosts.dart
 index a276a76..98717ed 100644
 --- a/app/lib/core/hosts.dart
@@ -2509,16 +2829,18 @@ index 8932551..eb042a9 100644
    testWidgets('a folder that cannot open: a blank page, a code', (tester) async {
 diff --git a/app/test/server_per_flavour_test.dart b/app/test/server_per_flavour_test.dart
 new file mode 100644
-index 0000000..76f562c
+index 0000000..ebef0de
 --- /dev/null
 +++ b/app/test/server_per_flavour_test.dart
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,33 @@
 +// Each build's server (D180): SoulDreams Dev calls only the Cohort 0 server,
-+// the one that may reach Anthropic; the testers' build never names it. No
-+// test runs the entry points, so this one reads them, comments removed.
++// the one that may reach Anthropic; the testers' build never names it, and
++// the founder's not while the gate is shut (head's message 46). No test runs
++// the entry points, so this one reads them, comments removed.
 +import 'dart:io';
 +
 +import 'package:flutter_test/flutter_test.dart';
++import 'package:souldreams/core/gate.dart';
 +
 +String _code(String path) => File(path).readAsLinesSync().map((line) => line.split('//').first).join('\n');
 +
@@ -2535,27 +2857,30 @@ index 0000000..76f562c
 +    }
 +  });
 +
-+  test("the testers' and founder's entry points never name it", () {
-+    for (final path in ['lib/main.dart', 'lib/main_founder.dart']) {
-+      expect(_code(path).contains('cohort0Server'), isFalse, reason: path);
-+    }
++  test("the testers' entry point never names it", () {
++    expect(_code('lib/main.dart').contains('cohort0Server'), isFalse);
++  });
++
++  test("the gate is shut: the founder's app never names it", () {
++    expect(Gate.anthropicTermsSaved, isFalse);
++    expect(_code('lib/main_founder.dart').contains('cohort0Server'), isFalse);
 +  });
 +}
 ```
 
-### Task 10 · Checks: the mutation rows
+### Task 11 · Checks: the mutation rows
 
-S467 to S503 in `tool/server_mutations.py`, one for each guard of Tasks 1 to 7; A1656 to A1658 in
-`tool/app_mutations.py` for Task 9. Targeted rows only (D126): the app's with `--rows`; the server's as `.scratch/`
-runners have (import the module, `unbroken_passes()`, then `run_row` for each). Expected: `rows 37 caught 37` and
-`app mutations: 3 run, 3 caught`.
+S467 to S507 in `tool/server_mutations.py`, one for each guard of Tasks 1 to 8; A1656 to A1659 in
+`tool/app_mutations.py` for Task 10. Targeted rows only (D126): the app's with `--rows`; the server's as `.scratch/`
+runners have (import the module, `unbroken_passes()`, then `run_row` for each). Expected: `rows 41 caught 41` and
+`app mutations: 4 run, 4 caught`.
 
 ```diff
 diff --git a/tool/app_mutations.py b/tool/app_mutations.py
-index 7f8624e..9eeb668 100644
+index 7f8624e..6fd4d0a 100644
 --- a/tool/app_mutations.py
 +++ b/tool/app_mutations.py
-@@ -6442,6 +6442,19 @@ ROWS = [
+@@ -6442,6 +6442,23 @@ ROWS = [
       '        openNight: widget.openNight,',
       '        openNight: null,',
       'test/journal/pages/journal_home_test.dart', "Dev's sender for the opening is handed to the journal"),
@@ -2572,19 +2897,24 @@ index 7f8624e..9eeb668 100644
 +     "static const cohort0Server = '';",
 +     'static const cohort0Server = server;',
 +     'test/core/hosts_test.dart', 'the Cohort 0 server: empty until its deploy, then its own'),
++    ('A1659', 'lib/core/gate.dart',
++     'static const anthropicTermsSaved = false;',
++     'static const anthropicTermsSaved = true;',
++     'test/server_per_flavour_test.dart', "the gate is shut: the founder's app never names it"),
  ]
  
  
 diff --git a/tool/server_mutations.py b/tool/server_mutations.py
-index c34b514..99c8d8b 100644
+index c34b514..534b9d2 100644
 --- a/tool/server_mutations.py
 +++ b/tool/server_mutations.py
-@@ -1290,6 +1290,82 @@ ROWS = [
+@@ -1290,6 +1290,91 @@ ROWS = [
      ('S466', 'scripts/known-bad-table.ts', 'CHECK = /^([A-Z]-check)\\b/',
       'CHECK = /([A-Z]-check)\\b/',
       'test', 'a check name is its id, or null'),
-+    # D179, D180: the two deployments, the Anthropic adapter, the composed
-+    # system, the setups, the mirror's splits alone, the wiring and scripts.
++    # D179, D180, head's messages 46 and 47: the two deployments, the
++    # adapters' effort, the composed system, the setups, A's splits from 1,
++    # the wiring and the scripts.
 +    ('S467', 'src/hosts.ts', ", 'api.anthropic.com']);", ']);',
 +     'test', "Soniox's, Black Forest Labs' and Anthropic's hosts only"),
 +    ('S468', 'src/parameter-names.ts', "return env[DEPLOYMENT_VARIABLE] === 'cohort0' ?", 'return env[DEPLOYMENT_VARIABLE] !== undefined ?',
@@ -2615,64 +2945,73 @@ index c34b514..99c8d8b 100644
 +     'test', 'refused before sending: no cap, no words, caching, not Claude'),
 +    ('S481', 'src/anthropic.ts', 'max_tokens: choice.maxOutputTokens + THINKING_ROOM,', 'max_tokens: choice.maxOutputTokens + 0 * THINKING_ROOM,',
 +     'test', 'the request: system blocks first, the words last, nothing else'),
-+    ('S482', 'src/anthropic.ts', "return { effort, thinking: { type: 'between_tools' } };", 'return { effort };',
++    ('S482', 'src/effort.ts', "return { effort, thinking: { type: 'between_tools' } };", 'return { effort };',
 +     'test', 'the thinking budget as effort: each model its least thinking'),
 +    ('S483', 'src/anthropic.ts', "const m = geo === 'us' ? US_MULTIPLIER : 1;", "const m = geo === 'us' ? 1 : US_MULTIPLIER;",
 +     'test', 'the prices as read, per million tokens, in millionths per token'),
-+    ('S484', 'src/anthropic.ts', 'if (budget > 0) return { effort, thinking:', 'if (budget > 1024) return { effort, thinking:',
++    ('S484', 'src/effort.ts', 'if (budget > 0) return { effort, thinking:', 'if (budget > 1024) return { effort, thinking:',
 +     'test', 'the thinking budget as effort: each model its least thinking'),
-+    ('S485', 'src/models.ts', 'if (failure instanceof ModelFailure) safeLog(', 'if (failure instanceof ModelFailure && failure.code > 0) safeLog(',
++    ('S485', 'src/bedrock.ts', 'output_config: { effort },', "output_config: { effort: effort === 'medium' ? 'low' : effort },",
++     'test', 'thinking as effort, never a budget, the room on top'),
++    ('S486', 'src/bedrock.ts', 'return choice.maxOutputTokens + THINKING_ROOM;', 'return choice.maxOutputTokens + 0 * THINKING_ROOM;',
++     'test', 'thinking as effort, never a budget, the room on top'),
++    ('S487', 'src/models.ts', 'if (failure instanceof ModelFailure) safeLog(', 'if (failure instanceof ModelFailure && failure.code > 0) safeLog(',
 +     'test', 'a model failing by code: the call fails, its code logged'),
-+    ('S486', 'src/steps-table.ts', "if (parts.length !== 2) throw new Error('no-preface-mark');", "if (parts.length > 2) throw new Error('no-preface-mark');",
++    ('S488', 'src/steps-table.ts', "if (parts.length !== 2) throw new Error('no-preface-mark');", "if (parts.length > 2) throw new Error('no-preface-mark');",
 +     'test', 'no preface mark, two marks, or another mark left: refused'),
-+    ('S487', 'src/steps-table.ts', "if (MARK.test(text)) throw new Error('inserts');", "if (MARK.test(text) && text === '') throw new Error('inserts');",
++    ('S489', 'src/steps-table.ts', "if (MARK.test(text)) throw new Error('inserts');", "if (MARK.test(text) && text === '') throw new Error('inserts');",
 +     'test', 'no preface mark, two marks, or another mark left: refused'),
-+    ('S488', 'src/steps-table.ts', 'entry !== undefined && entry.cohort0 && entry.inserts === 0', 'entry !== undefined && entry.inserts === 0',
++    ('S490', 'src/steps-table.ts', 'entry !== undefined && entry.cohort0 && entry.inserts === 0', 'entry !== undefined && entry.inserts === 0',
 +     'test', 'live: one Cohort 0 entry, no inserts'),
-+    ('S489', 'src/steps-table.ts', 'const s = entry.setups[which];', "const s = entry.setups[which === 'B' ? 'A' : which];",
++    ('S491', 'src/steps-table.ts', 'const s = entry.setups[which];', "const s = entry.setups[which === 'B' ? 'A' : which];",
 +     'test', "Draft 2's setups: A all Opus, B its own"),
-+    ('S490', 'src/door.ts', 'deps.readParameter(deps.betaKeyParameter ?? BETA_KEY_PARAMETER)', "deps.readParameter(deps.betaKeyParameter === '' ? '' : BETA_KEY_PARAMETER)",
++    ('S492', 'src/door.ts', 'deps.readParameter(deps.betaKeyParameter ?? BETA_KEY_PARAMETER)', "deps.readParameter(deps.betaKeyParameter === '' ? '' : BETA_KEY_PARAMETER)",
 +     'test', "the door reads its own deployment's beta key"),
-+    ('S491', 'src/opening.ts', "!('dreams' in answer) && 'splits' in answer;", "!('dreams' in answer);",
++    ('S493', 'src/opening.ts', "!('dreams' in answer) && 'splits' in answer;", "!('dreams' in answer);",
 +     'test', 'neither dreams nor splits, or another key: the mirror fails'),
-+    ('S492', 'src/handler.ts', "const anthropic = deployment === 'cohort0' && cohort0.models === 'anthropic';", "const anthropic = cohort0.models === 'anthropic';",
++    ('S494', 'src/opening.ts', '(recording as number) < 1 ||', '(recording as number) < 0 ||',
++     'test', "A's recording 1 is the first sent, 2 the second"),
++    ('S495', 'src/opening.ts', 'recording: (recording as number) - 1,', 'recording: (recording as number) - 0,',
++     'test', "A's recording 1 is the first sent, 2 the second"),
++    ('S496', 'src/handler.ts', "const anthropic = deployment === 'cohort0' && cohort0.models === 'anthropic';", "const anthropic = cohort0.models === 'anthropic';",
 +     'test', "the testers' server never reaches Anthropic, whatever the setting"),
-+    ('S493', 'src/handler.ts', "const anthropic = deployment === 'cohort0' && cohort0.models === 'anthropic';", "const anthropic = deployment === 'cohort0';",
++    ('S497', 'src/handler.ts', "const anthropic = deployment === 'cohort0' && cohort0.models === 'anthropic';", "const anthropic = deployment === 'cohort0';",
 +     'test', 'Cohort 0, Anthropic off: the stand-ins, nothing sent'),
-+    ('S494', 'src/handler.ts', 'betaKeyParameter: BETA_KEY_OF[deployment],', 'betaKeyParameter: BETA_KEY_OF.testers,',
++    ('S498', 'src/handler.ts', 'betaKeyParameter: BETA_KEY_OF[deployment],', 'betaKeyParameter: BETA_KEY_OF.testers,',
 +     'test', 'the Cohort 0 server answers its own key, not the testers'),
-+    ('S495', 'src/handler.ts', 'live: liveEntry(step, tableOf()) !== undefined,', 'live: tableOf().length > 0,',
++    ('S499', 'src/handler.ts', 'live: liveEntry(step, tableOf()) !== undefined,', 'live: tableOf().length > 0,',
 +     'test', 'Cohort 0, Anthropic on: an unwired step keeps its stand-in'),
-+    ('S496', 'src/handler.ts', 'return entry === undefined ? lettered(step) :', "return entry === undefined || step === 'mirror' ? lettered(step) :",
++    ('S500', 'src/handler.ts', 'return entry === undefined ? lettered(step) :', "return entry === undefined || step === 'mirror' ? lettered(step) :",
 +     'test', 'Cohort 0, Anthropic on: the mirror calls Opus, A composed'),
-+    ('S497', 'src/handler.ts', 'prices: anthropicPrices(GEO),', "prices: anthropicPrices(GEO === 'us' ? 'global' : GEO),",
++    ('S501', 'src/handler.ts', 'prices: anthropicPrices(GEO),', "prices: anthropicPrices(GEO === 'us' ? 'global' : GEO),",
 +     'test', 'Cohort 0, Anthropic on: the mirror calls Opus, A composed'),
-+    ('S498', 'src/models.ts', "export const COHORT0_MODELS: Cohort0Models = 'stand-in';", "export const COHORT0_MODELS: Cohort0Models = 'anthropic';",
++    ('S502', 'src/models.ts', "export const COHORT0_MODELS: Cohort0Models = 'stand-in';", "export const COHORT0_MODELS: Cohort0Models = 'anthropic';",
 +     'test', 'Cohort 0, Anthropic off: the stand-ins, nothing sent'),
-+    ('S499', 'scripts/three-models.ts', 'dreams: n.dreams })', 'dreams: n.dreams.slice(0, 1) })',
++    ('S503', 'scripts/three-models.ts', 'dreams: n.dreams })', 'dreams: n.dreams.slice(0, 1) })',
 +     'test', 'three models: night-only steps, each model, each night'),
-+    ('S500', 'scripts/three-models.ts', "if (pick !== 'three') return [{ model: step.setups[pick].model,", "if (pick !== 'three') return [{ model: step.setups.A.model,",
++    ('S504', 'scripts/three-models.ts', "if (pick !== 'three') return [{ model: step.setups[pick].model,", "if (pick !== 'three') return [{ model: step.setups.A.model,",
 +     'test', 'a setup asks each step of its own model and budget'),
-+    ('S501', 'scripts/cases.ts', ".replace(` ${n21[1] ?? ''} `, ' ');", ".replace(` ${n21[1] ?? ''}! `, ' ');",
++    ('S505', 'scripts/cases.ts', ".replace(` ${n21[1] ?? ''} `, ' ');", ".replace(` ${n21[1] ?? ''}! `, ' ');",
 +     'test', "the cases from the checked copy: N21's kept text, N23, N25"),
-+    ('S502', 'scripts/run.ts', '() => r.readKey(ANTHROPIC_KEY_PARAMETER),', '() => r.readKey(`${ANTHROPIC_KEY_PARAMETER}-x`),',
++    ('S506', 'scripts/run.ts', '() => r.readKey(ANTHROPIC_KEY_PARAMETER),', '() => r.readKey(`${ANTHROPIC_KEY_PARAMETER}-x`),',
 +     'test', "the runner's Anthropic way: the key by name, no config"),
-+    ('S503', 'scripts/cases.ts', 'deps.save(name, { case: c.name, model, failed: true });', 'deps.save(name, { case: c.name, model, failed: !true });',
++    ('S507', 'scripts/cases.ts', 'deps.save(name, { case: c.name, model, failed: true });', 'deps.save(name, { case: c.name, model, failed: !true });',
 +     'test', 'a case whose call fails is saved as failed, nothing more'),
  ]
  
  
 ```
 
-### Task 11 · [ON THE OWNER'S WORD] The switch: the real model in the Cohort 0 server
+### Task 12 · [ON THE OWNER'S WORD] The switch: the real model in the Cohort 0 server
 
-Only after Tasks 12 to 16 have passed, questions 2 and 5 are answered by the head, and the owner says so in words. One
+Only after Tasks 13 to 17 have passed and the owner says so in words. One
 commit: `COHORT0_MODELS` becomes `'anthropic'` in `server/src/models.ts`; the one test that pins it
-(`handler.test.ts`, "Cohort 0, Anthropic off: …", its last assertion) and row S498 flip with it (S498's old and new
-swap). Expected: `ℹ tests 398`, `ℹ fail 0`; S498 caught. Then Task 14's deploy of `SoulDreamsCohort0` again (the
-testers' server is never redeployed for it), then Task 17. To turn it off: the same commit reverted, and that deploy.
+(`handler.test.ts`, "Cohort 0, Anthropic off: …", its last assertion) and row S502 flip with it (S502's old and new
+swap). Expected: `ℹ tests 399`, `ℹ fail 0`; S502 caught. THE GATE stays shut (it is the founder's, Task 10): with the
+switch on, still only Dev, with invented nights only, reaches Anthropic. Then Task 15's deploy of `SoulDreamsCohort0` again (the
+testers' server is never redeployed for it), then Task 18. To turn it off: the same commit reverted, and that deploy.
 
-### Task 12 · [OWNER] Anthropic's Console: the workspace, US-only, a spend limit, the key
+### Task 13 · [OWNER] Anthropic's Console: the workspace, US-only, a spend limit, the key
 
 In the Claude Console (platform.claude.com), signed in as the owner, never with a real night anywhere in it (the
 Console and its playground are outside any retention arrangement):
@@ -2684,12 +3023,13 @@ Console and its playground are outside any retention arrangement):
 3. **Spend limits** (`/settings/spend-limits`): a monthly limit on that workspace (question 14; lean USD 50).
 4. **API keys**: create one key in that workspace, named `souldreams-cohort0-server`. Copy it once, straight into Task
    13's prompt; it is never written to a file, a note or a chat.
-5. Zero data retention: the founder's application (D180) is for this organization; no real night goes through until
-   it is answered and the founder decides (question 7).
+5. Zero data retention: the founder's application (D180) is for this organization. THE GATE (head's message 46): the
+   founder confirms that Anthropic's data processing terms are saved (alongside Soniox's) before any real dream passes
+   through the adapter; until then, invented nights only.
 
 Expected: one workspace, US-only, a limit set, one key. Anything the Console shows differently: stop and bring it.
 
-### Task 13 · [OWNER] The Cohort 0 server's two keys into Parameter Store
+### Task 14 · [OWNER] The Cohort 0 server's two keys into Parameter Store
 
 Paste 1 — Terminal (Anthropic's key, read from a hidden prompt; it shows nothing as you paste)
 
@@ -2708,12 +3048,9 @@ cd ~/Developer/soul-dreams-app && K=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom
 
 Expected: `1`, then `48`.
 
-Then, by hand: open SoulDreams Dev's define file in `~/.soul-dreams/` (the one passed to `--dart-define-from-file` for
-the `dev` flavour only) and replace `BETA_KEY`'s value with the Cohort 0 server's beta key, read once with
-`aws ssm get-parameter --name /souldreams/cohort0/beta-key --with-decryption --profile <workload profile> --region eu-north-1 --query Parameter.Value --output text`.
-The testers' define file is not touched (question 13: if the flavours share one file, stop).
+Dev's define file is not changed yet: it changes in Task 16, when Dev points to the Cohort 0 server (D181).
 
-### Task 14 · [OWNER] The deploy of the Cohort 0 server
+### Task 15 · [OWNER] The deploy of the Cohort 0 server
 
 The testers' server is not deployed for this branch (its template is unchanged; its code would carry the adapter
 unused). Only the new stack:
@@ -2737,15 +3074,28 @@ cd ~/Developer/soul-dreams-app/server && npx cdk deploy SoulDreamsCohort0 -c acc
 ```
 
 Expected: `SoulDreamsCohort0` created, with its outputs `Url` (a function URL in eu-north-1, not the testers') and
-`FeedbackBucket`. Bring the `Url` value for Task 15. With the switch off it answers exactly as the testers' server.
+`FeedbackBucket`. Bring the `Url` value for Task 16. With the switch off it answers exactly as the testers' server.
 
-### Task 15 · The Cohort 0 server's address (after Task 14)
+### Task 16 · The Cohort 0 server's address (after Task 15)
 
 One commit, from the owner's `Url`: `Hosts.cohort0Server` in `app/lib/core/hosts.dart` takes it (as D71 Q17 did for
-the first server). Expected: `fvm flutter test` `+1315 ~9: All tests passed!` (`hosts_test.dart` checks its shape and
-that it is not the testers'). Then Dev may be built: its define file carries the Cohort 0 server's beta key (Task 13).
+the first server). Expected: `fvm flutter test` `+1316 ~9: All tests passed!` (`hosts_test.dart` checks its shape and
+that it is not the testers').
 
-### Task 16 · [OWNER] The first real run, invented nights only, on the Mac
+Then, because Dev now points to the Cohort 0 server, the owner puts that server's beta key in Dev's own define file in
+place of the testers' (D181). The key goes from Parameter Store straight into the file, never shown; only the file's
+key names are printed.
+
+Paste 1 — Terminal
+
+```
+cd ~/Developer/soul-dreams-app && aws ssm get-parameter --name /souldreams/cohort0/beta-key --with-decryption --profile <workload profile> --region eu-north-1 --query Parameter.Value --output text | python3 -I -c 'import json, os, sys; p = os.path.expanduser("~/.soul-dreams/recording-dev.json"); d = json.load(open(p)); k = sys.stdin.read().strip(); assert len(k) == 48 and k.isalnum() and "BETA_KEY" in d; d["BETA_KEY"] = k; open(p, "w").write(json.dumps(d, indent=2) + "\n"); print("BETA_KEY replaced; names:", sorted(d))'
+```
+
+Expected: `BETA_KEY replaced; names: [...]` with the same names as before, `BETA_KEY` among them. An `AssertionError`:
+stop (nothing was written). Dev may then be built.
+
+### Task 17 · [OWNER] The first real run, invented nights only, on the Mac (THE GATE shut)
 
 Claude Code never runs this (R13). It reads Anthropic's key from Parameter Store with the owner's profile; what the
 models say goes to the folder named, never to a log. Expected cost: well under USD 2 in all.
@@ -2772,7 +3122,7 @@ Expected: `+9: All tests passed!`. A failure is a finding about a model's answer
 that failed (they name the case and the model), never the answers' text into a chat. The head and Interpretation read
 the folders themselves (they hold only invented nights).
 
-### Task 17 · [OWNER] The by-eye look in SoulDreams Dev, invented nights only (after Task 11 and its deploy)
+### Task 18 · [OWNER] The by-eye look in SoulDreams Dev, invented nights only (after Task 12 and its deploy; THE GATE shut)
 
 1. Build Dev with its define file (the Cohort 0 server's beta key) and install as always.
 2. On the typing screen, type the invented night `one-telling-three-dreams-en` from `fixtures/invented-nights.json`
@@ -2786,43 +3136,42 @@ the folders themselves (they hold only invented nights).
 
 A failure shows C4-P·6 alone, as before; bring what was on screen, not the night.
 
-### Task 18 · Docs: Status.md
+### Task 19 · Docs: Status.md
 
 The current branch's entry for `anthropic-api` (D179, D180; this plan); the rulings during it, one line each; the two
-deployments and which build calls which; the road ahead (the orchestration branch, Part 8; ZDR; Bedrock's budgets,
-B1); the counts (server 398 tests, app 1315 and 9 skipped, rows S467 to S503 and A1656 to A1658). Status points to the
-record; it restates no ruling.
+deployments and which build calls which; THE GATE and who opens it; the road ahead (the orchestration branch, Part 8;
+ZDR and Anthropic's terms; Model Work's restated effort values); the counts (server 399 tests, app 1316 and 9 skipped,
+rows S467 to S507 and A1656 to A1659). Status points to the record; it restates no ruling.
 
-### Task 19 · The full mutation runs (D126)
+### Task 20 · The full mutation runs (D126)
 
-Once, after Task 17: `app mutations` and `server mutations`, the owner's full runs; then the merge, the owner's.
+Once, after Task 18: `app mutations` and `server mutations`, the owner's full runs; then the merge, the owner's.
 
 ## Part 4 · Questions (numbered; a blank is not a yes)
 
 1. **Answered (D180):** a separate Cohort 0 deployment, the only one that holds Anthropic's key and permission; Dev and
-   the founder's app point to it; R4's wording stays. Built as Tasks 1, 4, 6, 9.
-2. **With the head and Model Work (D180): Draft 2's thinking budgets cannot be sent.** Anthropic's pages say Opus,
+   the founder's app point to it; R4's wording stays. Built as Tasks 1, 5, 7, 10.
+2. **Answered (head's message 46): effort levels on both adapters, the plan's values provisional until Model Work's
+   restated per-step values arrive (Tasks 2, 3).** What was asked: Anthropic's pages say Opus,
    Sonnet and Haiku 5.5 refuse `budget_tokens`; Opus 5.5 cannot stop thinking; thinking counts within `max_tokens`.
    The table's budgets (0, 1024, 2048) and caps (120 to 1,200 tokens) were written for budgets. Lean, until Model Work
    restates the table in effort: budget 0 is effort `low` with the least thinking each model allows (Opus: none can be
    asked; Sonnet `between_tools`; Haiku `disabled`), 1024 `medium` and 2048 `high` with adaptive thinking (`EFFORTS`);
    `max_tokens` is the cap plus 8,000 (`THINKING_ROOM`), and an answer cut at `max_tokens` fails (-3), so the visible
    cap is not enforced by the API and the thinking is paid as output (the logged cost shows it). Changing either is one
-   line. Needed before Task 11.
+   line.
 3. **Answered (D180):** `"us"`, the workspace allowing `us` only.
 4. **The preface (for the head).** Draft 2's step files mark where their preface goes (`⟨_preface-data.md⟩`). Lean: the
    system prompt is the file with that mark replaced by the preface's text, exactly once; any other mark left refuses
    (an insert not built). The check files carry no mark, so the known-bad script still sends preface and file as two
    blocks (`filesFor`): should the checks' files carry the mark too? (The orchestration branch needs the answer.)
-5. **With the head and Model Work (D180): step A's answer and its recording number.** A.md asks for `{"splits":[…]}`
-   alone, so the read-back is the kept text as sent (Task 5). Lean: yes. A.md does not say whether `"recording"` counts
-   from 0 or 1; the server and phone count from 0. Lean: the head says so in A.md (from 0). Until then nothing can be
-   lost: a number past the last recording is dropped, and a start sought in the wrong recording is not found and
-   ignored. Needed before Task 11.
+5. **Answered (head's messages 46, 47):** A returns its splits alone; the phone cuts the kept text and builds the
+   mirror's dreams; `recording` counts from 1 in the order sent, which Model Work states in A.md (Task 6).
 6. **The 90,000-byte request cap**, which keeps Haiku 5.5 below its dearer prices over 100,000 tokens on the
    assumption that no token is shorter than a byte. Today's largest prompt is about 6 kB. Lean: yes.
-7. **Answered (D180):** the founder is applying for zero data retention. Lean on what follows: invented nights only
-   until the answer comes, and no real night (the founder's included) until the founder decides with it in hand.
+7. **Answered (D180; head's message 46):** the founder is applying for zero data retention, and THE GATE now includes
+   Anthropic's data processing terms: no real dream through the adapter until the founder confirms them saved (Task
+   10's gate; invented nights only until then).
 8. **Prompt caching.** ZDR-eligible, opt-in, fixed text only, at least 512 tokens. Lean: off in this branch; the
    orchestration branch asks again (its fixed text is longer and repeats per night).
 9. **Refusal fallbacks** (Anthropic's server-side fallback, in beta, re-runs a refused request on another model). Lean:
@@ -2831,41 +3180,39 @@ Once, after Task 17: `app mutations` and `server mutations`, the owner's full ru
     `node_modules`). Lean: none; the runtime's `fetch`, as for BFL.
 11. **Which setup Dev runs.** Lean: `ACTIVE`, setup A (all Opus 5.5); B by the scripts.
 12. **Answered (D180):** the orchestration is the next branch, right after this one (Part 8).
-13. **Dev's define file.** Lean: the Cohort 0 server's beta key replaces `BETA_KEY`'s value in Dev's own file, no app
-    change beyond the address; the founder's app gets both with its journey. Please confirm each flavour has its own
-    define file.
+13. **Answered (D181):** `~/.soul-dreams/recording-dev.json` is Dev's own; the Cohort 0 server's beta key replaces the
+    testers' in it when Dev points to that server (Task 16's paste).
 14. **A spend limit** on the workspace. Lean: USD 50 a month until the server's own counter (D69) comes.
 15. **The geo check is strict**: an answer that does not report `inference_geo` fails. Lean: keep; the first run shows
     whether every answer carries it.
-16. **Soniox's and BFL's keys shared** by both deployments (the Cohort 0 role reads the same two parameters). Lean: yes;
-    they identify no build or person, and two projects would double the owner's key care. The other answer: their own
-    copies under `/souldreams/cohort0/` (one line each in `COHORT0_PARAMETERS`, and two more owner pastes).
-17. **Cohort 0's feedback** goes to its own bucket, which `tool/read_feedback.sh` does not read (it reads
-    `SoulDreamsServer`'s). Lean: a stack-name argument for that script in the orchestration branch; until then the
-    owner reads Cohort 0's feedback by the same command with `--stack-name SoulDreamsCohort0` changed by hand.
+16. **Answered (D181):** both servers share Soniox's and BFL's keys.
+17. **Answered (D181):** Cohort 0's feedback reader comes in the orchestration branch; until then the owner reads
+    Cohort 0's bucket by the same command with `--stack-name SoulDreamsCohort0` changed by hand.
 
 ## Part 5 · Owner tasks, in order
 
-The code (Tasks 1 to 10, Sonnet). Then Task 12 (the Console), Task 13 (the two keys; Dev's define file), Task 14 (the
-Cohort 0 stack's deploy), Task 15 (the address, a commit), Task 16 (the first real run on invented nights and the
-judge), then, with questions 2 and 5 answered, the owner's word for Task 11 (the switch), Task 14's deploy again, Task
-17 (the by-eye look in Dev), Task 18 (Status), Task 19 (the full runs), the merge.
+The code (Tasks 1 to 11, Sonnet-level care). Then Task 13 (the Console), Task 14 (the two keys), Task 15 (the Cohort 0
+stack's deploy), Task 16 (the address, a commit; then Dev's define file), Task 17 (the first real run on invented nights
+and the judge), then the owner's word for Task 12 (the switch), Task 15's deploy again, Task 18 (the by-eye look in
+Dev), Task 19 (Status), Task 20 (the full runs), the merge. THE GATE is the founder's, at any time after Task 17, in a
+commit of its own; until then invented nights only.
 
 ## Part 6 · How this plan was proven
 
 1. **Built in a scratch copy** (`.scratch/aa/`, the repository copied without `.git`, the server's `node_modules`
-   linked): first for the plan's first version (`f79f9d1`), then rebuilt from the base for D180; each task built
-   test-first, a snapshot after each (`u1` to `u10`), every snapshot green: server tests 358, 375, 380, 383, 385, 393,
-   398, 398, 398, 398; `npm run check` clean throughout; the app's at Task 9 `+1315 ~9`.
-2. **Replayed**: the ten blocks of Tasks 1 to 10, applied in order with `git apply` (`GIT_CEILING_DIRECTORIES` set) to
-   a fresh copy of the base, give exactly `u10` (no difference in `server/src`, `server/test`, `server/scripts`,
-   `server/infra`, `app/lib`, `app/test`, `tool`); there: `npm run check` clean, `ℹ tests 398`, `ℹ fail 0`;
-   `fvm flutter analyze` `No issues found!`; `fvm flutter test` `+1315 ~9: All tests passed!`; `guards.py --walk` on a
-   clean copy `all passed` (G4 found test names of twelve words first; shortened).
-3. **Rows**: S467 to S503 run targeted: `rows 37 caught 37` (S496 rewritten once: its first form did not type-check,
-   which the runner reports as missed); A1656 to A1658: `app mutations: 3 run, 3 caught`.
-4. **The judge**: a fake run (the cases' own quotes as the answers, through the real A and B files composed) wrote a
-   folder; the judge passed it (`+9`); a second folder with N21 answered by a start found twice failed it (`+6 -3`).
+   linked): for the plan's first version (`f79f9d1`), rebuilt from the base for D180 (`450c943`), and again for head's
+   messages 46 and 47 and D181; each task built test-first, a snapshot after each (`u1`, `v2` to `v11`), every snapshot
+   green: server tests 358, 375, 375, 380, 383, 386, 394, 399, 399, 399, 399; `npm run check` clean throughout; the
+   app's at Task 10 `+1316 ~9`.
+2. **Replayed**: the eleven blocks of Tasks 1 to 11, applied in order with `git apply` (`GIT_CEILING_DIRECTORIES` set)
+   to a fresh copy of the base, give exactly `v11` (no difference in `server/src`, `server/test`, `server/scripts`,
+   `server/infra`, `app/lib`, `app/test`, `tool`); there: `npm run check` clean, `ℹ tests 399`, `ℹ fail 0`;
+   `fvm flutter analyze` `No issues found!`; `fvm flutter test` `+1316 ~9: All tests passed!`; `guards.py --walk` on a
+   clean copy `all passed`.
+3. **Rows**: S467 to S507 run targeted: `rows 41 caught 41` (earlier forms of three rows did not type-check, which the
+   runner reports as missed, and were rewritten); A1656 to A1659: `app mutations: 4 run, 4 caught`.
+4. **The judge**: a fake run (the cases' own quotes as the answers, A's recording given as 1, through the real A and B
+   files composed) wrote a folder; the judge passed it (`+9`); a second folder with N21 answered by a start found twice failed it (`+6 -3`).
 5. **Both stacks synthesized** in `stack.test.ts` (no AWS): the testers' template keeps its three grants and one
    variable; the Cohort 0 one has the same resource kinds, four grants with Anthropic's, and its variable.
 6. **Not proven here**: anything live: Anthropic's real answers and headers, the key's reading from Parameter Store,
@@ -2873,9 +3220,8 @@ judge), then, with questions 2 and 5 answered, the owner's word for Task 11 (the
 
 ## Part 7 · Banked findings
 
-- **B1** The Bedrock adapter (switched off) sends `budget_tokens` and adds the budget to `maxTokens`
-  (`bedrock.ts:50`, `:78`); Anthropic's pages say these models refuse budgets. When AWS opens, Bedrock's own page
-  decides; the same effort mapping (question 2) is the likely fix.
+- **B1** The Bedrock adapter now sends effort (Task 3); where Converse carries `output_config` and `thinking`
+  (`additionalModelRequestFields`) is read on AWS's own page when AWS opens.
 - **B2** `SETUPS` in `models.ts` stay stand-ins, and `LETTERS` stays empty for the stand-in routes; the Cohort 0 server
   uses `setupsFrom` and `systemOf` instead. The orchestration branch removes one of the two ways.
 - **B3** The known-bad script still uses `filesFor` (question 4) and waits for the checks' tails (question 78 of
@@ -2889,7 +3235,7 @@ judge), then, with questions 2 and 5 answered, the owner's word for Task 11 (the
 **Goal.** Cohort 0 gets real readings: every Cohort 0 entry of `steps.json` runs, in its order, through the one
 interface, each with its check, on the Cohort 0 server, so the opening's turns, the readings, the band, the close's
 reflections and the recurrence are written at run time by the model under its checks (R1: that is not us writing
-words). Planned after this branch's merge, from what the first real run (Task 16) shows.
+words). Planned after this branch's merge, from what the first real run (Task 17) shows.
 
 **What it needs first (questions for the head, in that plan's Part 4):** the request layout of every entry
 (`request_layout`: its fixed user blocks and dynamic tail, in an exact form, as A's and B's are now asked to be); each
