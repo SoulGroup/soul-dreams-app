@@ -100,6 +100,17 @@ export const SETUP: Setup = SETUPS[ACTIVE];
 /** Off until AWS grants access and the models' caller exists (D164 item 3). */
 export const MODELS_LIVE = false;
 
+/** What the Cohort 0 server's model steps call (D179, D180): their stand-ins, or Claude through Anthropic's API. */
+export type Cohort0Models = 'stand-in' | 'anthropic';
+
+/**
+ * The one setting that turns the real model on in the Cohort 0 server
+ * (D179, D180), for SoulDreams Dev and the founder's app: the owner's word
+ * only, after Anthropic's key is in Parameter Store (the plan's Task 11).
+ * The testers' server never reads it.
+ */
+export const COHORT0_MODELS: Cohort0Models = 'stand-in';
+
 /** Off until AWS's pages confirm caching fits retention mode none. */
 export const PROMPT_CACHING = false;
 

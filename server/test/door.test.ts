@@ -676,3 +676,16 @@ test('a correction: only a POST is answered', async () => {
   assert.deepEqual(await makeDoor(d.deps)(event('GET', '/correction', `Bearer ${KEY}`, said)), { statusCode: 404 });
   assert.deepEqual(lines, ['notFound']);
 });
+
+// D180: each deployment answers to its own beta key.
+test("the door reads its own deployment's beta key", async () => {
+  const d = deps({
+    betaKeyParameter: '/souldreams/cohort0/beta-key',
+    readParameter: async (name) => {
+      d.calls.read.push(name);
+      return name === '/souldreams/cohort0/beta-key' ? KEY : PROJECT;
+    },
+  });
+  assert.equal((await makeDoor(d.deps)(event('POST', '/', `Bearer ${KEY}`))).statusCode, 200);
+  assert.deepEqual(d.calls.read, ['/souldreams/cohort0/beta-key', SONIOX_KEY_PARAMETER]);
+});

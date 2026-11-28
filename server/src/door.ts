@@ -60,6 +60,8 @@ export interface DoorDeps {
   /** What the dreamer said at the mirror as operations, and the call (step B). */
   readonly correctNight: (request: CorrectionRequest) => Promise<Corrected>;
   readonly now: () => Date;
+  /** The beta key's name in Parameter Store: this deployment's own (D180); the testers' server's when none. */
+  readonly betaKeyParameter?: string;
 }
 
 const BEARER = 'Bearer ';
@@ -110,7 +112,7 @@ async function checkBetaKey(event: DoorEvent, deps: DoorDeps): Promise<Reply | u
   }
   let betaKey: string;
   try {
-    betaKey = await deps.readParameter(BETA_KEY_PARAMETER);
+    betaKey = await deps.readParameter(deps.betaKeyParameter ?? BETA_KEY_PARAMETER);
   } catch {
     safeLog('parameterFailed');
     return { statusCode: 500 };

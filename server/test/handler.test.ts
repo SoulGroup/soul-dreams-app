@@ -5,12 +5,14 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import type { PutInput } from '../src/feedback-store.ts';
 import { handler, wire } from '../src/handler.ts';
-import { type Caller, STAND_IN_SCENERY, STAND_IN_TEXT, standInSceneryCaller } from '../src/models.ts';
+import { type Caller, COHORT0_MODELS, costOf, STAND_IN_SCENERY, STAND_IN_TEXT, standInSceneryCaller } from '../src/models.ts';
 import { standInCorrectionCaller } from '../src/correction.ts';
 import { standInMirrorCaller, standInOpeningCaller } from '../src/opening.ts';
 import { standInReflectionCaller } from '../src/reflection.ts';
 import { type BflSend, type Clock, promptOf } from '../src/painting.ts';
-import { BFL_KEY_PARAMETER } from '../src/parameter-names.ts';
+import { ANTHROPIC_KEY_PARAMETER, BFL_KEY_PARAMETER, COHORT0_BETA_KEY_PARAMETER } from '../src/parameter-names.ts';
+import { type AnthropicSend, anthropicPrices } from '../src/anthropic.ts';
+import { markOf, parseTable } from '../src/steps-table.ts';
 import { aiTagged } from '../src/jpeg.ts';
 import { fakeJpeg } from './curated-fakes.ts';
 import { STAND_IN_BAND, STAND_IN_READINGS } from '../src/reading.ts';
@@ -337,4 +339,123 @@ test('the reflection gets its letter only, readings shuffled each call', async (
   for (let i = 0; i < 40; i++) assert.equal((await post(door, '/reflection', readHandOver)).statusCode, 200);
   assert.deepEqual(fixed[0], ['reflection']);
   assert.ok(orders.size > 1);
+});
+
+// The two deployments (D180): the Cohort 0 server answers to its own beta
+// key and, with the one setting on, calls Claude for the mirror and the
+// correction; the testers' server never reaches Anthropic.
+const COHORT0_KEY = 'Cd1'.repeat(16);
+const ANTHROPIC = 'invented-anthropic-key';
+const keys = async (name: string): Promise<string> =>
+  name === COHORT0_BETA_KEY_PARAMETER ? COHORT0_KEY : name === ANTHROPIC_KEY_PARAMETER ? ANTHROPIC : KEY;
+const postAs = (door: ReturnType<typeof wire>, key: string, rawPath: string, body: unknown) =>
+  door({ rawPath, headers: { authorization: `Bearer ${key}` }, body: JSON.stringify(body), requestContext: { http: { method: 'POST' } } });
+const PREFACE = 'PREFACE.';
+const instructionFiles = () => [
+  { name: '_preface-data.md', text: PREFACE },
+  { name: 'A.md', text: `${markOf('_preface-data.md')}\n\nTASK A.` },
+  { name: 'B.md', text: `${markOf('_preface-data.md')}\n\nTASK B.` },
+];
+const entry = (id: string) => ({
+  id,
+  role: 'data',
+  system: `${id}.md`,
+  check_step: null,
+  setup_A: { model: 'claude-opus-5-5', thinking_budget: 0 },
+  setup_B: { model: 'claude-haiku-5-5', thinking_budget: 0 },
+  max_output_tokens: 300,
+  cohort_0: true,
+});
+const draftTable = () => parseTable(JSON.stringify({ steps: [entry('A'), entry('B')] }));
+
+function anthropicFake(status = 200, text = '{"splits":[]}') {
+  const sent: { headers: Record<string, string>; body: Record<string, unknown> }[] = [];
+  const send: AnthropicSend = async (_url, init) => {
+    sent.push({ headers: init.headers, body: JSON.parse(init.body) as Record<string, unknown> });
+    return {
+      status,
+      json: async () => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 10, inference_geo: 'us' } }),
+    };
+  };
+  return { send, sent };
+}
+
+const COHORT0_ENV = { SOULDREAMS_DEPLOYMENT: 'cohort0' };
+const serverDoor = (env: Record<string, string>, models: 'stand-in' | 'anthropic', send: AnthropicSend, table = draftTable) =>
+  wire(env, async () => {}, keys, undefined, instructionFiles, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
+    models,
+    send,
+    table,
+  });
+
+test("the testers' server never reaches Anthropic, whatever the setting", async () => {
+  const f = anthropicFake();
+  const door = serverDoor({}, 'anthropic', f.send);
+  for (const [path, body] of [
+    ['/mirror', { lang: 'en', dreams: ['a'] }],
+    ['/correction', { lang: 'en', dreams: ['a'], utterance: 'x' }],
+  ] as const) {
+    assert.equal((await postAs(door, KEY, path, body)).statusCode, 200);
+  }
+  assert.equal((await postAs(door, COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] })).statusCode, 401);
+  assert.deepEqual(f.sent, []);
+});
+
+test('the Cohort 0 server answers its own key, not the testers', async () => {
+  const f = anthropicFake();
+  const door = serverDoor(COHORT0_ENV, 'stand-in', f.send);
+  assert.equal((await postAs(door, KEY, '/mirror', { lang: 'en', dreams: ['a'] })).statusCode, 401);
+  assert.equal((await postAs(door, COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] })).statusCode, 200);
+});
+
+test('Cohort 0, Anthropic off: the stand-ins, nothing sent', async () => {
+  const f = anthropicFake();
+  let tableRead = 0;
+  const door = serverDoor(COHORT0_ENV, 'stand-in', f.send, () => {
+    tableRead++;
+    return draftTable();
+  });
+  const reply = await postAs(door, COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
+  assert.equal(reply.statusCode, 200);
+  assert.equal(JSON.parse(reply.body ?? '').usage[0].model, 'stand-in-mirror');
+  assert.deepEqual(f.sent, []);
+  assert.equal(tableRead, 0);
+  assert.equal(COHORT0_MODELS, 'stand-in');
+});
+
+test('Cohort 0, Anthropic on: the mirror calls Opus, A composed', async () => {
+  const f = anthropicFake();
+  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
+  assert.equal(reply.statusCode, 200);
+  assert.equal(f.sent.length, 1);
+  assert.equal(f.sent[0]?.headers['x-api-key'], ANTHROPIC);
+  assert.equal(f.sent[0]?.body['model'], 'claude-opus-5-5');
+  assert.deepEqual(f.sent[0]?.body['system'], [{ type: 'text', text: `${PREFACE}\n\nTASK A.` }]);
+  assert.deepEqual(f.sent[0]?.body['messages'], [{ role: 'user', content: JSON.stringify({ lang: 'en', dreams: ['a'] }) }]);
+  const [call] = JSON.parse(reply.body ?? '').usage;
+  const usage = { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 };
+  assert.deepEqual(call, { step: 'mirror', model: 'claude-opus-5-5', ...usage, cost: costOf(anthropicPrices('us')['claude-opus-5-5'], usage) });
+  assert.equal(Math.round(call.cost), 660);
+});
+
+test('Cohort 0, Anthropic on: the correction gets B composed, alone', async () => {
+  const f = anthropicFake(200, '{"ops":[],"unapplied":""}');
+  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/correction', { lang: 'en', dreams: ['a'], utterance: 'x' });
+  assert.equal(reply.statusCode, 200);
+  assert.deepEqual(f.sent[0]?.body['system'], [{ type: 'text', text: `${PREFACE}\n\nTASK B.` }]);
+});
+
+test('Cohort 0, Anthropic on: an unwired step keeps its stand-in', async () => {
+  const f = anthropicFake();
+  const door = serverDoor(COHORT0_ENV, 'anthropic', f.send);
+  assert.equal((await postAs(door, COHORT0_KEY, '/reading', { lang: 'en', dreams: ['a'] })).statusCode, 200);
+  assert.equal((await postAs(door, COHORT0_KEY, '/opening', { lang: 'en', dreams: ['a'], turns: [] })).statusCode, 200);
+  assert.deepEqual(f.sent, []);
+});
+
+test('Cohort 0, Anthropic failing: 502, its code logged, no words', async () => {
+  const f = anthropicFake(529);
+  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
+  assert.equal(reply.statusCode, 502);
+  assert.deepEqual(lines, ['instructionsStatus 0', 'modelFailed 0 6 529', 'mirrorFailed']);
 });
