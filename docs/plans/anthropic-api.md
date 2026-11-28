@@ -6,11 +6,17 @@ founder's ruling **D179** (the readings run on Anthropic's own API for Cohort 0 
 second adapter behind the one model interface, chosen by one server setting; SoulDreams Dev and the founder's app may
 use it, the testers' build never, Bedrock only and still switched off); the one model interface and per-step counts
 (head's message 34); Draft 2's settings table, setups A and B (head's messages 35, 36, 43 to 45); D164 item 3, D170
-item 4, D171, D177, D178; R3, R4, R5, R7, R10, R13.
+item 4, D171, D177, D178; R3, R4, R5, R7, R10, R13. Amended for the owner's **D180** (2026-11-28): (1) not a second
+shared key but a separate Cohort 0 server deployment (its own stack, function URL and beta key), the only one that
+holds Anthropic's key and the permission to read it; Dev and the founder's app point to it (hosts per flavour); the
+testers' server never reaches Anthropic and R4's wording stays; (3) the lean (`"us"`); (2) effort levels in place of
+thinking budgets and (5) step A's answer of splits alone go to the head with Model Work; (7) the founder is applying for
+zero data retention; (12) real readings need the orchestration, planned as the next branch right after this one,
+outlined in Part 8.
 
 No implementation in this session; no AWS or Anthropic action by Claude Code. Every AWS and Anthropic step is an owner
 task with its exact command (Part 5). **No new package**, app or server (R10; question 10). No new guard, setting file,
-Swift or storage change. One amended rule wording is the owner's to make (question 1: R4 names only the beta key).
+Swift or storage change. No rule wording changes (D180 item 1).
 
 Status.md's first line names `interpretation-flow` (2026-11-27); this branch starts from that branch's head, whose
 last commits (D178, the second intake, `1c04150`) Status.md already records. Not a stop.
@@ -18,8 +24,8 @@ last commits (D178, the second intake, `1c04150`) Status.md already records. Not
 **Nothing found is a D91 stop for writing the plan.** Two findings change what the existing code would do with a real
 model and are planned as their own tasks with a question each: Draft 2's step A answers its splits alone, which the
 mirror route refuses today (Task 5, question 5); and Draft 2's thinking budgets cannot be sent to Claude Opus, Sonnet
-or Haiku 5.5 as budgets at all (Task 2, question 2). Both are questions for the head before the switch is turned on;
-neither changes what a dreamer sees.
+or Haiku 5.5 as budgets at all (Task 2, question 2). Both are with the head and Model Work (D180) and must be answered
+before the switch is turned on; neither changes what a dreamer sees.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -28,10 +34,13 @@ neither changes what a dreamer sees.
 ### In plain words
 
 Today every step of the interpretation answers with its stand-in. This branch builds the second way to reach Claude:
-Anthropic's own Messages API, called from our server, for SoulDreams Dev and the founder's app only. A tester build
-can never reach it: the server decides by the key a request carries, not by anything the phone says. With the one
-setting (`COHORT0_MODELS`) still on `stand-in`, nothing changes anywhere. When the owner turns it on (Task 10, on his
-word, after his key is in Parameter Store and the first scripted run on invented nights has been looked at), the two
+Anthropic's own Messages API, called only from a second deployment of our server, the Cohort 0 server
+(`SoulDreamsCohort0`: its own stack, function URL, beta key, bucket and logs; D180). Only its role may read Anthropic's
+key; the testers' server (`SoulDreamsServer`) has neither the key nor the permission, and its code never builds the
+Anthropic caller. SoulDreams Dev points to the Cohort 0 server (the founder's app will when it calls a server; today it
+calls none, D167). With the one setting (`COHORT0_MODELS`) still on `stand-in`, the Cohort 0 server answers exactly as
+the testers' does. When the owner turns it on (Task 11, on his
+word, after the Cohort 0 server is deployed and the first scripted run on invented nights has been looked at), the two
 steps that already run one Draft 2 entry each, the mirror (A) and the correction (B), call Claude in setup A (all
 Opus 5.5) for Dev; every other step keeps its stand-in until the orchestration calls the letters (part four of the
 journey). The scripts (`server/scripts/run.ts`) gain Anthropic as their way to a model: the three-model plan, setup A
@@ -82,9 +91,11 @@ or B, and Draft 2's cases N21, N23 and N25 on all three models, judged afterward
 
 ### What this branch builds
 
-1. **Anthropic's host** in `server/src/hosts.ts` (`ANTHROPIC_MESSAGES_URL`, `api.anthropic.com` in `HOSTS`; R10, G9),
-   and two keys in Parameter Store, granted by name: `/souldreams/cohort0-key` (question 1) and
-   `/souldreams/anthropic-key` (Task 1).
+1. **Anthropic's host** in `server/src/hosts.ts` (`ANTHROPIC_MESSAGES_URL`, `api.anthropic.com` in `HOSTS`; R10, G9);
+   two new names in Parameter Store, the Cohort 0 server's own beta key `/souldreams/cohort0/beta-key` and Anthropic's
+   key `/souldreams/anthropic-key`; each deployment's keys (`PARAMETERS_OF`: the testers' three as today; the Cohort 0
+   server its beta key, Soniox's, BFL's and Anthropic's) and `deploymentOf(env)` (the Cohort 0 server only when its
+   variable `SOULDREAMS_DEPLOYMENT` says exactly `cohort0`; anything else is the testers') (Task 1).
 2. **The Anthropic adapter**, `server/src/anthropic.ts` (Task 2): one `Caller` for the three Claude models, with no
    package (the runtime's `fetch`, as `painting.ts` does for BFL). Fixed text as system blocks, the dreamer's words
    last as the one user turn; no `cache_control`, no beta header, no `metadata`, no user id, no sampling field; the
@@ -96,15 +107,16 @@ or B, and Draft 2's cases N21, N23 and N25 on all three models, judged afterward
    preface put where the file marks it (`⟨_preface-data.md⟩`); a file with no mark, or any other mark left (a
    build-time insert not built), is refused. `liveEntry` names the one entry a step may run live (one entry, Cohort 0,
    no inserts: today A and B); `setupsFrom` fills setups A and B from `steps.json` for those steps.
-4. **The door tells the keys apart** (Task 4): the beta key as today; the Cohort 0 key, when the door has Cohort 0
-   routes, takes them; it still gets Soniox keys and keeps feedback. The beta key never takes those routes; the Cohort 0
-   key unreadable refuses (401) and never harms the beta key.
+4. **The second stack** (Task 4): `ServerStack` takes `deployment`; `infra/app.ts` makes `SoulDreamsServer`
+   (`testers`, unchanged: the same three grants, the same one variable) and `SoulDreamsCohort0` (`cohort0`: the same
+   resources, its own; its role reads its four keys, Anthropic's included; its Lambda's second variable names it).
 5. **The mirror reads step A's answer** (Task 5): A answers its splits alone (`{"splits":[...]}`); the dreams are the
    kept text as sent, which the phone cuts (question 5). A stand-in that hands the dreams back is read as before.
-6. **The wiring and the one setting** (Task 6): `COHORT0_MODELS` (`'stand-in'`, the owner's switch). On
-   `'anthropic'`, the Cohort 0 routes call the live steps' models in the setup in force (`ACTIVE`, A) through
-   Anthropic, with the composed system, Anthropic's key and its US prices; every other step keeps its stand-in. The
-   table is read once, only when on.
+6. **The wiring and the one setting** (Task 6): the door reads its own deployment's beta key (`betaKeyParameter`).
+   `COHORT0_MODELS` (`'stand-in'`, the owner's switch). Only in the Cohort 0 server and only on `'anthropic'`, the live
+   steps call their models in the setup in force (`ACTIVE`, A) through Anthropic, with the composed system, Anthropic's
+   key and its US prices; every other step keeps its stand-in. The testers' server never builds the Anthropic caller,
+   whatever the setting. The table is read once, only when on.
 7. **The scripts** (Task 7): `run.ts --via anthropic --out <folder>` (the key read from Parameter Store with the owner's
    profile, no config file); `three-models` (all three models), `setup --setup A|B` (each step on its own model), and
    `cases` (N21, N23, N25 on all three models through the app's own routes). The three-model plan now sends the system
@@ -113,7 +125,10 @@ or B, and Draft 2's cases N21, N23 and N25 on all three models, judged afterward
    `--dart-define=LIVE_CASES=<folder>` names the runner's folder: N21 cut into three dreams that join back to the kept
    text; N23's insert applied and its framing words nowhere; N25 no dream emptied; no account holding a word not told
    or said.
-9. **Mutation rows** S467 to S500 (Task 9).
+9. **Hosts per flavour** (Task 9): `Hosts.cohort0Server` in `app/lib/core/hosts.dart` (empty until the owner's deploy;
+   Task 15 fills it); `main_dev.dart` sends every call (recording, feedback, reading, opening, reflection, painting)
+   there; `main.dart` and `main_founder.dart` never name it (a test reads them).
+10. **Mutation rows** S467 to S503 and A1656 to A1658 (Task 10).
 
 ### What it does not build
 
@@ -124,7 +139,8 @@ or B, and Draft 2's cases N21, N23 and N25 on all three models, judged afterward
 - No screen: the mirror still has no utterance field (question 59 of `interpretation-flow`), so step B is reached only
   by the scripts.
 - No prompt text, example reading or check rule (R7); no caching (question 8); no streaming; no fallbacks (question 9).
-- Nothing in the app's code: Dev sends the Cohort 0 key in place of the beta key through its define file (question 13).
+- Nothing in the founder's app: it calls no server yet (D167); when its journey comes, it takes `Hosts.cohort0Server`.
+- No change to `tool/read_feedback.sh`, which reads the testers' stack's bucket only (banked B5).
 - The Bedrock adapter stays as it is, switched off (banked finding B1).
 
 ### Worked examples (invented only, R2)
@@ -145,16 +161,17 @@ From `server/scripts/draft2/model-work-opening-draft-2.fixtures.md` (the checked
 
 ### The decisions, by number (the leans; Part 4 holds the questions)
 
-1 the Cohort 0 key decides the route; 2 budget as effort, cap plus 8,000; 3 `"us"`; 4 the preface where it is marked;
-5 A's answer is splits alone, the dreams as sent; 6 the 90,000-byte cap; 7 standard retention for invented nights,
-ZDR asked before any real night; 8 caching off; 9 no fallbacks; 10 no package; 11 setup A in Dev; 12 real readings in a
-later branch; 13 Dev's define file carries the Cohort 0 key as `BETA_KEY`; 14 a spend limit; 15 the geo check strict.
+1 a separate Cohort 0 deployment (D180); 2 budget as effort, cap plus 8,000 (with the head); 3 `"us"` (D180); 4 the
+preface where it is marked; 5 A's answer is splits alone, the dreams as sent (with the head); 6 the 90,000-byte cap;
+7 the founder is applying for ZDR (D180), invented nights meanwhile; 8 caching off; 9 no fallbacks; 10 no package;
+11 setup A in Dev; 12 the orchestration next (D180, Part 8); 13 Dev's define file carries the Cohort 0 server's beta key
+as `BETA_KEY`; 14 a spend limit; 15 the geo check strict; 16 Soniox's and BFL's keys shared by both deployments.
 
 ### The tests (test-first, on the Mac)
 
 Every task's tests are written first and seen failing, then the code; each task ends with `npm run check` clean and
-the server's tests green (counts in each task). The adapter is tested against a fake `send`, the door and wiring
-against fake keys and a fake Anthropic, the scripts against the same fake with the cases' own words as its answers,
+the server's tests green (counts in each task). The adapter is tested against a fake `send`, the stacks by synthesis,
+the door and wiring against fake keys, both deployments' variables and a fake Anthropic, the scripts against the same fake with the cases' own words as its answers,
 and the judge against folders the fake run wrote (good answers pass, a bad split fails).
 
 ## Part 2 · Investigation (verified in the code unless marked)
@@ -166,9 +183,11 @@ and the judge against folders the fake run wrote (good answers pass, a bad split
   set (`bedrock.ts:78`) and `maxTokens = cap + budget` (`bedrock.ts:50`). Per Anthropic's Effort page these models
   refuse `budget_tokens`; Bedrock's own page is still to be read (banked B1).
 - One function URL for all three flavours: `app/lib/core/hosts.dart` `Hosts.server`. Only `main_dev.dart` calls the
-  server (`BETA_KEY` from the define file, `main_dev.dart:50` to `59`); `main_founder.dart` runs the blank app (D167).
-  The door reads one header and compares the beta key (`server/src/door.ts:104` before this branch). So the server
-  cannot tell a tester from Dev except by a key (question 1).
+  server (`BETA_KEY` from the define file, `main_dev.dart:50` to `59`), each sender taking `server` with
+  `Hosts.server` as its default (`recording.dart:52`, `feedback.dart:65`, `readings.dart:149`, `opening.dart:210`,
+  `close.dart:104`, `painting.dart:84`); `main_founder.dart` runs the blank app (D167). The door reads one header and
+  compares the beta key (`server/src/door.ts:104`). One stack, `SoulDreamsServer` (`infra/app.ts`); the feedback reader
+  finds its bucket by that stack's output (`tool/read_feedback.sh:17`).
 - Parameter Store keys: `server/src/parameter-names.ts` (three, granted by name in `server/infra/stack.ts:52`); the BFL
   key is read per request by the door (`door.ts`, `givePainting`).
 - Draft 2's table: `server/instructions/steps.json`, 31 entries; every Cohort 0 entry's `setup_A` is Opus 5.5; `setup_B`
@@ -201,62 +220,45 @@ git status --short && git log --oneline -1 && python3 -I -B tool/checks/guards.p
 
 Expected: nothing from `git status`; this plan's commit; `guards (tracked): all passed`; `No issues found!`;
 `+1312: All tests passed!`; `> tsc -p tsconfig.json`; `ℹ tests 355`, `ℹ fail 0`. Anything else: stop (R14).
+(Since `f79f9d1`, this plan's first version, no code has changed.)
 
 Each task below is one commit. Apply its block with `git apply` from the repository root, then run
-`(cd server && npm run check | tail -1 && npm test 2>&1 | grep -E '^ℹ (tests|fail)') ; python3 -I -B tool/checks/guards.py | tail -1`.
+`(cd server && npm run check | tail -1 && npm test 2>&1 | grep -E '^ℹ (tests|fail)') ; python3 -I -B tool/checks/guards.py | tail -1`
+(Task 9: `(cd app && fvm flutter analyze --no-pub | tail -1 && fvm flutter test --no-pub | tail -1)`).
 Test-first: in each task, write the test files of its block first and see the named tests fail (or the build stop)
 before the source files.
 
-### Task 1 · Server: Anthropic's host and the two keys' names
+### Task 1 · Server: Anthropic's host; the deployments and their keys
 
-`api.anthropic.com` joins the server's hosts (R10, G9) with the one address, `ANTHROPIC_MESSAGES_URL`; the Cohort 0
-key (`/souldreams/cohort0-key`, question 1) and Anthropic's key (`/souldreams/anthropic-key`) join the names the role
-may read, by name only (D69). Tests first: `hosts.test.ts` (the hosts, the address over https) and `stack.test.ts`
-(five keys granted). Expected after: `ℹ tests 356`, `ℹ fail 0`.
+`api.anthropic.com` joins the server's hosts (R10, G9) with the one address, `ANTHROPIC_MESSAGES_URL`.
+`parameter-names.ts` gains the Cohort 0 server's own beta key (`/souldreams/cohort0/beta-key`), Anthropic's key
+(`/souldreams/anthropic-key`), each deployment's keys (`PARAMETERS_OF`; the testers' `PARAMETERS` unchanged) and its
+beta key (`BETA_KEY_OF`), and `deploymentOf` (D180). Tests first: `hosts.test.ts` (the hosts, the address over https)
+and the new `parameter-names.test.ts` (two). Expected after: `ℹ tests 358`, `ℹ fail 0`.
 
 ```diff
-diff --git a/server/infra/stack.ts b/server/infra/stack.ts
-index 67060c5..ebf4543 100644
---- a/server/infra/stack.ts
-+++ b/server/infra/stack.ts
-@@ -2,7 +2,7 @@
- // one Lambda in eu-north-1 behind its own function URL, with no
- // authentication of the URL's own (the beta key is checked in the code),
- // its logs kept 7 days, with no access logs, no tracing and no identifier;
--// its one variable is the feedback bucket's name. It reads three
-+// its one variable is the feedback bucket's name. It reads five
- // SecureStrings the owner makes, and puts feedback in its bucket, and
- // nothing else. No
- // reserved concurrency yet (D71 Q12: the account's quota must allow it
-@@ -49,7 +49,7 @@ export class ServerStack extends Stack {
-       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-     });
-     logGroup.grantWrite(role);
--    // The three keys, by name, and their decryption through Parameter Store
-+    // The five keys, by name, and their decryption through Parameter Store
-     // only (D69).
-     role.addToPrincipalPolicy(
-       new iam.PolicyStatement({
 diff --git a/server/src/hosts.ts b/server/src/hosts.ts
-index 448b223..0630197 100644
+index 448b223..d5f8194 100644
 --- a/server/src/hosts.ts
 +++ b/server/src/hosts.ts
-@@ -1,5 +1,6 @@
+@@ -1,6 +1,7 @@
  // Every host the server talks to lives here, and nowhere else
 -// (CLAUDE.md R10, G9): Soniox's and Black Forest Labs' EU hosts. Parameter
+-// Store, like Bedrock later, is reached
 +// (CLAUDE.md R10, G9): Soniox's and Black Forest Labs' EU hosts, and
-+// Anthropic's API for the Cohort 0 builds' readings (D179). Parameter
- // Store, like Bedrock later, is reached
++// Anthropic's API, which only the Cohort 0 deployment calls (D179, D180).
++// Parameter Store, like Bedrock later, is reached
  // through the AWS SDK by Region, not by a host of ours.
  
+ /** Soniox's EU REST host, which issues the short-lived keys (D69). */
 @@ -16,6 +17,13 @@ export const SONIOX_TEMPORARY_KEY_URL = 'https://api.eu.soniox.com/v1/auth/tempo
  export const BFL_API_URL = 'https://api.eu.bfl.ai/v1';
  export const BFL_HOST_SUFFIX = '.bfl.ai';
  
 +/**
-+ * Anthropic's Messages API (D179): the Cohort 0 builds' model calls only,
-+ * never the testers' (anthropic.ts). [READ, platform.claude.com, API
-+ * versions and Data residency pages, 2026-11-28]
++ * Anthropic's Messages API (D179): the Cohort 0 deployment's model calls
++ * only (D180), never the testers' server's (anthropic.ts). [READ,
++ * platform.claude.com, API versions and Data residency pages, 2026-11-28]
 + */
 +export const ANTHROPIC_MESSAGES_URL = 'https://api.anthropic.com/v1/messages';
 +
@@ -270,41 +272,68 @@ index 448b223..0630197 100644
 -export const HOSTS: readonly string[] = Object.freeze(['api.eu.soniox.com', 'api.eu.bfl.ai']);
 +export const HOSTS: readonly string[] = Object.freeze(['api.eu.soniox.com', 'api.eu.bfl.ai', 'api.anthropic.com']);
 diff --git a/server/src/parameter-names.ts b/server/src/parameter-names.ts
-index 81a094a..be23e3d 100644
+index 81a094a..eb93d73 100644
 --- a/server/src/parameter-names.ts
 +++ b/server/src/parameter-names.ts
-@@ -1,6 +1,6 @@
+@@ -1,6 +1,8 @@
 -// The three keys the server reads from Parameter Store, as SecureStrings
 -// the owner makes outside the stack (CloudFormation cannot make one).
 -// The stack grants reading these three and no other (D69).
 +// The keys the server reads from Parameter Store, as SecureStrings the
-+// owner makes outside the stack (CloudFormation cannot make one). The
-+// stack grants reading these five and no other (D69; D179).
++// owner makes outside the stack (CloudFormation cannot make one). Each
++// deployment's stack grants reading its own keys and no other (D69; D180):
++// the testers' server its three; the Cohort 0 server its own beta key,
++// Soniox's and BFL's, and Anthropic's, which no other deployment may read.
  
  /** The shared beta key: 48 characters of A-Z, a-z and 0-9 (D18). */
  export const BETA_KEY_PARAMETER = '/souldreams/beta-key';
-@@ -11,4 +11,20 @@ export const SONIOX_KEY_PARAMETER = '/souldreams/soniox-key';
+@@ -11,4 +13,46 @@ export const SONIOX_KEY_PARAMETER = '/souldreams/soniox-key';
  /** Black Forest Labs' key, for the night's painting (D162 item 4: its permanent name). */
  export const BFL_KEY_PARAMETER = '/souldreams/bfl-key';
  
--export const PARAMETERS: readonly string[] = Object.freeze([BETA_KEY_PARAMETER, SONIOX_KEY_PARAMETER, BFL_KEY_PARAMETER]);
-+/**
-+ * The Cohort 0 key (D179): shared like the beta key and of its shape, built
-+ * only into SoulDreams Dev and the founder's app, never the testers'. A
-+ * request with it may reach Anthropic's API; one with the beta key never can.
-+ */
-+export const COHORT0_KEY_PARAMETER = '/souldreams/cohort0-key';
++/** The Cohort 0 server's own beta key (D180), of the beta key's shape: SoulDreams Dev's and the founder's builds. */
++export const COHORT0_BETA_KEY_PARAMETER = '/souldreams/cohort0/beta-key';
 +
-+/** Anthropic's API key, for the Cohort 0 builds' model calls (D179). */
++/** Anthropic's API key (D179): the Cohort 0 server's alone (D180). */
 +export const ANTHROPIC_KEY_PARAMETER = '/souldreams/anthropic-key';
 +
-+export const PARAMETERS: readonly string[] = Object.freeze([
-+  BETA_KEY_PARAMETER,
++/** The testers' server's keys. */
+ export const PARAMETERS: readonly string[] = Object.freeze([BETA_KEY_PARAMETER, SONIOX_KEY_PARAMETER, BFL_KEY_PARAMETER]);
++
++/** The Cohort 0 server's keys: the only deployment that may read Anthropic's (D180). */
++export const COHORT0_PARAMETERS: readonly string[] = Object.freeze([
++  COHORT0_BETA_KEY_PARAMETER,
 +  SONIOX_KEY_PARAMETER,
 +  BFL_KEY_PARAMETER,
-+  COHORT0_KEY_PARAMETER,
 +  ANTHROPIC_KEY_PARAMETER,
 +]);
++
++/**
++ * The two deployments of the one code (D180): the testers' server
++ * (`SoulDreamsServer`) and the Cohort 0 server (`SoulDreamsCohort0`), which
++ * SoulDreams Dev and the founder's app call. The Cohort 0 stack names itself
++ * in one Lambda variable; the testers' stack sets none.
++ */
++export const DEPLOYMENTS = ['testers', 'cohort0'] as const;
++export type Deployment = (typeof DEPLOYMENTS)[number];
++
++/** The variable the Cohort 0 stack sets to `cohort0`. */
++export const DEPLOYMENT_VARIABLE = 'SOULDREAMS_DEPLOYMENT';
++
++/** The deployment [env] names: the Cohort 0 server only when it says exactly so; anything else the testers'. */
++export function deploymentOf(env: Readonly<Record<string, string | undefined>>): Deployment {
++  return env[DEPLOYMENT_VARIABLE] === 'cohort0' ? 'cohort0' : 'testers';
++}
++
++/** Each deployment's beta key and the keys its role may read. */
++export const BETA_KEY_OF: Readonly<Record<Deployment, string>> = Object.freeze({
++  testers: BETA_KEY_PARAMETER,
++  cohort0: COHORT0_BETA_KEY_PARAMETER,
++});
++export const PARAMETERS_OF: Readonly<Record<Deployment, readonly string[]>> = Object.freeze({
++  testers: PARAMETERS,
++  cohort0: COHORT0_PARAMETERS,
++});
 diff --git a/server/test/hosts.test.ts b/server/test/hosts.test.ts
 index 9c3a9b1..dc287bc 100644
 --- a/server/test/hosts.test.ts
@@ -346,28 +375,46 @@ index 9c3a9b1..dc287bc 100644
  test("the AI tag's names: IPTC's and Adobe's, no server host", () => {
    assert.equal(hosts.AI_SOURCE_TYPE, 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia');
    assert.equal(hosts.XMP_IPTC_EXT, 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/');
-diff --git a/server/test/stack.test.ts b/server/test/stack.test.ts
-index 6e9e505..96d47be 100644
---- a/server/test/stack.test.ts
-+++ b/server/test/stack.test.ts
-@@ -162,7 +162,7 @@ test("two outputs: the URL and the feedback bucket", () => {
-   template.hasOutput('Url', { Value: { 'Fn::GetAtt': [Match.stringLikeRegexp('^HandlerFunctionUrl'), 'FunctionUrl'] } });
- });
- 
--test('the role: its log group, the three keys, putting feedback', () => {
-+test('the role: its log group, the five keys, putting feedback', () => {
-   assert.equal(only('AWS::IAM::Role').Properties?.['ManagedPolicyArns'], undefined);
-   // No inline policy on the role either (D44 a).
-   assert.equal(only('AWS::IAM::Role').Properties?.['Policies'], undefined);
-@@ -177,7 +177,7 @@ test('the role: its log group, the three keys, putting feedback', () => {
-         {
-           Action: 'ssm:GetParameter',
-           Effect: 'Allow',
--          Resource: ['beta-key', 'soniox-key', 'bfl-key'].map((name) => ({
-+          Resource: ['beta-key', 'soniox-key', 'bfl-key', 'cohort0-key', 'anthropic-key'].map((name) => ({
-             'Fn::Join': [
-               '',
-               ['arn:', { Ref: 'AWS::Partition' }, ':ssm:eu-north-1:', { Ref: 'AWS::AccountId' }, `:parameter/souldreams/${name}`],
+diff --git a/server/test/parameter-names.test.ts b/server/test/parameter-names.test.ts
+new file mode 100644
+index 0000000..3a48fa9
+--- /dev/null
++++ b/server/test/parameter-names.test.ts
+@@ -0,0 +1,34 @@
++// The deployments and their keys (D180): only the Cohort 0 server may read
++// Anthropic's key, and each answers to its own beta key.
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import {
++  ANTHROPIC_KEY_PARAMETER,
++  BETA_KEY_OF,
++  BETA_KEY_PARAMETER,
++  BFL_KEY_PARAMETER,
++  COHORT0_BETA_KEY_PARAMETER,
++  DEPLOYMENT_VARIABLE,
++  DEPLOYMENTS,
++  PARAMETERS_OF,
++  SONIOX_KEY_PARAMETER,
++  deploymentOf,
++} from '../src/parameter-names.ts';
++
++test('two deployments; the Cohort 0 one only when named exactly', () => {
++  assert.deepEqual(DEPLOYMENTS, ['testers', 'cohort0']);
++  assert.equal(DEPLOYMENT_VARIABLE, 'SOULDREAMS_DEPLOYMENT');
++  assert.equal(deploymentOf({ SOULDREAMS_DEPLOYMENT: 'cohort0' }), 'cohort0');
++  for (const env of [{}, { SOULDREAMS_DEPLOYMENT: 'Cohort0' }, { SOULDREAMS_DEPLOYMENT: '' }, { OTHER: 'cohort0' }]) {
++    assert.equal(deploymentOf(env), 'testers', JSON.stringify(env));
++  }
++});
++
++test("each deployment's beta key; only Cohort 0 reads Anthropic's", () => {
++  assert.equal(COHORT0_BETA_KEY_PARAMETER, '/souldreams/cohort0/beta-key');
++  assert.equal(ANTHROPIC_KEY_PARAMETER, '/souldreams/anthropic-key');
++  assert.deepEqual(BETA_KEY_OF, { testers: BETA_KEY_PARAMETER, cohort0: COHORT0_BETA_KEY_PARAMETER });
++  assert.deepEqual(PARAMETERS_OF.testers, [BETA_KEY_PARAMETER, SONIOX_KEY_PARAMETER, BFL_KEY_PARAMETER]);
++  assert.deepEqual(PARAMETERS_OF.cohort0, [COHORT0_BETA_KEY_PARAMETER, SONIOX_KEY_PARAMETER, BFL_KEY_PARAMETER, ANTHROPIC_KEY_PARAMETER]);
++  assert.equal(PARAMETERS_OF.testers.includes(ANTHROPIC_KEY_PARAMETER), false);
++});
 ```
 
 ### Task 2 · Server: the Anthropic adapter, its prices, a failed call's code
@@ -376,8 +423,8 @@ index 6e9e505..96d47be 100644
 `callModel` logging `modelFailed <step place> <model place> <code>` before it rethrows; `modelFailed` last in
 `LOG_EVENTS`. Tests first: `anthropic.test.ts` (16 tests: the exact request and headers, nothing identifying or cached,
 the geo both ways, effort for each model and budget, refusals before sending, the byte cap, each failure code, usage,
-the prices); one in `models.test.ts`; the log list; the compiled file list. Expected after: `ℹ tests 373`, `ℹ fail 0`.
-Under question 2 the effort table and `THINKING_ROOM` are one line each; under question 3 `GEO` is one line.
+the prices); one in `models.test.ts`; the log list; the compiled file list. Expected after: `ℹ tests 375`, `ℹ fail 0`.
+Under question 2 the effort table and `THINKING_ROOM` are one line each; `GEO` is one line (D180: `"us"`).
 
 ```diff
 diff --git a/server/src/anthropic.ts b/server/src/anthropic.ts
@@ -946,7 +993,7 @@ index 39a5504..8c98054 100644
 
 `systemOf`, `liveEntry` and `setupsFrom` in `steps-table.ts` (Part 1 item 3). Tests first: five in
 `steps-table.test.ts`, two of them on Draft 2's own table and files (A and B compose; only they run live; setup A all
-Opus, setup B its own models). Expected after: `ℹ tests 378`, `ℹ fail 0`.
+Opus, setup B its own models). Expected after: `ℹ tests 380`, `ℹ fail 0`.
 
 ```diff
 diff --git a/server/src/steps-table.ts b/server/src/steps-table.ts
@@ -1131,244 +1178,175 @@ index 6fec69e..dfc1398 100644
 +});
 ```
 
-### Task 4 · Server: the door tells the beta key from the Cohort 0 key
+### Task 4 · Infra: the Cohort 0 server, a second stack of the same code
 
-`DoorDeps.cohort0` (the Cohort 0 routes) and `RouteDeps`; `checkBetaKey` answers which key or the refusal, reading
-the Cohort 0 key only after the beta key did not match and only when the door has Cohort 0 routes. Both keys compared
-with `sameKey` (the pinned method, `beta-key.test.ts`, now pinned for both). Tests first: six in `door.test.ts`.
-Expected after: `ℹ tests 384`, `ℹ fail 0`. Under question 1's other answer (a second deployment) this task is
-replaced.
+`ServerStack` takes `deployment`; `SoulDreamsServer` stays the testers' (`testers`: its grants and its one variable
+unchanged, so its template is the same); `SoulDreamsCohort0` (`cohort0`) has the same resources, its own, its role
+reading its own beta key, Soniox's, BFL's and Anthropic's keys, and `SOULDREAMS_DEPLOYMENT=cohort0` beside
+`FEEDBACK_BUCKET`. Tests first: three in `stack.test.ts` (synthesized in a second `App`), and the image trial's stack
+list now names both server stacks. Expected after: `ℹ tests 383`, `ℹ fail 0`.
 
 ```diff
-diff --git a/server/src/door.ts b/server/src/door.ts
-index b4b724d..a3a4945 100644
---- a/server/src/door.ts
-+++ b/server/src/door.ts
-@@ -12,13 +12,17 @@
- // gets nothing. It reads the method, the path and one header, and the body only
- // for feedback, a reading, a painting, a mirror, an opening, a correction and a
- // reflection, after the key: never the caller's network address or any other
--// header. It logs codes and numbers only (R3, R4).
-+// header. It logs codes and numbers only (R3, R4). The Cohort 0 key (D179),
-+// shared like the beta key and built only into SoulDreams Dev and the
-+// founder's app, answers the same paths, its night routes through
-+// [cohort0]: the only routes that may reach Anthropic's API. A request
-+// with the beta key never uses them.
- import { isBetaKeyShape, sameKey } from './beta-key.ts';
- import { type Corrected, type CorrectionRequest, parseCorrection } from './correction.ts';
- import { parseFeedback, utcDay } from './feedback.ts';
- import { type Mirrored, type MirrorRequest, type Opened, type OpeningRequest, parseMirror, parseOpening } from './opening.ts';
- import { PaintingFailure, paintingRefused, type Painted } from './painting.ts';
--import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from './parameter-names.ts';
-+import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, COHORT0_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from './parameter-names.ts';
- import { parseReading, type Read, type ReadingRequest } from './reading.ts';
- import { parseReflection, type Reflected, type ReflectionRequest } from './reflection.ts';
- import { safeLog } from './safe-log.ts';
-@@ -60,8 +64,13 @@ export interface DoorDeps {
-   /** What the dreamer said at the mirror as operations, and the call (step B). */
-   readonly correctNight: (request: CorrectionRequest) => Promise<Corrected>;
-   readonly now: () => Date;
-+  /** The night's routes for a request with the Cohort 0 key (D179); none: that key opens nothing. */
-+  readonly cohort0?: RouteDeps;
+diff --git a/server/infra/app.ts b/server/infra/app.ts
+index 618f0cd..1ec829d 100644
+--- a/server/infra/app.ts
++++ b/server/infra/app.ts
+@@ -1,5 +1,5 @@
+-// The CDK app, run by cdk.json. `npm run build` first: the stack takes
+-// its code from dist/src. The image trial's stack exists only when the
++// The CDK app, run by cdk.json. `npm run build` first: the stacks take
++// their code from dist/src. The image trial's stack exists only when the
+ // owner passes `-c imageTrial=...` (docs/plans/image-trial.md).
+ import { fileURLToPath } from 'node:url';
+ import { App } from 'aws-cdk-lib';
+@@ -9,10 +9,11 @@ import { ServerStack } from './stack.ts';
+ 
+ const app = new App();
+ const account = pickAccount(app.node.tryGetContext('account'), process.env['CDK_DEFAULT_ACCOUNT']);
+-new ServerStack(app, 'SoulDreamsServer', {
+-  account,
+-  codeDir: fileURLToPath(new URL('../dist/src/', import.meta.url)),
+-});
++const codeDir = fileURLToPath(new URL('../dist/src/', import.meta.url));
++new ServerStack(app, 'SoulDreamsServer', { account, codeDir, deployment: 'testers' });
++// The Cohort 0 server (D180): SoulDreams Dev and the founder's app; the
++// only deployment that may reach Anthropic's API.
++new ServerStack(app, 'SoulDreamsCohort0', { account, codeDir, deployment: 'cohort0' });
+ if (app.node.tryGetContext('imageTrial') !== undefined) {
+   new ImageTrialStack(app, 'SoulDreamsImageTrial', {
+     account,
+diff --git a/server/infra/stack.ts b/server/infra/stack.ts
+index 67060c5..3f9599a 100644
+--- a/server/infra/stack.ts
++++ b/server/infra/stack.ts
+@@ -4,7 +4,9 @@
+ // its logs kept 7 days, with no access logs, no tracing and no identifier;
+ // its one variable is the feedback bucket's name. It reads three
+ // SecureStrings the owner makes, and puts feedback in its bucket, and
+-// nothing else. No
++// nothing else. The same stack, deployed a second time as the Cohort 0
++// server (D180), has its own function URL, bucket, logs and beta key, a
++// second variable naming it, and alone may read Anthropic's key. No
+ // reserved concurrency yet (D71 Q12: the account's quota must allow it
+ // first; a first-deploy checklist line returns it).
+ //
+@@ -21,7 +23,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
+ import * as s3 from 'aws-cdk-lib/aws-s3';
+ import type { Construct } from 'constructs';
+ import { FEEDBACK_BUCKET_VARIABLE } from '../src/feedback.ts';
+-import { PARAMETERS } from '../src/parameter-names.ts';
++import { type Deployment, DEPLOYMENT_VARIABLE, PARAMETERS_OF } from '../src/parameter-names.ts';
+ 
+ export const REGION = 'eu-north-1';
+ 
+@@ -30,6 +32,8 @@ export interface ServerStackProps {
+   readonly account: string | undefined;
+   /** The compiled code, dist/src. */
+   readonly codeDir: string;
++  /** Which deployment (D180): the testers' server, or the Cohort 0 server. */
++  readonly deployment: Deployment;
  }
  
-+/** The routes that read a night or ask a model, which the Cohort 0 key's requests take from [DoorDeps.cohort0]. */
-+export type RouteDeps = Pick<DoorDeps, 'readNight' | 'paintNight' | 'mirrorNight' | 'openNight' | 'reflectNight' | 'correctNight'>;
-+
- const BEARER = 'Bearer ';
- const PATHS = new Set(['/', '/feedback', '/reading', '/painting', '/mirror', '/opening', '/reflection', '/correction']);
- 
-@@ -83,8 +92,9 @@ async function answer(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
-     safeLog('notFound');
-     return { statusCode: 404 };
-   }
--  const refused = await checkBetaKey(event, deps);
--  if (refused !== undefined) return refused;
-+  const checked = await checkBetaKey(event, deps);
-+  if (checked !== 'beta' && checked !== 'cohort0') return checked;
-+  if (checked === 'cohort0' && deps.cohort0 !== undefined) deps = { ...deps, ...deps.cohort0 };
-   if (path === '/') return issueKey(deps);
-   if (path === '/feedback') return takeFeedback(event, deps);
-   if (path === '/mirror') return giveMirror(event, deps);
-@@ -100,8 +110,11 @@ function bodyOf(event: DoorEvent): string {
-   return event.isBase64Encoded === true ? Buffer.from(raw, 'base64').toString('utf8') : raw;
+ export class ServerStack extends Stack {
+@@ -49,12 +53,12 @@ export class ServerStack extends Stack {
+       assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+     });
+     logGroup.grantWrite(role);
+-    // The three keys, by name, and their decryption through Parameter Store
+-    // only (D69).
++    // Its own keys, by name, and their decryption through Parameter Store
++    // only (D69; D180).
+     role.addToPrincipalPolicy(
+       new iam.PolicyStatement({
+         actions: ['ssm:GetParameter'],
+-        resources: PARAMETERS.map((name) =>
++        resources: PARAMETERS_OF[props.deployment].map((name) =>
+           this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: name.slice(1) }),
+         ),
+       }),
+@@ -92,7 +96,10 @@ export class ServerStack extends Stack {
+       // A cold start, then Parameter Store, then Soniox or S3 (D71 Q20); a
+       // painting waits for BFL up to 30 seconds, each request up to 10 (D162).
+       timeout: Duration.seconds(60),
+-      environment: { [FEEDBACK_BUCKET_VARIABLE]: feedback.bucketName },
++      environment: {
++        [FEEDBACK_BUCKET_VARIABLE]: feedback.bucketName,
++        ...(props.deployment === 'cohort0' ? { [DEPLOYMENT_VARIABLE]: 'cohort0' } : {}),
++      },
+     });
+     const url = fn.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
+     // The owner reads the address after the deploy, for app/lib/core/hosts.dart.
+diff --git a/server/test/image-trial-stack.test.ts b/server/test/image-trial-stack.test.ts
+index 139b71f..161e829 100644
+--- a/server/test/image-trial-stack.test.ts
++++ b/server/test/image-trial-stack.test.ts
+@@ -358,6 +358,6 @@ function stacksOf(context: Record<string, unknown>): string[] {
  }
  
--// The beta key, by its shape and then by the kept one; undefined when right.
--async function checkBetaKey(event: DoorEvent, deps: DoorDeps): Promise<Reply | undefined> {
-+// The beta key, by its shape and then by the kept one, then the Cohort 0
-+// key where the door has its routes (D179): which key it is, or the reply
-+// that refuses. The Cohort 0 key unreadable (not yet made) refuses, as a
-+// wrong key does, and never stops the beta key.
-+async function checkBetaKey(event: DoorEvent, deps: DoorDeps): Promise<Reply | 'beta' | 'cohort0'> {
-   const header = event.headers?.['authorization'];
-   const given = header !== undefined && header.startsWith(BEARER) ? header.slice(BEARER.length) : '';
-   if (!isBetaKeyShape(given)) {
-@@ -115,11 +128,19 @@ async function checkBetaKey(event: DoorEvent, deps: DoorDeps): Promise<Reply | u
-     safeLog('parameterFailed');
-     return { statusCode: 500 };
-   }
--  if (!sameKey(given, betaKey)) {
--    safeLog('keyRefused');
--    return { statusCode: 401 };
-+  if (sameKey(given, betaKey)) return 'beta';
-+  if (deps.cohort0 !== undefined) {
-+    let cohort0Key: string;
-+    try {
-+      cohort0Key = await deps.readParameter(COHORT0_KEY_PARAMETER);
-+    } catch {
-+      safeLog('parameterFailed');
-+      return { statusCode: 401 };
-+    }
-+    if (sameKey(given, cohort0Key)) return 'cohort0';
-   }
--  return undefined;
-+  safeLog('keyRefused');
-+  return { statusCode: 401 };
- }
- 
- async function issueKey(deps: DoorDeps): Promise<Reply> {
-diff --git a/server/test/beta-key.test.ts b/server/test/beta-key.test.ts
-index a1f841d..8e02c51 100644
---- a/server/test/beta-key.test.ts
-+++ b/server/test/beta-key.test.ts
-@@ -28,6 +28,7 @@ test('the comparison hashes both keys and takes the same time', () => {
-   assert.match(text, /return timingSafeEqual\(a, b\);/);
-   assert.equal(text.match(/createHash\('sha256'\)/g)?.length, 2);
-   const door = readFileSync(new URL('../src/door.ts', import.meta.url), 'utf8');
--  assert.match(door, /!sameKey\(given, betaKey\)/);
--  assert.doesNotMatch(door, /betaKey\s*[!=]==|[!=]==\s*betaKey/);
-+  assert.match(door, /sameKey\(given, betaKey\)/);
-+  assert.match(door, /sameKey\(given, cohort0Key\)/);
-+  assert.doesNotMatch(door, /(betaKey|cohort0Key)\s*[!=]==|[!=]==\s*(betaKey|cohort0Key)/);
+ test('the app makes the trial only when asked', () => {
+-  assert.deepEqual(stacksOf({}), ['SoulDreamsServer']);
+-  assert.deepEqual(stacksOf({ imageTrial: 'both' }), ['SoulDreamsImageTrial', 'SoulDreamsServer']);
++  assert.deepEqual(stacksOf({}), ['SoulDreamsCohort0', 'SoulDreamsServer']);
++  assert.deepEqual(stacksOf({ imageTrial: 'both' }), ['SoulDreamsCohort0', 'SoulDreamsImageTrial', 'SoulDreamsServer']);
  });
-diff --git a/server/test/door.test.ts b/server/test/door.test.ts
-index 33198d2..afdc751 100644
---- a/server/test/door.test.ts
-+++ b/server/test/door.test.ts
-@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
- import { afterEach, beforeEach, test } from 'node:test';
- import { type DoorDeps, type DoorEvent, makeDoor } from '../src/door.ts';
- import { PaintingFailure } from '../src/painting.ts';
--import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from '../src/parameter-names.ts';
-+import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, COHORT0_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from '../src/parameter-names.ts';
- import type { CorrectionRequest } from '../src/correction.ts';
- import type { MirrorRequest, OpeningRequest } from '../src/opening.ts';
- import type { ReflectionRequest } from '../src/reflection.ts';
-@@ -676,3 +676,107 @@ test('a correction: only a POST is answered', async () => {
-   assert.deepEqual(await makeDoor(d.deps)(event('GET', '/correction', `Bearer ${KEY}`, said)), { statusCode: 404 });
-   assert.deepEqual(lines, ['notFound']);
+diff --git a/server/test/stack.test.ts b/server/test/stack.test.ts
+index 6e9e505..6969201 100644
+--- a/server/test/stack.test.ts
++++ b/server/test/stack.test.ts
+@@ -13,6 +13,7 @@ const app = new App({ context: { 'aws:cdk:version-reporting': true } });
+ const stack = new ServerStack(app, 'Test', {
+   account: undefined,
+   codeDir: fileURLToPath(new URL('../dist/src/', import.meta.url)),
++  deployment: 'testers',
+ });
+ const template = Template.fromStack(stack);
+ 
+@@ -215,3 +216,39 @@ test('cdk.json switches off the three reports', () => {
+   assert.equal(cdk.context['cli-telemetry'], false);
+   assert.equal(cdk.app, 'node infra/app.ts');
  });
 +
-+// The Cohort 0 key (D179): its own routes; the beta key never takes them.
-+const COHORT0 = 'Cd1'.repeat(16);
-+const C0_USAGE = [{ step: 'mirror', model: 'claude-opus-5-5', ...ZERO }] as const;
-+
-+function cohort0Deps(over: Partial<DoorDeps> = {}) {
-+  const taken: string[] = [];
-+  const base = deps({
-+    readParameter: async (name) => {
-+      base.calls.read.push(name);
-+      if (name === COHORT0_KEY_PARAMETER) return COHORT0;
-+      return name === BETA_KEY_PARAMETER ? KEY : name === BFL_KEY_PARAMETER ? BFL : PROJECT;
-+    },
-+    cohort0: {
-+      readNight: async () => {
-+        taken.push('reading');
-+        return { readings: STAND_IN_READINGS, band: STAND_IN_BAND, usage: USAGE };
-+      },
-+      paintNight: async () => {
-+        taken.push('painting');
-+        return { jpeg: PAINTED, cost: 1 };
-+      },
-+      mirrorNight: async (request) => {
-+        taken.push('mirror');
-+        return { dreams: request.dreams, splits: [], usage: C0_USAGE };
-+      },
-+      openNight: async () => {
-+        taken.push('opening');
-+        return { next: NEXT, usage: OPENING_USAGE };
-+      },
-+      reflectNight: async () => {
-+        taken.push('reflection');
-+        return { reflection: REFLECTION, usage: REFLECTION_USAGE };
-+      },
-+      correctNight: async () => {
-+        taken.push('correction');
-+        return { ...CORRECTION, invalid: false, usage: CORRECTION_USAGE };
-+      },
-+    },
-+    ...over,
-+  });
-+  return { ...base, taken };
-+}
-+
-+const mirrorBody = JSON.stringify({ lang: 'en', dreams: ['a'] });
-+
-+test('the Cohort 0 key takes its own routes, one code', async () => {
-+  const d = cohort0Deps();
-+  const reply = await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${COHORT0}`, mirrorBody));
-+  assert.equal(reply.statusCode, 200);
-+  assert.deepEqual(d.taken, ['mirror']);
-+  assert.deepEqual(d.calls.mirrored, []);
-+  assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER, COHORT0_KEY_PARAMETER]);
-+  assert.deepEqual(lines, ['mirrorGiven 1']);
++// The Cohort 0 server (D180): the same stack, its own variable, and the only
++// role that may read Anthropic's key.
++const cohort0 = Template.fromStack(
++  new ServerStack(new App({ context: { 'aws:cdk:version-reporting': true } }), 'TestCohort0', {
++    account: undefined,
++    codeDir: fileURLToPath(new URL('../dist/src/', import.meta.url)),
++    deployment: 'cohort0',
++  }),
++);
++const grants = (t: Template): unknown => {
++  const policy = Object.values(t.findResources('AWS::IAM::Policy'))[0] as { Properties: { PolicyDocument: { Statement: Record<string, unknown>[] } } };
++  return policy.Properties.PolicyDocument.Statement.find((s) => s['Action'] === 'ssm:GetParameter')?.['Resource'];
++};
++const arn = (name: string) => ({
++  'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':ssm:eu-north-1:', { Ref: 'AWS::AccountId' }, `:parameter/souldreams/${name}`]],
 +});
 +
-+test('the beta key never takes the Cohort 0 routes', async () => {
-+  const d = cohort0Deps();
-+  for (const path of ['/mirror', '/reading', '/opening', '/correction', '/reflection', '/painting']) {
-+    await makeDoor(d.deps)(event('POST', path, `Bearer ${KEY}`, path === '/painting' ? '{}' : mirrorBody));
-+  }
-+  assert.deepEqual(d.taken, []);
-+  assert.equal(d.calls.read.includes(COHORT0_KEY_PARAMETER), false);
++test('the Cohort 0 server: the same resources, its own', () => {
++  const types = (t: Template) => Object.values(t.toJSON()['Resources'] as Record<string, Resource>).map((r) => r.Type).sort();
++  assert.deepEqual(types(cohort0), types(template));
 +});
 +
-+test('the Cohort 0 key still gets Soniox keys and feedback', async () => {
-+  const d = cohort0Deps();
-+  assert.equal((await makeDoor(d.deps)(event('POST', '/', `Bearer ${COHORT0}`))).statusCode, 200);
-+  const kept = await makeDoor(d.deps)(event('POST', '/feedback', `Bearer ${COHORT0}`, feedback('fine')));
-+  assert.equal(kept.statusCode, 204);
-+  assert.deepEqual(d.calls.soniox, [PROJECT]);
-+  assert.equal(d.calls.kept.length, 1);
++test("the Cohort 0 server's keys: its own beta key, and Anthropic's", () => {
++  assert.deepEqual(grants(cohort0), ['cohort0/beta-key', 'soniox-key', 'bfl-key', 'anthropic-key'].map(arn));
++  assert.deepEqual(grants(template), ['beta-key', 'soniox-key', 'bfl-key'].map(arn));
 +});
 +
-+test('with no Cohort 0 routes, its key opens nothing, unread', async () => {
-+  const d = deps();
-+  const reply = await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${COHORT0}`, mirrorBody));
-+  assert.equal(reply.statusCode, 401);
-+  assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);
-+  assert.deepEqual(lines, ['keyRefused']);
-+});
-+
-+test('a wrong key with Cohort 0 routes: 401, nothing taken', async () => {
-+  const d = cohort0Deps();
-+  const reply = await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${'Zz9'.repeat(16)}`, mirrorBody));
-+  assert.equal(reply.statusCode, 401);
-+  assert.deepEqual(d.taken, []);
-+  assert.deepEqual(lines, ['keyRefused']);
-+});
-+
-+test('the Cohort 0 key unreadable: 401, the beta key unharmed', async () => {
-+  const d = cohort0Deps({
-+    readParameter: async (name) => {
-+      if (name === COHORT0_KEY_PARAMETER) throw new Error('ParameterNotFound');
-+      return name === BETA_KEY_PARAMETER ? KEY : PROJECT;
-+    },
-+  });
-+  const refused = await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${COHORT0}`, mirrorBody));
-+  assert.equal(refused.statusCode, 401);
-+  assert.deepEqual(lines, ['parameterFailed']);
-+  const beta = await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${KEY}`, mirrorBody));
-+  assert.equal(beta.statusCode, 200);
-+  assert.deepEqual(d.taken, []);
++test('the Cohort 0 server names itself; the testers one sets nothing', () => {
++  const variables = (t: Template) =>
++    (Object.values(t.findResources('AWS::Lambda::Function'))[0] as { Properties: { Environment: { Variables: Record<string, unknown> } } })
++      .Properties.Environment.Variables;
++  assert.deepEqual(Object.keys(variables(cohort0)).sort(), ['FEEDBACK_BUCKET', 'SOULDREAMS_DEPLOYMENT']);
++  assert.equal(variables(cohort0)['SOULDREAMS_DEPLOYMENT'], 'cohort0');
++  assert.deepEqual(Object.keys(variables(template)), ['FEEDBACK_BUCKET']);
 +});
 ```
 
 ### Task 5 · Server: the mirror reads step A's answer, its splits alone
 
 `mirrorNight` takes an answer of splits alone as A's (Part 1 item 5); one with neither, or another key, still fails.
-Tests first: two in `opening.test.ts`. Expected after: `ℹ tests 386`, `ℹ fail 0`. Question 5.
+Tests first: two in `opening.test.ts`. Expected after: `ℹ tests 385`, `ℹ fail 0`. Question 5 (with the head).
 
 ```diff
 diff --git a/server/src/opening.ts b/server/src/opening.ts
@@ -1422,47 +1400,68 @@ index fb5e7bd..405d501 100644
      text: JSON.stringify({ dreams: ['x', 'y'] }),
 ```
 
-### Task 6 · Server: the Cohort 0 routes wired, and the one setting
+### Task 6 · Server: each deployment wired; the one setting
 
-`COHORT0_MODELS` (`'stand-in'`) and its type in `models.ts`; `wire` builds the beta routes as before and the Cohort 0
-routes beside them (Part 1 item 6), with a last parameter for tests (`Cohort0Wiring`: the setting, Anthropic's send,
-the table). Tests first: six in `handler.test.ts` (off: stand-ins, nothing sent, the table unread; on: the mirror
-calls Opus with A composed and US prices, the correction B alone, the beta key never reaches Anthropic, a step not
-live keeps its stand-in, a 529 is a 502 with its code logged). Expected after: `ℹ tests 392`, `ℹ fail 0`.
+`DoorDeps.betaKeyParameter` (the door reads its deployment's own beta key; the testers' when none). `COHORT0_MODELS`
+(`'stand-in'`) and its type in `models.ts`. `wire` reads its deployment from its variables; only the Cohort 0 server
+with the setting on builds the Anthropic caller and the composed instructions (Part 1 item 6); a last parameter for
+tests (`Cohort0Wiring`: the setting, Anthropic's send, the table). Tests first: one in `door.test.ts`, seven in
+`handler.test.ts` (the testers' server never reaches Anthropic whatever the setting, and refuses the Cohort 0 server's beta key;
+the Cohort 0 server refuses the testers' key; off: stand-ins, nothing sent, the table unread; on: the mirror calls
+Opus with A composed and US prices, the correction B alone, an unwired step keeps its stand-in, a 529 is a 502 with
+its code logged). Expected after: `ℹ tests 393`, `ℹ fail 0`.
 
 ```diff
+diff --git a/server/src/door.ts b/server/src/door.ts
+index b4b724d..9ee9a05 100644
+--- a/server/src/door.ts
++++ b/server/src/door.ts
+@@ -60,6 +60,8 @@ export interface DoorDeps {
+   /** What the dreamer said at the mirror as operations, and the call (step B). */
+   readonly correctNight: (request: CorrectionRequest) => Promise<Corrected>;
+   readonly now: () => Date;
++  /** The beta key's name in Parameter Store: this deployment's own (D180); the testers' server's when none. */
++  readonly betaKeyParameter?: string;
+ }
+ 
+ const BEARER = 'Bearer ';
+@@ -110,7 +112,7 @@ async function checkBetaKey(event: DoorEvent, deps: DoorDeps): Promise<Reply | u
+   }
+   let betaKey: string;
+   try {
+-    betaKey = await deps.readParameter(BETA_KEY_PARAMETER);
++    betaKey = await deps.readParameter(deps.betaKeyParameter ?? BETA_KEY_PARAMETER);
+   } catch {
+     safeLog('parameterFailed');
+     return { statusCode: 500 };
 diff --git a/server/src/handler.ts b/server/src/handler.ts
-index b319e34..0913c25 100644
+index b319e34..4b2c6c1 100644
 --- a/server/src/handler.ts
 +++ b/server/src/handler.ts
-@@ -7,11 +7,18 @@
+@@ -7,7 +7,15 @@
  // instructions read once from the folder beside the code, each step only
  // its own letter's (steps.ts; the mirror A, the correction B, each a step of its own), the
  // status logged once;
 -// and to Black Forest Labs for the painting ([send], [clock]). What it
-+// and to Black Forest Labs for the painting ([send], [clock]). The Cohort 0
-+// key's routes (D179) are the same, but where the one setting
-+// COHORT0_MODELS turns Anthropic on, each step that runs one entry of the
-+// table live (steps-table.ts liveEntry: today the mirror, A, and the
-+// correction, B) calls its model in the setup in force through Anthropic's
++// and to Black Forest Labs for the painting ([send], [clock]). The same
++// code runs as two deployments (D180): the testers' server, which never
++// reaches Anthropic, and the Cohort 0 server, named by its Lambda variable,
++// which answers to its own beta key and, where the one setting
++// COHORT0_MODELS turns Anthropic on, has each step that runs one entry of
++// the table live (steps-table.ts liveEntry: today the mirror, A, and the
++// correction, B) call its model in the setup in force through Anthropic's
 +// API, with its system prompt composed from the table, Anthropic's key and
-+// its prices; every other step keeps its stand-in. The beta key's routes
-+// never call Anthropic. What it
++// its prices; every other step keeps its stand-in. What it
  // decides is in door.ts, feedback.ts, reading.ts, painting.ts, opening.ts,
  // turns.ts, reflection.ts, correction.ts and models.ts.
  import { correctNight, standInCorrectionCaller } from './correction.ts';
--import { makeDoor } from './door.ts';
-+import { makeDoor, type RouteDeps } from './door.ts';
- import { FEEDBACK_BUCKET_VARIABLE } from './feedback.ts';
- import { makeFeedbackStore, putToS3, type Put } from './feedback-store.ts';
- import {
-@@ -22,10 +29,16 @@ import {
+@@ -22,10 +30,16 @@ import {
    instructionsStatus,
    readInstructions,
  } from './instructions.ts';
 +import { anthropicCaller, type AnthropicSend, anthropicPrices, fetchSend as anthropicFetch, GEO } from './anthropic.ts';
  import { readParameter } from './parameters.ts';
-+import { ANTHROPIC_KEY_PARAMETER } from './parameter-names.ts';
++import { ANTHROPIC_KEY_PARAMETER, BETA_KEY_OF, deploymentOf } from './parameter-names.ts';
  import {
 +  ACTIVE,
    type Caller,
@@ -1473,14 +1472,14 @@ index b319e34..0913c25 100644
    type ModelName,
    MODELS_LIVE,
    PROMPT_CACHING,
-@@ -41,7 +54,14 @@ import { reflectNight, standInReflectionCaller } from './reflection.ts';
+@@ -41,7 +55,14 @@ import { reflectNight, standInReflectionCaller } from './reflection.ts';
  import { safeLog } from './safe-log.ts';
  import { requestTemporaryKey } from './soniox.ts';
  import { LETTERS, checkLetters, instructionsFor } from './steps.ts';
 -import { takesInstructions } from './steps-table.ts';
 +import { liveEntry, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
 +
-+/** What the Cohort 0 routes need besides the rest (D179): the one setting, Anthropic's way of sending, the table. */
++/** What the Cohort 0 server needs besides the rest (D179, D180): the one setting, Anthropic's way of sending, the table. */
 +export interface Cohort0Wiring {
 +  readonly models: Cohort0Models;
 +  readonly send: AnthropicSend;
@@ -1489,7 +1488,7 @@ index b319e34..0913c25 100644
  
  /** The door, wired: [env] names the feedback bucket, [put] sends to it. */
  export function wire(
-@@ -61,6 +81,7 @@ export function wire(
+@@ -61,6 +82,7 @@ export function wire(
    clock: Clock = realClock,
    letters: Readonly<Partial<Record<string, Step>>> = LETTERS,
    status: () => InstructionsStatus = () => instructionsStatus(INSTRUCTIONS),
@@ -1497,48 +1496,45 @@ index b319e34..0913c25 100644
  ) {
    checkLetters(letters);
    let held: readonly Instruction[] | undefined;
-@@ -79,17 +100,49 @@ export function wire(
+@@ -79,16 +101,49 @@ export function wire(
        live: MODELS_LIVE,
        instructed: takesInstructions,
      });
-+  const routes = (asking: Ask, of: (step: Step) => readonly Instruction[]): RouteDeps => ({
-+    readNight: (request) => readNight(of('readings'), request, asking),
-+    paintNight: (bflKey) => paintNight(asking, (scene) => paint(send, bflKey, clock, scene)),
-+    mirrorNight: (request) => mirrorNight(of('mirror'), request, asking),
-+    openNight: (request) => openNight(of('opening'), request, asking),
-+    reflectNight: (request) => reflectNight(of('reflection'), request, asking),
-+    correctNight: (request) => correctNight(of('correction'), request, asking),
-+  });
 +  const lettered = (step: Step): readonly Instruction[] => instructionsFor(step, all(), letters);
-+  // The Cohort 0 routes: the table read once, and only when Anthropic is on.
-+  const anthropic = cohort0.models === 'anthropic';
++  // Only the Cohort 0 server, with the setting on, ever builds Anthropic's
++  // caller (D180); the testers' server never does, whatever the setting.
++  const deployment = deploymentOf(env);
++  const anthropic = deployment === 'cohort0' && cohort0.models === 'anthropic';
 +  let table: readonly TableStep[] | undefined;
 +  const tableOf = (): readonly TableStep[] => (table ??= cohort0.table());
-+  const claude = anthropicCaller(cohort0.send, () => read(ANTHROPIC_KEY_PARAMETER), GEO);
-+  const cohort0Callers = { ...callers, ...Object.fromEntries(CLAUDE_NAMES.map((name) => [name, claude])) };
-+  const cohort0Ask: Ask = (step, prompt) =>
-+    anthropic
-+      ? callModel(step, prompt, {
-+          setup: setupsFrom(tableOf())[ACTIVE],
-+          callers: cohort0Callers,
-+          caching: PROMPT_CACHING,
-+          live: liveEntry(step, tableOf()) !== undefined,
-+          prices: anthropicPrices(GEO),
-+          instructed: takesInstructions,
-+        })
-+      : ask(step, prompt);
-+  const composed = (step: Step): readonly Instruction[] => {
-+    const entry = anthropic ? liveEntry(step, tableOf()) : undefined;
-+    if (entry === undefined) return lettered(step);
++  const live = (): { asking: Ask; of: (step: Step) => readonly Instruction[] } => {
++    const claude = anthropicCaller(cohort0.send, () => read(ANTHROPIC_KEY_PARAMETER), GEO);
++    const liveCallers = { ...callers, ...Object.fromEntries(CLAUDE_NAMES.map((name) => [name, claude])) };
 +    const file = (name: string): string => {
 +      const found = all().find((i) => i.name === name);
 +      if (found === undefined) throw new Error('no-file');
 +      return found.text;
 +    };
-+    return [{ name: entry.system, text: systemOf(entry, file) }];
++    return {
++      asking: (step, prompt) =>
++        callModel(step, prompt, {
++          setup: setupsFrom(tableOf())[ACTIVE],
++          callers: liveCallers,
++          caching: PROMPT_CACHING,
++          live: liveEntry(step, tableOf()) !== undefined,
++          prices: anthropicPrices(GEO),
++          instructed: takesInstructions,
++        }),
++      of: (step) => {
++        const entry = liveEntry(step, tableOf());
++        return entry === undefined ? lettered(step) : [{ name: entry.system, text: systemOf(entry, file) }];
++      },
++    };
 +  };
++  const { asking, of } = anthropic ? live() : { asking: ask, of: lettered };
    return makeDoor({
      readParameter: read,
++    betaKeyParameter: BETA_KEY_OF[deployment],
      temporaryKey: (projectKey) => requestTemporaryKey(projectKey),
      keepFeedback: makeFeedbackStore(env[FEEDBACK_BUCKET_VARIABLE] ?? '', put),
 -    readNight: (request) => readNight(instructionsFor('readings', all(), letters), request, ask),
@@ -1547,35 +1543,60 @@ index b319e34..0913c25 100644
 -    openNight: (request) => openNight(instructionsFor('opening', all(), letters), request, ask),
 -    reflectNight: (request) => reflectNight(instructionsFor('reflection', all(), letters), request, ask),
 -    correctNight: (request) => correctNight(instructionsFor('correction', all(), letters), request, ask),
-+    ...routes(ask, lettered),
++    readNight: (request) => readNight(of('readings'), request, asking),
++    paintNight: (bflKey) => paintNight(asking, (scene) => paint(send, bflKey, clock, scene)),
++    mirrorNight: (request) => mirrorNight(of('mirror'), request, asking),
++    openNight: (request) => openNight(of('opening'), request, asking),
++    reflectNight: (request) => reflectNight(of('reflection'), request, asking),
++    correctNight: (request) => correctNight(of('correction'), request, asking),
      now: () => new Date(),
-+    cohort0: routes(cohort0Ask, composed),
    });
  }
- 
 diff --git a/server/src/models.ts b/server/src/models.ts
-index de6ef65..b8bb000 100644
+index de6ef65..6d9fd79 100644
 --- a/server/src/models.ts
 +++ b/server/src/models.ts
-@@ -100,6 +100,16 @@ export const SETUP: Setup = SETUPS[ACTIVE];
+@@ -100,6 +100,17 @@ export const SETUP: Setup = SETUPS[ACTIVE];
  /** Off until AWS grants access and the models' caller exists (D164 item 3). */
  export const MODELS_LIVE = false;
  
-+/** What the Cohort 0 builds' model steps call (D179): their stand-ins, or Claude through Anthropic's API. */
++/** What the Cohort 0 server's model steps call (D179, D180): their stand-ins, or Claude through Anthropic's API. */
 +export type Cohort0Models = 'stand-in' | 'anthropic';
 +
 +/**
-+ * The one setting that turns the real model on for SoulDreams Dev and the
-+ * founder's app (D179): the owner's word only, after Anthropic's key is in
-+ * Parameter Store (the plan's Task 9). The testers' build never reaches it.
++ * The one setting that turns the real model on in the Cohort 0 server
++ * (D179, D180), for SoulDreams Dev and the founder's app: the owner's word
++ * only, after Anthropic's key is in Parameter Store (the plan's Task 11).
++ * The testers' server never reads it.
 + */
 +export const COHORT0_MODELS: Cohort0Models = 'stand-in';
 +
  /** Off until AWS's pages confirm caching fits retention mode none. */
  export const PROMPT_CACHING = false;
  
+diff --git a/server/test/door.test.ts b/server/test/door.test.ts
+index 33198d2..0cab561 100644
+--- a/server/test/door.test.ts
++++ b/server/test/door.test.ts
+@@ -676,3 +676,16 @@ test('a correction: only a POST is answered', async () => {
+   assert.deepEqual(await makeDoor(d.deps)(event('GET', '/correction', `Bearer ${KEY}`, said)), { statusCode: 404 });
+   assert.deepEqual(lines, ['notFound']);
+ });
++
++// D180: each deployment answers to its own beta key.
++test("the door reads its own deployment's beta key", async () => {
++  const d = deps({
++    betaKeyParameter: '/souldreams/cohort0/beta-key',
++    readParameter: async (name) => {
++      d.calls.read.push(name);
++      return name === '/souldreams/cohort0/beta-key' ? KEY : PROJECT;
++    },
++  });
++  assert.equal((await makeDoor(d.deps)(event('POST', '/', `Bearer ${KEY}`))).statusCode, 200);
++  assert.deepEqual(d.calls.read, ['/souldreams/cohort0/beta-key', SONIOX_KEY_PARAMETER]);
++});
 diff --git a/server/test/handler.test.ts b/server/test/handler.test.ts
-index 7d2cb3f..d90abb4 100644
+index 7d2cb3f..7d6a0ea 100644
 --- a/server/test/handler.test.ts
 +++ b/server/test/handler.test.ts
 @@ -5,12 +5,14 @@ import assert from 'node:assert/strict';
@@ -1589,24 +1610,24 @@ index 7d2cb3f..d90abb4 100644
  import { standInReflectionCaller } from '../src/reflection.ts';
  import { type BflSend, type Clock, promptOf } from '../src/painting.ts';
 -import { BFL_KEY_PARAMETER } from '../src/parameter-names.ts';
-+import { ANTHROPIC_KEY_PARAMETER, BFL_KEY_PARAMETER, COHORT0_KEY_PARAMETER } from '../src/parameter-names.ts';
++import { ANTHROPIC_KEY_PARAMETER, BFL_KEY_PARAMETER, COHORT0_BETA_KEY_PARAMETER } from '../src/parameter-names.ts';
 +import { type AnthropicSend, anthropicPrices } from '../src/anthropic.ts';
 +import { markOf, parseTable } from '../src/steps-table.ts';
  import { aiTagged } from '../src/jpeg.ts';
  import { fakeJpeg } from './curated-fakes.ts';
  import { STAND_IN_BAND, STAND_IN_READINGS } from '../src/reading.ts';
-@@ -338,3 +340,119 @@ test('the reflection gets its letter only, readings shuffled each call', async (
+@@ -338,3 +340,122 @@ test('the reflection gets its letter only, readings shuffled each call', async (
    assert.deepEqual(fixed[0], ['reflection']);
    assert.ok(orders.size > 1);
  });
 +
-+// The Cohort 0 routes (D179): the stand-ins until the one setting turns
-+// Anthropic on; then the mirror and the correction call Claude, every
-+// other step keeps its stand-in, and the beta key never reaches Anthropic.
-+const COHORT0 = 'Cd1'.repeat(16);
++// The two deployments (D180): the Cohort 0 server answers to its own beta
++// key and, with the one setting on, calls Claude for the mirror and the
++// correction; the testers' server never reaches Anthropic.
++const COHORT0_KEY = 'Cd1'.repeat(16);
 +const ANTHROPIC = 'invented-anthropic-key';
 +const keys = async (name: string): Promise<string> =>
-+  name === COHORT0_KEY_PARAMETER ? COHORT0 : name === ANTHROPIC_KEY_PARAMETER ? ANTHROPIC : KEY;
++  name === COHORT0_BETA_KEY_PARAMETER ? COHORT0_KEY : name === ANTHROPIC_KEY_PARAMETER ? ANTHROPIC : KEY;
 +const postAs = (door: ReturnType<typeof wire>, key: string, rawPath: string, body: unknown) =>
 +  door({ rawPath, headers: { authorization: `Bearer ${key}` }, body: JSON.stringify(body), requestContext: { http: { method: 'POST' } } });
 +const PREFACE = 'PREFACE.';
@@ -1633,31 +1654,48 @@ index 7d2cb3f..d90abb4 100644
 +    sent.push({ headers: init.headers, body: JSON.parse(init.body) as Record<string, unknown> });
 +    return {
 +      status,
-+      json: async () => ({
-+        content: [{ type: 'text', text }],
-+        stop_reason: 'end_turn',
-+        usage: { input_tokens: 100, output_tokens: 10, inference_geo: 'us' },
-+      }),
++      json: async () => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 10, inference_geo: 'us' } }),
 +    };
 +  };
 +  return { send, sent };
 +}
 +
-+const cohort0Door = (models: 'stand-in' | 'anthropic', send: AnthropicSend, table = draftTable) =>
-+  wire({}, async () => {}, keys, undefined, instructionFiles, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
++const COHORT0_ENV = { SOULDREAMS_DEPLOYMENT: 'cohort0' };
++const serverDoor = (env: Record<string, string>, models: 'stand-in' | 'anthropic', send: AnthropicSend, table = draftTable) =>
++  wire(env, async () => {}, keys, undefined, instructionFiles, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
 +    models,
 +    send,
 +    table,
 +  });
 +
-+test('Anthropic off: the Cohort 0 key gets the stand-ins, nothing sent', async () => {
++test("the testers' server never reaches Anthropic, whatever the setting", async () => {
++  const f = anthropicFake();
++  const door = serverDoor({}, 'anthropic', f.send);
++  for (const [path, body] of [
++    ['/mirror', { lang: 'en', dreams: ['a'] }],
++    ['/correction', { lang: 'en', dreams: ['a'], utterance: 'x' }],
++  ] as const) {
++    assert.equal((await postAs(door, KEY, path, body)).statusCode, 200);
++  }
++  assert.equal((await postAs(door, COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] })).statusCode, 401);
++  assert.deepEqual(f.sent, []);
++});
++
++test('the Cohort 0 server answers its own key, not the testers', async () => {
++  const f = anthropicFake();
++  const door = serverDoor(COHORT0_ENV, 'stand-in', f.send);
++  assert.equal((await postAs(door, KEY, '/mirror', { lang: 'en', dreams: ['a'] })).statusCode, 401);
++  assert.equal((await postAs(door, COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] })).statusCode, 200);
++});
++
++test('Cohort 0, Anthropic off: the stand-ins, nothing sent', async () => {
 +  const f = anthropicFake();
 +  let tableRead = 0;
-+  const door = cohort0Door('stand-in', f.send, () => {
++  const door = serverDoor(COHORT0_ENV, 'stand-in', f.send, () => {
 +    tableRead++;
 +    return draftTable();
 +  });
-+  const reply = await postAs(door, COHORT0, '/mirror', { lang: 'en', dreams: ['a'] });
++  const reply = await postAs(door, COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
 +  assert.equal(reply.statusCode, 200);
 +  assert.equal(JSON.parse(reply.body ?? '').usage[0].model, 'stand-in-mirror');
 +  assert.deepEqual(f.sent, []);
@@ -1665,9 +1703,9 @@ index 7d2cb3f..d90abb4 100644
 +  assert.equal(COHORT0_MODELS, 'stand-in');
 +});
 +
-+test('Anthropic on: the mirror calls Opus with A composed, US prices', async () => {
++test('Cohort 0, Anthropic on: the mirror calls Opus, A composed', async () => {
 +  const f = anthropicFake();
-+  const reply = await postAs(cohort0Door('anthropic', f.send), COHORT0, '/mirror', { lang: 'en', dreams: ['a'] });
++  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
 +  assert.equal(reply.statusCode, 200);
 +  assert.equal(f.sent.length, 1);
 +  assert.equal(f.sent[0]?.headers['x-api-key'], ANTHROPIC);
@@ -1675,43 +1713,29 @@ index 7d2cb3f..d90abb4 100644
 +  assert.deepEqual(f.sent[0]?.body['system'], [{ type: 'text', text: `${PREFACE}\n\nTASK A.` }]);
 +  assert.deepEqual(f.sent[0]?.body['messages'], [{ role: 'user', content: JSON.stringify({ lang: 'en', dreams: ['a'] }) }]);
 +  const [call] = JSON.parse(reply.body ?? '').usage;
-+  assert.deepEqual(call, { step: 'mirror', model: 'claude-opus-5-5', input: 100, output: 10, cacheRead: 0, cacheWrite: 0, cost: costOf(anthropicPrices('us')['claude-opus-5-5'], { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 }) });
++  const usage = { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 };
++  assert.deepEqual(call, { step: 'mirror', model: 'claude-opus-5-5', ...usage, cost: costOf(anthropicPrices('us')['claude-opus-5-5'], usage) });
 +  assert.equal(Math.round(call.cost), 660);
 +});
 +
-+test('Anthropic on: the correction gets B composed, alone', async () => {
++test('Cohort 0, Anthropic on: the correction gets B composed, alone', async () => {
 +  const f = anthropicFake(200, '{"ops":[],"unapplied":""}');
-+  const reply = await postAs(cohort0Door('anthropic', f.send), COHORT0, '/correction', { lang: 'en', dreams: ['a'], utterance: 'x' });
++  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/correction', { lang: 'en', dreams: ['a'], utterance: 'x' });
 +  assert.equal(reply.statusCode, 200);
 +  assert.deepEqual(f.sent[0]?.body['system'], [{ type: 'text', text: `${PREFACE}\n\nTASK B.` }]);
 +});
 +
-+test('Anthropic on: the beta key still never reaches Anthropic', async () => {
++test('Cohort 0, Anthropic on: an unwired step keeps its stand-in', async () => {
 +  const f = anthropicFake();
-+  const door = cohort0Door('anthropic', f.send);
-+  for (const [path, body] of [
-+    ['/mirror', { lang: 'en', dreams: ['a'] }],
-+    ['/correction', { lang: 'en', dreams: ['a'], utterance: 'x' }],
-+    ['/reading', { lang: 'en', dreams: ['a'] }],
-+  ] as const) {
-+    assert.equal((await postAs(door, KEY, path, body)).statusCode, 200);
-+  }
++  const door = serverDoor(COHORT0_ENV, 'anthropic', f.send);
++  assert.equal((await postAs(door, COHORT0_KEY, '/reading', { lang: 'en', dreams: ['a'] })).statusCode, 200);
++  assert.equal((await postAs(door, COHORT0_KEY, '/opening', { lang: 'en', dreams: ['a'], turns: [] })).statusCode, 200);
 +  assert.deepEqual(f.sent, []);
 +});
 +
-+test('Anthropic on: a step not wired live keeps its stand-in', async () => {
-+  const f = anthropicFake();
-+  const door = cohort0Door('anthropic', f.send);
-+  const read = await postAs(door, COHORT0, '/reading', { lang: 'en', dreams: ['a'] });
-+  const opened = await postAs(door, COHORT0, '/opening', { lang: 'en', dreams: ['a'], turns: [] });
-+  assert.equal(read.statusCode, 200);
-+  assert.equal(opened.statusCode, 200);
-+  assert.deepEqual(f.sent, []);
-+});
-+
-+test("Anthropic failing: 502, its code logged, never the answer's words", async () => {
++test('Cohort 0, Anthropic failing: 502, its code logged, no words', async () => {
 +  const f = anthropicFake(529);
-+  const reply = await postAs(cohort0Door('anthropic', f.send), COHORT0, '/mirror', { lang: 'en', dreams: ['a'] });
++  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
 +  assert.equal(reply.statusCode, 502);
 +  assert.deepEqual(lines, ['instructionsStatus 0', 'modelFailed 0 6 529', 'mirrorFailed']);
 +});
@@ -1723,7 +1747,7 @@ index 7d2cb3f..d90abb4 100644
 route's system and tail), `scripts/cases.ts` (N21, N23, N25 from the checked copy through the routes). The three
 existing tests that pinned the old tail and the two-block system now assert the route's (not weaker: the scripts must
 send what the app sends). Tests first: five new in `scripts.test.ts`, the runner's own test using the real table and
-files with a fake send. Expected after: `ℹ tests 397`, `ℹ fail 0`.
+files with a fake send. Expected after: `ℹ tests 398`, `ℹ fail 0`.
 
 ```diff
 diff --git a/server/scripts/cases.ts b/server/scripts/cases.ts
@@ -2366,121 +2390,306 @@ index 0000000..d5a5c4a
 +}
 ```
 
-### Task 9 · Checks: the mutation rows
+### Task 9 · App: SoulDreams Dev calls the Cohort 0 server
 
-S467 to S500 in `tool/server_mutations.py`, one for each guard of Tasks 1 to 7. Targeted rows only (D126): run them
-as `.scratch/` runners have (import the module, `unbroken_passes()`, then `run_row` for each). Expected: `rows 34
-caught 34`.
+`Hosts.cohort0Server` (empty until Task 15); `main_dev.dart` passes `server: server` (that address) to every sender.
+Tests first: `hosts_test.dart` (empty or a function URL, never the testers'), the new `server_per_flavour_test.dart`
+(Dev's six senders all take it, never `Hosts.server`; `main.dart` and `main_founder.dart` never name it), and the
+strings `journal_home_test.dart` pins in `main_dev.dart` gain `server: server`. Expected after: `No issues found!`;
+`+1315 ~9: All tests passed!`. Until Task 15, a Dev build has its server off (an empty address): install nothing
+between.
 
 ```diff
+diff --git a/app/lib/core/hosts.dart b/app/lib/core/hosts.dart
+index a276a76..98717ed 100644
+--- a/app/lib/core/hosts.dart
++++ b/app/lib/core/hosts.dart
+@@ -1,5 +1,7 @@
+ // Every host the app talks to lives here, and nowhere else (CLAUDE.md
+-// R10, G9): our server's front door and Soniox's EU real-time endpoint.
++// R10, G9): our two servers' front doors (the testers' and, for SoulDreams
++// Dev and the founder's app, the Cohort 0 server's: D180) and Soniox's EU
++// real-time endpoint.
+ abstract final class Hosts {
+   /// Soniox's EU real-time transcription (technical-answers a; D69).
+   static const soniox = 'wss://stt-rt.eu.soniox.com/transcribe-websocket';
+@@ -7,4 +9,10 @@ abstract final class Hosts {
+   /// Our server's function URL, set after the owner's first deploy on
+   /// 2026-11-13 (D71 Q17). An empty address turns recording off.
+   static const server = 'https://rflalarrw3i56zqth2ynh6hbby0vquly.lambda-url.eu-north-1.on.aws/';
++
++  /// The Cohort 0 server's function URL (D180): SoulDreams Dev's, and the
++  /// founder's app's when it calls a server; the only server that may reach
++  /// Anthropic's API. Set after the owner's first deploy of its stack; an
++  /// empty address turns Dev's recording off.
++  static const cohort0Server = '';
+ }
+diff --git a/app/lib/main_dev.dart b/app/lib/main_dev.dart
+index a3ed9d6..a61aa1b 100644
+--- a/app/lib/main_dev.dart
++++ b/app/lib/main_dev.dart
+@@ -18,6 +18,7 @@ import 'package:flutter/widgets.dart';
+ 
+ import 'app.dart';
+ import 'core/flavour.dart';
++import 'core/hosts.dart';
+ import 'core/keyboard_check.dart';
+ import 'core/safe_log.dart';
+ import 'feedback/feedback.dart';
+@@ -45,18 +46,21 @@ void main() {
+   // Recording by voice (D69, D71): the beta key comes from the owner's
+   // file through --dart-define-from-file (R5); with none, recording is off.
+   // The phone's own connection status decides MP·15 at the tap (D93 Q4).
++  // Every call goes to the Cohort 0 server (D180), with its own beta key.
++  const server = Hosts.cohort0Server;
+   final recording = Recording.live(
+     microphone: RecordMicrophone(),
+     betaKey: const String.fromEnvironment('BETA_KEY'),
++    server: server,
+     connection: ChannelConnection(),
+   );
+-  final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'));
++  final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'), server: server);
+   // Each night's calls' counts and cost kept beside it (head's message 34).
+-  final readNight = liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);
+-  final openNight = liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);
+-  final reflectNight = liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);
++  final readNight = liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);
++  final openNight = liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);
++  final reflectNight = liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);
+   const read = bool.fromEnvironment('PREVIEW_READ') ? allRead : isRead;
+-  final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY')));
++  final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY'), server: server));
+   // The keyboard check (D50 1): only in a build made with
+   // --dart-define=KEYBOARD_CHECK=true.
+   runApp(
+diff --git a/app/test/core/hosts_test.dart b/app/test/core/hosts_test.dart
+index 14993bc..4b5ee19 100644
+--- a/app/test/core/hosts_test.dart
++++ b/app/test/core/hosts_test.dart
+@@ -15,4 +15,9 @@ void main() {
+     expect(_functionUrl.hasMatch('https://abc123.lambda-url.us-east-1.on.aws/'), isFalse);
+     expect(_functionUrl.hasMatch('http://abc123.lambda-url.eu-north-1.on.aws/'), isFalse);
+   });
++
++  test('the Cohort 0 server: empty until its deploy, then its own', () {
++    expect(Hosts.cohort0Server.isEmpty || _functionUrl.hasMatch(Hosts.cohort0Server), isTrue);
++    expect(Hosts.cohort0Server, isNot(Hosts.server));
++  });
+ }
+diff --git a/app/test/journal/pages/journal_home_test.dart b/app/test/journal/pages/journal_home_test.dart
+index 8932551..eb042a9 100644
+--- a/app/test/journal/pages/journal_home_test.dart
++++ b/app/test/journal/pages/journal_home_test.dart
+@@ -310,18 +310,19 @@ void main() {
+     // Otherwise a night is read when it holds its readings (D155 item 2).
+     expect(text, contains("bool.fromEnvironment('PREVIEW_READ') ? allRead : isRead"));
+     expect(text, contains("betaKey: const String.fromEnvironment('BETA_KEY')"));
+-    // Feedback, to our server with the same beta key (D152 item 5).
+-    expect(text, contains("final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'));"));
++    // Feedback, to our server with the same beta key (D152 item 5): the
++    // Cohort 0 server's (D180).
++    expect(text, contains("final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'), server: server);"));
+     // The readings, through our server with the same beta key (head's
+     // message 33: SoulDreams Dev only).
+     // Each night's calls' counts kept beside it (head's message 34).
+-    expect(text, contains("liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);"));
++    expect(text, contains("liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);"));
+     // The mirror and each turn, the same way (D164).
+-    expect(text, contains("liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);"));
++    expect(text, contains("liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);"));
+     // The close's reflections, the same way (D171).
+-    expect(text, contains("liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), keepUsage: true);"));
++    expect(text, contains("liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true);"));
+     // A read night's own painting, through our server with the same key (D162).
+-    expect(text, contains("final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY')));"));
++    expect(text, contains("final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY'), server: server));"));
+   });
+ 
+   testWidgets('a folder that cannot open: a blank page, a code', (tester) async {
+diff --git a/app/test/server_per_flavour_test.dart b/app/test/server_per_flavour_test.dart
+new file mode 100644
+index 0000000..76f562c
+--- /dev/null
++++ b/app/test/server_per_flavour_test.dart
+@@ -0,0 +1,28 @@
++// Each build's server (D180): SoulDreams Dev calls only the Cohort 0 server,
++// the one that may reach Anthropic; the testers' build never names it. No
++// test runs the entry points, so this one reads them, comments removed.
++import 'dart:io';
++
++import 'package:flutter_test/flutter_test.dart';
++
++String _code(String path) => File(path).readAsLinesSync().map((line) => line.split('//').first).join('\n');
++
++void main() {
++  test('Dev sends every call to the Cohort 0 server', () {
++    final dev = _code('lib/main_dev.dart');
++    expect(dev, contains('const server = Hosts.cohort0Server;'));
++    expect(RegExp(r'Hosts\.server\b').hasMatch(dev), isFalse);
++    for (final call in ['Recording.live(', 'liveFeedback(', 'liveReading(', 'liveOpening(', 'liveReflection(', 'livePainting(']) {
++      final at = dev.indexOf(call);
++      expect(at, greaterThan(0), reason: call);
++      final end = dev.indexOf(');', at);
++      expect(dev.substring(at, end), contains('server: server'), reason: call);
++    }
++  });
++
++  test("the testers' and founder's entry points never name it", () {
++    for (final path in ['lib/main.dart', 'lib/main_founder.dart']) {
++      expect(_code(path).contains('cohort0Server'), isFalse, reason: path);
++    }
++  });
++}
+```
+
+### Task 10 · Checks: the mutation rows
+
+S467 to S503 in `tool/server_mutations.py`, one for each guard of Tasks 1 to 7; A1656 to A1658 in
+`tool/app_mutations.py` for Task 9. Targeted rows only (D126): the app's with `--rows`; the server's as `.scratch/`
+runners have (import the module, `unbroken_passes()`, then `run_row` for each). Expected: `rows 37 caught 37` and
+`app mutations: 3 run, 3 caught`.
+
+```diff
+diff --git a/tool/app_mutations.py b/tool/app_mutations.py
+index 7f8624e..9eeb668 100644
+--- a/tool/app_mutations.py
++++ b/tool/app_mutations.py
+@@ -6442,6 +6442,19 @@ ROWS = [
+      '        openNight: widget.openNight,',
+      '        openNight: null,',
+      'test/journal/pages/journal_home_test.dart', "Dev's sender for the opening is handed to the journal"),
++    # D180: SoulDreams Dev calls the Cohort 0 server alone.
++    ('A1656', 'lib/main_dev.dart',
++     '    server: server,\n    connection: ChannelConnection(),',
++     '    connection: ChannelConnection(),',
++     'test/server_per_flavour_test.dart', 'Dev sends every call to the Cohort 0 server'),
++    ('A1657', 'lib/main_dev.dart',
++     'const server = Hosts.cohort0Server;',
++     'const server = Hosts.server;',
++     'test/server_per_flavour_test.dart', 'Dev sends every call to the Cohort 0 server'),
++    ('A1658', 'lib/core/hosts.dart',
++     "static const cohort0Server = '';",
++     'static const cohort0Server = server;',
++     'test/core/hosts_test.dart', 'the Cohort 0 server: empty until its deploy, then its own'),
+ ]
+ 
+ 
 diff --git a/tool/server_mutations.py b/tool/server_mutations.py
-index c34b514..5e0b3bf 100644
+index c34b514..99c8d8b 100644
 --- a/tool/server_mutations.py
 +++ b/tool/server_mutations.py
-@@ -1290,6 +1290,76 @@ ROWS = [
+@@ -1290,6 +1290,82 @@ ROWS = [
      ('S466', 'scripts/known-bad-table.ts', 'CHECK = /^([A-Z]-check)\\b/',
       'CHECK = /([A-Z]-check)\\b/',
       'test', 'a check name is its id, or null'),
-+    # D179: the Anthropic adapter, the Cohort 0 key, the composed system,
-+    # the setups, the mirror's splits alone, the wiring and the scripts.
-+    ('S467', 'src/hosts.ts', ", 'api.anthropic.com']);", "]);",
++    # D179, D180: the two deployments, the Anthropic adapter, the composed
++    # system, the setups, the mirror's splits alone, the wiring and scripts.
++    ('S467', 'src/hosts.ts', ", 'api.anthropic.com']);", ']);',
 +     'test', "Soniox's, Black Forest Labs' and Anthropic's hosts only"),
-+    ('S468', 'src/parameter-names.ts', '  ANTHROPIC_KEY_PARAMETER,\n]);', ']);',
-+     'test', 'the role: its log group, the five keys, putting feedback'),
-+    ('S469', 'src/anthropic.ts', "'anthropic-version': ANTHROPIC_VERSION", "'anthropic-version': '2023-06-01'",
++    ('S468', 'src/parameter-names.ts', "return env[DEPLOYMENT_VARIABLE] === 'cohort0' ?", 'return env[DEPLOYMENT_VARIABLE] !== undefined ?',
++     'test', 'two deployments; the Cohort 0 one only when named exactly'),
++    ('S469', 'src/parameter-names.ts', '  ANTHROPIC_KEY_PARAMETER,\n]);', ']);',
++     'test', "each deployment's beta key; only Cohort 0 reads Anthropic's"),
++    ('S470', 'infra/stack.ts', 'resources: PARAMETERS_OF[props.deployment].map(', 'resources: PARAMETERS_OF.cohort0.map(',
++     'test', "the Cohort 0 server's keys: its own beta key, and Anthropic's"),
++    ('S471', 'infra/stack.ts', "...(props.deployment === 'cohort0' ? { [DEPLOYMENT_VARIABLE]: 'cohort0' } : {}),", '[DEPLOYMENT_VARIABLE]: props.deployment,',
++     'test', 'the Cohort 0 server names itself; the testers one sets nothing'),
++    ('S472', 'src/anthropic.ts', "'anthropic-version': ANTHROPIC_VERSION", "'anthropic-version': '2023-06-01'",
 +     'test', 'the request: system blocks first, the words last, nothing else'),
-+    ('S470', 'src/anthropic.ts', "    inference_geo: geo,\n", "    inference_geo: geo === 'global' ? 'us' : geo,\n",
++    ('S473', 'src/anthropic.ts', '    inference_geo: geo,\n', "    inference_geo: geo === 'global' ? 'us' : geo,\n",
 +     'test', 'global inference when asked, and the answer must say so'),
-+    ('S471', 'src/anthropic.ts', "if (usage['inference_geo'] !== geo) throw", "if (usage['inference_geo'] === 'x') throw",
++    ('S474', 'src/anthropic.ts', "if (usage['inference_geo'] !== geo) throw", "if (usage['inference_geo'] === 'x') throw",
 +     'test', 'inference anywhere but where asked, or not said, fails'),
-+    ('S472', 'src/anthropic.ts', "if (stop === 'refusal') throw", "if (stop === 'refusals') throw",
++    ('S475', 'src/anthropic.ts', "if (stop === 'refusal') throw", "if (stop === 'refusals') throw",
 +     'test', 'the stop reasons: refusal, cut, any other, each a code'),
-+    ('S473', 'src/anthropic.ts', "if (stop !== 'end_turn') throw", "if (stop === 'tool_use') throw",
++    ('S476', 'src/anthropic.ts', "if (stop !== 'end_turn') throw", "if (stop === 'tool_use') throw",
 +     'test', 'the stop reasons: refusal, cut, any other, each a code'),
-+    ('S474', 'src/anthropic.ts', ".filter((block) => block['type'] === 'text')", ".filter((block) => block['type'] !== 'image')",
++    ('S477', 'src/anthropic.ts', ".filter((block) => block['type'] === 'text')", ".filter((block) => block['type'] !== 'image')",
 +     'test', 'no text block, or an empty one, is -5'),
-+    ('S475', 'src/anthropic.ts', 'if (reply.status !== 200) throw', 'if (reply.status >= 500) throw',
++    ('S478', 'src/anthropic.ts', 'if (reply.status !== 200) throw', 'if (reply.status >= 500) throw',
 +     'test', 'a status other than 200 is its code; the body unread'),
-+    ('S476', 'src/anthropic.ts', "> REQUEST_BYTES_LIMIT) throw", "> REQUEST_BYTES_LIMIT * 256) throw",
++    ('S479', 'src/anthropic.ts', '> REQUEST_BYTES_LIMIT) throw', '> REQUEST_BYTES_LIMIT * 256) throw',
 +     'test', 'a request over the byte limit: never sent, key unread'),
-+    ('S477', 'src/anthropic.ts', "if (cache) throw new Error('no-caching');", "if (cache && prompt.words === '') throw new Error('no-caching');",
++    ('S480', 'src/anthropic.ts', "if (cache) throw new Error('no-caching');", "if (cache && prompt.words === '') throw new Error('no-caching');",
 +     'test', 'refused before sending: no cap, no words, caching, not Claude'),
-+    ('S478', 'src/anthropic.ts', 'max_tokens: choice.maxOutputTokens + THINKING_ROOM,', 'max_tokens: choice.maxOutputTokens + 0 * THINKING_ROOM,',
++    ('S481', 'src/anthropic.ts', 'max_tokens: choice.maxOutputTokens + THINKING_ROOM,', 'max_tokens: choice.maxOutputTokens + 0 * THINKING_ROOM,',
 +     'test', 'the request: system blocks first, the words last, nothing else'),
-+    ('S479', 'src/anthropic.ts', "return { effort, thinking: { type: 'between_tools' } };", "return { effort };",
++    ('S482', 'src/anthropic.ts', "return { effort, thinking: { type: 'between_tools' } };", 'return { effort };',
 +     'test', 'the thinking budget as effort: each model its least thinking'),
-+    ('S480', 'src/anthropic.ts', "const m = geo === 'us' ? US_MULTIPLIER : 1;", "const m = geo === 'us' ? 1 : US_MULTIPLIER;",
++    ('S483', 'src/anthropic.ts', "const m = geo === 'us' ? US_MULTIPLIER : 1;", "const m = geo === 'us' ? 1 : US_MULTIPLIER;",
 +     'test', 'the prices as read, per million tokens, in millionths per token'),
-+    ('S481', 'src/anthropic.ts', 'if (budget > 0) return { effort, thinking:', 'if (budget > 1024) return { effort, thinking:',
++    ('S484', 'src/anthropic.ts', 'if (budget > 0) return { effort, thinking:', 'if (budget > 1024) return { effort, thinking:',
 +     'test', 'the thinking budget as effort: each model its least thinking'),
-+    ('S482', 'src/models.ts', 'if (failure instanceof ModelFailure) safeLog(', 'if (failure instanceof ModelFailure && failure.code > 0) safeLog(',
++    ('S485', 'src/models.ts', 'if (failure instanceof ModelFailure) safeLog(', 'if (failure instanceof ModelFailure && failure.code > 0) safeLog(',
 +     'test', 'a model failing by code: the call fails, its code logged'),
-+    ('S483', 'src/steps-table.ts', "if (parts.length !== 2) throw new Error('no-preface-mark');", "if (parts.length > 2) throw new Error('no-preface-mark');",
++    ('S486', 'src/steps-table.ts', "if (parts.length !== 2) throw new Error('no-preface-mark');", "if (parts.length > 2) throw new Error('no-preface-mark');",
 +     'test', 'no preface mark, two marks, or another mark left: refused'),
-+    ('S484', 'src/steps-table.ts', "if (MARK.test(text)) throw new Error('inserts');", "if (MARK.test(text) && text === '') throw new Error('inserts');",
++    ('S487', 'src/steps-table.ts', "if (MARK.test(text)) throw new Error('inserts');", "if (MARK.test(text) && text === '') throw new Error('inserts');",
 +     'test', 'no preface mark, two marks, or another mark left: refused'),
-+    ('S485', 'src/steps-table.ts', 'entry !== undefined && entry.cohort0 && entry.inserts === 0', 'entry !== undefined && entry.inserts === 0',
++    ('S488', 'src/steps-table.ts', 'entry !== undefined && entry.cohort0 && entry.inserts === 0', 'entry !== undefined && entry.inserts === 0',
 +     'test', 'live: one Cohort 0 entry, no inserts'),
-+    ('S486', 'src/steps-table.ts', 'const s = entry.setups[which];', "const s = entry.setups[which === 'B' ? 'A' : which];",
++    ('S489', 'src/steps-table.ts', 'const s = entry.setups[which];', "const s = entry.setups[which === 'B' ? 'A' : which];",
 +     'test', "Draft 2's setups: A all Opus, B its own"),
-+    ('S487', 'src/door.ts', "if (checked === 'cohort0' && deps.cohort0 !== undefined) deps =", "if (deps.cohort0 !== undefined) deps =",
-+     'test', 'the beta key never takes the Cohort 0 routes'),
-+    ('S488', 'src/door.ts', "if (sameKey(given, cohort0Key)) return 'cohort0';", "if (sameKey(given, cohort0Key) || given !== '') return 'cohort0';",
-+     'test', 'a wrong key with Cohort 0 routes: 401, nothing taken'),
-+    ('S489', 'src/door.ts', "      safeLog('parameterFailed');\n      return { statusCode: 401 };", "      safeLog('parameterFailed');\n      return { statusCode: 500 };",
-+     'test', 'the Cohort 0 key unreadable: 401, the beta key unharmed'),
-+    ('S490', 'src/opening.ts', "!('dreams' in answer) && 'splits' in answer;", "!('dreams' in answer);",
++    ('S490', 'src/door.ts', 'deps.readParameter(deps.betaKeyParameter ?? BETA_KEY_PARAMETER)', "deps.readParameter(deps.betaKeyParameter === '' ? '' : BETA_KEY_PARAMETER)",
++     'test', "the door reads its own deployment's beta key"),
++    ('S491', 'src/opening.ts', "!('dreams' in answer) && 'splits' in answer;", "!('dreams' in answer);",
 +     'test', 'neither dreams nor splits, or another key: the mirror fails'),
-+    ('S491', 'src/handler.ts', 'live: liveEntry(step, tableOf()) !== undefined,', 'live: tableOf().length > 0,',
-+     'test', 'Anthropic on: a step not wired live keeps its stand-in'),
-+    ('S492', 'src/handler.ts', "const anthropic = cohort0.models === 'anthropic';", "const anthropic = cohort0.models !== 'anthropic' || true;",
-+     'test', 'Anthropic off: the Cohort 0 key gets the stand-ins, nothing sent'),
-+    ('S493', 'src/handler.ts', 'cohort0: routes(cohort0Ask, composed),', 'cohort0: routes(cohort0Ask, (s) => composed(s).slice(0, 0)),',
-+     'test', 'Anthropic on: the mirror calls Opus with A composed, US prices'),
-+    ('S494', 'src/handler.ts', 'prices: anthropicPrices(GEO),', "prices: anthropicPrices(GEO === 'us' ? 'global' : GEO),",
-+     'test', 'Anthropic on: the mirror calls Opus with A composed, US prices'),
-+    ('S495', 'src/models.ts', "export const COHORT0_MODELS: Cohort0Models = 'stand-in';", "export const COHORT0_MODELS: Cohort0Models = 'anthropic';",
-+     'test', 'Anthropic off: the Cohort 0 key gets the stand-ins, nothing sent'),
-+    ('S496', 'scripts/three-models.ts', 'dreams: n.dreams })', 'dreams: n.dreams.slice(0, 1) })',
++    ('S492', 'src/handler.ts', "const anthropic = deployment === 'cohort0' && cohort0.models === 'anthropic';", "const anthropic = cohort0.models === 'anthropic';",
++     'test', "the testers' server never reaches Anthropic, whatever the setting"),
++    ('S493', 'src/handler.ts', "const anthropic = deployment === 'cohort0' && cohort0.models === 'anthropic';", "const anthropic = deployment === 'cohort0';",
++     'test', 'Cohort 0, Anthropic off: the stand-ins, nothing sent'),
++    ('S494', 'src/handler.ts', 'betaKeyParameter: BETA_KEY_OF[deployment],', 'betaKeyParameter: BETA_KEY_OF.testers,',
++     'test', 'the Cohort 0 server answers its own key, not the testers'),
++    ('S495', 'src/handler.ts', 'live: liveEntry(step, tableOf()) !== undefined,', 'live: tableOf().length > 0,',
++     'test', 'Cohort 0, Anthropic on: an unwired step keeps its stand-in'),
++    ('S496', 'src/handler.ts', 'return entry === undefined ? lettered(step) :', "return entry === undefined || step === 'mirror' ? lettered(step) :",
++     'test', 'Cohort 0, Anthropic on: the mirror calls Opus, A composed'),
++    ('S497', 'src/handler.ts', 'prices: anthropicPrices(GEO),', "prices: anthropicPrices(GEO === 'us' ? 'global' : GEO),",
++     'test', 'Cohort 0, Anthropic on: the mirror calls Opus, A composed'),
++    ('S498', 'src/models.ts', "export const COHORT0_MODELS: Cohort0Models = 'stand-in';", "export const COHORT0_MODELS: Cohort0Models = 'anthropic';",
++     'test', 'Cohort 0, Anthropic off: the stand-ins, nothing sent'),
++    ('S499', 'scripts/three-models.ts', 'dreams: n.dreams })', 'dreams: n.dreams.slice(0, 1) })',
 +     'test', 'three models: night-only steps, each model, each night'),
-+    ('S497', 'scripts/three-models.ts', "if (pick !== 'three') return [{ model: step.setups[pick].model,", "if (pick !== 'three') return [{ model: step.setups.A.model,",
++    ('S500', 'scripts/three-models.ts', "if (pick !== 'three') return [{ model: step.setups[pick].model,", "if (pick !== 'three') return [{ model: step.setups.A.model,",
 +     'test', 'a setup asks each step of its own model and budget'),
-+    ('S498', 'scripts/cases.ts', ".replace(` ${n21[1] ?? ''} `, ' ');", ".replace(` ${n21[1] ?? ''}! `, ' ');",
++    ('S501', 'scripts/cases.ts', ".replace(` ${n21[1] ?? ''} `, ' ');", ".replace(` ${n21[1] ?? ''}! `, ' ');",
 +     'test', "the cases from the checked copy: N21's kept text, N23, N25"),
-+    ('S499', 'scripts/run.ts', '() => r.readKey(ANTHROPIC_KEY_PARAMETER),', "() => r.readKey(`${ANTHROPIC_KEY_PARAMETER}-x`),",
++    ('S502', 'scripts/run.ts', '() => r.readKey(ANTHROPIC_KEY_PARAMETER),', '() => r.readKey(`${ANTHROPIC_KEY_PARAMETER}-x`),',
 +     'test', "the runner's Anthropic way: the key by name, no config"),
-+    ('S500', 'scripts/cases.ts', 'deps.save(name, { case: c.name, model, failed: true });', 'deps.save(name, { case: c.name, model, failed: !true });',
++    ('S503', 'scripts/cases.ts', 'deps.save(name, { case: c.name, model, failed: true });', 'deps.save(name, { case: c.name, model, failed: !true });',
 +     'test', 'a case whose call fails is saved as failed, nothing more'),
  ]
  
  
 ```
 
-### Task 10 · [ON THE OWNER'S WORD] The switch: the real model in SoulDreams Dev
+### Task 11 · [ON THE OWNER'S WORD] The switch: the real model in the Cohort 0 server
 
-Only after Tasks 11 to 14 have passed and the owner says so in words. One commit: `COHORT0_MODELS` becomes
-`'anthropic'` in `server/src/models.ts`; the one test that pins it (`handler.test.ts`, "Anthropic off: …", its last
-assertion) and row S495 flip with it (S495's old and new swap). Expected: `ℹ tests 397`, `ℹ fail 0`; S495 caught. Then
-Task 13's deploy again, then Task 15. To turn it off: the same commit reverted, and a deploy.
+Only after Tasks 12 to 16 have passed, questions 2 and 5 are answered by the head, and the owner says so in words. One
+commit: `COHORT0_MODELS` becomes `'anthropic'` in `server/src/models.ts`; the one test that pins it
+(`handler.test.ts`, "Cohort 0, Anthropic off: …", its last assertion) and row S498 flip with it (S498's old and new
+swap). Expected: `ℹ tests 398`, `ℹ fail 0`; S498 caught. Then Task 14's deploy of `SoulDreamsCohort0` again (the
+testers' server is never redeployed for it), then Task 17. To turn it off: the same commit reverted, and that deploy.
 
-### Task 11 · [OWNER] Anthropic's Console: the workspace, US-only, a spend limit, the key
+### Task 12 · [OWNER] Anthropic's Console: the workspace, US-only, a spend limit, the key
 
 In the Claude Console (platform.claude.com), signed in as the owner, never with a real night anywhere in it (the
 Console and its playground are outside any retention arrangement):
 
-1. **Workspaces** (`/settings/workspaces`): create one for this server only, for example `souldreams-cohort0`. Its
-   workspace geo shows `us` (the only one offered).
+1. **Workspaces** (`/settings/workspaces`): create one for the Cohort 0 server only, for example `souldreams-cohort0`.
+   Its workspace geo shows `us` (the only one offered).
 2. **Data residency** (`/settings/data-residency`), that workspace: Inference geo **Allowed** `us` only, **Default**
-   `us`; Save, Confirm (question 3).
+   `us`; Save, Confirm (D180, question 3).
 3. **Spend limits** (`/settings/spend-limits`): a monthly limit on that workspace (question 14; lean USD 50).
-4. **API keys**: create one key in that workspace, named `souldreams-server`. Copy it once, straight into Task 12's
-   prompt; it is never written to a file, a note or a chat.
-5. Data retention (question 7): only if the owner chooses, ask Anthropic's sales team for zero data retention for this
-   organization (claude.com/contact-sales) before any real night goes through.
+4. **API keys**: create one key in that workspace, named `souldreams-cohort0-server`. Copy it once, straight into Task
+   13's prompt; it is never written to a file, a note or a chat.
+5. Zero data retention: the founder's application (D180) is for this organization; no real night goes through until
+   it is answered and the founder decides (question 7).
 
 Expected: one workspace, US-only, a limit set, one key. Anything the Console shows differently: stop and bring it.
 
-### Task 12 · [OWNER] The two keys into Parameter Store
+### Task 13 · [OWNER] The Cohort 0 server's two keys into Parameter Store
 
 Paste 1 — Terminal (Anthropic's key, read from a hidden prompt; it shows nothing as you paste)
 
@@ -2490,42 +2699,53 @@ cd ~/Developer/soul-dreams-app && read -rs "K?Anthropic API key: " && echo && aw
 
 Expected: `1`, then the key's length (a number above 50). `ParameterAlreadyExists`: stop (it is never overwritten here).
 
-Paste 2 — Terminal (the Cohort 0 key: 48 letters and digits, the beta key's shape, made on the Mac, never shown)
+Paste 2 — Terminal (the Cohort 0 server's own beta key: 48 letters and digits, the beta key's shape, made on the Mac,
+never shown)
 
 ```
-cd ~/Developer/soul-dreams-app && K=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 48) && aws ssm put-parameter --name /souldreams/cohort0-key --type SecureString --value "$K" --profile <workload profile> --region eu-north-1 --query Version --output text; unset K; aws ssm get-parameter --name /souldreams/cohort0-key --with-decryption --profile <workload profile> --region eu-north-1 --query 'length(Parameter.Value)' --output text
+cd ~/Developer/soul-dreams-app && K=$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 48) && aws ssm put-parameter --name /souldreams/cohort0/beta-key --type SecureString --value "$K" --profile <workload profile> --region eu-north-1 --query Version --output text; unset K; aws ssm get-parameter --name /souldreams/cohort0/beta-key --with-decryption --profile <workload profile> --region eu-north-1 --query 'length(Parameter.Value)' --output text
 ```
 
 Expected: `1`, then `48`.
 
-Then, by hand: open SoulDreams Dev's define file in `~/.soul-dreams/` (the one passed to `--dart-define-from-file`
-for the `dev` flavour only) and replace `BETA_KEY`'s value with the Cohort 0 key, read once with
-`aws ssm get-parameter --name /souldreams/cohort0-key --with-decryption --profile <workload profile> --region eu-north-1 --query Parameter.Value --output text`.
-The founder's and the testers' define files are not touched (question 13: if the flavours share one file, stop).
+Then, by hand: open SoulDreams Dev's define file in `~/.soul-dreams/` (the one passed to `--dart-define-from-file` for
+the `dev` flavour only) and replace `BETA_KEY`'s value with the Cohort 0 server's beta key, read once with
+`aws ssm get-parameter --name /souldreams/cohort0/beta-key --with-decryption --profile <workload profile> --region eu-north-1 --query Parameter.Value --output text`.
+The testers' define file is not touched (question 13: if the flavours share one file, stop).
 
-### Task 13 · [OWNER] The deploy
+### Task 14 · [OWNER] The deploy of the Cohort 0 server
+
+The testers' server is not deployed for this branch (its template is unchanged; its code would carry the adapter
+unused). Only the new stack:
 
 Paste 1 — Terminal
 
 ```
-cd ~/Developer/soul-dreams-app/server && npm run build && npx cdk diff -c account=<workload id> --profile <workload profile>
+cd ~/Developer/soul-dreams-app/server && npm run build && npx cdk diff SoulDreamsCohort0 -c account=<workload id> --profile <workload profile>
 ```
 
-Expected: `AWS::Lambda::Function` `SoulDreamsServer…` with its `Code` (the asset's hash) changed, and the role's policy
-(`AWS::IAM::Policy`) gaining two `ssm:GetParameter` resources ending `parameter/souldreams/cohort0-key` and
-`parameter/souldreams/anthropic-key`; nothing else (no bucket, URL, output, timeout or log group change). Anything
-else: stop and bring the diff.
+Expected: a new stack: every resource added (the same kinds as `SoulDreamsServer`: a role and its policy, the Lambda
+and its function URL and permissions, a log group, a bucket and its policy), the policy's `ssm:GetParameter` resources
+ending `parameter/souldreams/cohort0/beta-key`, `soniox-key`, `bfl-key` and `anthropic-key`, the Lambda's variables
+`FEEDBACK_BUCKET` and `SOULDREAMS_DEPLOYMENT` = `cohort0`. Nothing about `SoulDreamsServer`. Anything else: stop and
+bring the diff.
 
 Paste 2 — Terminal (only if Paste 1 was as expected)
 
 ```
-cd ~/Developer/soul-dreams-app/server && npx cdk deploy -c account=<workload id> --profile <workload profile>
+cd ~/Developer/soul-dreams-app/server && npx cdk deploy SoulDreamsCohort0 -c account=<workload id> --profile <workload profile>
 ```
 
-Expected: `SoulDreamsServer` updated, the same `FunctionUrl` output. With the switch off, Dev built with the Cohort 0
-key behaves exactly as before (stand-ins); a Dev build still carrying the beta key does too.
+Expected: `SoulDreamsCohort0` created, with its outputs `Url` (a function URL in eu-north-1, not the testers') and
+`FeedbackBucket`. Bring the `Url` value for Task 15. With the switch off it answers exactly as the testers' server.
 
-### Task 14 · [OWNER] The first real run, invented nights only, on the Mac
+### Task 15 · The Cohort 0 server's address (after Task 14)
+
+One commit, from the owner's `Url`: `Hosts.cohort0Server` in `app/lib/core/hosts.dart` takes it (as D71 Q17 did for
+the first server). Expected: `fvm flutter test` `+1315 ~9: All tests passed!` (`hosts_test.dart` checks its shape and
+that it is not the testers'). Then Dev may be built: its define file carries the Cohort 0 server's beta key (Task 13).
+
+### Task 16 · [OWNER] The first real run, invented nights only, on the Mac
 
 Claude Code never runs this (R13). It reads Anthropic's key from Parameter Store with the owner's profile; what the
 models say goes to the folder named, never to a log. Expected cost: well under USD 2 in all.
@@ -2552,116 +2772,147 @@ Expected: `+9: All tests passed!`. A failure is a finding about a model's answer
 that failed (they name the case and the model), never the answers' text into a chat. The head and Interpretation read
 the folders themselves (they hold only invented nights).
 
-### Task 15 · [OWNER] The by-eye look in SoulDreams Dev, invented nights only (after Task 10 and its deploy)
+### Task 17 · [OWNER] The by-eye look in SoulDreams Dev, invented nights only (after Task 11 and its deploy)
 
-1. Build Dev with its define file (now the Cohort 0 key) and install as always.
+1. Build Dev with its define file (the Cohort 0 server's beta key) and install as always.
 2. On the typing screen, type the invented night `one-telling-three-dreams-en` from `fixtures/invented-nights.json`
    word for word; Start Interpretation.
 3. Expected: AI·7 while it waits a few seconds, then the mirror shows the boxes the phone cut from A's answer (three,
    if Opus split it as Draft 2 asks); the words are exactly those typed. The questions, readings and close still show
-   their stand-ins (question 12).
+   their stand-ins (until the next branch, Part 8).
 4. Repeat with `two-dreams-en` and `one-dream-sv`. Expected: their dreams, no split invented.
-5. Nothing else is looked at with the switch on; no real night is ever typed into Dev (R2).
+5. Recording by voice and feedback work as before (now through the Cohort 0 server). No real night is ever typed or
+   spoken into Dev (R2).
 
 A failure shows C4-P·6 alone, as before; bring what was on screen, not the night.
 
-### Task 16 · Docs: Status.md
+### Task 18 · Docs: Status.md
 
-The current branch's entry for `anthropic-api` (D179; this plan); the rulings during it, one line each; the road
-ahead (the orchestration for real readings, question 12; ZDR, question 7; Bedrock's budgets, B1); the counts (server
-397 tests, app 1312 and 9 skipped, rows S467 to S500). Status points to the record; it restates no ruling.
+The current branch's entry for `anthropic-api` (D179, D180; this plan); the rulings during it, one line each; the two
+deployments and which build calls which; the road ahead (the orchestration branch, Part 8; ZDR; Bedrock's budgets,
+B1); the counts (server 398 tests, app 1315 and 9 skipped, rows S467 to S503 and A1656 to A1658). Status points to the
+record; it restates no ruling.
 
-### Task 17 · The full mutation runs (D126)
+### Task 19 · The full mutation runs (D126)
 
-Once, after Task 15: `app mutations` and `server mutations`, the owner's full runs; then the merge, the owner's.
+Once, after Task 17: `app mutations` and `server mutations`, the owner's full runs; then the merge, the owner's.
 
 ## Part 4 · Questions (numbered; a blank is not a yes)
 
-1. **How the server knows a build (D179: Dev and the founder's app may reach Anthropic, the testers' never).** One
-   function URL serves all three flavours, and a request carries only a key; the server cannot trust anything the
-   phone says about itself. Lean: **a second shared key, the Cohort 0 key**, of the beta key's shape, built only into
-   Dev's (and later the founder's) define file; the server routes a request with it through the Cohort 0 routes, one
-   with the beta key never (Tasks 4 and 6). It identifies no device or person beyond "a Cohort 0 build", never leaves
-   our server and is never logged. It needs R4's wording changed (the owner's; "only the shared beta key" becomes "only
-   a shared key: the beta key, or in SoulDreams Dev and the founder's app the Cohort 0 key"). Other answer: a second
-   deployment with its own function URL and the setting as its variable, `hosts.dart` naming two servers and each
-   entry point its own (Tasks 4 and 6 replaced; a stack and app change).
-2. **Draft 2's thinking budgets cannot be sent (for the head and Model Work).** Anthropic's pages say Opus, Sonnet and
-   Haiku 5.5 refuse `budget_tokens`; Opus 5.5 cannot stop thinking; thinking counts within `max_tokens`. The table's
-   budgets (0, 1024, 2048) and caps (120 to 1,200 tokens) were written for budgets. Lean, until Model Work restates the
-   table in effort: budget 0 is effort `low` with the least thinking each model allows (Opus: none can be asked;
-   Sonnet `between_tools`; Haiku `disabled`), 1024 `medium` and 2048 `high` with adaptive thinking (`EFFORTS`);
+1. **Answered (D180):** a separate Cohort 0 deployment, the only one that holds Anthropic's key and permission; Dev and
+   the founder's app point to it; R4's wording stays. Built as Tasks 1, 4, 6, 9.
+2. **With the head and Model Work (D180): Draft 2's thinking budgets cannot be sent.** Anthropic's pages say Opus,
+   Sonnet and Haiku 5.5 refuse `budget_tokens`; Opus 5.5 cannot stop thinking; thinking counts within `max_tokens`.
+   The table's budgets (0, 1024, 2048) and caps (120 to 1,200 tokens) were written for budgets. Lean, until Model Work
+   restates the table in effort: budget 0 is effort `low` with the least thinking each model allows (Opus: none can be
+   asked; Sonnet `between_tools`; Haiku `disabled`), 1024 `medium` and 2048 `high` with adaptive thinking (`EFFORTS`);
    `max_tokens` is the cap plus 8,000 (`THINKING_ROOM`), and an answer cut at `max_tokens` fails (-3), so the visible
    cap is not enforced by the API and the thinking is paid as output (the logged cost shows it). Changing either is one
-   line.
-3. **Where inference runs.** Anthropic offers `"us"` or `"global"`, no EU; data at rest is in the US either way. Lean:
-   `"us"` (one known jurisdiction, as at rest; 1.1 times the price, pennies at Cohort 0's volume), the workspace
-   allowing `us` only, and every answer must say `us` (question 15).
+   line. Needed before Task 11.
+3. **Answered (D180):** `"us"`, the workspace allowing `us` only.
 4. **The preface (for the head).** Draft 2's step files mark where their preface goes (`⟨_preface-data.md⟩`). Lean: the
    system prompt is the file with that mark replaced by the preface's text, exactly once; any other mark left refuses
    (an insert not built). The check files carry no mark, so the known-bad script still sends preface and file as two
-   blocks (`filesFor`): should the checks' files carry the mark too?
-5. **Step A's answer and its recording number (for the head).** A.md asks for `{"splits":[…]}` alone, so the read-back
-   is the kept text as sent (Task 5). Lean: yes. A.md does not say whether `"recording"` counts from 0 or 1; the
-   server and phone count from 0. Lean: the head says so in A.md (from 0, as the tail's list is). Until then nothing
-   can be lost: a number past the last recording is dropped, and a start sought in the wrong recording is not found
-   and ignored, so the recording stays whole.
+   blocks (`filesFor`): should the checks' files carry the mark too? (The orchestration branch needs the answer.)
+5. **With the head and Model Work (D180): step A's answer and its recording number.** A.md asks for `{"splits":[…]}`
+   alone, so the read-back is the kept text as sent (Task 5). Lean: yes. A.md does not say whether `"recording"` counts
+   from 0 or 1; the server and phone count from 0. Lean: the head says so in A.md (from 0). Until then nothing can be
+   lost: a number past the last recording is dropped, and a start sought in the wrong recording is not found and
+   ignored. Needed before Task 11.
 6. **The 90,000-byte request cap**, which keeps Haiku 5.5 below its dearer prices over 100,000 tokens on the
    assumption that no token is shorter than a byte. Today's largest prompt is about 6 kB. Lean: yes.
-7. **Retention.** Without an arrangement, Anthropic deletes API inputs and outputs within 30 days, keeps flagged ones up
-   to 2 years, and trains on none without permission. Zero data retention is by arrangement with sales, per
-   organization, and covers everything this branch uses. Lean: invented nights now under standard retention; the
-   owner asks for ZDR, and no real night (the founder's included) goes through until the founder decides with that
-   answer in hand.
-8. **Prompt caching.** ZDR-eligible, opt-in, fixed text only (the instructions; never a dreamer's word before the
-   breakpoint), at least 512 tokens. Lean: off in this branch (`PROMPT_CACHING` false); a later switch when the volume
-   makes it worth a question.
+7. **Answered (D180):** the founder is applying for zero data retention. Lean on what follows: invented nights only
+   until the answer comes, and no real night (the founder's included) until the founder decides with it in hand.
+8. **Prompt caching.** ZDR-eligible, opt-in, fixed text only, at least 512 tokens. Lean: off in this branch; the
+   orchestration branch asks again (its fixed text is longer and repeats per night).
 9. **Refusal fallbacks** (Anthropic's server-side fallback, in beta, re-runs a refused request on another model). Lean:
    off; a refusal is a failure (-2) and takes the route's failure path, so no other model answers a dreamer unseen.
 10. **A package.** Anthropic's SDK (`@anthropic-ai/sdk`) would need bundling into the Lambda (its folder carries no
     `node_modules`). Lean: none; the runtime's `fetch`, as for BFL.
-11. **Which setup Dev runs.** Lean: `ACTIVE`, setup A (all Opus 5.5), as Draft 2 names it first; B by the scripts.
-12. **Real readings.** No reading, question or close step runs a table entry until the orchestration calls the letters
-    (part four of the journey). Lean: a next branch builds it; the by-eye look here is the mirror and the saved answers.
-13. **Dev's define file.** Lean: the Cohort 0 key replaces `BETA_KEY`'s value in Dev's own file, no app change; the
-    founder's app gets it with its journey. Please confirm each flavour has its own define file.
+11. **Which setup Dev runs.** Lean: `ACTIVE`, setup A (all Opus 5.5); B by the scripts.
+12. **Answered (D180):** the orchestration is the next branch, right after this one (Part 8).
+13. **Dev's define file.** Lean: the Cohort 0 server's beta key replaces `BETA_KEY`'s value in Dev's own file, no app
+    change beyond the address; the founder's app gets both with its journey. Please confirm each flavour has its own
+    define file.
 14. **A spend limit** on the workspace. Lean: USD 50 a month until the server's own counter (D69) comes.
 15. **The geo check is strict**: an answer that does not report `inference_geo` fails. Lean: keep; the first run shows
     whether every answer carries it.
+16. **Soniox's and BFL's keys shared** by both deployments (the Cohort 0 role reads the same two parameters). Lean: yes;
+    they identify no build or person, and two projects would double the owner's key care. The other answer: their own
+    copies under `/souldreams/cohort0/` (one line each in `COHORT0_PARAMETERS`, and two more owner pastes).
+17. **Cohort 0's feedback** goes to its own bucket, which `tool/read_feedback.sh` does not read (it reads
+    `SoulDreamsServer`'s). Lean: a stack-name argument for that script in the orchestration branch; until then the
+    owner reads Cohort 0's feedback by the same command with `--stack-name SoulDreamsCohort0` changed by hand.
 
 ## Part 5 · Owner tasks, in order
 
-Task 11 (the Console), Task 12 (the two keys; Dev's define file), Task 13 (the deploy), Task 14 (the first real run on
-invented nights and the judge), then the owner's word for Task 10 (the switch), Task 13 again, Task 15 (the by-eye
-look in Dev), Task 17 (the full runs), the merge. Questions 1, 2, 3 and 5 are needed before Task 10; question 7 before
-any real night.
+The code (Tasks 1 to 10, Sonnet). Then Task 12 (the Console), Task 13 (the two keys; Dev's define file), Task 14 (the
+Cohort 0 stack's deploy), Task 15 (the address, a commit), Task 16 (the first real run on invented nights and the
+judge), then, with questions 2 and 5 answered, the owner's word for Task 11 (the switch), Task 14's deploy again, Task
+17 (the by-eye look in Dev), Task 18 (Status), Task 19 (the full runs), the merge.
 
 ## Part 6 · How this plan was proven
 
 1. **Built in a scratch copy** (`.scratch/aa/`, the repository copied without `.git`, the server's `node_modules`
-   linked): each task built test-first, a snapshot after each (`t1` to `t9`), every snapshot green: server tests 356,
-   373, 378, 384, 386, 392, 397, 397, 397; `npm run check` clean throughout.
-2. **Replayed**: the nine blocks of Tasks 1 to 9, applied in order with `git apply` (`GIT_CEILING_DIRECTORIES` set) to a fresh copy
-   of the base, give exactly `t9` (no difference in `server/src`, `server/test`, `server/scripts`, `server/infra`,
-   `app/test`, `tool`); there: `npm run check` clean, `ℹ tests 397`, `ℹ fail 0`; `fvm flutter analyze` `No issues
-   found!`; `fvm flutter test` `+1312 ~9: All tests passed!`; `guards.py --walk` on a clean copy `all passed` (G4 found
-   five test names of twelve words first; shortened).
-3. **Rows**: S467 to S500 run targeted on the replayed build: `rows 34 caught 34` (S470 and S482 were rewritten once:
-   their first forms did not type-check, which the runner reports as missed).
+   linked): first for the plan's first version (`f79f9d1`), then rebuilt from the base for D180; each task built
+   test-first, a snapshot after each (`u1` to `u10`), every snapshot green: server tests 358, 375, 380, 383, 385, 393,
+   398, 398, 398, 398; `npm run check` clean throughout; the app's at Task 9 `+1315 ~9`.
+2. **Replayed**: the ten blocks of Tasks 1 to 10, applied in order with `git apply` (`GIT_CEILING_DIRECTORIES` set) to
+   a fresh copy of the base, give exactly `u10` (no difference in `server/src`, `server/test`, `server/scripts`,
+   `server/infra`, `app/lib`, `app/test`, `tool`); there: `npm run check` clean, `ℹ tests 398`, `ℹ fail 0`;
+   `fvm flutter analyze` `No issues found!`; `fvm flutter test` `+1315 ~9: All tests passed!`; `guards.py --walk` on a
+   clean copy `all passed` (G4 found test names of twelve words first; shortened).
+3. **Rows**: S467 to S503 run targeted: `rows 37 caught 37` (S496 rewritten once: its first form did not type-check,
+   which the runner reports as missed); A1656 to A1658: `app mutations: 3 run, 3 caught`.
 4. **The judge**: a fake run (the cases' own quotes as the answers, through the real A and B files composed) wrote a
    folder; the judge passed it (`+9`); a second folder with N21 answered by a start found twice failed it (`+6 -3`).
-5. **Not proven here**: anything live: Anthropic's real answers and headers, the key's reading from Parameter Store, the
-   deploy (`cdk diff` against the account), Dev on the phone. The stack's synthesis is proven by `stack.test.ts`.
+5. **Both stacks synthesized** in `stack.test.ts` (no AWS): the testers' template keeps its three grants and one
+   variable; the Cohort 0 one has the same resource kinds, four grants with Anthropic's, and its variable.
+6. **Not proven here**: anything live: Anthropic's real answers and headers, the key's reading from Parameter Store,
+   the deploy (`cdk diff` against the account), Dev on the phone.
 
 ## Part 7 · Banked findings
 
 - **B1** The Bedrock adapter (switched off) sends `budget_tokens` and adds the budget to `maxTokens`
   (`bedrock.ts:50`, `:78`); Anthropic's pages say these models refuse budgets. When AWS opens, Bedrock's own page
   decides; the same effort mapping (question 2) is the likely fix.
-- **B2** `SETUPS` in `models.ts` stay stand-ins, and `LETTERS` stays empty for the beta routes; the Cohort 0 routes use
-  `setupsFrom` and `systemOf` instead. When the orchestration comes, one of the two ways should go.
+- **B2** `SETUPS` in `models.ts` stay stand-ins, and `LETTERS` stays empty for the stand-in routes; the Cohort 0 server
+  uses `setupsFrom` and `systemOf` instead. The orchestration branch removes one of the two ways.
 - **B3** The known-bad script still uses `filesFor` (question 4) and waits for the checks' tails (question 78 of
   `interpretation-flow`).
 - **B4** Non-streaming requests, 50 seconds each inside the Lambda's 60: enough for today's caps; the orchestration's
-  longer steps will want streaming (head's message 14 already plans it).
+  chain will not fit (Part 8).
+- **B5** `tool/read_feedback.sh` reads the testers' stack's bucket only (question 17).
 
+## Part 8 · Next branch, right after this one: the orchestration (D180 item 12), an outline
+
+**Goal.** Cohort 0 gets real readings: every Cohort 0 entry of `steps.json` runs, in its order, through the one
+interface, each with its check, on the Cohort 0 server, so the opening's turns, the readings, the band, the close's
+reflections and the recurrence are written at run time by the model under its checks (R1: that is not us writing
+words). Planned after this branch's merge, from what the first real run (Task 16) shows.
+
+**What it needs first (questions for the head, in that plan's Part 4):** the request layout of every entry
+(`request_layout`: its fixed user blocks and dynamic tail, in an exact form, as A's and B's are now asked to be); each
+check's tail and its fail marker (question 78 of `interpretation-flow`); the build-time inserts (`inserts_at_build`:
+the founder's lists TECH·3 and TECH·5, the register's Must/Never lines, The Opening's and The Close's items), copied by
+the owner's import so a step's marks can be filled (R1: the build never writes them); questions 2, 4 and 5 answered;
+the runs' order and their `runs` and `on_failure` rules confirmed as the table states them; Interpretation's review of
+`review/` (C159-I item 10) for Z, Y and N-kept-words, which stay out until then.
+
+**What it builds (sketch).**
+1. One orchestrator in the server (`orchestrate.ts`): for each route, the entries it runs, in the table's order, each
+   call through `callModel` with its own system (`systemOf`, inserts filled) and its tail built by one function per
+   layout; each entry's answer parsed strictly; its check called on the answer (the check's tail), and a failed check
+   taking the entry's `on_failure` path (its stand-in line, a retry where the table says, or the route's failure);
+   numbers only in the logs; every call's counts and cost kept beside the night as now.
+2. `STEP_RUNS` filled for the group steps (opening, readings, checks, recurrence, reflection), or the routes calling
+   the letter steps directly, so `liveEntry` covers each; `LETTERS` and the stand-in `SETUPS` retired (B2).
+3. Streaming, or a longer Lambda timeout, for a reading's chain (B4); the Cohort 0 stack only.
+4. The phone unchanged where the answers keep today's shapes; where an entry's output differs from the stand-in's
+   shape, a question first (it would change what the dreamer sees).
+5. The three-model scripts and the known-bad run for every entry and check, on invented nights, through the
+   orchestrator itself; the known-bad tables proven failing on every check before Cohort 0 (C156-I section 4).
+6. Caching asked again (question 8): the orchestrator's fixed text is long and repeats for each night.
+
+**Owner checks then:** the first real chain on invented nights (scripts), then real readings in Dev on invented
+nights, by eye; the founder's own nights only after his ZDR decision (question 7).
