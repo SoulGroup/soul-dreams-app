@@ -1,6 +1,6 @@
 # Status — SoulDreams app
 
-Last updated: 2026-11-27, in branch `interpretation-flow` (the interpretation journey, part one: the opening, D164; with Draft 2 of the model's instructions taken in as a draft, head's messages 35 and 36; built and tested, the owner's deploy (Task 9) and the one sitting of rehearsal and by-eye check (Task 10, D167) next), by Claude Code.
+Last updated: 2026-12-01, in branch `anthropic-api` (the readings' mirror and correction on Anthropic's own API, Cohort 0 only, from a second deployment of the server, D179 to D181; built, deployed, switched on and looked at by eye in SoulDreams Dev on invented nights; the full mutation runs (Task 20) and the merge, the owner's, next), by Claude Code.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -13,6 +13,37 @@ ruling D20 of 2026-11-09 for branch 2 is listed in `docs/plans/scaffold-2-app.md
 rulings given during each branch are listed in this file, one line each, under "Rulings during branch N".
 
 ## Current branch
+
+`anthropic-api` (plan `docs/plans/anthropic-api.md`; D179, D180, D181; head's messages 46 and 47): the two steps that
+run one Draft 2 entry each, the mirror (A) and the correction (B), can call Claude through Anthropic's own Messages API,
+from a second deployment of the server, the Cohort 0 server (`SoulDreamsCohort0`: its own stack, function URL, beta
+key, bucket and logs). Built (Tasks 1 to 11, from `3a1e508`), the Console workspace, the two keys and the deploy done by
+the owner (Tasks 13 to 15, 2026-11-30), the address filled in (Task 16, `0b4e66e`), the first real run on invented
+nights read (Task 17), the switch `COHORT0_MODELS` turned to `'anthropic'` on the owner's word (Task 12, 2026-11-30,
+`2fc1d9b`), and the by-eye look in SoulDreams Dev passed (Task 18, 2026-12-01: three boxes for
+`one-telling-three-dreams-en`, two for `two-dreams-en`, one for `one-dream-sv`). Left: the full mutation runs (Task 20),
+then the merge, the owner's.
+**Which build calls which.** SoulDreams Dev calls the Cohort 0 server (`Hosts.cohort0Server`; its beta key, the
+Cohort 0 server's own, is in `~/.soul-dreams/recording-dev.json`). The testers' build (`main.dart`) calls the testers'
+server (`Hosts.server`), which has neither Anthropic's key nor the permission to read it and never builds the Anthropic
+caller, whatever the setting. The founder's build calls no server (D167) and, while THE GATE is shut, takes no Cohort 0
+address (a test proves it). With the switch on, Dev's mirror (step A, setup A, all Claude Opus 5.5) is live; the
+correction (B) is reached by the scripts only, the mirror having no utterance field; every other step keeps its
+stand-in until the orchestration.
+**THE GATE** (C4-T item 3; head's message 46): `Gate.anthropicTermsSaved` (`app/lib/core/gate.dart`) is false. The
+founder opens it, on his word, in a commit of its own, after confirming that Anthropic's data processing terms are
+saved (alongside Soniox's). Until then invented nights only, whatever the switch says. The founder's zero-data-retention
+application (D180 item 7) is not answered yet.
+**Found by the by-eye look.** The first real mirror showed C4-P·6: a call's cost at the US prices is a fraction
+(6890.4 millionths) and the phone keeps a cost as a whole number, so it refused the answer's usage. The server now
+rounds each call's cost to whole millionths (`1a57993`; row S508). The phone still refuses any usage that is not whole,
+by design (head's message 34); banked item 176.
+**The first real run** (Task 17, invented nights, USD 0.116 for 39 calls): 8 of 9 cases passed the phone's own judge;
+N23 on Claude Haiku 5.5 failed (its replacement held words of the telling the dreamer had not said, which the phone
+refuses), and Haiku is the weakest of the three on step A. Both went to the head; the lean for step B in setup B is
+Sonnet 5.5. The effort values (`server/src/effort.ts`) are the plan's provisional ones until Model Work's arrive.
+
+`interpretation-flow` is merged (`main` at `1c04150`); its entry follows as it stood.
 
 `interpretation-flow`, part one: the opening (D164; plan `docs/plans/interpretation-flow.md`). In SoulDreams Dev,
 Start Interpretation opens the night's interpretation (`interpretation_page.dart`): the mirror (AI·7 while our
@@ -98,6 +129,13 @@ merge (this entry records it).
 
 ## Road ahead
 
+- `anthropic-api`: the full mutation runs (`app mutations`, `server mutations`; D126), then the merge, the owner's. After
+  it: the orchestration branch (plan Part 8: every Cohort 0 entry of `steps.json` with its check, through the one
+  interface, on the Cohort 0 server; it needs from the head each entry's request layout, the checks' tails and fail
+  markers, the build-time inserts by import, and the preface mark, question 4), real readings in Dev on invented nights
+  by eye, response streaming or a longer timeout for the chain (banked B4), Cohort 0's feedback reader (D181). Waiting
+  on others: Model Work's restated effort values, the head's reading of the Task 17 findings, and the founder's ZDR
+  decision and the confirmation of Anthropic's terms (THE GATE).
 - `c19p-import` (merged): it changes no storage. Before `readings-plumbing`'s merged build, and `painting`'s, reach
   the Cohort 0 app, the owner's safety export (docs/workflow.md (c) item 4).
 - `interpretation-flow`: the deploy (Task 9), then one sitting (Task 10, D167): invented nights put on from `main`,
@@ -488,6 +526,14 @@ merge (this entry records it).
   on the owner's Mac: the sample, serial 315 s and parallel 81 s with 8 workers, `101 rows, 101 the same`; the full
   table in parallel 6 min 50 s (`real 6:50.44`), `app mutations: 624 run, 624 caught`, at `a058895`. Before: about 3.1
   s a row serially, about 33 minutes for 624 rows measured by the plan, and about an hour at the owner's last full run.
+- Hosts per flavour and THE GATE (`anthropic-api`; D180; head's message 46; `app/lib/core/hosts.dart`, `gate.dart`):
+  `Hosts.cohort0Server` holds the Cohort 0 server's function URL, named once, and no file in `lib/` but `hosts.dart` and
+  `main_dev.dart` names it. SoulDreams Dev sends every call (recording, feedback, reading, opening, reflection,
+  painting) there; `main.dart` and `main_founder.dart` never name it, and while `Gate.anthropicTermsSaved` is false the
+  founder's entry point takes no server address or define (`test/server_per_flavour_test.dart`). Counts at this branch:
+  the app has 1319 tests and 9 skipped (the skipped ones are the phone's judge of the real models' answers,
+  `test/readings/live_cases_test.dart`, run only when `--dart-define=LIVE_CASES=<folder>` names the runner's folder), and
+  its mutation rows now reach A1662 (A1656 to A1662 are this branch's, all caught).
 
 ## The server
 
@@ -574,6 +620,22 @@ merge (this entry records it).
   202 caught`); `check_all.sh` does not
   call it (D43 Q3). It first runs the type check and the tests on the unbroken server, and stops with
   `server mutations: FAILED (the unbroken server fails)`, exit 1, if either fails (the final review, `2fbaad6`).
+- `anthropic-api` (D179, D180, D181; head's messages 46 and 47): **two deployments of the one code**, chosen by one Lambda
+  variable (`SOULDREAMS_DEPLOYMENT`, `deploymentOf` in `parameter-names.ts`): `SoulDreamsServer` (the testers', its
+  template unchanged: three parameters, one variable) and `SoulDreamsCohort0` (`infra/app.ts`; its role reads its own
+  beta key `/souldreams/cohort0/beta-key`, Soniox's, BFL's and Anthropic's `/souldreams/anthropic-key`, which no other
+  role may read; deployed by the owner on 2026-11-30, in eu-north-1, and redeployed for the switch and the cost fix).
+  `anthropic.ts` is the adapter (no package: the runtime's `fetch`; the system as text blocks, the dreamer's words last;
+  no `cache_control`, no metadata, no identifier; US-only inference and an answer that does not say it ran there fails;
+  every failure a `ModelFailure` code, `modelFailed` in the log; a request over 90,000 bytes never sent; Anthropic's
+  prices times 1.1); `effort.ts` sends each step's thinking as an effort level on both adapters (the plan's values,
+  provisional; the Bedrock adapter stays switched off); `systemOf` composes each live step's system from the table
+  (the preface where the file marks it); step A's answer is its splits alone, `recording` counted from 1, which the
+  server hands the phone from 0 (`opening.ts`); `COHORT0_MODELS` is `'anthropic'`, and only in the Cohort 0 server the
+  mirror and the correction call their setup (`ACTIVE`, A) through Anthropic. A call's cost is rounded to whole
+  millionths in `callModel`. `server/scripts/run.ts --via anthropic --out <folder>` runs `setup`, `three-models` and
+  `cases` on the owner's profile and key. Counts at this branch: 400 tests; the mutation rows run S467 to S508 (this
+  branch's, all caught; S164's search text was made unique, having reported "not-applied" since the `modelFailed` line).
 
 ## Before the first deploy
 
@@ -1317,6 +1379,23 @@ Banked in c19p-import (D91; for Product, through the head; nothing a dreamer see
      the app's own (English only, D121 item 1); (f) the word "consent" is still on one screen, MP·109's Swedish; the
      founder accepts it ("Jag samtycker inte", banked item 164 closed, the owner's brief, 2026-11-25), so nothing is
      asked of Product here.
+
+Banked in anthropic-api (D91; the plan's Part 7 and the reviews; nothing a dreamer sees changes):
+
+176. (a) The phone refuses a whole answer when the usage bookkeeping is not whole (every call's counts and a whole
+     cost), even in builds that keep no usage (head's message 34 as built); ignoring a malformed usage would stop that
+     failure from reaching the dreamer, a choice for the head. (b) Plan B1 to B5: the Bedrock adapter's effort fields
+     are read on AWS's page when it opens; `SETUPS` and `LETTERS` give two ways to a step's model until the
+     orchestration; the known-bad script still sends the preface and file as two blocks; requests are not streamed
+     (50 seconds each inside the Lambda's 60); `tool/read_feedback.sh` reads the testers' stack's bucket only (Cohort
+     0's bucket by the same command with `--stack-name SoulDreamsCohort0`). (c) The Opus review's notes: with Anthropic
+     on, a missing `steps.json` would fail the stand-in steps too (a constructed case); a wrongly typed `splits` answer
+     reads as no split; an answer wrapped in a code fence fails safely (none seen in 30 raw answers); the gate test cuts
+     each line at its first `//`, even inside a string. (d) The first real run's findings, with the head: step B on
+     Haiku 5.5 (N23), and step A on Haiku 5.5, which put splits under recording 1 whose starts are not in it on
+     the multi-recording nights and once answered in prose; Sonnet's replace dropped a word of the telling, which the
+     phone's judge does not check. (e) The full server mutation run may find older rows gone "not-applied" since this
+     branch's changes, as S164 was.
 
 ## Before Cohort 1
 
@@ -2244,6 +2323,24 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   throws after the readings are kept, the page stays on its waiting line; a recording that fails to start after it
   was cancelled is kept from clearing a newer one's handle by one condition (`mine == _voiceGen`) that no test
   proves (a test of it could not be made to fail without it, D91's two loops).
+
+## Rulings during anthropic-api
+
+- D179 (founder): the readings run on Anthropic's own API for Cohort 0 only, behind the one model interface and one
+  server setting; Bedrock is refused for now and stays switched off; SoulDreams Dev and the founder's app may use it,
+  the testers' build never.
+- D180 (owner): a separate Cohort 0 deployment, the only one holding Anthropic's key and the permission to read it;
+  the lean `"us"` for inference; the founder applies for zero data retention; the orchestration is the next branch.
+- Head's message 46 (answers 49 and 50): D179 and D180 are an exception to C3-T 2c, 2d and 2l for Cohort 0 only;
+  THE GATE gains Anthropic's data processing terms (C4-T item 3), built as a gate; A returns its splits alone; effort
+  levels on both adapters, the values provisional. Head's message 47: A's `recording` counts from 1.
+- D181 (owner): Soniox's and BFL's keys are shared by both servers; Cohort 0's feedback reader comes in the
+  orchestration branch; Dev's define file is `~/.soul-dreams/recording-dev.json`, carrying the Cohort 0 beta key.
+- The owner's answers to the plan's questions: the workspace `souldreams-cohort0` (geo US, data residency Allowed `us`
+  only, Default `us`) and a spend limit of USD 50 a month (question 14), set in the Console on 2026-11-30.
+- D91 applied to the Opus review of the deployment split and the adapter (one test gap, THE GATE checked across
+  `lib/`; two loops, `a97897b` and `d1a682f`), and to the defect the by-eye look found (`1a57993`).
+- The owner's word for the switch (Task 12), 2026-11-30: `COHORT0_MODELS` is `'anthropic'`; THE GATE stays shut.
 
 ## Documents as last imported
 
