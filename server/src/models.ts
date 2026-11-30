@@ -231,7 +231,10 @@ export async function callModel(step: Step, prompt: Prompt, deps: CallDeps): Pro
     throw failure;
   }
   const { input, output, cacheRead, cacheWrite } = answer.usage;
-  const cost = costOf(price, answer.usage);
+  // A whole number of millionths: the phone keeps a call's cost as an
+  // integer and refuses a usage that is not whole, which failed the first
+  // real mirror (US prices give fractions: 736 in and 166 out cost 6890.4).
+  const cost = Math.round(costOf(price, answer.usage));
   safeLog('modelUsage', [STEPS.indexOf(step), MODELS.indexOf(choice.model), input, output, cacheRead, cacheWrite, cost]);
   return { text: answer.text, call: { step, model: choice.model, input, output, cacheRead, cacheWrite, cost } };
 }

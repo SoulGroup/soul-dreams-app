@@ -474,8 +474,8 @@ ROWS = [
     ('S163', 'src/models.ts', 'deps.live ? deps.setup[step]',
      'deps.live ? deps.setup.opening',
      'test', "a call goes to its step's model, prompt and caching switch"),
-    ('S164', 'src/models.ts', '[STEPS.indexOf(step), MODELS',
-     '[0, MODELS',
+    ('S164', 'src/models.ts', "safeLog('modelUsage', [STEPS.indexOf(step), MODELS",
+     "safeLog('modelUsage', [0, MODELS",
      'test', 'each call logs its step, model, tokens and cost, numbers only'),
     ('S165', 'src/models.ts', 'usage.output * price.output +',
      'usage.output * price.input +',
@@ -1375,6 +1375,9 @@ ROWS = [
      'test', "the runner's Anthropic way: the key by name, no config"),
     ('S507', 'scripts/cases.ts', 'deps.save(name, { case: c.name, model, failed: true });', 'deps.save(name, { case: c.name, model, failed: !true });',
      'test', 'a case whose call fails is saved as failed, nothing more'),
+    # The first real mirror (Task 18): a call's cost is whole millionths, which the phone requires.
+    ('S508', 'src/models.ts', 'const cost = Math.round(costOf(price, answer.usage));', 'const cost = costOf(price, answer.usage) * 1;',
+     'test', 'Cohort 0, Anthropic on: a fractional cost goes out whole'),
 ]
 
 

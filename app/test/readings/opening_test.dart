@@ -111,6 +111,9 @@ void main() {
         {'dreams': ['[a]', '[b]']},
         {'dreams': ['[a]', '[b]'], 'usage': [], 'extra': 1},
         {'dreams': ['[a]', '[b]'], 'usage': [{...mirrorCall, 'cost': -1}]},
+        // A cost is whole millionths: the server rounds it (the first real
+        // mirror, Task 18, cost 6890.4 and failed here).
+        {'dreams': ['[a]', '[b]'], 'usage': [{...mirrorCall, 'cost': 6890.4}]},
       ]) {
         server.reply = jsonEncode(reply);
         expect(await failure(postMirror(server.url, beta, {'dreams': ['[a]', '[b]']})), -1, reason: '$reply');

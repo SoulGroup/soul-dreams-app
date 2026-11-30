@@ -368,13 +368,13 @@ const entry = (id: string) => ({
 });
 const draftTable = () => parseTable(JSON.stringify({ steps: [entry('A'), entry('B')] }));
 
-function anthropicFake(status = 200, text = '{"splits":[]}') {
+function anthropicFake(status = 200, text = '{"splits":[]}', tokens = { input_tokens: 100, output_tokens: 10 }) {
   const sent: { headers: Record<string, string>; body: Record<string, unknown> }[] = [];
   const send: AnthropicSend = async (_url, init) => {
     sent.push({ headers: init.headers, body: JSON.parse(init.body) as Record<string, unknown> });
     return {
       status,
-      json: async () => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 10, inference_geo: 'us' } }),
+      json: async () => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { ...tokens, inference_geo: 'us' } }),
     };
   };
   return { send, sent };
@@ -436,6 +436,24 @@ test('Cohort 0, Anthropic on: the mirror calls Opus, A composed', async () => {
   const usage = { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 };
   assert.deepEqual(call, { step: 'mirror', model: 'claude-opus-5-5', ...usage, cost: costOf(anthropicPrices('us')['claude-opus-5-5'], usage) });
   assert.equal(Math.round(call.cost), 660);
+});
+
+// The first real mirror (Task 18): Opus's 736 tokens in and 166 out cost
+// 6890.4 millionths at the US prices, and the phone keeps a cost as a whole
+// number only, so the answer must carry one (its usage is read whole, or the
+// mirror fails). The log says the same number.
+test('Cohort 0, Anthropic on: a fractional cost goes out whole', async () => {
+  const text = '{"splits":[{"recording":1,"starts":["then a second"]}]}';
+  const f = anthropicFake(200, text, { input_tokens: 736, output_tokens: 166 });
+  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['one then a second'] });
+  assert.equal(reply.statusCode, 200);
+  const answer = JSON.parse(reply.body ?? '');
+  assert.deepEqual(answer.dreams, ['one then a second']);
+  assert.deepEqual(answer.splits, [{ recording: 0, starts: ['then a second'] }]);
+  const [call] = answer.usage;
+  assert.equal(Number.isInteger(call.cost), true, String(call.cost));
+  assert.equal(call.cost, 6890);
+  assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 0 6 736 166 0 0 6890', 'mirrorGiven 1']);
 });
 
 test('Cohort 0, Anthropic on: the correction gets B composed, alone', async () => {
