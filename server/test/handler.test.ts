@@ -420,7 +420,7 @@ test('Cohort 0, Anthropic off: the stand-ins, nothing sent', async () => {
   assert.equal(JSON.parse(reply.body ?? '').usage[0].model, 'stand-in-mirror');
   assert.deepEqual(f.sent, []);
   assert.equal(tableRead, 0);
-  assert.equal(COHORT0_MODELS, 'stand-in');
+  assert.equal(COHORT0_MODELS, 'anthropic');
 });
 
 test('Cohort 0, Anthropic on: the mirror calls Opus, A composed', async () => {

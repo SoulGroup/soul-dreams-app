@@ -1363,7 +1363,7 @@ ROWS = [
      'test', 'Cohort 0, Anthropic on: the mirror calls Opus, A composed'),
     ('S501', 'src/handler.ts', 'prices: anthropicPrices(GEO),', "prices: anthropicPrices(GEO === 'us' ? 'global' : GEO),",
      'test', 'Cohort 0, Anthropic on: the mirror calls Opus, A composed'),
-    ('S502', 'src/models.ts', "export const COHORT0_MODELS: Cohort0Models = 'stand-in';", "export const COHORT0_MODELS: Cohort0Models = 'anthropic';",
+    ('S502', 'src/models.ts', "export const COHORT0_MODELS: Cohort0Models = 'anthropic';", "export const COHORT0_MODELS: Cohort0Models = 'stand-in';",
      'test', 'Cohort 0, Anthropic off: the stand-ins, nothing sent'),
     ('S503', 'scripts/three-models.ts', 'dreams: n.dreams })', 'dreams: n.dreams.slice(0, 1) })',
      'test', 'three models: night-only steps, each model, each night'),

@@ -107,9 +107,10 @@ export type Cohort0Models = 'stand-in' | 'anthropic';
  * The one setting that turns the real model on in the Cohort 0 server
  * (D179, D180), for SoulDreams Dev and the founder's app: the owner's word
  * only, after Anthropic's key is in Parameter Store (the plan's Task 11).
- * The testers' server never reads it.
+ * The testers' server never reads it. On by the owner's word of 2026-11-30
+ * (the plan's Task 12); back to 'stand-in' in one line.
  */
-export const COHORT0_MODELS: Cohort0Models = 'stand-in';
+export const COHORT0_MODELS: Cohort0Models = 'anthropic';
 
 /** Off until AWS's pages confirm caching fits retention mode none. */
 export const PROMPT_CACHING = false;
