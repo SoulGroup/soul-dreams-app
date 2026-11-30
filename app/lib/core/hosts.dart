@@ -14,5 +14,5 @@ abstract final class Hosts {
   /// founder's app's when it calls a server; the only server that may reach
   /// Anthropic's API. Set after the owner's first deploy of its stack; an
   /// empty address turns Dev's recording off.
-  static const cohort0Server = '';
+  static const cohort0Server = 'https://u6y6pyho6er26d3ybdmozn5a2y0hfdfl.lambda-url.eu-north-1.on.aws/';
 }
