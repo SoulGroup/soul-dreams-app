@@ -24,6 +24,11 @@ ROWS = (
     # each (sections 3, 4, 5, 6 and 11, never 7: C155-I item 8) is made
     # from these copies in the orchestration branch, never written.
     ('interpretation/lens-practice.md', 'docs/source/lens-practice.md', 'copy'),
+    # Head's message 50, item 1: the Waking-Material Pass (C82-I), whose
+    # table says which traditions the stance, the asking and the bridge may
+    # let read; K's needs are decided against it.
+    ('interpretation/lens-register/lens-register-waking-material-pass.md',
+     'docs/source/lens-register-waking-material-pass.md', 'copy'),
     ('interpretation/lens-register/lens-jungian.md', 'docs/source/lens-jungian.md', 'copy'),
     ('interpretation/lens-register/lens-adlerian.md', 'docs/source/lens-adlerian.md', 'copy'),
     ('interpretation/lens-register/lens-existential-phenomenological.md',
