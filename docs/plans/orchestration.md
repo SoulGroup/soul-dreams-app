@@ -9466,4 +9466,1400 @@ index d80c8a6..38b4bf3 100644
  
 ```
 
+## Part 8, second amendment: head's messages 50 and 51 (2026-12-01)
+
+**Head's message 50** answers questions 1 to 20; **message 51** answers 25 to 29. What each changes here:
+
+| Item | Ruling | In the plan |
+|---|---|---|
+| 50.1 | Import the Waking-Material Pass (C82-I, 32eeb771) as a checked copy; use it for K's `needs_not_told` | Import row committed (`0f295ec`); the paste is below. Its use waits for its text: **Task 11b** (below) |
+| 50.2 | The inserts by the generator, word for word, guarded; Model Work ships no copy | As built (Task 5) |
+| 50.3 | Q held until the lists are filed; X off | As built (Task 11) |
+| 50.4 | A check's prompt: the data preface, then the check file | As built (Task 6) |
+| 50.5 | **Change**: the night's seed drawn once on the phone, kept in the night, fixed at first render, sent with each request as a bare number | **Task 14c** (below): the seed leaves the opening's state |
+| 50.6 | Run-time fills word for word from C's inventory and Lens Practice's budget | As built (Tasks 9, 11) |
+| 50.8, 10, 11 | Dev runs setup B; D's lines kept in the night; the opening's opaque state | As built |
+| 50.12 | J and L don't run until Product places AI·10 and W8/W9 | As built |
+| 50.16–20 | As the leans; 16: the same request again, and for N only the failed check named (the rule broken, never the dreamer's words) | **Task 14c**: N's second try carries `failed_check` |
+| 51.25 | The arc only by traditions whose §10 opens "Yes" (today Talmudic, Biblical) | As built |
+| 51.26 | Stood out and came back by matching plain forms, by rule | As built |
+| 51.27 | Any answer to the asking counts, "nothing" included (to Interpretation) | As built |
+| 51.28 | Lens Practice's own words for the budget | As built |
+| 51.29 | A READING that fails twice is not offered and not replaced; a DECLINE that fails its check is replaced by the next tradition with purchase, else the slot stays empty | **Task 14c** |
+
+### Task 14c · the night's seed from the phone; N's decline replaced and its failed check named
+
+- **The seed** (50.5). The phone: `Night.seed` (night file version 6, the same storage change), drawn once with the
+  phone's secure random at the night's first Start Interpretation, when the mirror is first kept
+  (`Session._askMirror`), and never redrawn (`withSeed` keeps the first; `Journal.keepOpening` passes it once);
+  `openingRequest` and the readings' `requestOf` send it as `seed`, a bare whole number below 2³²; the mirror and the
+  correction never do. The server: `seed` read on `/opening` and `/reading` (a number of any other shape is 400); the
+  opening's state no longer carries one; `openLive` and `readLive` take the night's seed and refuse to run without it
+  (`no-seed`, 502 at the door); the chain's tie, the traditions' order inside each group and the arc's tie all use
+  it. The reflection's readings keep their fresh seeded order per call (The Close, U-read's tail: "fresh seeded order
+  per call"), which is not the night's seed and is never sent.
+- **N** (51.29, 50.16). A reading whose spans fail (Lens Practice §4.2) or whose N-check fails is composed again once,
+  its tail gaining `failed_check`: the code of the span check it failed (one of ten, `NFailure`), or the rules N-check
+  names as broken that stand word for word in N's own rules (so no word of the dreamer's, or of the model's own, goes
+  back); then, failing again, it is not offered and not replaced. A decline whose spans or check fail is never
+  composed again: its slot goes to the next tradition with purchase, else stays empty; a second decline likewise.
+- **Tests**: the seed through the file (bounds; a version-5 file never holds one), kept once, sent with each turn
+  and the readings and never with the mirror; a seed not whole refused at the door; an opening without one asks
+  nothing; a decline failing its check, or its spans, gives its slot to the next; a reading's second try names the
+  failed check, and a broken rule not in N's own words is never sent back.
+- **Rows**: S570 to S580 and A1696 to A1703. Every existing row on the changed files was run again: server 138 on
+  six files (eight first missed: two named the door test renamed here, four did not compile and were rewritten, and
+  the decline test let both traditions run in the first batch, now three with purchase for two slots), then all 138
+  caught, and `handler.ts`'s 27 again after its fake table gained C; app 363 on four files (A1699 named a test that
+  does not decode; it names the seed's), all caught. 14 rows' strings followed the seed into the code they break
+  (A850, A865, A1073, A1123, A1183, A1184, A1186, A1187, S275, S559, S562, S565, S579 and the new ones). Totals: 559
+  server rows, 1,574 app rows.
+- **Counts after it**: server `ℹ tests 495`, `ℹ fail 0`; app `+1343 ~9: All tests passed!`.
+- **Commit**: `Server and app: the night's seed drawn once on the phone, kept and sent; N's failed decline replaced,
+  a reading's failed check named (head's messages 50 and 51)`.
+
+### Task 11b · K's needs against the Waking-Material Pass (after its import; block then)
+
+50.1 asks K's `needs_not_told` to be decided against the Waking-Material Pass's table. Until its text is in
+`docs/source/`, Claude Code cannot read which traditions the stance, the asking and the bridge answer may let read, so
+the block is written after the import, as Task 2 was for the table: Claude Code reads the copied pass, records what
+"The table" gives, and appends the block (the generator copying the table word for word into the inserts, as it does
+Lens Practice's budget; K's selection reading it; tests on invented tables; rows). Meanwhile the readings choose as
+built: a need is met only by tonight's stance (`tonight_stance`) and the session's asking (`session_asking`); the bridge
+answer supplies nothing; a tradition needing anything else is not chosen.
+
+**The import paste** (Paste 5 — Terminal, documents repository clean and synced):
+
+```
+cd ~/Developer/soul-dreams-app && sh .scratch/for-build-chat/waking-import.sh && git status --short
+```
+
+Expected: `waking-import: interpretation/lens-register/lens-register-waking-material-pass.md prefix 32eeb771 matches`;
+`import: hash ok, copied docs/source/lens-register-waking-material-pass.md`; `import: recorded in docs/source/SOURCES`;
+`waking-import: done; review git status, then commit`; `git status` showing `docs/source/SOURCES` modified and the one
+new file. Then:
+
+```
+cd ~/Developer/soul-dreams-app && git add docs/source && git commit -m "Docs: the Waking-Material Pass (C82-I), imported (head's message 50, item 1)" && git log --oneline -1
+```
+
+A `STOP` or `refused` line: stop and bring it to the Build chat.
+
+### The second amendment's proof
+
+Task 3's block, the eleven blocks of Part 8 and Task 14c's, applied in order with `git apply` to a fresh copy of
+`d7a23ba` (the generator run after 5 and 7): `server/src`, `server/test`, `server/scripts`, `server/infra`,
+`server/instructions`, `app/lib`, `app/test` and `tool` byte-identical to the build; `npm run check` clean; `ℹ tests
+495`, `ℹ fail 0`; `No issues found!`; `+1343 ~9: All tests passed!`; `modelgen: equal`; the guards find nothing new.
+Not proven here: anything live, and the rehearsal on a phone. Part 5's order gains Paste 5 (the import) before the
+implementation, and Task 11b's block after it.
+
+### Block: Task 14c · the night's seed from the phone; N's decline replaced and its failed check named
+
+```diff
+diff --git a/app/lib/journal/journal.dart b/app/lib/journal/journal.dart
+index 54f75b8..ddf2aac 100644
+--- a/app/lib/journal/journal.dart
++++ b/app/lib/journal/journal.dart
+@@ -216,10 +216,11 @@ final class Journal {
+   /// was built from: a told dream in the night that is not one of them
+   /// arrived since (a recording's words, D166), and is kept after the
+   /// corrected dreams, before the recordings still waiting. A read night
+-  /// keeps the opening it was read with. Returns whether the night was
+-  /// there.
++  /// keeps the opening it was read with. [seed], where given, becomes the
++  /// night's seed if it has none (it keeps its first). Returns whether the
++  /// night was there.
+   Future<bool> keepOpening(String id, Opening? opening,
+-          {List<ModelUsage>? usage, List<String>? dreams, List<String>? was}) =>
++          {List<ModelUsage>? usage, List<String>? dreams, List<String>? was, int? seed}) =>
+       _store.update(id, (n) {
+         if (n.readings != null) return n;
+         final entries = dreams == null
+@@ -231,7 +232,9 @@ final class Journal {
+                 ...n.entries.whereType<Waiting>(),
+               ];
+         if (entries.isEmpty) return null;
+-        return n.withEntries(entries).withOpening(opening, usage: usage);
++        // The night's seed: the first given is kept, never another (head's message 50, item 5).
++        final kept = seed == null ? n : n.withSeed(seed);
++        return kept.withEntries(entries).withOpening(opening, usage: usage);
+       });
+ 
+   // The told dreams of [entries] that are not among [was], each of [was]
+diff --git a/app/lib/journal/night.dart b/app/lib/journal/night.dart
+index 59c8d41..0f89574 100644
+--- a/app/lib/journal/night.dart
++++ b/app/lib/journal/night.dart
+@@ -23,7 +23,8 @@
+ // why-line, which W12 heads, and an arc may follow three readings; the
+ // opening holds the six lines D composed with the mirror and what our
+ // server's next opening call needs (its state, kept whole and read by
+-// nothing on the phone). Version 1 to 5 files still read, with what they
++// nothing on the phone); and the night holds its seed, drawn once on the
++// phone (head's message 50, item 5). Version 1 to 5 files still read, with what they
+ // did not hold null and each reading a reading, and are written as version
+ // 6 when next saved.
+ import 'dart:convert';
+@@ -54,6 +55,10 @@ const _keys = {'version', 'id', 'firstRecorded', 'date', 'closes', 'lang', 'name
+ const _readKeys = {..._keys, 'readings', 'usage'};
+ const _openingKeys = {..._readKeys, 'opening'};
+ const _closeKeys = {..._openingKeys, 'band', 'close', 'before'};
++const _seedKeys = {..._closeKeys, 'seed'};
++
++/// The largest seed a night holds: 32 bits.
++const maxSeed = 0xFFFFFFFF;
+ const _readingKeys = {'lens', 'text'};
+ const _kindKeys = {..._readingKeys, 'kind'};
+ const _whyKeys = {..._kindKeys, 'why'};
+@@ -732,6 +737,7 @@ final class Night {
+     this.band,
+     this.close,
+     this.before,
++    this.seed,
+   }) : entries = List.unmodifiable(entries ?? [for (final d in dreams) Told(d)]),
+        readings = readings == null ? null : List.unmodifiable(readings),
+        usage = usage == null ? null : List.unmodifiable(usage) {
+@@ -739,6 +745,7 @@ final class Night {
+     if (readings != null && opening?.mirror != null) throw ArgumentError('opening');
+     if (entries != null && dreams.isNotEmpty) throw ArgumentError('dreams');
+     if (readings != null && (readings.isEmpty || !_arcLast(readings))) throw ArgumentError('readings');
++    if (seed != null && (seed! < 0 || seed! > maxSeed)) throw ArgumentError('seed');
+     if (band != null && readings == null) throw ArgumentError('band');
+     if (close != null && readings == null) throw ArgumentError('close');
+     if (close != null && !_marksFit(close!.marks, readings!)) throw ArgumentError('marks');
+@@ -795,6 +802,32 @@ final class Night {
+   /// What was written in its space before it was read; null when nothing.
+   final Before? before;
+ 
++  /// The night's seed (version 6; head's message 50, item 5; Lens Practice
++  /// §3.3 step 3, §7.3): drawn once on the phone at its first Start
++  /// Interpretation and kept, so the chain's tie and the readings' order are
++  /// the same each time; sent as a bare number with each turn and the
++  /// readings. It identifies nothing and no other night reads it. Null before.
++  final int? seed;
++
++  /// The same night holding [seed]; a night keeps the first it was given.
++  Night withSeed(int seed) => this.seed != null ? this : _copy(seed: seed);
++
++  Night _copy({int? seed}) => Night(
++      id: id,
++      firstRecorded: firstRecorded,
++      date: date,
++      closes: closes,
++      lang: lang,
++      name: name,
++      entries: entries,
++      band: band,
++      close: close,
++      before: before,
++      readings: readings,
++      opening: opening,
++      usage: usage,
++      seed: seed ?? this.seed);
++
+   /// The dreams told in words, in order.
+   List<String> get dreams => List.unmodifiable([for (final e in entries) if (e is Told) e.text]);
+ 
+@@ -812,7 +845,8 @@ final class Night {
+       before: before,
+       readings: readings,
+       opening: opening,
+-      usage: usage);
++      usage: usage,
++      seed: seed);
+ 
+   /// The same night, read: holding [readings], and [usage] if kept; its
+   /// opening as it was; its [band] if given, else the one it held.
+@@ -829,7 +863,8 @@ final class Night {
+       before: before,
+       readings: readings,
+       opening: opening,
+-      usage: usage);
++      usage: usage,
++      seed: seed);
+ 
+   /// The same night holding [opening] and [usage] (both replaced).
+   Night withOpening(Opening? opening, {List<ModelUsage>? usage}) => Night(
+@@ -845,7 +880,8 @@ final class Night {
+       before: before,
+       readings: readings,
+       opening: opening,
+-      usage: usage);
++      usage: usage,
++      seed: seed);
+ 
+   /// The same night holding [close] instead (null for none).
+   Night withClose(Close? close) => Night(
+@@ -861,7 +897,8 @@ final class Night {
+       before: before,
+       readings: readings,
+       opening: opening,
+-      usage: usage);
++      usage: usage,
++      seed: seed);
+ 
+   /// The same night holding [before] instead (null for none).
+   Night withBefore(Before? before) => Night(
+@@ -877,7 +914,8 @@ final class Night {
+       before: before,
+       readings: readings,
+       opening: opening,
+-      usage: usage);
++      usage: usage,
++      seed: seed);
+ 
+   /// The same night holding [dreams], all told, instead.
+   Night withDreams(List<String> dreams) => withEntries([for (final d in dreams) Told(d)]);
+@@ -897,12 +935,13 @@ final class Night {
+       other.band == band &&
+       other.close == close &&
+       other.before == before &&
++      other.seed == seed &&
+       listEquals(other.usage, usage);
+ 
+   @override
+   int get hashCode => Object.hash(id, firstRecorded, date, closes, lang, name, Object.hashAll(entries),
+       switch (readings) { null => null, final r => Object.hashAll(r) }, opening,
+-      switch (usage) { null => null, final u => Object.hashAll(u) }, band, close, before);
++      switch (usage) { null => null, final u => Object.hashAll(u) }, band, close, before, seed);
+ }
+ 
+ String _two(int n) => n.toString().padLeft(2, '0');
+@@ -932,6 +971,7 @@ Uint8List encodeNight(Night n) => utf8.encode(jsonEncode({
+       'band': n.band?.toJson(),
+       'close': n.close?.toJson(),
+       'before': n.before?.toJson(),
++      'seed': n.seed,
+     }));
+ 
+ // One dream as its file holds it: words, or (from version 2) a waiting
+@@ -1184,7 +1224,8 @@ Night? decodeNight(Uint8List bytes) {
+   // Only versions 3 to 6 hold the readings' field (D155 item 2), only 4
+   // to 6 the opening's (D164 item 2), only 5 and 6 the close's (D171).
+   final keys = switch (json['version']) {
+-    formatVersion || _fifthVersion => _closeKeys,
++    formatVersion => _seedKeys,
++    _fifthVersion => _closeKeys,
+     _fourthVersion => _openingKeys,
+     _thirdVersion => _readKeys,
+     _ => _keys,
+@@ -1230,6 +1271,8 @@ Night? decodeNight(Uint8List bytes) {
+     if (banded == null) return null;
+     final closed = _closeOf(json['close'], read.$1);
+     if (closed == null) return null;
++    final seed = json['seed'];
++    if (seed != null && (seed is! int || seed < 0 || seed > maxSeed)) return null;
+     final written = _beforeOf(json['before']);
+     if (written == null) return null;
+     return Night(
+@@ -1246,6 +1289,7 @@ Night? decodeNight(Uint8List bytes) {
+       band: banded.$1,
+       close: closed.$1,
+       before: written.$1,
++      seed: seed as int?,
+     );
+   }
+   return null;
+diff --git a/app/lib/readings/opening.dart b/app/lib/readings/opening.dart
+index ccba9bf..ae1b9f1 100644
+--- a/app/lib/readings/opening.dart
++++ b/app/lib/readings/opening.dart
+@@ -15,6 +15,8 @@
+ // handover §5). Nothing of a night is logged: a failure logs its step and
+ // status (R3). SoulDreams Dev only; until the instructions come, our server
+ // answers with its stand-in.
++import 'dart:math';
++
+ import 'package:flutter/foundation.dart';
+ 
+ import '../core/hosts.dart';
+@@ -126,6 +128,7 @@ Map<String, Object?> openingRequest(Night night, List<String>? kept) => {
+   'turns': turnsOf(night.opening ?? Opening()),
+   'kept': ?kept,
+   'state': ?night.opening?.state,
++  'seed': ?night.seed,
+ };
+ 
+ // Step A's splits in [x]: those of their shape (head's message 41), a split of
+@@ -294,7 +297,11 @@ List<ModelUsage>? _plus(List<ModelUsage>? had, List<ModelUsage>? more) => more =
+ 
+ /// One night's interpretation, from Start Interpretation to its readings.
+ final class Session extends ChangeNotifier {
+-  Session({required this.journal, required this.id, required this.send, required this.reader, this.capture});
++  Session({required this.journal, required this.id, required this.send, required this.reader, this.capture, Random? random})
++      : _random = random ?? Random.secure();
++
++  // Where the night's seed is drawn from, once (head's message 50, item 5).
++  final Random _random;
+ 
+   final Journal journal;
+   final OpeningSend send;
+@@ -401,15 +408,17 @@ final class Session extends ChangeNotifier {
+     // One box per dream (D174); the dreams told stay what it was built from.
+     _mirror = cutMirror(n.dreams, answer.dreams, answer.splits);
+     final opened = Opening(mirror: _mirror, built: n.dreams, lines: answer.lines);
+-    if (await _keep(opened, _plus(n.usage, answer.usage))) _to(Stage.mirror);
++    // The night's seed, drawn once at its first Start Interpretation and kept.
++    final seed = n.seed ?? _random.nextInt(maxSeed + 1);
++    if (await _keep(opened, _plus(n.usage, answer.usage), seed: seed)) _to(Stage.mirror);
+   }
+ 
+   // Keeps [opening] and [usage] in the night, and [dreams] with them. False
+   // when the night is gone or could not be kept (the stage says which).
+-  Future<bool> _keep(Opening? opening, List<ModelUsage>? usage, {List<String>? dreams, List<String>? was}) async {
++  Future<bool> _keep(Opening? opening, List<ModelUsage>? usage, {List<String>? dreams, List<String>? was, int? seed}) async {
+     final bool there;
+     try {
+-      there = await journal.keepOpening(id, opening, usage: usage, dreams: dreams, was: was);
++      there = await journal.keepOpening(id, opening, usage: usage, dreams: dreams, was: was, seed: seed);
+       _night = await journal.night(id);
+     } on Object {
+       SafeLog.event(LogEvent.openingKeepFailed);
+diff --git a/app/lib/readings/readings.dart b/app/lib/readings/readings.dart
+index 526f09f..e425e4b 100644
+--- a/app/lib/readings/readings.dart
++++ b/app/lib/readings/readings.dart
+@@ -64,6 +64,7 @@ Map<String, Object?> requestOf(Night night, List<String>? kept) => {
+   },
+   'kept': ?kept,
+   'state': ?night.opening?.state,
++  'seed': ?night.seed,
+ };
+ 
+ /// [opening]'s answered turns, as a request holds them.
+diff --git a/app/test/journal/journal_store_test.dart b/app/test/journal/journal_store_test.dart
+index c1ccbc8..d3326f1 100644
+--- a/app/test/journal/journal_store_test.dart
++++ b/app/test/journal/journal_store_test.dart
+@@ -127,6 +127,7 @@ void main() {
+       await files.open();
+       for (final n in nights) {
+         final json = {...jsonDecode(utf8.decode(encodeNight(n))) as Map<String, Object?>, 'version': version};
++        json.remove('seed');
+         if (version < 5) json..remove('band')..remove('close')..remove('before');
+         if (version < 4) json.remove('opening');
+         if (version < 3) json..remove('readings')..remove('usage');
+diff --git a/app/test/journal/night_test.dart b/app/test/journal/night_test.dart
+index 0d779af..7331371 100644
+--- a/app/test/journal/night_test.dart
++++ b/app/test/journal/night_test.dart
+@@ -22,6 +22,7 @@ Uint8List bytesOf(Map<String, Object?> json) => utf8.encode(jsonEncode(json));
+ Map<String, Object?> asVersion(Night n, int version) {
+   final json = {...fields(n), 'version': version};
+   if (version < 6) {
++    json.remove('seed');
+     if (json['readings'] case final List<Object?> r) {
+       json['readings'] = [for (final x in r) {...x! as Map<String, Object?>}..remove('why')];
+     }
+@@ -53,8 +54,8 @@ Uint8List versionFour(Night n) => bytesOf(asVersion(n, 4));
+ /// The night as a version-5 file held it: version 5, no why-line, no opening lines or state.
+ Uint8List versionFive(Night n) => bytesOf(asVersion(n, 5));
+ 
+-/// The keys version 5 adds, null on a night read from an older file.
+-const closeKeys = {'band', 'close', 'before'};
++/// The keys versions 5 and 6 add, null on a night read from an older file.
++const closeKeys = {'band', 'close', 'before', 'seed'};
+ 
+ /// [saved]'s readings are [old]'s, each now of the kind `reading`, with no why-line.
+ void sameReadings(Object? saved, Object? old) => expect(saved,
+@@ -101,7 +102,7 @@ void main() {
+     final json = fields(n);
+     expect(json.keys.toSet(), {
+       'version', 'id', 'firstRecorded', 'date', 'closes', 'lang', 'name', 'dreams', 'readings', 'usage', 'opening',
+-      'band', 'close', 'before',
++      'band', 'close', 'before', 'seed',
+     });
+     expect(json['version'], 6);
+     expect(json['readings'], isNull);
+@@ -110,6 +111,7 @@ void main() {
+     expect(json['band'], isNull);
+     expect(json['close'], isNull);
+     expect(json['before'], isNull);
++    expect(json['seed'], isNull);
+     expect(json['id'], n.id);
+     expect(json['firstRecorded'], '2026-10-12T06:40:00.000Z');
+     expect(json['date'], '2026-10-12');
+@@ -306,7 +308,8 @@ void main() {
+       expect(back, n);
+       final saved = fields(back!);
+       expect(saved['version'], 6);
+-      expect(saved.keys.toSet(), old.keys.toSet());
++      expect(saved.keys.toSet(), {...old.keys, 'seed'});
++      expect(saved['seed'], isNull);
+       for (final key in old.keys.where((k) => k != 'version' && k != 'readings' && k != 'opening')) {
+         expect(saved[key], old[key], reason: '${n.id} $key');
+       }
+@@ -367,6 +370,22 @@ void main() {
+     }
+   });
+ 
++  // Head's message 50, item 5: the night's seed, a bare number, kept once.
++  test("version 6: the night's seed, kept once, through the file", () {
++    final n = nightsFromFixtures().first.withSeed(7);
++    expect(n.withSeed(8).seed, 7);
++    expect(fields(n)['seed'], 7);
++    expect(decodeNight(encodeNight(n)), n);
++    expect(nightsFromFixtures().first.withSeed(maxSeed).seed, maxSeed);
++    expect(() => nightsFromFixtures().first.withSeed(-1), throwsArgumentError);
++    expect(() => nightsFromFixtures().first.withSeed(maxSeed + 1), throwsArgumentError);
++    final good = fields(n);
++    for (final bad in <Object?>[-1, maxSeed + 1, 1.5, '7']) {
++      expect(decodeNight(bytesOf({...good, 'seed': bad})), isNull, reason: '$bad');
++    }
++    expect(decodeNight(bytesOf({...asVersion(n, 5), 'seed': 7})), isNull);
++  });
++
+   test('an opening in a version-1, 2 or 3 file is refused', () {
+     final json = asVersion(nightsFromFixtures().first.withOpening(opening()), 4);
+     for (final version in [1, 2, 3]) {
+diff --git a/app/test/journal/pages/journal_page_test.dart b/app/test/journal/pages/journal_page_test.dart
+index 8825aba..4abf46b 100644
+--- a/app/test/journal/pages/journal_page_test.dart
++++ b/app/test/journal/pages/journal_page_test.dart
+@@ -717,7 +717,9 @@ void main() {
+     await tester.tap(find.byKey(InterpretationPage.nowKey));
+     await tester.pumpAndSettle();
+     // Life Context absent: nothing kept is sent.
+-    expect(sent, [requestOf(n.withOpening(Opening(turns: [Turn(TurnKind.stoodOut)], now: true)), null)]);
++    // The night's seed, drawn once at Start Interpretation, goes with it (head's message 50, item 5).
++    final seed = (await h.journal.night(n.id))!.seed!;
++    expect(sent, [requestOf(n.withOpening(Opening(turns: [Turn(TurnKind.stoodOut)], now: true)).withSeed(seed), null)]);
+     expect((await h.journal.night(n.id))!.readings, [Reading(0, '[STAND-IN · 1]')]);
+     await tester.tap(find.byKey(BackControl.buttonKey));
+     await tester.pumpAndSettle();
+diff --git a/app/test/readings/orchestration_test.dart b/app/test/readings/orchestration_test.dart
+index 7e2458b..f42a991 100644
+--- a/app/test/readings/orchestration_test.dart
++++ b/app/test/readings/orchestration_test.dart
+@@ -150,6 +150,7 @@ void main() {
+     Session session(Night n) => Session(
+       journal: journal,
+       id: n.id,
++      random: Random(9),
+       send: OpeningSend(
+         mirror: (body) async {
+           sent.add(('mirror', body));
+@@ -197,6 +198,14 @@ void main() {
+       expect(sent.last.$2['state'], {..._state, 'seed': 5});
+       expect((await kept(n)).readings, [Reading(0, '[one]', why: '[why]')]);
+       expect(lineOf((await kept(n)).opening!.turns.first, Lang.en), '[w1]');
++      // The night's seed: drawn once at Start Interpretation, kept, sent as a bare number.
++      final seed = Random(9).nextInt(maxSeed + 1);
++      expect((await kept(n)).seed, seed);
++      expect([
++        for (final (path, body) in sent)
++          if (path != 'mirror') body['seed'],
++      ], everyElement(seed));
++      expect(sent.first.$2.containsKey('seed'), isFalse);
+     });
+   });
+ 
+diff --git a/server/src/handler.ts b/server/src/handler.ts
+index 8bb0ef9..a9a0416 100644
+--- a/server/src/handler.ts
++++ b/server/src/handler.ts
+@@ -53,7 +53,7 @@ import {
+   standInSceneryCaller,
+ } from './models.ts';
+ import { type Mirrored, mirrorNight, type Opened, type OpeningRequest, openNight, standInMirrorCaller, standInOpeningCaller } from './opening.ts';
+-import { composeLines, drawSeed, openLive } from './opening-live.ts';
++import { composeLines, openLive } from './opening-live.ts';
+ import { type Asker, filledIn } from './orchestrate.ts';
+ import { follows } from './turns.ts';
+ import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } from './painting.ts';
+@@ -180,14 +180,16 @@ export function wire(
+       },
+       // The opening's turns, composed (Task 9).
+       open: async (request) => {
+-        const opened = await openLive(asker, request, request.state, { marks: marks(), rulesOf: system, seed: drawSeed });
++        if (request.seed === undefined) throw new Error('no-seed');
++        const night = { lang: request.lang, dreams: request.dreams, turns: request.turns, seed: request.seed };
++        const opened = await openLive(asker, night, request.state, { marks: marks(), rulesOf: system });
+         if (!follows(request.turns, opened.next)) throw new Error('opening-unreadable');
+         return opened;
+       },
+       // The close's reflection, composed (Task 10); its readings in a fresh seeded order per call.
+       reflect: (request) => reflectLive(asker, request, { lenses: cohort0.inserts().lenses, rulesOf: system }, randomInt(2 ** 32)),
+       // The readings' chain, composed (Task 11).
+-      read: (request) => readLive(asker, request, { inserts: cohort0.inserts(), lensText: cohort0.lens, rulesOf: system, seed: drawSeed }),
++      read: (request) => readLive(asker, request, { inserts: cohort0.inserts(), lensText: cohort0.lens, rulesOf: system }),
+     };
+   };
+   const standIns = {
+diff --git a/server/src/opening-live.ts b/server/src/opening-live.ts
+index 1b579fc..65a0717 100644
+--- a/server/src/opening-live.ts
++++ b/server/src/opening-live.ts
+@@ -12,7 +12,6 @@
+ // keeps in the night and sends back (the plan's question 11), and which no
+ // later night reads. Every word a model composed reaches the phone only
+ // where it passed its check; nothing is logged but codes and numbers (R3).
+-import { randomInt } from 'node:crypto';
+ import type { Call } from './models.ts';
+ import {
+   type Asker,
+@@ -144,14 +143,12 @@ export interface FJudged {
+ 
+ /**
+  * What the opening carries between calls (the plan's question 11): the
+- * night's seed (Lens Practice §3.3 step 3, §7.3; drawn once, at the first
+- * call), the inventory (null: "inventory unknown") and the shape, whether the
++ * inventory (null: "inventory unknown") and the shape, whether the
+  * night held one image at the mirror, each question's anchor, E's judgement
+  * of each answer, why the questions stopped, F's judgement, the markers
+  * (null: not yet; 'failed': G failed twice), the image chosen.
+  */
+ export interface State {
+-  readonly seed: number;
+   readonly images: readonly Image[] | null;
+   readonly shape: Shape | null;
+   readonly oneImage: boolean;
+@@ -163,7 +160,7 @@ export interface State {
+   readonly chosen: Image | null;
+ }
+ 
+-const STATE_KEYS = ['anchors', 'chosen', 'f', 'images', 'judged', 'markers', 'oneImage', 'seed', 'shape', 'stop'].join();
++const STATE_KEYS = ['anchors', 'chosen', 'f', 'images', 'judged', 'markers', 'oneImage', 'shape', 'stop'].join();
+ const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
+ const whole = (x: unknown, least: number): x is number => Number.isInteger(x) && (x as number) >= least;
+ 
+@@ -198,8 +195,8 @@ const judgedOf = (x: unknown): Judged | null => {
+ /** [x] as the opening's state, checked whole, or undefined; the phone sends it back as it was given. */
+ export function stateOf(x: unknown): State | undefined {
+   if (!isRecord(x) || keysOf(x) !== STATE_KEYS) return undefined;
+-  const { seed, images, shape, oneImage, anchors, judged, stop, f, markers, chosen } = x;
+-  if (!whole(seed, 0) || (seed as number) >= 2 ** 32 || typeof oneImage !== 'boolean' || !strings(anchors)) return undefined;
++  const { images, shape, oneImage, anchors, judged, stop, f, markers, chosen } = x;
++  if (typeof oneImage !== 'boolean' || !strings(anchors)) return undefined;
+   const imgs = images === null ? null : imagesOf(images);
+   if (images !== null && imgs === null) return undefined;
+   if (shape !== null && !(SHAPES as readonly unknown[]).includes(shape)) return undefined;
+@@ -224,7 +221,6 @@ export function stateOf(x: unknown): State | undefined {
+   const ch = chosen === null ? null : imageOf(chosen);
+   if (chosen !== null && ch === null) return undefined;
+   return {
+-    seed: seed as number,
+     images: imgs,
+     shape: shape as Shape | null,
+     oneImage,
+@@ -237,9 +233,8 @@ export function stateOf(x: unknown): State | undefined {
+   };
+ }
+ 
+-/** A night's first state, its seed drawn once. */
+-export const freshState = (seed: number): State => ({
+-  seed,
++/** A night's first state. */
++export const freshState = (): State => ({
+   images: null,
+   shape: null,
+   oneImage: false,
+@@ -253,13 +248,21 @@ export const freshState = (seed: number): State => ({
+ 
+ // ---------------------------------------------------------------- the night
+ 
+-/** What an opening call holds: the night, its answered turns, the state given back. */
++/**
++ * What an opening call holds: the night, its answered turns, and its seed,
++ * drawn once on the phone and kept in the night (head's message 50, item 5;
++ * Lens Practice §3.3 step 3, §7.3): a bare number that identifies nothing.
++ */
+ export interface Night {
+   readonly lang: Lang;
+   readonly dreams: readonly string[];
+   readonly turns: readonly Turn[];
++  readonly seed: number;
+ }
+ 
++/** Whether [x] is a night's seed: a whole number of 32 bits. */
++export const isSeed = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 2 ** 32;
++
+ const numbered = (dreams: readonly string[]) => dreams.map((text, i) => ({ dream: i + 1, text }));
+ const inDreams = (span: string, dreams: readonly string[]): boolean => dreams.some((d) => occursIn(span, d));
+ const inDream = (span: string, dreams: readonly string[], n: number): boolean => occursIn(span, dreams[n - 1] ?? '');
+@@ -346,7 +349,6 @@ export interface OpeningContext {
+   readonly marks: Readonly<Record<string, string>>;
+   /** An entry's system prompt as built, for a check whose tail holds "rules". */
+   readonly rulesOf: (id: string) => string;
+-  readonly seed: () => number;
+ }
+ 
+ /** C, then C-check, which may only add images the account names word for word (the plan's question 17); twice failed: unknown. */
+@@ -600,7 +602,7 @@ function afterQuestions(night: Night, state: State): Next {
+ /** The opening's next turn for [night], run as the table says, from [given] (the phone's state) or a fresh one. */
+ export async function openLive(ask: Asker, night: Night, given: State | undefined, ctx: OpeningContext): Promise<OpenedLive> {
+   const usage: Call[] = [];
+-  let state = given ?? freshState(ctx.seed());
++  let state = given ?? freshState();
+   const last = night.turns.at(-1);
+   const english = night.lang === 'en';
+   const done = (next: Next): OpenedLive => ({ next, usage, state });
+@@ -647,7 +649,7 @@ export async function openLive(ask: Asker, night: Night, given: State | undefine
+   if (last.kind === 'asking') {
+     const markers = await placeMarkers(ask, night, state, usage);
+     state = { ...state, markers };
+-    const order = chainOrder(markers === 'failed' ? [] : markers, stoodOutSet(state.images ?? [], night.turns), returned(state.images ?? [], night.turns, state.anchors), state.seed);
++    const order = chainOrder(markers === 'failed' ? [] : markers, stoodOutSet(state.images ?? [], night.turns), returned(state.images ?? [], night.turns, state.anchors), night.seed);
+     const chosen = order[0] ?? (state.images?.length === 1 ? (state.images[0] as Image) : null);
+     state = { ...state, chosen };
+     // No image: no bridge (The Opening, "The bridge").
+@@ -659,6 +661,3 @@ export async function openLive(ask: Asker, night: Night, given: State | undefine
+   }
+   return done(turn('readings'));
+ }
+-
+-/** A seed for a night: 32 bits, drawn once at its first call and kept in its state. */
+-export const drawSeed = (): number => randomInt(2 ** 32);
+diff --git a/server/src/opening.ts b/server/src/opening.ts
+index 9820a24..c61980f 100644
+--- a/server/src/opening.ts
++++ b/server/src/opening.ts
+@@ -10,7 +10,7 @@
+ import type { Instruction } from './instructions.ts';
+ import type { Call, Caller, Prompt } from './models.ts';
+ import type { Lines, State } from './opening-live.ts';
+-import { stateOf } from './opening-live.ts';
++import { isSeed, stateOf } from './opening-live.ts';
+ import { type Ask, type Lang, READING_BODY_LIMIT } from './reading.ts';
+ import { type Kind, type Next, NEXT_KINDS, type Turn, follows, shaped, turnsOf } from './turns.ts';
+ 
+@@ -30,6 +30,8 @@ export interface OpeningRequest extends MirrorRequest {
+   readonly kept: readonly string[];
+   /** The opening's state as the last answer gave it (opening-live.ts; the plan's question 11); none at the first call. */
+   readonly state?: State;
++  /** The night's seed, drawn once on the phone (head's message 50, item 5). */
++  readonly seed?: number;
+ }
+ 
+ type Parsed<T> = { readonly request: T } | { readonly refused: 400 | 413 };
+@@ -62,12 +64,19 @@ export function parseMirror(body: string): Parsed<MirrorRequest> {
+ 
+ /** One night's opening request, as sent; or the status that refuses it. */
+ export function parseOpening(body: string): Parsed<OpeningRequest> {
+-  const json = objectOf(body, ['lang', 'dreams', 'turns', 'kept', 'state']);
++  const json = objectOf(body, ['lang', 'dreams', 'turns', 'kept', 'state', 'seed']);
+   if (typeof json === 'number') return { refused: json };
+   const turns = turnsOf(json['turns']);
+   const { kept = [] } = json;
+   if (turns === null || !strings(kept)) return { refused: 400 };
+-  const request = { lang: json['lang'] as Lang, dreams: json['dreams'] as string[], turns, kept };
++  if ('seed' in json && !isSeed(json['seed'])) return { refused: 400 };
++  const request = {
++    lang: json['lang'] as Lang,
++    dreams: json['dreams'] as string[],
++    turns,
++    kept,
++    ...('seed' in json ? { seed: json['seed'] as number } : {}),
++  };
+   if (!('state' in json)) return { request };
+   const state = stateOf(json['state']);
+   return state === undefined ? { refused: 400 } : { request: { ...request, state } };
+diff --git a/server/src/orchestrate.ts b/server/src/orchestrate.ts
+index 99ebe0b..1efc4a9 100644
+--- a/server/src/orchestrate.ts
++++ b/server/src/orchestrate.ts
+@@ -106,9 +106,14 @@ export async function checked<T>(ask: Asker, check: Check<T>, value: T): Promise
+ }
+ 
+ /** Asks one entry once and reads its answer (a check whose answer amends rather than passes); null where it failed. */
+-export async function once(ask: Asker, id: string, words: string): Promise<{ answer: Record<string, unknown> | null; calls: readonly Call[] }> {
++export async function once(
++  ask: Asker,
++  id: string,
++  words: string,
++  more: Parameters<Asker>[2] = {},
++): Promise<{ answer: Record<string, unknown> | null; calls: readonly Call[] }> {
+   const calls: Call[] = [];
+-  const answer = await asked(ask, id, words, {}, calls);
++  const answer = await asked(ask, id, words, more, calls);
+   return { answer, calls };
+ }
+ 
+diff --git a/server/src/reading-live.ts b/server/src/reading-live.ts
+index 3e1da3a..b4bb11a 100644
+--- a/server/src/reading-live.ts
++++ b/server/src/reading-live.ts
+@@ -62,7 +62,6 @@ export interface ReadingContext {
+   readonly inserts: Inserts;
+   readonly lensText: (file: string) => string;
+   readonly rulesOf: (id: string) => string;
+-  readonly seed: () => number;
+ }
+ 
+ /** A lens's section 5, its question and its condition (K's fixed block). */
+@@ -81,6 +80,19 @@ interface Purchase {
+   readonly needs: readonly Need[];
+ }
+ 
++/** The checks N's answer may fail, by code (head's message 50, item 16): what a second composition is told. */
++export type NFailure =
++  | 'not_the_output'
++  | 'why_dream_not_in_the_night'
++  | 'why_span_over_ten_words'
++  | 'why_span_not_in_its_dream'
++  | 'why_line_without_its_span'
++  | 'paragraph_dream_not_in_the_night'
++  | 'paragraph_span_not_in_its_dream'
++  | 'paragraph_without_its_span'
++  | 'paragraphs_over_the_budget'
++  | 'reading_without_a_paragraph';
++
+ interface Block {
+   readonly kind: 'reading' | 'decline';
+   readonly whyText: string;
+@@ -103,8 +115,11 @@ export async function readLive(
+   const usage: Call[] = [];
+   const turns = request.turns ?? [];
+   const dreams = request.dreams;
+-  const night = { lang: request.lang, dreams, turns };
+-  let state = request.state ?? freshState(ctx.seed());
++  const night = { lang: request.lang, dreams, turns, seed: request.seed ?? 0 };
++  // The night's seed, from the phone (head's message 50, item 5).
++  const seed = request.seed;
++  if (seed === undefined) throw new Error('no-seed');
++  let state = request.state ?? freshState();
+   const { lenses, budget } = ctx.inserts;
+   const labels = lenses.map((l) => l.label);
+   const band: Band = { press: null, series: null };
+@@ -113,7 +128,7 @@ export async function readLive(
+   if (state.markers === null) state = { ...state, markers: await placeMarkers(ask, night, state, usage) };
+   const markers: readonly Marker[] = state.markers === 'failed' ? [] : (state.markers as readonly Marker[]);
+   const images = state.images ?? [];
+-  const order = chainOrder(markers, stoodOutSet(images, turns), returned(images, turns, state.anchors), state.seed);
++  const order = chainOrder(markers, stoodOutSet(images, turns), returned(images, turns, state.anchors), seed);
+   const chosen = state.chosen !== null && order.some((i) => same(i, state.chosen as Image)) ? state.chosen : (order[0] ?? null);
+   const chain = chosen === null ? order : [chosen, ...order.filter((i) => !same(i, chosen))];
+   const score = depthScore(turns, state);
+@@ -168,12 +183,12 @@ export async function readLive(
+   // or decline (C156-I ruling 8).
+   const eligible = (img: Image): string[] =>
+     labels.filter((label) => purchases.some((p) => p.label === label && p.word === img.word && p.purchase && p.needs.every((n) => told[n])));
+-  const anchor = chosen === null ? [] : seeded(eligible(chosen), state.seed);
++  const anchor = chosen === null ? [] : seeded(eligible(chosen), seed);
+   const spill = seeded(
+     chain.slice(1).flatMap(eligible).filter((l, i, all) => all.indexOf(l) === i && !anchor.includes(l)),
+-    state.seed + 1,
++    seed + 1,
+   );
+-  const ranked = anchor.length + spill.length > 0 ? [...anchor, ...spill] : seeded(labels, state.seed);
++  const ranked = anchor.length + spill.length > 0 ? [...anchor, ...spill] : seeded(labels, seed);
+   const queue = [...ranked];
+ 
+   // N, its span checked by the server, then N-check, composed again once.
+@@ -188,49 +203,77 @@ export async function readLive(
+     words: (b) => JSON.stringify({ block: { kind: b.kind, why: b.whyText, paragraphs: b.paragraphs.map((p) => p.text) }, rules: ctx.rulesOf('N') }),
+     passes: passOf,
+   };
+-  const parseBlock = (a: Record<string, unknown>): Block | null => {
+-    if (keysOf(a) !== 'kind,paragraphs,why' || (a['kind'] !== 'reading' && a['kind'] !== 'decline')) return null;
++  // N's answer checked as Lens Practice §4.2 asks (the spans, at two
++  // levels): the block, or the code of the check it failed, which is all a
++  // second composition is told (head's message 50, item 16: the rule broken,
++  // never the dreamer's words).
++  const checkBlock = (a: Record<string, unknown>): Block | NFailure => {
++    if (keysOf(a) !== 'kind,paragraphs,why' || (a['kind'] !== 'reading' && a['kind'] !== 'decline')) return 'not_the_output';
+     const why = a['why'];
+-    if (!isRecord(why) || keysOf(why) !== 'dream,marker,span,term,text') return null;
++    if (!isRecord(why) || keysOf(why) !== 'dream,marker,span,term,text') return 'not_the_output';
+     const { dream, span, marker, term, text } = why;
+-    if (!Number.isInteger(dream) || (dream as number) < 1 || (dream as number) > dreams.length) return null;
+-    if (!filled(span) || wordCount(span) > 10 || !occursIn(span, dreams[(dream as number) - 1] ?? '')) return null;
+-    if (!(MARKERS as readonly unknown[]).includes(marker) || !filled(term) || !filled(text) || !text.includes(span.trim())) return null;
++    if (!Number.isInteger(dream) || (dream as number) < 1 || (dream as number) > dreams.length) return 'why_dream_not_in_the_night';
++    if (!filled(span) || wordCount(span) > 10) return 'why_span_over_ten_words';
++    if (!occursIn(span, dreams[(dream as number) - 1] ?? '')) return 'why_span_not_in_its_dream';
++    if (!(MARKERS as readonly unknown[]).includes(marker) || !filled(term) || !filled(text)) return 'not_the_output';
++    if (!text.includes(span.trim())) return 'why_line_without_its_span';
+     const list = a['paragraphs'];
+-    if (!Array.isArray(list)) return null;
++    if (!Array.isArray(list)) return 'not_the_output';
+     const paragraphs: { dream: number; text: string }[] = [];
+     for (const p of list) {
+-      if (!isRecord(p) || keysOf(p) !== 'dream,span,text') return null;
++      if (!isRecord(p) || keysOf(p) !== 'dream,span,text' || !filled(p['span']) || !filled(p['text'])) return 'not_the_output';
+       const d = p['dream'];
+-      if (!Number.isInteger(d) || (d as number) < 1 || (d as number) > dreams.length) return null;
+-      if (!filled(p['span']) || !occursIn(p['span'], dreams[(d as number) - 1] ?? '') || !filled(p['text'])) return null;
+-      if (!(p['text'] as string).includes((p['span'] as string).trim())) return null;
++      if (!Number.isInteger(d) || (d as number) < 1 || (d as number) > dreams.length) return 'paragraph_dream_not_in_the_night';
++      if (!occursIn(p['span'], dreams[(d as number) - 1] ?? '')) return 'paragraph_span_not_in_its_dream';
++      if (!(p['text'] as string).includes((p['span'] as string).trim())) return 'paragraph_without_its_span';
+       const here = paragraphs.filter((x) => x.dream === d).length;
+-      if (here >= (d === twoIn ? 2 : 1)) return null;
++      if (here >= (d === twoIn ? 2 : 1)) return 'paragraphs_over_the_budget';
+       paragraphs.push({ dream: d as number, text: p['text'] as string });
+     }
+-    if (a['kind'] === 'reading' && paragraphs.length === 0) return null;
++    if (a['kind'] === 'reading' && paragraphs.length === 0) return 'reading_without_a_paragraph';
+     paragraphs.sort((x, y) => x.dream - y.dream);
+     return { kind: a['kind'], whyText: text, paragraphs };
+   };
+-  const compose = async (label: string): Promise<{ label: string; block: Block | null }> => {
++  const rules = ctx.rulesOf('N');
++  // N for one tradition (steps.json, N's on_failure; Lens Practice §4.2;
++  // head's message 51 on 29): a READING whose spans or check fail is
++  // composed again once, told the failed check (its code, or the broken
++  // rules N-check names that stand word for word in N's own rules), then not
++  // offered and not replaced; a DECLINE that fails its spans or its check is
++  // replaced by the next tradition with purchase (the caller), never retried.
++  const compose = async (label: string): Promise<{ label: string; block: Block | null; declineFailed: boolean }> => {
+     const lens = lenses.find((l) => l.label === label);
+     if (lens === undefined) throw new Error('no-lens');
+-    const ran = await run<Block>(ask, {
+-      id: 'N',
+-      words: JSON.stringify({
+-        chosen: chosen === null ? null : { ...chosen, marker: chosenMarker?.marker ?? null, evidence: chosenMarker === null ? null : evidenced(chosenMarker).evidence },
+-        unresolved: unresolvedByDream,
+-        account: numbered(dreams),
+-      }),
++    const tail = {
++      chosen: chosen === null ? null : { ...chosen, marker: chosenMarker?.marker ?? null, evidence: chosenMarker === null ? null : evidenced(chosenMarker).evidence },
++      unresolved: unresolvedByDream,
++      account: numbered(dreams),
++    };
++    const more = {
+       fills: { paragraph_budget: spend.length, second_paragraph_dream: String(chosen?.dream ?? 1) },
+       blocks: [`${lens.label}\n\n${ctx.lensText(lens.file)}`],
+-      tries: 2,
+-      parse: parseBlock,
+-      check: nCheck,
+-    });
+-    usage.push(...ran.calls);
+-    return { label, block: ran.value };
++    };
++    let failedCheck: { code: NFailure } | { broken: string[] } | null = null;
++    for (let attempt = 0; attempt < 2; attempt++) {
++      const words = JSON.stringify(failedCheck === null ? tail : { ...tail, failed_check: failedCheck });
++      const n = await once(ask, 'N', words, more);
++      usage.push(...n.calls);
++      const answer = n.answer;
++      const declining = answer?.['kind'] === 'decline';
++      const made = answer === null ? 'not_the_output' : checkBlock(answer);
++      if (typeof made === 'string') {
++        if (declining) return { label, block: null, declineFailed: true };
++        failedCheck = { code: made };
++        continue;
++      }
++      const verdict = await once(ask, 'N-check', nCheck.words(made));
++      usage.push(...verdict.calls);
++      if (verdict.answer !== null && passOf(verdict.answer) === true) return { label, block: made, declineFailed: false };
++      if (made.kind === 'decline') return { label, block: null, declineFailed: true };
++      const broken = Array.isArray(verdict.answer?.['broken']) ? (verdict.answer?.['broken'] as unknown[]) : [];
++      failedCheck = { broken: broken.filter((b): b is string => typeof b === 'string' && b.trim() !== '' && rules.includes(b)) };
++    }
++    return { label, block: null, declineFailed: false };
+   };
+   const shown: { label: string; block: Block }[] = [];
+   let failed = 0;
+@@ -239,7 +282,11 @@ export async function readLive(
+   while (batch.length > 0) {
+     const done = await Promise.all(batch.map(compose));
+     let open = 0;
+-    for (const { label, block } of done) {
++    for (const { label, block, declineFailed } of done) {
++      if (declineFailed) {
++        open++;
++        continue;
++      }
+       if (block === null) {
+         failed++;
+         continue;
+@@ -251,10 +298,9 @@ export async function readLive(
+       if (block.kind === 'decline') declines++;
+       shown.push({ label, block });
+     }
+-    // A reading that failed is not offered; a second decline gives its slot
+-    // to the next tradition with purchase, else the slot stays empty. (A
+-    // block that failed twice cannot say whether it was a decline: it is not
+-    // offered; the plan's question 16.)
++    // A reading that failed is not offered and not replaced; a decline that
++    // failed, or a second decline, gives its slot to the next tradition with
++    // purchase, else the slot stays empty (head's message 51 on 29).
+     batch = queue.splice(0, open);
+   }
+   if (!shown.some((s) => s.block.kind === 'reading') && (failed > 0 || shown.length === 0)) throw new Error('reading-unreadable');
+@@ -300,7 +346,7 @@ export async function readLive(
+       new Set(purchases.filter((p) => p.label === label && p.purchase).flatMap((p) => chain.filter((c) => c.word === p.word).map((c) => c.dream))).size;
+     const capable = seeded(
+       readingsShown.map((s) => s.label).filter((l) => lenses.find((x) => x.label === l)?.night === true),
+-      state.seed + 2,
++      seed + 2,
+     );
+     const most = Math.max(-1, ...capable.map(dreamsOf));
+     const speaker = capable.find((l) => dreamsOf(l) === most);
+diff --git a/server/src/reading.ts b/server/src/reading.ts
+index 0ac9ed6..9e27607 100644
+--- a/server/src/reading.ts
++++ b/server/src/reading.ts
+@@ -13,7 +13,7 @@ import {
+   STAND_IN_READINGS as MODEL_STAND_IN,
+   type Step,
+ } from './models.ts';
+-import { type State, stateOf } from './opening-live.ts';
++import { isSeed, type State, stateOf } from './opening-live.ts';
+ import { type Turn, turnsOf } from './turns.ts';
+ 
+ /** A body longer than this is refused before it is read. */
+@@ -30,6 +30,8 @@ export interface ReadingRequest {
+   readonly turns?: readonly Turn[];
+   /** The opening's state as its last answer gave it (opening-live.ts), when the opening was composed. */
+   readonly state?: State;
++  /** The night's seed, drawn once on the phone (head's message 50, item 5). */
++  readonly seed?: number;
+ }
+ 
+ /**
+@@ -61,7 +63,7 @@ export interface Band {
+ 
+ export type ParsedReading = { readonly request: ReadingRequest } | { readonly refused: 400 | 413 };
+ 
+-const KEYS = new Set(['lang', 'dreams', 'kept', 'turns', 'state']);
++const KEYS = new Set(['lang', 'dreams', 'kept', 'turns', 'state', 'seed']);
+ 
+ const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
+ 
+@@ -92,6 +94,10 @@ export function parseReading(body: string): ParsedReading {
+     if (state === undefined) return { refused: 400 };
+     request = { ...request, state };
+   }
++  if ('seed' in json) {
++    if (!isSeed(json['seed'])) return { refused: 400 };
++    request = { ...request, seed: json['seed'] as number };
++  }
+   return { request };
+ }
+ 
+diff --git a/server/test/door.test.ts b/server/test/door.test.ts
+index 5a98ef2..b68d584 100644
+--- a/server/test/door.test.ts
++++ b/server/test/door.test.ts
+@@ -694,7 +694,7 @@ test("the door reads its own deployment's beta key", async () => {
+ // state go out only where composed; a state comes back as given or is refused.
+ test('composed: lines, state, kind and why-line go out as made', async () => {
+   const lines6 = { W1: '[W1]', W3: null, W4: null, MP21: null, MP22: null, W17: null };
+-  const state = { seed: 1, images: null, shape: null, oneImage: false, anchors: [], judged: [], stop: null, f: null, markers: null, chosen: null };
++  const state = { images: null, shape: null, oneImage: false, anchors: [], judged: [], stop: null, f: null, markers: null, chosen: null };
+   const reading = { lens: 2, text: '[text]', kind: 'decline' as const, why: '[why]' };
+   const given: unknown[] = [];
+   const d = deps({
+@@ -714,17 +714,23 @@ test('composed: lines, state, kind and why-line go out as made', async () => {
+   const opened = await door(event('POST', '/opening', `Bearer ${KEY}`, JSON.stringify({ lang: 'en', dreams: ['a'], turns: [], state })));
+   assert.deepEqual(JSON.parse(opened.body ?? '').state, state);
+ 
+-  const read = await door(event('POST', '/reading', `Bearer ${KEY}`, JSON.stringify({ lang: 'en', dreams: ['a'], state })));
++  const read = await door(event('POST', '/reading', `Bearer ${KEY}`, JSON.stringify({ lang: 'en', dreams: ['a'], state, seed: 7 })));
+   assert.deepEqual(JSON.parse(read.body ?? '').readings, [reading]);
+   assert.deepEqual(given, [state, state]);
+ });
+ 
+-test('a state that is not one whole: 400, nothing asked', async () => {
++test('a state or a seed not whole: 400, nothing asked', async () => {
+   const d = deps();
+   const door = makeDoor(d.deps);
+   for (const path of ['/opening', '/reading']) {
+-    const body = { lang: 'en', dreams: ['a'], turns: [], state: { seed: 1 } };
++    const body = { lang: 'en', dreams: ['a'], turns: [], state: { images: 1 } };
+     assert.equal((await door(event('POST', path, `Bearer ${KEY}`, JSON.stringify(body)))).statusCode, 400);
+   }
++  for (const path of ['/opening', '/reading']) {
++    for (const seed of [-1, 2 ** 32, 1.5, '7']) {
++      const body = { lang: 'en', dreams: ['a'], turns: [], seed };
++      assert.equal((await door(event('POST', path, `Bearer ${KEY}`, JSON.stringify(body)))).statusCode, 400, `${path} ${seed}`);
++    }
++  }
+   assert.deepEqual([d.calls.opened, d.calls.nights], [[], []]);
+ });
+diff --git a/server/test/handler.test.ts b/server/test/handler.test.ts
+index d5141ee..874bad2 100644
+--- a/server/test/handler.test.ts
++++ b/server/test/handler.test.ts
+@@ -362,6 +362,7 @@ const instructionFiles = () => [
+   { name: 'B.md', text: `${markOf('_preface-data.md')}\n\nTASK B.` },
+   { name: 'D.md', text: D_FILE },
+   { name: 'D-check.md', text: 'TASK D-check.' },
++  { name: 'C.md', text: `${markOf('_preface-data.md')}\n\nTASK C.` },
+ ];
+ const entry = (id: string, role = 'data', check: string | null = null) => ({
+   id,
+@@ -374,7 +375,7 @@ const entry = (id: string, role = 'data', check: string | null = null) => ({
+   cohort_0: true,
+ });
+ const draftTable = () =>
+-  parseTable(JSON.stringify({ steps: [entry('A'), entry('B'), entry('D', 'compose', 'D-check'), entry('D-check', 'check')] }));
++  parseTable(JSON.stringify({ steps: [entry('A'), entry('B'), entry('C'), entry('D', 'compose', 'D-check'), entry('D-check', 'check')] }));
+ 
+ /** Which entry a request was sent to: its system prompt's TASK line. */
+ const taskOf = (body: Record<string, unknown>): string =>
+@@ -520,3 +521,11 @@ test('Cohort 0, Anthropic failing: 502, its code logged, no words', async () =>
+   assert.equal(lines.at(-1), 'mirrorFailed');
+   assert.equal(lines.some((l) => l.startsWith('modelUsage')), false);
+ });
++
++// Head's message 50, item 5: the night's seed comes from the phone; an opening without one asks nothing.
++test('Cohort 0: an opening with no seed fails, nothing sent', async () => {
++  const f = anthropicFake();
++  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/opening', { lang: 'en', dreams: ['a'], turns: [] });
++  assert.equal(reply.statusCode, 502);
++  assert.deepEqual(f.sent, []);
++});
+diff --git a/server/test/opening-live.test.ts b/server/test/opening-live.test.ts
+index 3216c02..c84a039 100644
+--- a/server/test/opening-live.test.ts
++++ b/server/test/opening-live.test.ts
+@@ -66,15 +66,15 @@ test('D or its check unreadable: every line its stand-in', async () => {
+ });
+ 
+ test('the state: as given back, or refused whole', () => {
+-  const s: State = { ...freshState(7), images: [{ word: 'door', dream: 1 }], shape: 'full', anchors: ['door'], markers: 'failed', f: 'unjudged' };
++  const s: State = { ...freshState(), images: [{ word: 'door', dream: 1 }], shape: 'full', anchors: ['door'], markers: 'failed', f: 'unjudged' };
+   assert.deepEqual(stateOf(JSON.parse(JSON.stringify(s))), s);
+-  for (const bad of [{ ...s, extra: 1 }, { ...s, seed: -1 }, { ...s, shape: 'x' }, { ...s, images: [{ word: '', dream: 1 }] }, { ...s, stop: 'x' }]) {
++  for (const bad of [{ ...s, extra: 1 }, { ...s, seed: 7 }, { ...s, shape: 'x' }, { ...s, images: [{ word: '', dream: 1 }] }, { ...s, stop: 'x' }]) {
+     assert.equal(stateOf(bad), undefined);
+   }
+ });
+ 
+-const night = (turns: Turn[] = [], dreams = ['a door in the field. the bell rang']): Night => ({ lang: 'en', dreams, turns });
+-const ctx = { marks, rulesOf: (id: string) => `[rules ${id}]`, seed: () => 7 };
++const night = (turns: Turn[] = [], dreams = ['a door in the field. the bell rang']): Night => ({ lang: 'en', dreams, turns, seed: 7 });
++const ctx = { marks, rulesOf: (id: string) => `[rules ${id}]` };
+ const inv = (images: Image[], shape = 'full') => JSON.stringify({ images, shape });
+ const none = JSON.stringify({ missing: [] });
+ const t = (kind: Turn['kind'], answer: string, line: string | null = null, image: string | null = null): Turn => ({ kind, line, image, answer });
+@@ -96,7 +96,6 @@ test('the first call: the inventory, then what stood out', async () => {
+   const opened = await openLive(ask, night(), undefined, ctx);
+   assert.deepEqual(opened.next, { kind: 'stoodOut', line: null, image: null });
+   assert.deepEqual(opened.state.images, [{ word: 'a door', dream: 1 }, { word: 'the bell', dream: 1 }]);
+-  assert.equal(opened.state.seed, 7);
+   assert.equal(opened.usage.length, 2);
+ });
+ 
+@@ -121,7 +120,7 @@ test('one image: no stood-out, the first question at once', async () => {
+ });
+ 
+ const asked = (over: Partial<State> = {}): State => ({
+-  ...freshState(7),
++  ...freshState(),
+   images: [{ word: 'a door', dream: 1 }, { word: 'the bell', dream: 1 }],
+   shape: 'full',
+   ...over,
+diff --git a/server/test/reading-live.test.ts b/server/test/reading-live.test.ts
+index 2f3c552..1c2ac01 100644
+--- a/server/test/reading-live.test.ts
++++ b/server/test/reading-live.test.ts
+@@ -20,13 +20,12 @@ const ctx = (night: number[] = []) => ({
+   inserts: inserts(night),
+   lensText: (file: string) => ['## 3. A', `account ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
+   rulesOf: (id: string) => `[rules ${id}]`,
+-  seed: () => 3,
+ });
+ const dreams = ['a door in the field', 'a boat on the sea'];
+ const door = { word: 'a door', dream: 1 };
+ const boat = { word: 'a boat', dream: 2 };
+ const state = (over: Partial<State> = {}): State => ({
+-  ...freshState(3),
++  ...freshState(),
+   images: [door, boat],
+   shape: 'full',
+   markers: [
+@@ -54,7 +53,7 @@ const block = (kind: 'reading' | 'decline', paragraphs = [{ dream: 1, span: 'a d
+   });
+ const pass = JSON.stringify({ pass: true, broken: [] });
+ const failV = JSON.stringify({ pass: false, broken: ['r'] });
+-const request = (turns: Turn[] = [], s: State = state()) => ({ lang: 'en' as const, dreams, kept: [], turns, state: s });
++const request = (turns: Turn[] = [], s: State = state()) => ({ lang: 'en' as const, dreams, kept: [], turns, state: s, seed: 3 });
+ 
+ test("a lens's section 5 alone, for K", () => {
+   const file = ['## 4. V', 'v', '## 5. Q', 'q here', '## 6. T'].join('\n\n');
+@@ -166,3 +165,41 @@ test('K failing twice is the failed reading', async () => {
+   const { ask } = scripted({ K: ['x', 'y'] });
+   await assert.rejects(readLive(ask, request(), ctx()), /reading-unreadable/);
+ });
++
++test("the night's seed comes from the phone; none is refused", async () => {
++  const { ask, asked } = scripted({});
++  await assert.rejects(readLive(ask, { ...request(), seed: undefined }, ctx()), /no-seed/);
++  assert.equal(asked.length, 0);
++});
++
++// Head's message 51 on 29: a decline that fails is replaced, never retried.
++test('a failed decline gives its slot to the next tradition', async () => {
++  // Score 2 buys two traditions; three have purchase, so the third takes a failed decline's slot.
++  const rows = ['L1', 'L2', 'L3'].map((label) => ({ label, word: 'a door', purchase: true }));
++  const one = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
++  const badSpan = block('decline', [{ dream: 2, span: 'a door', text: 'x "a door"' }]);
++  for (const answers of [
++    { K: [k(rows)], N: [block('decline'), block('reading'), block('reading')], 'N-check': [failV, pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] },
++    { K: [k(rows)], N: [badSpan, block('reading'), block('reading')], 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] },
++  ]) {
++    const { ask, asked } = scripted(answers);
++    const read = await readLive(ask, request([], one), ctx());
++    assert.deepEqual(read.readings.map((r) => r.kind), ['reading', 'reading']);
++    assert.equal(asked.filter((a) => a.id === 'N').length, 3);
++  }
++});
++
++// Head's message 50, item 16: a reading composed again is told the check it failed, never a dreamer's word.
++test("a reading's second try names the failed check", async () => {
++  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
++  const one = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
++  const bad = block('reading', [{ dream: 2, span: 'a door', text: 'x "a door"' }]);
++  const span = scripted({ K: [k(rows)], N: [bad, block('reading')], 'N-check': [pass] });
++  await readLive(span.ask, request([], one), ctx());
++  const tries = span.asked.filter((a) => a.id === 'N').map((a) => JSON.parse(a.words).failed_check);
++  assert.deepEqual(tries, [undefined, { code: 'paragraph_span_not_in_its_dream' }]);
++  const broken = JSON.stringify({ pass: false, broken: ['[rules N]', 'a door in the field'] });
++  const check = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [broken, pass] });
++  await readLive(check.ask, request([], one), ctx());
++  assert.deepEqual(JSON.parse(check.asked.filter((a) => a.id === 'N')[1]?.words ?? '{}').failed_check, { broken: ['[rules N]'] });
++});
+diff --git a/tool/app_mutations.py b/tool/app_mutations.py
+index 28a53c3..1387dd7 100644
+--- a/tool/app_mutations.py
++++ b/tool/app_mutations.py
+@@ -3444,8 +3444,8 @@ ROWS = [
+      '',
+      'test/journal/night_test.dart', 'a read night keeps its readings, in order, through its file'),
+     ('A850', 'lib/journal/night.dart',
+-     '      readings: readings,\n      opening: opening,\n      usage: usage);\n\n  /// The same night, read',
+-     '      opening: opening,\n      usage: usage);\n\n  /// The same night, read',
++     '      readings: readings,\n      opening: opening,\n      ' 'usage: usage,\n      seed: seed);\n\n  /// The same night, read',
++     '      opening: opening,\n      usage: usage,\n      seed: seed);\n\n  /// The same night, read',
+      'test/journal/night_test.dart', 'a read night stays read when its dreams change'),
+     ('A851', 'lib/journal/night.dart',
+      'readings = readings == null ? null : List.unmodifiable(readings),',
+@@ -3505,8 +3505,8 @@ ROWS = [
+      ';',
+      'test/journal/night_test.dart', "a read night keeps its calls' counts beside its readings"),
+     ('A865', 'lib/journal/night.dart',
+-     '      opening: opening,\n      usage: usage);\n\n  /// The same night, read',
+-     '      opening: opening);\n\n  /// The same night, read',
++     '      opening: opening,\n      usage: usage,\n      seed: seed);\n\n  /// The same night, read',
++     '      opening: opening,\n      seed: seed);\n\n  /// The same night, read',
+      'test/journal/night_test.dart', "a read night keeps its calls' counts beside its readings"),
+     # A reading: the request, the answer, Life Context Off and Start Interpretation's logic (head's message 33; D134).
+     ('A866', 'lib/readings/readings.dart',
+@@ -3913,8 +3913,8 @@ ROWS = [
+      'Told(d)',
+      'test/journal/keep_opening_test.dart', 'a blank dream is not kept'),
+     ('A1073', 'lib/journal/journal.dart',
+-     '        if (entries.isEmpty) return null;\n        return n.withEntries(entries).withOpening(opening, usage: usage);',
+-     '        return n.withEntries(entries).withOpening(opening, usage: usage);',
++     "        if (entries.isEmpty) return null;\n        // The night's seed",
++     "        // The night's seed",
+      'test/journal/keep_opening_test.dart', 'no dream left: the night is gone'),
+     ('A1076', 'lib/journal/journal.dart',
+      '                ..._arrived(n.entries, was),\n',
+@@ -4103,8 +4103,8 @@ ROWS = [
+      "IntoNight() => true,",
+      'test/journal/pages/journal_page_test.dart', "tonight's night already read: Start on the typing screen does nothing"),
+     ('A1123', 'lib/journal/night.dart',
+-     'formatVersion || _fifthVersion => _closeKeys,',
+-     'formatVersion || _fifthVersion => _openingKeys,',
++     'formatVersion => _seedKeys,',
++     'formatVersion => _openingKeys,',
+      'test/journal/night_test.dart', 'every invented night survives encoding and decoding'),
+     ('A1124', 'lib/journal/night.dart',
+      'x is Map<String, Object?> && setEquals(x.keys.toSet(), keys) ? x : null;',
+@@ -4345,32 +4345,24 @@ ROWS = [
+      'band: band,',
+      'test/journal/night_close_test.dart', 'every change of the night carries the band, close and before'),
+     ('A1183', 'lib/journal/night.dart',
+-     '      close: close,\n      before: before,\n      readings: readings,\n'
+-     '      opening: opening,\n      usage: usage);\n\n  /// The same night, read',
+-     '      before: before,\n      readings: readings,\n'
+-     '      opening: opening,\n      usage: usage);\n\n  /// The same night, read',
++     '      close: close,\n      before: before,\n      readings: readings,\n      opening: ' 'opening,\n      usage: usage,\n      seed: seed);\n\n  /// The same night, read',
++     '      before: before,\n      readings: readings,\n      opening: opening,\n ' '     usage: usage,\n      seed: seed);\n\n  /// The same night, read',
+      'test/journal/night_close_test.dart', 'every change of the night carries the band, close and before'),
+     ('A1184', 'lib/journal/night.dart',
+-     '      band: band,\n      close: close,\n      before: before,\n      readings: readings,\n'
+-     '      opening: opening,\n      usage: usage);\n\n  /// The same night holding [close]',
+-     '      close: close,\n      before: before,\n      readings: readings,\n'
+-     '      opening: opening,\n      usage: usage);\n\n  /// The same night holding [close]',
++     '      band: band,\n      close: close,\n      before: before,\n      readings: readings,\n      ' 'opening: opening,\n      usage: usage,\n      seed: ' 'seed);\n\n  /// The same night holding [close]',
++     '      close: close,\n      before: before,\n      readings: readings,\n      opening: ' 'opening,\n      usage: usage,\n      seed: seed);\n\n  /// The same night holding [close]',
+      'test/journal/night_close_test.dart', 'every change of the night carries the band, close and before'),
+     ('A1185', 'lib/journal/night.dart',
+      'band: band ?? this.band,\n      close: close,\n      before: before,',
+      'band: band ?? this.band,\n      close: close,',
+      'test/journal/keep_close_test.dart', 'what was written before is kept unchanged once read'),
+     ('A1186', 'lib/journal/night.dart',
+-     '      close: close,\n      before: before,\n      readings: readings,\n'
+-     '      opening: opening,\n      usage: usage);\n\n  /// The same night holding [before]',
+-     '      close: null,\n      before: before,\n      readings: readings,\n'
+-     '      opening: opening,\n      usage: usage);\n\n  /// The same night holding [before]',
++     '      close: close,\n      before: before,\n      readings: readings,\n      opening: ' 'opening,\n      usage: usage,\n      seed: seed);\n\n  /// The same night holding [before]',
++     '      close: null,\n      before: before,\n      readings: readings,\n      opening: ' 'opening,\n      usage: usage,\n      seed: seed);\n\n  /// The same night holding [before]',
+      'test/journal/keep_close_test.dart', 'keeps the close in a read night, nothing else changed'),
+     ('A1187', 'lib/journal/night.dart',
+-     '      before: before,\n      readings: readings,\n      opening: opening,\n'
+-     '      usage: usage);\n\n  /// The same night holding [dreams]',
+-     '      before: null,\n      readings: readings,\n      opening: opening,\n'
+-     '      usage: usage);\n\n  /// The same night holding [dreams]',
++     '      before: before,\n      readings: readings,\n      opening: opening,\n   ' '   usage: usage,\n      seed: seed);\n\n  /// The same night holding [dreams]',
++     '      before: null,\n      readings: readings,\n      opening: opening,\n    ' '  usage: usage,\n      seed: seed);\n\n  /// The same night holding [dreams]',
+      'test/journal/keep_close_test.dart', 'kept in an unread night; null only where none is kept'),
+     ('A1188', 'lib/journal/night.dart',
+      "'band': n.band?.toJson(),",
+@@ -6578,6 +6570,39 @@ ROWS = [
+      'test/readings/close_test.dart', 'each invitation takes the line D composed, kept'),
+     ('A1695', 'lib/readings/close.dart', '      out.add(Asked(next, line: lines?.forAsk(next)));', '      out.add(Asked(next, line: lines?.forAsk(kind)));',
+      'test/readings/close_test.dart', 'each invitation takes the line D composed, kept'),
++    # Head's message 50, item 5: the night's seed, drawn once on the phone, kept, sent.
++    ('A1696', 'lib/journal/night.dart',
++     "    if (seed != null && (seed! < 0 || seed! " "> maxSeed)) throw ArgumentError('seed');",
++     "    if (seed != null && seed! < 0) throw ArgumentError('seed');",
++     'test/journal/night_test.dart', "version 6: the night's seed, kept once, through the file"),
++    ('A1697', 'lib/journal/night.dart',
++     '    if (seed != null && (seed is! int || ' 'seed < 0 || seed > maxSeed)) return null;',
++     '    if (seed != null && seed is! int) return null;',
++     'test/journal/night_test.dart', "version 6: the night's seed, kept once, through the file"),
++    ('A1698', 'lib/journal/night.dart',
++     '  Night withSeed(int seed) => this.seed ' '!= null ? this : _copy(seed: seed);',
++     '  Night withSeed(int seed) => _copy(seed: seed);',
++     'test/journal/night_test.dart', "version 6: the night's seed, kept once, through the file"),
++    ('A1699', 'lib/journal/night.dart',
++     '    formatVersion => _seedKeys,',
++     '    formatVersion => _closeKeys,',
++     'test/journal/night_test.dart', "version 6: the night's seed, kept once, through the file"),
++    ('A1700', 'lib/journal/journal.dart',
++     '        final kept = seed == null ? n : n.withSeed(seed);',
++     '        final kept = seed == null ? n : n;',
++     'test/readings/orchestration_test.dart', 'lines kept, a composed turn takes its line, state sent back'),
++    ('A1701', 'lib/readings/opening.dart',
++     "  'state': ?night.opening?.state,\n  'seed': ?night.seed,",
++     "  'state': ?night.opening?.state,",
++     'test/readings/orchestration_test.dart', 'lines kept, a composed turn takes its line, state sent back'),
++    ('A1702', 'lib/readings/readings.dart',
++     "  'state': ?night.opening?.state,\n  'seed': ?night.seed,",
++     "  'state': ?night.opening?.state,",
++     'test/readings/orchestration_test.dart', 'lines kept, a composed turn takes its line, state sent back'),
++    ('A1703', 'lib/readings/opening.dart',
++     '    if (await _keep(opened, _plus(n.usage, answer.usage), seed: seed)) _to(Stage.mirror);',
++     '    if (await _keep(opened, _plus(n.usage, answer.usage))) _to(Stage.mirror);',
++     'test/readings/orchestration_test.dart', 'lines kept, a composed turn takes its line, state sent back'),
+ ]
+ 
+ 
+diff --git a/tool/server_mutations.py b/tool/server_mutations.py
+index 38b4bf3..da7f69d 100644
+--- a/tool/server_mutations.py
++++ b/tool/server_mutations.py
+@@ -755,8 +755,8 @@ ROWS = [
+      '    if (turns === null) return { request };',
+      'test', "a night's turns go with it, in order and whole"),
+     ('S275', 'src/reading.ts',
+-     "'kept', 'turns', 'state']);",
+-     "'kept', 'state']);",
++     "'kept', 'turns', 'state', 'seed']);",
++     "'kept', 'state', 'seed']);",
+      'test', "a night's turns go with it, in order and whole"),
+     ('S276', 'src/safe-log.ts', "  'openingFailed',\n", '',
+      'check', 'src/door.ts'),
+@@ -1481,10 +1481,14 @@ ROWS = [
+      'test', 'stood out, came back, and the depth score'),
+     ('S548', 'src/opening-live.ts', '  if (!isRecord(x) || keysOf(x) !== STATE_KEYS) return undefined;', '  if (!isRecord(x) || STATE_KEYS === "") return undefined;',
+      'test', 'the state: as given back, or refused whole'),
+-    ('S549', 'src/opening.ts', '  return state === undefined ? { refused: ' '400 } : { request: { ...request, state } };',
+-     '  return state === undefined ? { request ' '} : { request: { ...request, state } };', 'test', 'a state that is not one whole: 400, nothing asked'),
+-    ('S550', 'src/reading.ts', '    if (state === undefined) return { refused: 400 };', '    if (state === undefined) return { request };',
+-     'test', 'a state that is not one whole: 400, nothing asked'),
++    ('S549', 'src/opening.ts',
++     '  return state === undefined ? { refused: ' '400 } : { request: { ...request, state } };',
++     '  return state === undefined ? { request ' '} : { request: { ...request, state } };',
++     'test', 'a state or a seed not whole: 400, nothing asked'),
++    ('S550', 'src/reading.ts',
++     '    if (state === undefined) return { refused: 400 };',
++     '    if (state === undefined) return { request };',
++     'test', 'a state or a seed not whole: 400, nothing asked'),
+     ('S551', 'src/door.ts', '...(opened.state === undefined ? {} : { state: opened.state })', '...(opened.state === undefined ? {} : { state: null })',
+      'test', 'composed: lines, state, kind and why-line go out as made'),
+     ('S552', 'src/door.ts', '...(mirrored.lines === undefined ? {} : { lines: mirrored.lines }),', '...(mirrored.lines === undefined ? {} : { lines: null }),',
+@@ -1501,18 +1505,25 @@ ROWS = [
+     # The readings' chain (Task 11).
+     ('S558', 'src/reading-live.ts', 'p.needs.every((n) => told[n])', 'p.needs.every((n) => told[n] || true)',
+      'test', 'a tradition needing what was not told is never chosen'),
+-    ('S559', 'src/reading-live.ts', '  const ranked = anchor.length + spill.length > 0 ? ' '[...anchor, ...spill] : seeded(labels, state.seed);',
+-     '  const ranked = anchor.length + spill.length > 0 ? ' '[...spill, ...anchor] : seeded(labels, state.seed);', 'test', 'anchor before spill'),
++    ('S559', 'src/reading-live.ts',
++     '  const ranked = anchor.length + spill.length > ' '0 ? [...anchor, ...spill] : seeded(labels, seed);',
++     '  const ranked = anchor.length + spill.length > ' '0 ? [...spill, ...anchor] : seeded(labels, seed);',
++     'test', 'anchor before spill'),
+     ('S560', 'src/reading-live.ts', "      if (block.kind === 'decline' && declines >= 1) {", "      if (block.kind === 'decline' && declines >= 2) {",
+      'test', 'a second decline gives its slot to the next'),
+     ('S561', 'src/reading-live.ts', '(failed > 0 || shown.length === 0)) throw', '(failed > 99 || shown.length === 99)) throw',
+      'test', 'a span not in its dream: again, then the failed reading'),
+-    ('S562', 'src/reading-live.ts', "      if (!filled(p['span']) || !occursIn(p['span'], dreams[(d " "as number) - 1] ?? '') || !filled(p['text'])) return null;",
+-     "      if (!filled(p['span']) || !occursIn(p['span'], dreams.join(' ')) || !filled(p['text'])) return null;", 'test', 'a span not in its dream: again, then the failed reading'),
++    ('S562', 'src/reading-live.ts',
++     "      if (!occursIn(p['span'], dreams[(d as number) - 1] ?? '')) return 'paragraph_span_not_in_its_dream';",
++     "      if (!occursIn(p['span'], dreams.join(' '))) return 'paragraph_span_not_in_its_dream';",
++     'test', 'a span not in its dream: again, then the failed reading'),
+     ('S563', 'src/reading-live.ts', '        if (again.passed) (s as { block: Block }).block = amended;', '        if (again.passed || true) (s ' 'as { block: Block }).block = amended;',
+      'test', "O's sentence, kept only when N-check passes again"),
+     ('S564', 'src/reading-live.ts', '?.night === true),', '?.night !== undefined),', 'test', 'the arc: two dreams, a tradition with a night account'),
+-    ('S565', 'src/reading-live.ts', '  const ranked = anchor.length + spill.length > 0 ? ' '[...anchor, ...spill] : seeded(labels, state.seed);', '  const ranked = anchor.length + spill.length > 0 ? ' '[...anchor, ...spill] : seeded(labels, state.seed).slice(11);', 'test', 'Interpret Now: G now; no purchase: traditions by seed'),
++    ('S565', 'src/reading-live.ts',
++     '  const ranked = anchor.length + spill.length > ' '0 ? [...anchor, ...spill] : seeded(labels, seed);',
++     '  const ranked = anchor.length + spill.length > 0 ? ' '[...anchor, ...spill] : seeded(labels, seed).slice(11);',
++     'test', 'Interpret Now: G now; no purchase: traditions by seed'),
+     # The Cohort 0 function's time (Task 12).
+     ('S566', 'infra/stack.ts', 'export const COHORT0_SECONDS = 300;', 'export const COHORT0_SECONDS = 60;', 'test', 'the Cohort 0 server names itself; the testers one sets nothing'),
+     # The scripts (Task 13).
+@@ -1522,6 +1533,51 @@ ROWS = [
+      "        if (setup.model === 'claude-opus-5-5' && step.setups.B.model === setup.model) result.haikuMissed.push(step.id);", 'test', 'known-bad: one bad output passed; Haiku named'),
+     ('S569', 'scripts/cases.ts', "    { name: 'N29', step: 'correction', entry: 'B', " "dreams: [n29[1] ?? ''], utterance: n29[2] ?? '' },",
+      "    { name: 'N29', step: 'correction', entry: 'B', " "dreams: [n29[1] ?? ''], utterance: n29[3] ?? '' },", 'test', 'the cases from the checked copy, N21 to N29'),
++    # Head's messages 50 and 51: the night's seed from the phone; N's decline replaced, its failed check named.
++    ('S570', 'src/opening.ts',
++     "  if ('seed' in json && !isSeed(json['seed'])) return { refused: 400 };",
++     "  if ('seed' in json && !isSeed(json['seed']) && " "json['seed'] === null) return { refused: 400 };",
++     'test', 'a state or a seed not whole: 400, nothing asked'),
++    ('S571', 'src/reading.ts',
++     "    if (!isSeed(json['seed'])) return { refused: 400 };",
++     "    if (!isSeed(json['seed']) && json['seed'] === null) return { refused: 400 };",
++     'test', 'a state or a seed not whole: 400, nothing asked'),
++    ('S572', 'src/opening-live.ts',
++     'export const isSeed = (x: unknown): x is number => ' 'Number.isInteger(x) && (x as number) ' '>= 0 && (x as number) < 2 ** 32;',
++     'export const isSeed = (x: unknown): x is number => ' 'Number.isInteger(x) && (x as number) ' '>= 0 && (x as number) <= 2 ** 32;',
++     'test', 'a state or a seed not whole: 400, nothing asked'),
++    ('S573', 'src/reading-live.ts',
++     "  if (seed === undefined) throw new Error('no-seed');",
++     "  if (seed === undefined) throw new Error('reading-unreadable');",
++     'test', "the night's seed comes from the phone; none is refused"),
++    ('S574', 'src/handler.ts',
++     "        if (request.seed === undefined) throw new Error('no-seed');\n        const night = " "{ lang: request.lang, dreams: request.dreams, turns: request.turns, seed: request.seed };",
++     '        const night = { lang: request.lang, dreams: ' 'request.dreams, turns: request.turns, seed: request.seed ?? 0 };',
++     'test', 'Cohort 0: an opening with no seed fails, nothing sent'),
++    ('S575', 'src/reading-live.ts',
++     '        if (declining) return { label, block: null, declineFailed: true };',
++     '        if (declining) return { label, block: null, declineFailed: !declining };',
++     'test', 'a failed decline gives its slot to the next tradition'),
++    ('S576', 'src/reading-live.ts',
++     "      if (made.kind === 'decline') return { " "label, block: null, declineFailed: true };",
++     "      if (made.kind === 'decline') return { label, " "block: null, declineFailed: made.kind !== 'decline' };",
++     'test', 'a failed decline gives its slot to the next tradition'),
++    ('S577', 'src/reading-live.ts',
++     '      if (declineFailed) {\n        open++;',
++     '      if (declineFailed) {\n        failed++;',
++     'test', 'a failed decline gives its slot to the next tradition'),
++    ('S578', 'src/reading-live.ts',
++     '        failedCheck = { code: made };',
++     "        failedCheck = { code: 'not_the_output' };",
++     'test', "a reading's second try names the failed check"),
++    ('S579', 'src/reading-live.ts',
++     "b.trim() !== '' && rules.includes(b)) };",
++     "b.trim() !== '' && rules !== '') };",
++     'test', "a reading's second try names the failed check"),
++    ('S580', 'src/reading-live.ts',
++     '      const words = JSON.stringify(failedCheck === ' 'null ? tail : { ...tail, failed_check: failedCheck });',
++     '      const words = JSON.stringify(failedCheck ' '=== null ? tail : { ...tail });',
++     'test', "a reading's second try names the failed check"),
+ ]
+ 
+ 
+```
+
 *No matter where you are on your journey, the steps you take are equally important.*
