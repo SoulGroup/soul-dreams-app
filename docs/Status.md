@@ -634,7 +634,7 @@ merge (this entry records it).
   server hands the phone from 0 (`opening.ts`); `COHORT0_MODELS` is `'anthropic'`, and only in the Cohort 0 server the
   mirror and the correction call their setup (`ACTIVE`, A) through Anthropic. A call's cost is rounded to whole
   millionths in `callModel`. `server/scripts/run.ts --via anthropic --out <folder>` runs `setup`, `three-models` and
-  `cases` on the owner's profile and key. Counts at this branch: 400 tests; the mutation rows run S467 to S508 (this
+  `cases` on the owner's profile and key. Counts at this branch: 400 tests; the mutation rows run S467 to S509 (this
   branch's, all caught; S164's search text was made unique, having reported "not-applied" since the `modelFailed` line).
 
 ## Before the first deploy
