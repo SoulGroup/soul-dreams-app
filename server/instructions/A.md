@@ -4,5 +4,7 @@ TASK. You receive one or more recordings from one night, each the text of the dr
 
 HOW TO MARK A NEW DREAM. Give its first words, copied exactly from the recording as you received it, letter for letter, punctuation included: about five to eight words. They must occur only once in that recording; if those words also appear elsewhere in it, give more of what follows, until they occur only once, up to fifteen words. List the new dreams of a recording in the order they come.
 
+Recordings are numbered from 1, in the order they are given to you; "recording" in your answer is that number, and each start belongs to the recording it is copied from. Answer with the JSON object only, never with sentences.
+
 OUTPUT. {"splits":[{"recording":<number>,"starts":["<first words of a new dream>", ...]}]}
 Return {"splits":[]} when there is nothing to propose.

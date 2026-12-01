@@ -2,8 +2,8 @@
  "draft": "model-work Draft 2, English, Cohort 0",
  "language": "en",
  "setups": {
-  "A": "every step on Opus 5.5 (checks included, as the head asked)",
-  "B": "Sonnet 5.5 with capped reasoning; Haiku 5.5 for A, B, C, W, X and every check"
+  "A": "every step on Opus 5.5 (checks included); thinking is always on for Opus 5.5, so reasoning is set by effort",
+  "B": "Sonnet 5.5 for A, B and the composing and judging steps, capped at low or medium effort (its default is high); Haiku 5.5 at low effort for C, F, W, X and every check"
  },
  "caching": "fixed text first, the dreamer's words last; no cache breakpoint ever after a dreamer's word; kept lines never sent",
  "steps": [
@@ -24,11 +24,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
-    "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "model": "claude-sonnet-5-5",
+    "effort": "low"
    },
    "max_output_tokens": 300,
    "runs": "Start Interpretation, after the filler rule",
@@ -54,11 +54,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
-    "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "model": "claude-sonnet-5-5",
+    "effort": "low"
    },
    "max_output_tokens": 500,
    "runs": "each utterance at the mirror",
@@ -83,11 +83,11 @@
    "check_step": "C-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 600,
    "runs": "after Looks right",
@@ -112,11 +112,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 200,
    "runs": "after C",
@@ -145,11 +145,11 @@
    "check_step": "D-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "medium"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 500,
    "runs": "Start Interpretation, beside A",
@@ -174,11 +174,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 400,
    "runs": "after D",
@@ -209,11 +209,11 @@
    "check_step": "E-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 1024
+    "effort": "medium"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 1024
+    "effort": "medium"
    },
    "max_output_tokens": 500,
    "runs": "each turn",
@@ -238,11 +238,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 200,
    "runs": "after E",
@@ -267,11 +267,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 200,
    "runs": "after the stance answer, or at Interpret Now",
@@ -299,11 +299,11 @@
    "check_step": "G-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 1024
+    "effort": "medium"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 1024
+    "effort": "medium"
    },
    "max_output_tokens": 900,
    "runs": "after the asking, or at Interpret Now",
@@ -327,11 +327,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 300,
    "runs": "after G",
@@ -361,11 +361,11 @@
    "check_step": "I-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "medium"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 200,
    "runs": "after the chain",
@@ -392,11 +392,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 200,
    "runs": "after I",
@@ -423,11 +423,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 120,
    "runs": "first thanks of the night",
@@ -454,11 +454,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 1024
+    "effort": "medium"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 1024
+    "effort": "medium"
    },
    "max_output_tokens": 1200,
    "runs": "after the chain",
@@ -488,11 +488,11 @@
    "check_step": "L-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "medium"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 150,
    "runs": "after K, before the bridge shows",
@@ -519,11 +519,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 200,
    "runs": "after L",
@@ -545,11 +545,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 300,
    "runs": "not run in Cohort 0",
@@ -580,11 +580,11 @@
    "check_step": "N-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 2048
+    "effort": "high"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 2048
+    "effort": "medium"
    },
    "max_output_tokens": 900,
    "runs": "after the budget, one per selected lens, in parallel",
@@ -609,11 +609,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 300,
    "runs": "after N, and again after O amends a block",
@@ -639,11 +639,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "medium"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 250,
    "runs": "after every block passes N-check",
@@ -670,11 +670,11 @@
    "check_step": "P-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 2048
+    "effort": "high"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 2048
+    "effort": "medium"
    },
    "max_output_tokens": 700,
    "runs": "multi-dream night, a lens with a night account whose reading was shown; never on the all-declines night",
@@ -699,11 +699,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 300,
    "runs": "after P",
@@ -732,11 +732,11 @@
    "check_step": "Q-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 2048
+    "effort": "high"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 2048
+    "effort": "medium"
    },
    "max_output_tokens": 300,
    "runs": "after P; never on the all-declines night",
@@ -761,11 +761,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 200,
    "runs": "after Q",
@@ -798,11 +798,11 @@
    "check_step": "U-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 1024
+    "effort": "medium"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 1024
+    "effort": "medium"
    },
    "max_output_tokens": 400,
    "runs": "each deliberate hand-over, up to three in the close",
@@ -831,11 +831,11 @@
    "check_step": "U-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 1024
+    "effort": "medium"
    },
    "setup_B": {
     "model": "claude-sonnet-5-5",
-    "thinking_budget": 1024
+    "effort": "medium"
    },
    "max_output_tokens": 400,
    "runs": "each deliberate hand-over before the night is read, up to three",
@@ -861,11 +861,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 200,
    "runs": "after U",
@@ -889,11 +889,11 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 500,
    "runs": "when tonight is read, beside G",
@@ -923,11 +923,11 @@
    "check_step": "X-check",
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "medium"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 150,
    "runs": "after the press, when a word and a speaker exist",
@@ -953,16 +953,23 @@
    "check_step": null,
    "setup_A": {
     "model": "claude-opus-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "setup_B": {
     "model": "claude-haiku-5-5",
-    "thinking_budget": 0
+    "effort": "low"
    },
    "max_output_tokens": 200,
    "runs": "after X",
    "on_failure": "",
    "cohort_0": true
   }
- ]
+ ],
+ "reasoning": "Effort levels, not thinking budgets: low | medium | high | xhigh | max. Defaults: Opus 5.5 and Haiku 5.5 medium, Sonnet 5.5 high; omitting effort equals the model's default. Every value here is a starting value [ASSUMED], judged in Cohort 0. Sonnet 5.5 thinks adaptively on every request and rejects thinking 'disabled'; the build sends no thinking-disable on any step. [READ, platform.claude.com/docs/en/build-with-claude/effort, 2026-11-28]",
+ "provider": {
+  "cohort_0": "Anthropic's own API (founder-ruled, D179) [RELAYED]",
+  "cohort_1": "Amazon Bedrock, EU",
+  "note": "the instructions, the request layout and the effort values are the same on both; effort is supported on both platforms"
+ },
+ "live_run_note": "First live run, Cohort 0, invented nights (Build worker, relayed): 39 calls, none failed, USD 0.116; A and B moved from Haiku to Sonnet in setup B after Haiku's failures there (Head of Technology, message 21)."
 }
