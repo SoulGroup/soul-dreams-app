@@ -14,6 +14,14 @@ three-model plan); **a check stays on Haiku in setup B only if it rejects every 
 that misses one moves to Sonnet; `review/` stays out until Interpretation's quick check returns. Also R1, R2, R3, R4,
 R5, R7, R9, R10, R11, R13, R14.
 
+**D182** (owner, 2026-12-01): every Part 4 question addressed to the owner takes its lean: the server's and the
+phone's time limits raised for the readings' chain, the server side in the Cohort 0 deploy (15); a per-request cost
+ceiling, the Console's USD 50 monthly limit as the backstop (14); recurrence (W, X) off in this branch (7); and 21 to
+24. The head's, Product's and Interpretation's questions go out through the Build chat
+(`.scratch/for-build-chat/orchestration-questions.md`). Lens Practice (Draft 11, C149-I) and the twelve admitted lens
+files (C155-I item 2, as C157-I left them) are imported with Task 1, before Task 2's gate: thirteen rows in
+`tool/checks/import_rows.py`, copied whole into `docs/source/`, as The Opening and The Close were (D171).
+
 No implementation in this session; no AWS or Anthropic action by Claude Code. The owner runs the intake, the deploy,
 the real runs and the by-eye look (Part 5).
 
@@ -269,6 +277,28 @@ cd ~/Developer/soul-dreams-app && git add server/instructions server/scripts/dra
 
 The pre-commit hook runs the guards (G2 proves both folders against their fingerprints). The server's tests may then
 fail where they assert today's A, B or table: that is Task 2's to read, not the owner's to fix.
+
+**Then the lens import (D182)**, with the documents repository clean and synced. The script is
+`.scratch/for-build-chat/lens-import.sh` (git ignores `.scratch/`): it imports Lens Practice at the sha256 C149-I
+records, then each of the twelve lens files at its full sha256, computed from the file as committed in the documents
+repository and used only when its first eight characters match the prefix C157-I records; any mismatch stops before
+that file. Paste 3 — Terminal:
+
+```
+cd ~/Developer/soul-dreams-app && sh .scratch/for-build-chat/lens-import.sh && git status --short
+```
+
+Expected: for Lens Practice, `import: hash ok, copied docs/source/lens-practice.md` and `import: recorded in
+docs/source/SOURCES`; for each lens file, `lens-import: … prefix … matches`, then the same two `import:` lines; at the
+end `lens-import: 13 done; review git status, then commit`; `git status` showing `docs/source/SOURCES` modified and the
+thirteen new files under `docs/source/`, nothing else. A `STOP` or `refused` line: stop and bring the line (it names a
+path and a hash, never a file's text) to the Build chat.
+
+Then Paste 4 — Terminal:
+
+```
+cd ~/Developer/soul-dreams-app && git add docs/source && git commit -m "Docs: Lens Practice Draft 11 (C149-I) and the twelve admitted lens files (C155-I, C157-I), imported (D182)" && git log --oneline -1
+```
 
 ### Task 2 · The table re-read (Claude Code; a gate, then this plan's amendment)
 
@@ -1129,9 +1159,12 @@ Each states the lean the plan is built on and what changes if the answer differs
 
 1. **The lens files and Lens Practice.** K needs each admitted lens's label, question and condition; N and P its
    sections 3, 4, 5, 6 and 11; the chain, the paragraph budget, the score-to-lens-count mapping ("What Lens Practice
-   owes", The Opening) and the seeds are Lens Practice's, which is not a checked copy. Lean: the owner imports the
-   twelve lens files into `server/instructions/lenses/` (G10 already guards their sections) and Lens Practice into
-   `docs/source/` (a new row in `tool/checks/import_rows.py`) before Task 11. Until then `/reading` keeps its stand-in.
+   owes", The Opening) and the seeds are Lens Practice's. **Answered (D182):** both imported whole into
+   `docs/source/` with Task 1; what the model is given of each lens (sections 3, 4, 5, 6 and 11, never 7) is made from
+   those copies into `server/instructions/lenses/` (G10 guards it) by a generator proven by a guard, in Task 6's way.
+   Still for the head: the Waking-Material Pass (`interpretation/lens-register/lens-register-waking-material-pass.md`,
+   32eeb771) holds "The table" that says which traditions the stance and the bridge answer may supply (The Opening,
+   "The stance", "The bridge"); K's `needs_not_told` is decided against it. Import it too?
 2. **The build-time inserts.** Lean (Task 6): extracted verbatim from the checked copies by a generator, proven by a
    guard; the alternative is a file of inserts in Model Work's zip. Which?
 3. **Lists not imported**: TECH·5 with C156-I item 31's additions (Q), TECH·8 with REC-4's additions (X), Lens Practice
@@ -1144,7 +1177,7 @@ Each states the lean the plan is built on and what changes if the answer differs
    Lean: the night's `id` is never sent (R4), so a seed drawn per request on the server, recorded with the band.
 6. **`{{other_images}}`, `{{paragraph_budget}}`, `{{second_paragraph_dream}}`** are run-time fills, not inserts: lean,
    filled by the orchestrator from C's inventory and Lens Practice's budget, verbatim.
-7. **The recurrence (W, X).** A returning word needs earlier nights' anchors, which live only on the phone, and X's
+7. **Answered (D182): off in this branch.** **The recurrence (W, X).** A returning word needs earlier nights' anchors, which live only on the phone, and X's
    fixed block needs the recurring-image pass document. Lean: W and X stay off in this branch; a later branch keeps W's
    anchors in the night (a storage change, docs/workflow.md (c)) and imports the document. The series question stays
    the stand-in's slot until then.
@@ -1164,9 +1197,9 @@ Each states the lean the plan is built on and what changes if the answer differs
 13. **The readings' new shapes**: N's `why` (shown after "Looking at:", whose words are not in the register as read),
     its `paragraphs`, a decline, O's sentence inside a block, and the arc (`kind: arc`), which the phone's `/reading`
     parser refuses today. Lean: a question to Product for the reading's look; until answered, Task 11 is not built.
-14. **The worst-case cost**: lean, a per-request ceiling on calls and output tokens, `THINKING_ROOM` set per effort
+14. **Answered (D182): the lean.** **The worst-case cost**: lean, a per-request ceiling on calls and output tokens, `THINKING_ROOM` set per effort
     (2,000 at `low`, 8,000 above), the Console's USD 50 monthly limit as the backstop; no cap on the questions.
-15. **Time**: lean, the Cohort 0 function's timeout raised to 300 seconds and the phone's waits for `/opening` and
+15. **Answered (D182): the lean, the server side in the Cohort 0 deploy.** **Time**: lean, the Cohort 0 function's timeout raised to 300 seconds and the phone's waits for `/opening` and
     `/reading` to 290 seconds (an AWS setting: the owner's); streaming later (B4). Is a five-minute wait acceptable
     behind AI·3?
 
@@ -1188,12 +1221,12 @@ Each states the lean the plan is built on and what changes if the answer differs
 
 **How to build (for the owner)**
 
-21. **The known-bad fail marker**: with JSON verdicts, the marker is the verdict (`pass: false`, a non-empty
+21. **Answered (D182): the lean.** **The known-bad fail marker**: with JSON verdicts, the marker is the verdict (`pass: false`, a non-empty
     `missing`/`fail`, `should_hold: true`). Lean: no marker file; the script reads the verdict.
-22. **A check that Haiku misses** moves to Sonnet by one line in `steps.json`, which is a copy. Lean: the head asks
+22. **Answered (D182): the lean.** **A check that Haiku misses** moves to Sonnet by one line in `steps.json`, which is a copy. Lean: the head asks
     Model Work for the next zip; Claude Code never edits the copy.
-23. **Prompt caching** stays off (Part 1, cost). Asked again with the lens blocks.
-24. **Status.md's first line** still names `anthropic-api` though it is merged. Lean: Task 18 corrects it.
+23. **Answered (D182): the lean.** **Prompt caching** stays off (Part 1, cost). Asked again with the lens blocks.
+24. **Answered (D182): the lean.** **Status.md's first line** still names `anthropic-api` though it is merged. Lean: Task 18 corrects it.
 
 ## Part 5 · Owner tasks, in order
 
