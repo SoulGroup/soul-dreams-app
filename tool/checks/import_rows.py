@@ -18,6 +18,25 @@ ROWS = (
     # (C143-I, C150-I), read by the build from the checked copies only.
     ('interpretation/the-opening-draft-8.md', 'docs/source/the-opening.md', 'copy'),
     ('interpretation/the-close-draft-5.md', 'docs/source/the-close.md', 'copy'),
+    # D182: Lens Practice (Draft 11, C149-I) and the twelve admitted lens
+    # files (C155-I item 2, their status lines at C157-I), read by the
+    # build from the checked copies whole; what the model is given of
+    # each (sections 3, 4, 5, 6 and 11, never 7: C155-I item 8) is made
+    # from these copies in the orchestration branch, never written.
+    ('interpretation/lens-practice.md', 'docs/source/lens-practice.md', 'copy'),
+    ('interpretation/lens-register/lens-jungian.md', 'docs/source/lens-jungian.md', 'copy'),
+    ('interpretation/lens-register/lens-adlerian.md', 'docs/source/lens-adlerian.md', 'copy'),
+    ('interpretation/lens-register/lens-existential-phenomenological.md',
+     'docs/source/lens-existential-phenomenological.md', 'copy'),
+    ('interpretation/lens-register/lens-artemidorus.md', 'docs/source/lens-artemidorus.md', 'copy'),
+    ('interpretation/lens-register/lens-islamic-tabir.md', 'docs/source/lens-islamic-tabir.md', 'copy'),
+    ('interpretation/lens-register/lens-sufi.md', 'docs/source/lens-sufi.md', 'copy'),
+    ('interpretation/lens-register/lens-talmudic.md', 'docs/source/lens-talmudic.md', 'copy'),
+    ('interpretation/lens-register/lens-biblical.md', 'docs/source/lens-biblical.md', 'copy'),
+    ('interpretation/lens-register/lens-asclepian.md', 'docs/source/lens-asclepian.md', 'copy'),
+    ('interpretation/lens-register/lens-tibetan-dream-yoga.md', 'docs/source/lens-tibetan-dream-yoga.md', 'copy'),
+    ('interpretation/lens-register/lens-advaita.md', 'docs/source/lens-advaita.md', 'copy'),
+    ('interpretation/lens-register/lens-zhuangzi-liezi.md', 'docs/source/lens-zhuangzi-liezi.md', 'copy'),
     ('product/product-change-record.md', 'docs/source/product-change-record.md', 'copy'),
     ('technology/technology-change-record.md', 'docs/source/technology-change-record.md', 'copy'),
     ('technology/technical-answers.md', 'docs/source/technical-answers.md', 'copy'),
