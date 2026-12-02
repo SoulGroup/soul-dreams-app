@@ -31,6 +31,7 @@ import '../journal/journal.dart';
 import '../journal/night.dart';
 import '../journal/night_rules.dart' show isEmptyText;
 import 'readings.dart';
+import 'usage.dart';
 
 /// A reflection's answer: its paragraph, null for the empty case (W22),
 /// which quotes nothing; the sites it quotes; the call's counts where kept.
@@ -75,37 +76,48 @@ Quote? _siteOf(Object? x, Map<String, Object?> body) {
 }
 
 // The answer in [json] to [body], or null when it is not a whole
-// reflection or the empty case, and a list of whole calls.
-ReflectAnswer? _reflectionOf(Object? json, Map<String, Object?> body) {
+// reflection or the empty case, and its calls (usage.dart; [strict] as there).
+ReflectAnswer? _reflectionOf(Object? json, Map<String, Object?> body, {required bool strict}) {
   if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _answerKeys)) return null;
-  final calls = json['usage'];
-  if (calls is! List<Object?>) return null;
-  final usage = [for (final c in calls) ModelUsage.fromJson(c)];
-  if (usage.contains(null)) return null;
+  final usage = usageOf(json['usage'], UsageRoute.reflection, strict: strict);
+  if (usage == null) return null;
   final r = json['reflection'];
-  if (r == null) return (text: null, quotes: const <Quote>[], usage: usage.cast<ModelUsage>());
+  if (r == null) return (text: null, quotes: const <Quote>[], usage: usage);
   if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), _reflectionKeys)) return null;
   final text = r['text'];
   final sites = r['quotes'];
   if (text is! String || text.trim().isEmpty || sites is! List<Object?>) return null;
   final quotes = [for (final q in sites) _siteOf(q, body)];
   if (quotes.contains(null)) return null;
-  return (text: text, quotes: quotes.cast<Quote>(), usage: usage.cast<ModelUsage>());
+  return (text: text, quotes: quotes.cast<Quote>(), usage: usage);
 }
 
 /// Sends [body] to [server]'s /reflection; completes with the reflection
-/// or the empty case (200).
-Future<ReflectAnswer> postReflection(Uri server, String betaKey, Map<String, Object?> body) async =>
-    _reflectionOf(await postJson(server, 'reflection', betaKey, body), body) ?? (throw const ReadingFailure(-1));
+/// or the empty case (200). A usage not whole fails it only when
+/// [strictUsage] (usage.dart).
+Future<ReflectAnswer> postReflection(
+  Uri server,
+  String betaKey,
+  Map<String, Object?> body, {
+  bool strictUsage = true,
+}) async =>
+    _reflectionOf(await postJson(server, 'reflection', betaKey, body), body, strict: strictUsage) ??
+    (throw const ReadingFailure(-1));
 
 /// SoulDreams Dev's own: our server, with the build's beta key; with no
 /// server or a beta key not of its shape, every reflection fails (-2). The
-/// call's counts are given only when [keepUsage].
-ReflectSend liveReflection({required String betaKey, String server = Hosts.server, bool keepUsage = false}) {
+/// call's counts are given only when [keepUsage]; a usage not whole fails
+/// it only when [strictUsage] (SoulDreams Dev's; usage.dart).
+ReflectSend liveReflection({
+  required String betaKey,
+  String server = Hosts.server,
+  bool keepUsage = false,
+  bool strictUsage = false,
+}) {
   final on = server.isNotEmpty && _betaShape.hasMatch(betaKey);
   return (body) async {
     if (!on) throw const ReadingFailure(-2);
-    final a = await postReflection(Uri.parse(server), betaKey, body);
+    final a = await postReflection(Uri.parse(server), betaKey, body, strictUsage: strictUsage);
     return keepUsage ? a : (text: a.text, quotes: a.quotes, usage: null);
   };
 }

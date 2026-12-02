@@ -24,6 +24,7 @@ import '../journal/night.dart';
 import '../words/lines.g.dart';
 import 'correction.dart';
 import 'readings.dart';
+import 'usage.dart';
 
 /// Step A's split of the recording at [recording] into its dreams (D176;
 /// head's message 39): [starts] are the first words of each dream after the
@@ -126,12 +127,6 @@ Map<String, Object?> openingRequest(Night night, List<String>? kept) => {
   'kept': ?kept,
 };
 
-List<ModelUsage>? _calls(Object? x) {
-  if (x is! List<Object?>) return null;
-  final usage = [for (final c in x) ModelUsage.fromJson(c)];
-  return usage.contains(null) ? null : usage.cast<ModelUsage>();
-}
-
 // Step A's splits in [x]: those of their shape (head's message 41), a split of
 // another shape dropped alone; none when [x] is not a list. Never a refusal of
 // the mirror (D174).
@@ -146,15 +141,21 @@ List<MirrorSplit> _splitsOf(Object? x) {
 }
 
 /// Sends [body] to [server]'s /mirror; completes with the read-back, one
-/// whole dream for each sent, and step A's splits as given.
-Future<MirrorAnswer> postMirror(Uri server, String betaKey, Map<String, Object?> body) async {
+/// whole dream for each sent, and step A's splits as given. A usage not
+/// whole fails it only when [strictUsage] (usage.dart).
+Future<MirrorAnswer> postMirror(
+  Uri server,
+  String betaKey,
+  Map<String, Object?> body, {
+  bool strictUsage = true,
+}) async {
   final json = await postJson(server, 'mirror', betaKey, body);
   final sent = body['dreams'];
   if (json is! Map<String, Object?> || !setEquals(json.keys.toSet()..remove('splits'), _mirrorKeys)) {
     throw const ReadingFailure(-1);
   }
   final dreams = json['dreams'];
-  final usage = _calls(json['usage']);
+  final usage = usageOf(json['usage'], UsageRoute.mirror, strict: strictUsage);
   if (usage == null || dreams is! List<Object?> || sent is! List<Object?> || dreams.length != sent.length) {
     throw const ReadingFailure(-1);
   }
@@ -179,25 +180,32 @@ Future<MirrorAnswer> postMirror(Uri server, String betaKey, Map<String, Object?>
   return null;
 }
 
-/// Sends [body] to [server]'s /opening; completes with the next turn.
-Future<NextAnswer> postOpening(Uri server, String betaKey, Map<String, Object?> body) async {
+/// Sends [body] to [server]'s /opening; completes with the next turn. A
+/// usage not whole fails it only when [strictUsage] (usage.dart).
+Future<NextAnswer> postOpening(Uri server, String betaKey, Map<String, Object?> body, {bool strictUsage = true}) async {
   final json = await postJson(server, 'opening', betaKey, body);
   if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _nextKeys)) throw const ReadingFailure(-1);
   final next = _nextOf(json['next']);
-  final usage = _calls(json['usage']);
+  final usage = usageOf(json['usage'], UsageRoute.opening, strict: strictUsage);
   if (next == null || usage == null) throw const ReadingFailure(-1);
   return (next: next.$1, usage: usage);
 }
 
 /// Sends [body] to [server]'s /correction; completes with the operations as
 /// given, the words left and the call. An answer of another shape, a
-/// malformed operation included, is -1 (the server never sends one).
-Future<CorrectionAnswer> postCorrection(Uri server, String betaKey, Map<String, Object?> body) async {
+/// malformed operation included, is -1 (the server never sends one). A
+/// usage not whole fails it only when [strictUsage] (usage.dart).
+Future<CorrectionAnswer> postCorrection(
+  Uri server,
+  String betaKey,
+  Map<String, Object?> body, {
+  bool strictUsage = true,
+}) async {
   final json = await postJson(server, 'correction', betaKey, body);
   if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _correctionKeys)) throw const ReadingFailure(-1);
   final list = json['ops'];
   final unapplied = json['unapplied'];
-  final usage = _calls(json['usage']);
+  final usage = usageOf(json['usage'], UsageRoute.correction, strict: strictUsage);
   if (list is! List<Object?> || unapplied is! String || usage == null) throw const ReadingFailure(-1);
   final ops = [for (final o in list) opFromJson(o)];
   if (ops.contains(null)) throw const ReadingFailure(-1);
@@ -206,21 +214,27 @@ Future<CorrectionAnswer> postCorrection(Uri server, String betaKey, Map<String, 
 
 /// SoulDreams Dev's own: our server, with the build's beta key; with no
 /// server or a beta key not of its shape, every step fails (-2). The calls'
-/// counts are kept only when [keepUsage] (head's message 34).
-OpeningSend liveOpening({required String betaKey, String server = Hosts.server, bool keepUsage = false}) {
+/// counts are kept only when [keepUsage] (head's message 34); a usage not
+/// whole fails a step only when [strictUsage] (SoulDreams Dev's; usage.dart).
+OpeningSend liveOpening({
+  required String betaKey,
+  String server = Hosts.server,
+  bool keepUsage = false,
+  bool strictUsage = false,
+}) {
   final on = server.isNotEmpty && _betaShape.hasMatch(betaKey);
   Uri at() => on ? Uri.parse(server) : throw const ReadingFailure(-2);
   return OpeningSend(
     mirror: (body) async {
-      final a = await postMirror(at(), betaKey, body);
+      final a = await postMirror(at(), betaKey, body, strictUsage: strictUsage);
       return (dreams: a.dreams, splits: a.splits, usage: keepUsage ? a.usage : null);
     },
     next: (body) async {
-      final a = await postOpening(at(), betaKey, body);
+      final a = await postOpening(at(), betaKey, body, strictUsage: strictUsage);
       return (next: a.next, usage: keepUsage ? a.usage : null);
     },
     correct: (body) async {
-      final a = await postCorrection(at(), betaKey, body);
+      final a = await postCorrection(at(), betaKey, body, strictUsage: strictUsage);
       return (ops: a.ops, unapplied: a.unapplied, usage: keepUsage ? a.usage : null);
     },
   );

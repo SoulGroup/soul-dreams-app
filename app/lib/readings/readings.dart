@@ -20,6 +20,7 @@ import 'package:flutter/foundation.dart';
 import '../core/hosts.dart';
 import '../journal/night.dart';
 import '../life_context/life_context.dart';
+import 'usage.dart';
 
 /// The server gave no readings: its HTTP status, 0 for no answer, -1 for an
 /// answer that is not one to three whole readings, -2 for no server or beta
@@ -82,15 +83,13 @@ Band? _bandOf(Object? x) {
 }
 
 // The answer in [json], or null when it is not one to three whole readings,
-// a whole band and a list of whole calls.
-NightAnswer? _answerOf(Object? json) {
+// a whole band and its calls (usage.dart; [strict] as there).
+NightAnswer? _answerOf(Object? json, {required bool strict}) {
   if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _answerKeys)) return null;
   final band = _bandOf(json['band']);
   if (band == null) return null;
-  final calls = json['usage'];
-  if (calls is! List<Object?>) return null;
-  final usage = [for (final c in calls) ModelUsage.fromJson(c)];
-  if (usage.contains(null)) return null;
+  final usage = usageOf(json['usage'], UsageRoute.reading, strict: strict);
+  if (usage == null) return null;
   final list = json['readings'];
   if (list is! List<Object?> || list.isEmpty || list.length > maxReadings) return null;
   final readings = <Reading>[];
@@ -101,12 +100,14 @@ NightAnswer? _answerOf(Object? json) {
     if (lens is! int || lens < 0 || text is! String || text.isEmpty) return null;
     readings.add(Reading(lens, text));
   }
-  return (readings: readings, band: band, usage: usage.cast<ModelUsage>());
+  return (readings: readings, band: band, usage: usage);
 }
 
-/// Sends [body] to [server]'s /reading; completes with the answer (200).
-Future<NightAnswer> postReading(Uri server, String betaKey, Map<String, Object?> body) async =>
-    _answerOf(await postJson(server, 'reading', betaKey, body)) ?? (throw const ReadingFailure(-1));
+/// Sends [body] to [server]'s /reading; completes with the answer (200). A
+/// usage not whole fails it only when [strictUsage] (usage.dart).
+Future<NightAnswer> postReading(Uri server, String betaKey, Map<String, Object?> body, {bool strictUsage = true}) async =>
+    _answerOf(await postJson(server, 'reading', betaKey, body), strict: strictUsage) ??
+    (throw const ReadingFailure(-1));
 
 /// Sends [body] to [path] on [server] with the beta key; completes with
 /// the answer's JSON (200). Not 200: its status; no answer: 0; not JSON: -1.
@@ -145,12 +146,18 @@ Future<Object?> postJson(Uri server, String path, String betaKey, Map<String, Ob
 
 /// SoulDreams Dev's own: our server, with the build's beta key; with no
 /// server or a beta key not of its shape, every reading fails (-2). The
-/// calls' counts are kept only when [keepUsage] (head's message 34).
-SendNight liveReading({required String betaKey, String server = Hosts.server, bool keepUsage = false}) {
+/// calls' counts are kept only when [keepUsage] (head's message 34); a
+/// usage not whole fails it only when [strictUsage] (SoulDreams Dev's).
+SendNight liveReading({
+  required String betaKey,
+  String server = Hosts.server,
+  bool keepUsage = false,
+  bool strictUsage = false,
+}) {
   final on = server.isNotEmpty && _betaShape.hasMatch(betaKey);
   return (body) async {
     if (!on) throw const ReadingFailure(-2);
-    final answer = await postReading(Uri.parse(server), betaKey, body);
+    final answer = await postReading(Uri.parse(server), betaKey, body, strictUsage: strictUsage);
     return keepUsage ? answer : (readings: answer.readings, band: answer.band, usage: null);
   };
 }

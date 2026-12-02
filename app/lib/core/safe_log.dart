@@ -168,6 +168,12 @@ enum LogEvent {
   /// The close (D171): the night could not be read as the close opened; the
   /// close stays blank, the page works on.
   closeStartFailed,
+
+  /// A usage record in our server's answer that is not whole, in a build
+  /// that is not SoulDreams Dev (head's message 48; banked item 176 (a)):
+  /// ignored and counted, with the route (0 the mirror, 1 a turn, 2 a
+  /// correction, 3 a reading, 4 a reflection) and how many records.
+  usageMalformed,
 }
 
 abstract final class SafeLog {
