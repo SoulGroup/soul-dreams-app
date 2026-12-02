@@ -25,6 +25,9 @@ import type { Construct } from 'constructs';
 import { FEEDBACK_BUCKET_VARIABLE } from '../src/feedback.ts';
 import { type Deployment, DEPLOYMENT_VARIABLE, PARAMETERS_OF } from '../src/parameter-names.ts';
 
+
+/** The Cohort 0 function's time limit, in seconds (D182). */
+export const COHORT0_SECONDS = 300;
 export const REGION = 'eu-north-1';
 
 export interface ServerStackProps {
@@ -95,7 +98,9 @@ export class ServerStack extends Stack {
       systemLogLevelV2: lambda.SystemLogLevel.WARN,
       // A cold start, then Parameter Store, then Soniox or S3 (D71 Q20); a
       // painting waits for BFL up to 30 seconds, each request up to 10 (D162).
-      timeout: Duration.seconds(60),
+      // The Cohort 0 server runs the readings' chain, about ten calls one after
+      // another (D182; the plan's question 15): five minutes; the testers' a minute.
+      timeout: Duration.seconds(props.deployment === 'cohort0' ? COHORT0_SECONDS : 60),
       environment: {
         [FEEDBACK_BUCKET_VARIABLE]: feedback.bucketName,
         ...(props.deployment === 'cohort0' ? { [DEPLOYMENT_VARIABLE]: 'cohort0' } : {}),

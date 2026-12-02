@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { ServerStack } from '../infra/stack.ts';
+import { COHORT0_SECONDS, ServerStack } from '../infra/stack.ts';
 
 const app = new App({ context: { 'aws:cdk:version-reporting': true } });
 const stack = new ServerStack(app, 'Test', {
@@ -249,6 +249,9 @@ test('the Cohort 0 server names itself; the testers one sets nothing', () => {
     (Object.values(t.findResources('AWS::Lambda::Function'))[0] as { Properties: { Environment: { Variables: Record<string, unknown> } } })
       .Properties.Environment.Variables;
   assert.deepEqual(Object.keys(variables(cohort0)).sort(), ['FEEDBACK_BUCKET', 'SOULDREAMS_DEPLOYMENT']);
+  // D182: the Cohort 0 function waits five minutes for the readings' chain; the testers' one minute.
+  cohort0.hasResourceProperties('AWS::Lambda::Function', { Timeout: 300 });
+  assert.equal(COHORT0_SECONDS, 300);
   assert.equal(variables(cohort0)['SOULDREAMS_DEPLOYMENT'], 'cohort0');
   assert.deepEqual(Object.keys(variables(template)), ['FEEDBACK_BUCKET']);
 });

@@ -149,7 +149,7 @@ Future<MirrorAnswer> postMirror(
   Map<String, Object?> body, {
   bool strictUsage = true,
 }) async {
-  final json = await postJson(server, 'mirror', betaKey, body);
+  final json = await postJson(server, 'mirror', betaKey, body, wait: chainWait);
   final sent = body['dreams'];
   if (json is! Map<String, Object?> || !setEquals(json.keys.toSet()..remove('splits'), _mirrorKeys)) {
     throw const ReadingFailure(-1);
@@ -183,7 +183,7 @@ Future<MirrorAnswer> postMirror(
 /// Sends [body] to [server]'s /opening; completes with the next turn. A
 /// usage not whole fails it only when [strictUsage] (usage.dart).
 Future<NextAnswer> postOpening(Uri server, String betaKey, Map<String, Object?> body, {bool strictUsage = true}) async {
-  final json = await postJson(server, 'opening', betaKey, body);
+  final json = await postJson(server, 'opening', betaKey, body, wait: chainWait);
   if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _nextKeys)) throw const ReadingFailure(-1);
   final next = _nextOf(json['next']);
   final usage = usageOf(json['usage'], UsageRoute.opening, strict: strictUsage);

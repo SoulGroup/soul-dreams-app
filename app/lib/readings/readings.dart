@@ -39,6 +39,12 @@ typedef NightAnswer = ({List<Reading> readings, Band band, List<ModelUsage>? usa
 typedef SendNight = Future<NightAnswer> Function(Map<String, Object?> body);
 
 const _wait = Duration(seconds: 30);
+
+/// The wait for an answer the server composes in several model calls, each
+/// with its check (D182; the orchestration plan's question 15): the mirror
+/// with its lines, a turn of the opening, the readings' chain, a
+/// reflection; inside the Cohort 0 function's five minutes.
+const chainWait = Duration(seconds: 290);
 final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
 const _readingKeys = {'lens', 'text'};
 const _answerKeys = {'readings', 'band', 'usage'};
@@ -106,27 +112,34 @@ NightAnswer? _answerOf(Object? json, {required bool strict}) {
 /// Sends [body] to [server]'s /reading; completes with the answer (200). A
 /// usage not whole fails it only when [strictUsage] (usage.dart).
 Future<NightAnswer> postReading(Uri server, String betaKey, Map<String, Object?> body, {bool strictUsage = true}) async =>
-    _answerOf(await postJson(server, 'reading', betaKey, body), strict: strictUsage) ??
+    _answerOf(await postJson(server, 'reading', betaKey, body, wait: chainWait), strict: strictUsage) ??
     (throw const ReadingFailure(-1));
 
 /// Sends [body] to [path] on [server] with the beta key; completes with
-/// the answer's JSON (200). Not 200: its status; no answer: 0; not JSON: -1.
-Future<Object?> postJson(Uri server, String path, String betaKey, Map<String, Object?> body) async {
+/// the answer's JSON (200). Not 200: its status; no answer within [wait]
+/// (connecting within 30 seconds): 0; not JSON: -1.
+Future<Object?> postJson(
+  Uri server,
+  String path,
+  String betaKey,
+  Map<String, Object?> body, {
+  Duration wait = _wait,
+}) async {
   final client = HttpClient()
     ..userAgent = null
     ..connectionTimeout = _wait;
   final String answer;
   try {
     final bytes = utf8.encode(jsonEncode(body));
-    final request = await client.postUrl(server.resolve(path)).timeout(_wait);
+    final request = await client.postUrl(server.resolve(path)).timeout(wait);
     request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $betaKey');
     request.headers.contentType = ContentType.json;
     request.contentLength = bytes.length;
     request.add(bytes);
-    final reply = await request.close().timeout(_wait);
+    final reply = await request.close().timeout(wait);
     if (reply.statusCode != 200) throw ReadingFailure(reply.statusCode);
     try {
-      answer = await utf8.decodeStream(reply).timeout(_wait);
+      answer = await utf8.decodeStream(reply).timeout(wait);
     } on FormatException {
       throw const ReadingFailure(-1);
     }

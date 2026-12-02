@@ -101,7 +101,7 @@ Future<ReflectAnswer> postReflection(
   Map<String, Object?> body, {
   bool strictUsage = true,
 }) async =>
-    _reflectionOf(await postJson(server, 'reflection', betaKey, body), body, strict: strictUsage) ??
+    _reflectionOf(await postJson(server, 'reflection', betaKey, body, wait: chainWait), body, strict: strictUsage) ??
     (throw const ReadingFailure(-1));
 
 /// SoulDreams Dev's own: our server, with the build's beta key; with no
