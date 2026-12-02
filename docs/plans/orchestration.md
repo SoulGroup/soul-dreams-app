@@ -10862,4 +10862,668 @@ index 38b4bf3..da7f69d 100644
  
 ```
 
+## Part 8, third amendment: Task 11b, K's needs against the Waking-Material Pass (2026-12-02)
+
+The pass is imported (`c163e79`, `docs/source/lens-register-waking-material-pass.md`, C82-I, 32eeb771). This
+amendment writes the block that the second amendment left for after the import. It replaces that section's
+"Meanwhile" sentence: until this block lands, the readings choose as before.
+
+### What the pass's table gives
+
+"The table" has one row per lens file. Its last column, "What waking material could ADD", opens with the answer that
+may add the purchase. For the twelve admitted lenses:
+
+| Lens | VALUE | What may add purchase |
+|---|---|---|
+| Talmudic | NAMES (tonight's stance) | **the stance answer** (conjoined with clause 1, met from the dream) |
+| Biblical | NAMES (the asking of the reading) | **the asking answer, alone** (clause 3 is a disjunct: no dream clause beside it) |
+| Artemidorus, Islamic taʿbīr, Zhuangzi–Liezi, Asclepian | NAMES | nothing ("Nothing — neither") |
+| Adlerian, Advaita, Existential, Jungian, Sufi, Tibetan | DOES NOT | nothing |
+
+The bridge answer adds purchase only for Freudian, which is not among the twelve. So no admitted lens is supplied by
+the bridge today. The rule is built anyway, because the table, not the code, decides that.
+
+Lens Practice §3.3 says where such a purchase goes: "A purchase that exists only because of waking material grounds
+on the concentrated image and is ordered with spill, never with anchor". It is spent after every dream-grounded
+purchase, anchor and spill. And it is purchase: a night where the chosen image has purchase only through waking
+material is not the no-purchase case. This also settles the pass's WM-4 for the build: Biblical's asking-alone
+purchase grounds on the chosen image.
+
+### Task 11b · the build
+
+- **The generator** (`tool/checks/modelgen.py`):
+  - It reads the pass as one more checked copy (`copies()`).
+  - Each lens in `inserts.json` gains `waking`, which is `"stance"`, `"asking"`, `"bridge"` or `null`. The value
+    comes by rule from how the row's last cell opens: "The stance answer", "The asking answer", "The bridge answer",
+    or "Nothing".
+  - None of the pass's words is copied: the model is never given them.
+  - It refuses (G1 then refuses the tree) on any of these: the table missing; a row not of six cells; any other
+    opening; an answer on a row whose VALUE is not NAMES; an admitted lens with no row, or with two.
+  - Today's output: Talmudic `stance`, Biblical `asking`, the other ten `null`.
+- **The server** (`instructions.ts`):
+  - `Lens` gains `waking`, read strictly (`WAKING`).
+  - Inserts without it, or with any other value, are refused (`inserts-file`).
+- **K's selection** (`reading-live.ts`):
+  - An answer supplies a need only to a tradition whose table answer it is: the stance supplies `tonight_stance`,
+    the asking `session_asking`, the bridge `day_residue`. The bridge supplies only on the image it was asked of
+    (the chosen one).
+  - An answer supplies only when it was given. The stance or bridge counts when its turn was answered. The asking
+    counts by `askingPresent`, as the depth score reads it (51.27).
+  - Nothing else is ever told.
+  - The order is:
+    1. Anchor: dream-grounded purchase on the chosen image (K's purchase with no needs).
+    2. Spill: dream-grounded purchase on the chain's other images.
+    3. Waking: the traditions whose purchase exists only because of waking material. These are a K purchase whose
+       every need its answer supplies, or, for the asking, the asking alone.
+
+    Each group is in the night's seeded order (the waking group by `seed + 3`).
+  - None in any group: drawn by the seed, as before.
+- **Tests** (server):
+  - The inserts' `waking` is read and refused strictly.
+  - The real inserts give Talmudic `stance` and Biblical `asking`, and nothing else.
+  - The stance supplies only a tradition the table names for it.
+  - A waking purchase is spent after the spill, and supplies nothing when its answer was not given.
+  - The asking alone lets its tradition read after the dream's, and not without an asking.
+  - The bridge supplies only on the image it was asked of, and not without a bridge.
+  - The existing "needing what was not told" test now names its tradition's answer.
+- **Tests** (guards, `test_modelgen.py`, on an invented table):
+  - The answers read by rule.
+  - Each refusal.
+  - G1 refuses a tree without the pass.
+- **Rows**:
+  - S558, S559 and S565 repointed (they named the old `told`).
+  - New server rows S581 to S590.
+  - Eleven new guard mutations: `modelgen.py`'s waking rules.
+- **Counts after it**: server `ℹ tests 499`, `ℹ fail 0`; app unchanged (`+1343 ~9`); server rows 569; guard
+  mutations 296.
+- **Commit**: `Server and checks: K's needs decided by the Waking-Material Pass's table; a purchase by waking
+  material spent after the dream's (head's message 50, item 1)`.
+
+**Its place in the order**: after Task 14c, before the deploy (Part 5). Replayed from the committed tree: the
+generator is run after the block (`python3 tool/checks/modelgen.py --write`), as after Tasks 5 and 7.
+
+**For the head** (question 30, added to the questions file): Biblical's row reads "an asking other than *none*". The
+build counts any answer to the asking, "nothing" included, as 51.27 ruled for the depth score. So on a night whose
+asking is "nothing", Biblical may read through the asking alone. If "none" should supply nothing here, then a step has
+to judge it, or E and F's found question has to stand alone.
+
+### The third amendment's proof
+
+1. Built in `.scratch/or2/w/` on top of Task 14c's state, test-first.
+2. **Replayed**: Task 3's block, the eleven blocks of Part 8, Task 14c's and this one, applied in order with `git
+   apply` (`GIT_CEILING_DIRECTORIES` set) to a fresh copy of the committed tree at `c163e79` (the pass imported), the
+   generator run after: `server/src`, `server/test`, `server/scripts`, `server/infra`, `server/instructions`, `app/lib`,
+   `app/test`, `tool` and `docs/source` byte-identical to the build; there `npm run check` clean, `ℹ tests 499`, `ℹ fail
+   0`, `modelgen: equal`.
+3. **Rows**: the whole server table on the build, `caught 569 of 569` (three new rows rewritten first so that they
+   compile); the guards' own `mutations: 296 run, all caught`; their tests all passing but `test_check_all` (git, as
+   before); the guards' walk finds nothing the committed tree's does not.
+4. **Not proven here**: anything live.
+
+### Block: Task 11b · K's needs against the Waking-Material Pass
+
+```diff
+diff --git a/server/src/instructions.ts b/server/src/instructions.ts
+index 9115c81..e3ce658 100644
+--- a/server/src/instructions.ts
++++ b/server/src/instructions.ts
+@@ -47,11 +47,20 @@ export function readInstructions(dir: URL): Instruction[] {
+ export const INSERTS = 'inserts/inserts.json';
+ export const LENS_FOLDER = 'lenses/';
+ 
+-/** One admitted lens, in W13's order: its label, its file (sections 3, 4, 5, 6, 11), whether it has an account of a night. */
++/** The waking answer the Waking-Material Pass's table says may add a lens's purchase (head's message 50, item 1). */
++export const WAKING = ['stance', 'asking', 'bridge'] as const;
++export type Waking = (typeof WAKING)[number];
++
++/**
++ * One admitted lens, in W13's order: its label, its file (sections 3, 4, 5,
++ * 6, 11), whether it has an account of a night, and the waking answer that
++ * may add its purchase, or null.
++ */
+ export interface Lens {
+   readonly label: string;
+   readonly file: string;
+   readonly night: boolean;
++  readonly waking: Waking | null;
+ }
+ 
+ /** What a depth score buys (Lens Practice §3.2): its lens count and its Length cell, word for word. */
+@@ -91,11 +100,12 @@ export function parseInserts(text: string): Inserts {
+   if (!record(marks) || !Object.values(marks).every((v) => typeof v === 'string' && v.trim() !== '')) return bad();
+   if (!Array.isArray(lenses) || lenses.length !== 12) return bad();
+   const list = lenses.map((l: unknown): Lens => {
+-    if (!record(l) || Object.keys(l).sort().join() !== 'file,label,night') return bad();
+-    const { label, file, night } = l;
++    if (!record(l) || Object.keys(l).sort().join() !== 'file,label,night,waking') return bad();
++    const { label, file, night, waking } = l;
+     if (typeof label !== 'string' || label.trim() === '' || typeof night !== 'boolean') return bad();
+     if (typeof file !== 'string' || !/^[a-z-]+\.md$/.test(file)) return bad();
+-    return Object.freeze({ label, file, night });
++    if (waking !== null && !(WAKING as readonly unknown[]).includes(waking)) return bad();
++    return Object.freeze({ label, file, night, waking: waking as Waking | null });
+   });
+   return Object.freeze({
+     marks: Object.freeze({ ...(marks as Record<string, string>) }),
+diff --git a/server/src/reading-live.ts b/server/src/reading-live.ts
+index b4bb11a..d21580b 100644
+--- a/server/src/reading-live.ts
++++ b/server/src/reading-live.ts
+@@ -3,7 +3,8 @@
+ // did not reach them (Interpret Now), the budget from the depth score, K's
+ // purchase on dream material, the traditions chosen (anchor before spill,
+ // a seeded order inside each group; never one whose reading needs what was
+-// not told), one N for each in parallel with its span checked and N-check,
++// not told; then those whose purchase exists only because of waking
++// material, as the Waking-Material Pass's table allows), one N for each in parallel with its span checked and N-check,
+ // a decline at most once a night, O's divergence on a block that passed and
+ // N-check again, then the arc (P, P-check) by the lens with a night account
+ // and purchase in the most dreams. A reading whose span fails, twice, is not
+@@ -13,7 +14,7 @@
+ // TECH·5's additions and the series question (X) for the recurrence, so the
+ // band carries neither (the plan's questions 3 and 7). Nothing is logged but
+ // codes and numbers (R3).
+-import type { Inserts } from './instructions.ts';
++import type { Inserts, Waking } from './instructions.ts';
+ import type { Call } from './models.ts';
+ import {
+   askingPresent,
+@@ -133,13 +134,20 @@ export async function readLive(
+   const chain = chosen === null ? order : [chosen, ...order.filter((i) => !same(i, chosen))];
+   const score = depthScore(turns, state);
+   const spend = budget[String(score) as '1'];
+-  const told: Readonly<Record<Need, boolean>> = {
+-    station: false,
+-    history: false,
+-    asking_of_the_night: false,
+-    day_residue: false,
+-    tonight_stance: answered(turns, 'stance'),
+-    session_asking: askingPresent(turns, state),
++  // Waking material, for purchase only (Lens Practice §3.1, §3.3): each
++  // answer supplies only what its question draws, and only to a tradition
++  // the Waking-Material Pass's table names for it (head's message 50, item
++  // 1); the bridge, only on the image it was asked of. Nothing else is told.
++  const draws: Readonly<Record<Waking, Need>> = { stance: 'tonight_stance', asking: 'session_asking', bridge: 'day_residue' };
++  const given: Readonly<Record<Waking, boolean>> = {
++    stance: answered(turns, 'stance'),
++    asking: askingPresent(turns, state),
++    bridge: answered(turns, 'bridge'),
++  };
++  const wakingOf = (label: string): Waking | null => lenses.find((l) => l.label === label)?.waking ?? null;
++  const supplies = (label: string, need: Need, img: Image): boolean => {
++    const w = wakingOf(label);
++    return w !== null && given[w] && draws[w] === need && (w !== 'bridge' || (chosen !== null && same(img, chosen)));
+   };
+   const evidenced = (m: Marker) => ({ marker: m.marker, evidence: dreams.some((d) => occursIn(m.evidence, d)) ? m.evidence : '' });
+ 
+@@ -177,18 +185,34 @@ export async function readLive(
+     purchases = ran.value;
+   }
+ 
+-  // The traditions: those with purchase on the chosen image first, then the
+-  // spill's, each group in the night's seeded order; never one needing what
+-  // was not told. None with purchase anywhere: drawn by the seed, each to read
+-  // or decline (C156-I ruling 8).
+-  const eligible = (img: Image): string[] =>
+-    labels.filter((label) => purchases.some((p) => p.label === label && p.word === img.word && p.purchase && p.needs.every((n) => told[n])));
+-  const anchor = chosen === null ? [] : seeded(eligible(chosen), seed);
++  // The traditions: those with purchase on the chosen image's dream material
++  // first, then the spill's, then those whose purchase exists only because
++  // of waking material (grounded on the chosen image, never with anchor:
++  // Lens Practice §3.3), each group in the night's seeded order; never one
++  // needing what was not told. The asking alone meets Biblical's clause 3,
++  // with no dream clause beside it (the pass's table; WM-4). None with
++  // purchase anywhere: drawn by the seed, each to read or decline (C156-I
++  // ruling 8).
++  const grounded = (img: Image): string[] =>
++    labels.filter((label) => purchases.some((p) => p.label === label && p.word === img.word && p.purchase && p.needs.length === 0));
++  const anchor = chosen === null ? [] : seeded(grounded(chosen), seed);
+   const spill = seeded(
+-    chain.slice(1).flatMap(eligible).filter((l, i, all) => all.indexOf(l) === i && !anchor.includes(l)),
++    chain.slice(1).flatMap(grounded).filter((l, i, all) => all.indexOf(l) === i && !anchor.includes(l)),
+     seed + 1,
+   );
+-  const ranked = anchor.length + spill.length > 0 ? [...anchor, ...spill] : seeded(labels, seed);
++  const byWaking = (label: string): boolean => {
++    const w = wakingOf(label);
++    if (w === null || !given[w]) return false;
++    if (w === 'asking') return true;
++    return chain.some((img) =>
++      purchases.some((p) => p.label === label && p.word === img.word && p.purchase && p.needs.length > 0 && p.needs.every((n) => supplies(label, n, img))),
++    );
++  };
++  const waking = seeded(
++    labels.filter((l) => !anchor.includes(l) && !spill.includes(l) && byWaking(l)),
++    seed + 3,
++  );
++  const ranked = anchor.length + spill.length + waking.length > 0 ? [...anchor, ...spill, ...waking] : seeded(labels, seed);
+   const queue = [...ranked];
+ 
+   // N, its span checked by the server, then N-check, composed again once.
+diff --git a/server/test/instructions.test.ts b/server/test/instructions.test.ts
+index 492b396..66080c3 100644
+--- a/server/test/instructions.test.ts
++++ b/server/test/instructions.test.ts
+@@ -79,10 +79,12 @@ test('the fingerprints file is never an instruction', () => {
+ 
+ // D182: the inserts the build makes from the checked copies, read strictly.
+ test('the inserts: marks, lenses and budget, refused on any doubt', () => {
+-  const lens = { label: 'L', file: 'a-b.md', night: false };
++  const lens = { label: 'L', file: 'a-b.md', night: false, waking: null };
+   const budget = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }]));
+   const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens), budget };
+   assert.equal(parseInserts(JSON.stringify(good)).marks['W1 Must'], 'must one');
++  const asking = { ...good, lenses: [...good.lenses.slice(1), { ...lens, waking: 'asking' }] };
++  assert.equal(parseInserts(JSON.stringify(asking)).lenses[11]?.waking, 'asking');
+   const bad = [
+     '{',
+     JSON.stringify({ ...good, extra: 1 }),
+@@ -90,6 +92,8 @@ test('the inserts: marks, lenses and budget, refused on any doubt', () => {
+     JSON.stringify({ ...good, lenses: good.lenses.slice(1) }),
+     JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, file: '../x.md' }] }),
+     JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, night: 'yes' }] }),
++    JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, waking: 'station' }] }),
++    JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { label: 'L', file: 'a-b.md', night: false }] }),
+     JSON.stringify({ ...good, budget: { ...budget, '5': { lenses: 4, length: 'x' } } }),
+   ];
+   for (const text of bad) assert.throws(() => parseInserts(text), (e: Error) => e.message === 'inserts-file', text);
+@@ -97,4 +101,12 @@ test('the inserts: marks, lenses and budget, refused on any doubt', () => {
+   assert.equal(real.lenses.length, 12);
+   assert.deepEqual([1, 2, 3, 4, 5].map((n) => real.budget[String(n) as '1'].lenses), [1, 2, 3, 3, 3]);
+   assert.deepEqual(real.lenses.filter((l) => l.night).map((l) => l.file), ['talmudic.md', 'biblical.md']);
++  // The Waking-Material Pass's table: the stance adds Talmudic's purchase, the asking Biblical's; nothing else.
++  assert.deepEqual(
++    real.lenses.filter((l) => l.waking !== null).map((l) => [l.file, l.waking]),
++    [
++      ['talmudic.md', 'stance'],
++      ['biblical.md', 'asking'],
++    ],
++  );
+ });
+diff --git a/server/test/reading-live.test.ts b/server/test/reading-live.test.ts
+index 1c2ac01..8545d31 100644
+--- a/server/test/reading-live.test.ts
++++ b/server/test/reading-live.test.ts
+@@ -4,20 +4,20 @@
+ // here, placeholders only (R2).
+ import assert from 'node:assert/strict';
+ import { test } from 'node:test';
+-import type { Inserts } from '../src/instructions.ts';
++import type { Inserts, Waking } from '../src/instructions.ts';
+ import { freshState, type State } from '../src/opening-live.ts';
+ import { readLive, sectionFive } from '../src/reading-live.ts';
+ import type { Turn } from '../src/turns.ts';
+ import { scripted } from './orchestrate.test.ts';
+ 
+ const labels = Array.from({ length: 12 }, (_, i) => `L${i}`);
+-const inserts = (night: number[] = []): Inserts => ({
++const inserts = (night: number[] = [], waking: Record<number, Waking> = {}): Inserts => ({
+   marks: {},
+-  lenses: labels.map((label, i) => ({ label, file: `l${i}.md`, night: night.includes(i) })),
++  lenses: labels.map((label, i) => ({ label, file: `l${i}.md`, night: night.includes(i), waking: waking[i] ?? null })),
+   budget: Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }])) as Inserts['budget'],
+ });
+-const ctx = (night: number[] = []) => ({
+-  inserts: inserts(night),
++const ctx = (night: number[] = [], waking: Record<number, Waking> = {}) => ({
++  inserts: inserts(night, waking),
+   lensText: (file: string) => ['## 3. A', `account ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
+   rulesOf: (id: string) => `[rules ${id}]`,
+ });
+@@ -80,10 +80,64 @@ test('a tradition needing what was not told is never chosen', async () => {
+   ];
+   const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
+   const { ask } = scripted({ K: [k(rows)], N: [block('reading')], 'N-check': [pass] });
+-  const read = await readLive(ask, request([t('stance', 'x')], low), ctx());
++  const read = await readLive(ask, request([t('stance', 'x')], low), ctx([], { 2: 'stance' }));
+   assert.deepEqual(read.readings.map((r) => r.lens), [2]);
+ });
+ 
++// Head's message 50, item 1: the Waking-Material Pass's table decides which
++// tradition an answer may supply, and its purchase comes after the dream's.
++test('the stance supplies only a tradition the table names for it', async () => {
++  const rows = [
++    { label: 'L1', word: 'a door', purchase: true, needs: ['tonight_stance'] },
++    { label: 'L2', word: 'a door', purchase: true, needs: ['tonight_stance'] },
++    { label: 'L4', word: 'a door', purchase: true, needs: ['session_asking'] },
++  ];
++  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
++  const { ask } = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass] });
++  const read = await readLive(ask, request([t('stance', 'x')], low), ctx([], { 1: 'asking', 2: 'stance', 4: 'stance' }));
++  assert.deepEqual(read.readings.map((r) => r.lens), [2]);
++});
++
++test('a purchase by waking material is spent after the spill', async () => {
++  const rows = [
++    { label: 'L2', word: 'a door', purchase: true, needs: ['tonight_stance'] },
++    { label: 'L5', word: 'a boat', purchase: true },
++  ];
++  const n = [block('reading', [{ dream: 2, span: 'a boat', text: 'on "a boat".' }]), block('reading')];
++  const { ask } = scripted({ K: [k(rows)], N: n, 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] });
++  const read = await readLive(ask, request([t('stance', 'x')]), ctx([], { 2: 'stance' }));
++  assert.deepEqual(read.readings.map((r) => r.lens), [5, 2]);
++  // No stance told: it supplies nothing.
++  const none = scripted({ K: [k(rows)], N: [block('reading', [{ dream: 2, span: 'a boat', text: 'on "a boat".' }])], 'N-check': [pass] });
++  assert.deepEqual((await readLive(none.ask, request(), ctx([], { 2: 'stance' }))).readings.map((r) => r.lens), [5]);
++});
++
++test('the asking alone lets its tradition read, after the dream', async () => {
++  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
++  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
++  const asked = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] });
++  const read = await readLive(asked.ask, request([t('asking', 'x')], low), ctx([], { 7: 'asking' }));
++  assert.deepEqual(read.readings.map((r) => r.lens), [1, 7]);
++  const none = scripted({ K: [k(rows)], N: [block('reading')], 'N-check': [pass] });
++  const without = await readLive(none.ask, request([], low), ctx([], { 7: 'asking' }));
++  assert.deepEqual(without.readings.map((r) => r.lens), [1]);
++});
++
++test('the bridge supplies only on the image it was asked of', async () => {
++  const on = (word: string) => [
++    { label: 'L1', word: 'a door', purchase: true },
++    { label: 'L3', word, purchase: true, needs: ['day_residue'] },
++  ];
++  const bridged = [t('bridge', 'x')];
++  const o = ['{"diverges":null}', '{"diverges":null}'];
++  const chosen = scripted({ K: [k(on('a door'))], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: o });
++  assert.deepEqual((await readLive(chosen.ask, request(bridged), ctx([], { 3: 'bridge' }))).readings.map((r) => r.lens), [1, 3]);
++  const other = scripted({ K: [k(on('a boat'))], N: [block('reading')], 'N-check': [pass] });
++  assert.deepEqual((await readLive(other.ask, request(bridged), ctx([], { 3: 'bridge' }))).readings.map((r) => r.lens), [1]);
++  const unbridged = scripted({ K: [k(on('a door'))], N: [block('reading')], 'N-check': [pass] });
++  assert.deepEqual((await readLive(unbridged.ask, request(), ctx([], { 3: 'bridge' }))).readings.map((r) => r.lens), [1]);
++});
++
+ test('anchor before spill', async () => {
+   const rows = [
+     { label: 'L5', word: 'a boat', purchase: true },
+diff --git a/server/test/reflection-live.test.ts b/server/test/reflection-live.test.ts
+index 072cfcf..c6aaf73 100644
+--- a/server/test/reflection-live.test.ts
++++ b/server/test/reflection-live.test.ts
+@@ -8,7 +8,7 @@ import { reflectLive } from '../src/reflection-live.ts';
+ import type { ReflectionRequest } from '../src/reflection.ts';
+ import { scripted } from './orchestrate.test.ts';
+ 
+-const lenses: Lens[] = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, file: 'x.md', night: false }));
++const lenses: Lens[] = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, file: 'x.md', night: false, waking: null }));
+ const ctx = { lenses, rulesOf: (id: string) => `[rules ${id}]` };
+ const read: ReflectionRequest = {
+   lang: 'en',
+diff --git a/tool/checks/modelgen.py b/tool/checks/modelgen.py
+index 4d40585..4873e40 100644
+--- a/tool/checks/modelgen.py
++++ b/tool/checks/modelgen.py
+@@ -11,9 +11,17 @@
+ #    the step files carry that a copy can fill, its text (`marks`), and
+ #    the twelve lenses in W13's order (`lenses`): each one's label, its
+ #    file, and whether its section 10 opens by saying it has an account of
+-#    a night (`night`, the arc's speakers, Lens Practice §9); and Lens
++#    a night (`night`, the arc's speakers, Lens Practice §9), and which
++#    waking answer may add its purchase (`waking`, below); and Lens
+ #    Practice §3.2's table, the lenses and the length each depth score
+ #    buys (`budget`, its Length cells word for word).
++# 3. `waking`: from the Waking-Material Pass's "The table" (head's message
++#    50, item 1), each admitted lens's row, by its file. Its last cell
++#    ("What waking material could ADD") opens with the answer: "The stance
++#    answer", "The asking answer" or "The bridge answer" give `stance`,
++#    `asking` or `bridge`, and "Nothing" gives null; any other opening, a
++#    row not of six cells, an answer on a row whose VALUE is not NAMES, or
++#    a lens with no row or two refuses. None of its words is copied.
+ #
+ # The marks it fills: `TECH·n English` (the founder's list, items joined
+ # by ", "); `<handle> Must` and `<handle> Never` (the register's columns);
+@@ -45,6 +53,11 @@ LENS_PRACTICE = 'docs/source/lens-practice.md'
+ BUDGET_HEAD = '| Score | Lenses for the night | Length |'
+ BUDGET_ROW = re.compile(r'^\| ([1-5]) \| ([1-3]) \| (\S.*\S) \|$')
+ CLOSE = 'docs/source/the-close.md'
++WAKING = 'docs/source/lens-register-waking-material-pass.md'
++WAKING_HEADING = '## The table'
++WAKING_ROW = re.compile(r'^\| (lens-[a-z-]+\.md) \(')
++WAKING_ANSWERS = (('The stance answer', 'stance'), ('The asking answer', 'asking'), ('The bridge answer', 'bridge'),
++                  ('Nothing', None))
+ INSERTS_FILE = INSERTS + 'inserts.json'
+ # W13's parts, in its order (C155-I items 2 and 3), and the file of each.
+ LENS_NAMES = ('jungian', 'adlerian', 'existential-phenomenological', 'artemidorus', 'islamic-tabir', 'sufi',
+@@ -72,7 +85,7 @@ def lens_source(name):
+ 
+ def copies():
+     # The checked copies only this generator reads.
+-    return [OPENING, CLOSE, LENS_PRACTICE] + [lens_source(n) for n in LENS_NAMES]
++    return [OPENING, CLOSE, LENS_PRACTICE, WAKING] + [lens_source(n) for n in LENS_NAMES]
+ 
+ 
+ def sources():
+@@ -140,6 +153,35 @@ def budget_of(text):
+     return budget
+ 
+ 
++def waking_of(text):
++    # The table's rows, from its heading to the next `## `: {file: answer}.
++    lines = text.split('\n')
++    try:
++        at = lines.index(WAKING_HEADING)
++    except ValueError:
++        raise ModelError('waking-table-missing')
++    found = {}
++    for line in lines[at + 1:]:
++        if line.startswith('## '):
++            break
++        m = WAKING_ROW.match(line)
++        if not m:
++            continue
++        cells = [c.strip() for c in line.strip().strip('|').split(' | ')]
++        if len(cells) != 6:
++            raise ModelError('waking-table-shape')
++        cell = cells[5].lstrip('*')
++        answers = [code for opening, code in WAKING_ANSWERS if cell.startswith(opening)]
++        if len(answers) != 1:
++            raise ModelError('waking-answer-unknown')
++        if answers[0] is not None and cells[1] != '**NAMES**':
++            raise ModelError('waking-table-shape')
++        if m.group(1) in found:
++            raise ModelError('waking-row-twice')
++        found[m.group(1)] = answers[0]
++    return found
++
++
+ def register_rows(data):
+     rows = list(csv.DictReader(io.StringIO(text_of(data, 'register-not-text'))))
+     return {r['handle']: r for r in rows}
+@@ -199,13 +241,17 @@ def generate(read, step_files):
+         raise ModelError('lists-shape')
+     docs = {'D8': copy_items(text_of(read(OPENING), 'opening-not-text')),
+             'Close': copy_items(text_of(read(CLOSE), 'close-not-text'))}
++    waking = waking_of(text_of(read(WAKING), 'waking-not-text'))
+     outputs = {}
+     lenses = []
+     for name, label in zip(LENS_NAMES, labels):
+         text = text_of(read(lens_source(name)), 'lens-not-text')
+         path = LENSES + name + '.md'
+         outputs[path] = lens_file(label, text)
+-        lenses.append({'label': label, 'file': name + '.md', 'night': night_of(text)})
++        if 'lens-%s.md' % name not in waking:
++            raise ModelError('waking-row-missing')
++        lenses.append({'label': label, 'file': name + '.md', 'night': night_of(text),
++                       'waking': waking['lens-%s.md' % name]})
+     marks = {}
+     for mark in marks_in(step_files):
+         tech = TECH.match(mark)
+diff --git a/tool/checks/tests/mutations.py b/tool/checks/tests/mutations.py
+index 844e697..0eb06c5 100644
+--- a/tool/checks/tests/mutations.py
++++ b/tool/checks/tests/mutations.py
+@@ -643,6 +643,29 @@ MUTATIONS = [
+      ['test_modelgen.Generate.test_a_budget_table_out_of_order_refuses']),
+     ('g2_copies.py', "and not p.startswith((LENSES, INSERTS))]", "and not p.startswith((LENSES,))]",
+      ['test_g2_instructions.G2Instructions.test_inserts_folder_is_not_this_row']),
++    # Task 11b: the Waking-Material Pass's table, read by rule (head's message 50, item 1).
++    ('modelgen.py', "('The asking answer', 'asking')", "('The asking answer', 'stance')",
++     ['test_modelgen.Generate.test_waking_is_the_pass_table_answer']),
++    ('modelgen.py', "('Nothing', None))", "('Nothing', 'stance'))",
++     ['test_modelgen.Generate.test_waking_is_the_pass_table_answer']),
++    ('modelgen.py', "        cell = cells[5].lstrip('*')", "        cell = cells[5]",
++     ['test_modelgen.Generate.test_waking_is_the_pass_table_answer']),
++    ('modelgen.py', "        if line.startswith('## '):\n            break\n        m = WAKING_ROW",
++     "        m = WAKING_ROW", ['test_modelgen.Generate.test_waking_is_the_pass_table_answer']),
++    ('modelgen.py', "        if len(answers) != 1:", "        if False:",
++     ['test_modelgen.Generate.test_a_waking_answer_unknown_refuses']),
++    ('modelgen.py', "        if answers[0] is not None and cells[1] != '**NAMES**':", "        if False:",
++     ['test_modelgen.Generate.test_a_waking_answer_off_a_names_row_refuses']),
++    ('modelgen.py', "        if len(cells) != 6:", "        if False:",
++     ['test_modelgen.Generate.test_a_waking_row_not_six_cells_refuses']),
++    ('modelgen.py', "        if m.group(1) in found:", "        if False:",
++     ['test_modelgen.Generate.test_a_lens_with_two_waking_rows_refuses']),
++    ('modelgen.py', "        if 'lens-%s.md' % name not in waking:", "        if False:",
++     ['test_modelgen.Generate.test_a_lens_without_its_waking_row_refuses']),
++    ('modelgen.py', "        raise ModelError('waking-table-missing')", "        return {}",
++     ['test_modelgen.Generate.test_no_waking_table_refuses']),
++    ('modelgen.py', "LENS_PRACTICE, WAKING]", "LENS_PRACTICE]",
++     ['test_modelgen.G1Model.test_the_waking_pass_missing_is_refused']),
+ 
+ ]
+ 
+diff --git a/tool/checks/tests/test_modelgen.py b/tool/checks/tests/test_modelgen.py
+index f736a8b..7a8dab9 100644
+--- a/tool/checks/tests/test_modelgen.py
++++ b/tool/checks/tests/test_modelgen.py
+@@ -43,11 +43,23 @@ def budget_table():
+     return ('# LP\n\n' + modelgen.BUDGET_HEAD + '\n|---|---|---|\n' + '\n'.join(rows) + '\n').encode('utf-8')
+ 
+ 
++ADDS = {'talmudic': ('NAMES', '**The stance answer**, a.'), 'biblical': ('NAMES', '**The asking answer — alone.** b'),
++        'sufi': ('NAMES', '**The bridge answer — c**'), 'artemidorus': ('NAMES', '**Nothing — neither.** d')}
++
++
++def waking_table():
++    row = '| lens-%s.md (0000) | **%s** ' '| k | c | `s` | %s |'
++    rows = [row % ((n,) + ADDS.get(n, ('DOES NOT', 'Nothing.'))) for n in modelgen.LENS_NAMES + ('other',)]
++    head = '| File | VALUE ' '| Kind | c | s | a |\n|---|\n'
++    after = '\n\n## The count\n\n' '| lens-x.md (1) | **NAMES** | z |\n'
++    return ('# Pass\n\n' + modelgen.WAKING_HEADING + '\n\n' + head + '\n'.join(rows) + after).encode('utf-8')
++
++
+ def sources():
+     labels = ' / '.join('L%d' % i for i in range(12))
+     register = HEADER + 'W13,p,s,x,,m,,,,written,,%s,,\n' % labels + 'W1,p,s,x,,m,must one,never one,,written,,a,b,\n'
+     files = {CSV: register.encode('utf-8'), LISTS: lists(), modelgen.OPENING: copy_section(5),
+-             modelgen.CLOSE: copy_section(9), modelgen.LENS_PRACTICE: budget_table()}
++             modelgen.CLOSE: copy_section(9), modelgen.LENS_PRACTICE: budget_table(), modelgen.WAKING: waking_table()}
+     for i, name in enumerate(modelgen.LENS_NAMES):
+         files[modelgen.lens_source(name)] = lens(i, night=i in (6, 7))
+     return files
+@@ -108,6 +120,38 @@ class Generate(unittest.TestCase):
+         self.assertEqual([l['file'] for l in lenses], [n + '.md' for n in modelgen.LENS_NAMES])
+         self.assertEqual([i for i, l in enumerate(lenses) if l['night']], [6, 7])
+ 
++    def test_waking_is_the_pass_table_answer(self):
++        lenses = json.loads(made(sources())[modelgen.INSERTS_FILE])['lenses']
++        got = {l['file']: l['waking'] for l in lenses if l['waking'] is not None}
++        self.assertEqual(got, {'talmudic.md': 'stance', 'biblical.md': 'asking', 'sufi.md': 'bridge'})
++        self.assertEqual(len(lenses), 12)
++
++    def waking_refuses(self, old, new, code):
++        files = sources()
++        files[modelgen.WAKING] = files[modelgen.WAKING].replace(old, new, 1)
++        with self.assertRaises(modelgen.ModelError) as e:
++            made(files)
++        self.assertEqual(e.exception.code, code)
++
++    def test_a_waking_answer_unknown_refuses(self):
++        self.waking_refuses(b'**The stance answer**', b'**The station answer**', 'waking-answer-unknown')
++
++    def test_a_waking_answer_off_a_names_row_refuses(self):
++        self.waking_refuses(b'**NAMES** | k | c | `s` | **The asking', b'**DOES NOT** | k | c | `s` | **The asking',
++                            'waking-table-shape')
++
++    def test_a_waking_row_not_six_cells_refuses(self):
++        self.waking_refuses(b'| k | c | `s` | **The bridge', b'| k | `s` | **The bridge', 'waking-table-shape')
++
++    def test_a_lens_without_its_waking_row_refuses(self):
++        self.waking_refuses(b'| lens-advaita.md', b'| lens-advaita2.md', 'waking-row-missing')
++
++    def test_a_lens_with_two_waking_rows_refuses(self):
++        self.waking_refuses(b'| lens-other.md', b'| lens-sufi.md', 'waking-row-twice')
++
++    def test_no_waking_table_refuses(self):
++        self.waking_refuses(modelgen.WAKING_HEADING.encode('utf-8'), b'## A table', 'waking-table-missing')
++
+     def test_a_lens_file_holds_sections_3_4_5_6_11_alone(self):
+         text = made(sources())[guardlib.LENSES + 'sufi.md'].decode('utf-8')
+         heads = [l for l in text.split('\n') if l.startswith('## ')]
+@@ -165,6 +209,11 @@ class G1Model(unittest.TestCase):
+         del files[modelgen.CLOSE]
+         self.assertIn((modelgen.CLOSE, 0, 'model-source-missing'), findings(files))
+ 
++    def test_the_waking_pass_missing_is_refused(self):
++        files = tree()
++        del files[modelgen.WAKING]
++        self.assertIn((modelgen.WAKING, 0, 'model-source-missing'), findings(files))
++
+     def test_a_step_mark_added_needs_its_insert(self):
+         files = tree()
+         files[guardlib.INSTRUCTIONS + 'D.md'] = STEP + '⟨W1 Must⟩ ⟨TECH·4 English⟩'.encode('utf-8')
+diff --git a/tool/server_mutations.py b/tool/server_mutations.py
+index da7f69d..90a3b63 100644
+--- a/tool/server_mutations.py
++++ b/tool/server_mutations.py
+@@ -1503,11 +1503,11 @@ ROWS = [
+     ('S556', 'src/reflection-live.ts', "  if (check.answer === null || passOf(check.answer) !== true) throw new Error('reflection-unreadable');",
+      "  if (check.answer === null || passOf(check.answer) === null) throw new Error('reflection-unreadable');", 'test', 'what U may not give is refused whole'),
+     # The readings' chain (Task 11).
+-    ('S558', 'src/reading-live.ts', 'p.needs.every((n) => told[n])', 'p.needs.every((n) => told[n] || true)',
+-     'test', 'a tradition needing what was not told is never chosen'),
++    ('S558', 'src/reading-live.ts', 'given[w] && draws[w] === need &&', 'given[w] && (draws[w] === need || true) &&',
++     'test', 'the stance supplies only a tradition the table names for it'),
+     ('S559', 'src/reading-live.ts',
+-     '  const ranked = anchor.length + spill.length > ' '0 ? [...anchor, ...spill] : seeded(labels, seed);',
+-     '  const ranked = anchor.length + spill.length > ' '0 ? [...spill, ...anchor] : seeded(labels, seed);',
++     '> 0 ? [...anchor, ...spill, ...waking] : seeded(labels, seed);',
++     '> 0 ? [...spill, ...anchor, ...waking] : seeded(labels, seed);',
+      'test', 'anchor before spill'),
+     ('S560', 'src/reading-live.ts', "      if (block.kind === 'decline' && declines >= 1) {", "      if (block.kind === 'decline' && declines >= 2) {",
+      'test', 'a second decline gives its slot to the next'),
+@@ -1521,8 +1521,8 @@ ROWS = [
+      'test', "O's sentence, kept only when N-check passes again"),
+     ('S564', 'src/reading-live.ts', '?.night === true),', '?.night !== undefined),', 'test', 'the arc: two dreams, a tradition with a night account'),
+     ('S565', 'src/reading-live.ts',
+-     '  const ranked = anchor.length + spill.length > ' '0 ? [...anchor, ...spill] : seeded(labels, seed);',
+-     '  const ranked = anchor.length + spill.length > 0 ? ' '[...anchor, ...spill] : seeded(labels, seed).slice(11);',
++     '> 0 ? [...anchor, ...spill, ...waking] : seeded(labels, seed);',
++     '> 0 ? [...anchor, ...spill, ...waking] : ' 'seeded(labels, seed).slice(11);',
+      'test', 'Interpret Now: G now; no purchase: traditions by seed'),
+     # The Cohort 0 function's time (Task 12).
+     ('S566', 'infra/stack.ts', 'export const COHORT0_SECONDS = 300;', 'export const COHORT0_SECONDS = 60;', 'test', 'the Cohort 0 server names itself; the testers one sets nothing'),
+@@ -1578,6 +1578,30 @@ ROWS = [
+      '      const words = JSON.stringify(failedCheck === ' 'null ? tail : { ...tail, failed_check: failedCheck });',
+      '      const words = JSON.stringify(failedCheck ' '=== null ? tail : { ...tail });',
+      'test', "a reading's second try names the failed check"),
++    # K's needs against the Waking-Material Pass (Task 11b).
++    ('S581', 'src/reading-live.ts',
++     '> 0 ? [...anchor, ...spill, ...waking] : seeded(labels, seed);',
++     '> 0 ? [...waking, ...anchor, ...spill] : seeded(labels, seed);',
++     'test', 'a purchase by waking material is spent after the spill'),
++    ('S582', 'src/reading-live.ts', 'p.purchase && p.needs.length === 0));', 'p.purchase));',
++     'test', 'a purchase by waking material is spent after the spill'),
++    ('S583', 'src/reading-live.ts', "    if (w === 'asking') return true;", "    if (w === 'asking') return false;",
++     'test', 'the asking alone lets its tradition read, after the dream'),
++    ('S584', 'src/reading-live.ts', '    asking: askingPresent(turns, state),', '    asking: askingPresent(turns, state) || true,',
++     'test', 'the asking alone lets its tradition read, after the dream'),
++    ('S585', 'src/reading-live.ts',  " && (w !== 'bridge' || (chosen !== null && same(img, chosen)));", " && (w !== 'bridge' || img !== null);",
++     'test', 'the bridge supplies only on the image it was asked of'),
++    ('S586', 'src/reading-live.ts', "    stance: answered(turns, 'stance'),", '    stance: true,',
++     'test', 'a purchase by waking material is spent after the spill'),
++    ('S587', 'src/reading-live.ts', "    bridge: answered(turns, 'bridge'),", '    bridge: true,',
++     'test', 'the bridge supplies only on the image it was asked of'),
++    ('S588', 'src/reading-live.ts', "{ stance: 'tonight_stance', asking", "{ stance: 'station', asking",
++     'test', 'the stance supplies only a tradition the table names for it'),
++    ('S589', 'src/instructions.ts', '    if (waking !== null && !(WAKING as readonly unknown[]).includes(waking)) return bad();', '',
++     'test', 'the inserts: marks, lenses and budget, refused on any doubt'),
++    ('S590', 'src/instructions.ts', '    return Object.freeze({ label, file, night, waking: waking as Waking | null });',
++     '    return Object.freeze({ label, file, night, waking: null });',
++     'test', 'the inserts: marks, lenses and budget, refused on any doubt'),
+ ]
+ 
+ 
+```
+
 *No matter where you are on your journey, the steps you take are equally important.*
