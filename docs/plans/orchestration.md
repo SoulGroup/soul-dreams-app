@@ -11526,4 +11526,20 @@ index da7f69d..90a3b63 100644
  
 ```
 
+### Part 8's notes: departures from the blocks while implementing (D184)
+
+Recorded by Claude Code (Sonnet), in the order they happened. Each is a change to the text a block gives, never to a
+test's meaning or a check's strength (R14).
+
+1. **G4 on test names (D184).** Task 4's block carried four test names of twelve words or more, which G4 refuses at
+   commit; Task 14b was to shorten them, so the guards could not pass "after every task" as Part 8 says. The four
+   names were shortened in Task 4's own commit (`4881bf6`) to the names Task 14b gives them, and every later block's
+   patch (Tasks 5 to 14c and 11b) had the old names replaced by the new ones, so each hunk still applies (Task 6's
+   context line, and Task 14b's four hunks, which are now no-ops):
+   - `anthropic.test.ts`: "the table's effort alone; its room for thinking"
+   - `bedrock.test.ts`: "the effort alone, the room for thinking on top"
+   - `models.test.ts`: "a call goes to its step's model and effort"
+   - `steps-table.test.ts`: "each setup's effort is one of the five"
+   Any further test name or row fragment G4 refuses is shortened the same way in its task's commit and listed below.
+
 *No matter where you are on your journey, the steps you take are equally important.*
