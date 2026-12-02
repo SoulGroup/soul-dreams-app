@@ -1,0 +1,116 @@
+// The orchestration's engine (the plan's Task 7): one entry run as the table
+// says, its check, again once where the table says so, every call counted.
+// No model: each answer is recorded here, placeholders only (R2).
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { type Call, ModelFailure } from '../src/models.ts';
+import {
+  type Asker,
+  checked,
+  holdsListWord,
+  objectIn,
+  occursIn,
+  passOf,
+  run,
+  seeded,
+  wordCount,
+} from '../src/orchestrate.ts';
+
+const call = (id: string): Call => ({ step: id as Call['step'], model: 'stand-in', input: 1, output: 1, cacheRead: 0, cacheWrite: 0, cost: 0 });
+
+/** An asker answering each id from its own queue, in order; a thrown value is thrown. */
+export function scripted(answers: Record<string, (string | Error)[]>): { ask: Asker; asked: { id: string; words: string }[] } {
+  const asked: { id: string; words: string }[] = [];
+  const ask: Asker = async (id, words) => {
+    asked.push({ id, words });
+    const next = answers[id]?.shift();
+    if (next === undefined) throw new Error(`unscripted ${id}`);
+    if (next instanceof Error) throw next;
+    return { text: next, call: call(id) };
+  };
+  return { ask, asked };
+}
+
+const parse = (a: Record<string, unknown>) => (typeof a['x'] === 'string' ? a['x'] : null);
+const check = { id: 'X-check', words: (v: string) => v, passes: passOf };
+const pass = JSON.stringify({ pass: true, broken: [] });
+const fail = JSON.stringify({ pass: false, broken: ['r'] });
+
+test('one try: the value, its call', async () => {
+  const { ask } = scripted({ X: ['{"x":"a"}'] });
+  const ran = await run(ask, { id: 'X', words: 'w', parse, tries: 1 });
+  assert.equal(ran.value, 'a');
+  assert.equal(ran.calls.length, 1);
+});
+
+test('a check passing: the value, two calls', async () => {
+  const { ask, asked } = scripted({ X: ['{"x":"a"}'], 'X-check': [pass] });
+  const ran = await run(ask, { id: 'X', words: 'w', parse, check, tries: 2 });
+  assert.equal(ran.value, 'a');
+  assert.deepEqual(asked.map((a) => [a.id, a.words]), [['X', 'w'], ['X-check', 'a']]);
+});
+
+test('composed again once: a failed check, then the second passes', async () => {
+  const { ask } = scripted({ X: ['{"x":"a"}', '{"x":"b"}'], 'X-check': [fail, pass] });
+  const ran = await run(ask, { id: 'X', words: 'w', parse, check, tries: 2 });
+  assert.equal(ran.value, 'b');
+  assert.equal(ran.calls.length, 4);
+});
+
+test('twice failed: fallback (null), no third try, every call counted', async () => {
+  const { ask, asked } = scripted({ X: ['{"x":"a"}', 'not json'], 'X-check': [fail] });
+  const ran = await run(ask, { id: 'X', words: 'w', parse, check, tries: 2 });
+  assert.equal(ran.value, null);
+  assert.equal(asked.length, 3);
+  assert.equal(ran.calls.length, 3);
+});
+
+test('one try where the table says no retry: fallback after one', async () => {
+  const { ask, asked } = scripted({ X: ['{"y":1}'] });
+  assert.equal((await run(ask, { id: 'X', words: 'w', parse, tries: 1 })).value, null);
+  assert.equal(asked.length, 1);
+});
+
+test("model failure is one failed try; build errors fail the route", async () => {
+  const { ask } = scripted({ X: [new ModelFailure(529), '{"x":"a"}'] });
+  assert.equal((await run(ask, { id: 'X', words: 'w', parse, tries: 2 })).value, 'a');
+  const broken = scripted({ X: [new Error('inserts')] });
+  await assert.rejects(run(broken.ask, { id: 'X', words: 'w', parse, tries: 2 }), /inserts/);
+});
+
+test('a check alone, again after an amendment', async () => {
+  const { ask } = scripted({ 'X-check': [fail] });
+  assert.deepEqual((await checked(ask, check, 'a')).passed, false);
+});
+
+test('the verdict, strictly: pass, nothing broken; else fails or unreadable', () => {
+  assert.equal(passOf({ pass: true, broken: [] }), true);
+  assert.equal(passOf({ pass: true, broken: ['r'] }), false);
+  assert.equal(passOf({ pass: false, broken: [] }), false);
+  assert.equal(passOf({ pass: 'yes', broken: [] }), null);
+  assert.equal(passOf({ pass: true, broken: [], extra: 1 }), null);
+  assert.equal(passOf({ pass: true, broken: [], should_hold: false }), true);
+  assert.equal(objectIn('[1]'), null);
+});
+
+test("the night's words: exact, any whitespace run matching any", () => {
+  assert.equal(occursIn('the  glass\nwas', 'and the glass was warm'), true);
+  assert.equal(occursIn('the Glass', 'and the glass was warm'), false);
+  assert.equal(occursIn('  ', 'x'), false);
+  assert.equal(wordCount(' a  b c '), 3);
+});
+
+test('the list words: whole words or phrases, any case', () => {
+  const list = 'means, symbol of, deep down';
+  assert.equal(holdsListWord('What it Means to you?', list), true);
+  assert.equal(holdsListWord('A symbol of rain.', list), true);
+  assert.equal(holdsListWord('meanwhile the door', list), false);
+  assert.equal(holdsListWord('deep downstairs', list), false);
+});
+
+test('a seeded order: the same for one seed, all items kept', () => {
+  const items = [1, 2, 3, 4, 5, 6];
+  assert.deepEqual(seeded(items, 7), seeded(items, 7));
+  assert.deepEqual([...seeded(items, 7)].sort(), items);
+  assert.notDeepEqual(seeded(items, 7), seeded(items, 8));
+});

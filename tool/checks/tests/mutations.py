@@ -639,6 +639,8 @@ MUTATIONS = [
      ['test_modelgen.Generate.test_labels_not_twelve_refuse']),
     ('g2_copies.py', "and not p.startswith((LENSES, INSERTS))]", "and not p.startswith((LENSES, INSERTS, 'server/'))]",
      ['test_g2_instructions.G2Instructions.test_other_subfolders_refused']),
+    ('modelgen.py', "        if not m or m.group(1) != str(len(budget) + 1):", "        if not m:",
+     ['test_modelgen.Generate.test_a_budget_table_out_of_order_refuses']),
     ('g2_copies.py', "and not p.startswith((LENSES, INSERTS))]", "and not p.startswith((LENSES,))]",
      ['test_g2_instructions.G2Instructions.test_inserts_folder_is_not_this_row']),
 

@@ -1,4 +1,26 @@
 {
+ "budget": {
+  "1": {
+   "length": "one paragraph per cell",
+   "lenses": 1
+  },
+  "2": {
+   "length": "one paragraph per cell",
+   "lenses": 2
+  },
+  "3": {
+   "length": "one paragraph per cell",
+   "lenses": 3
+  },
+  "4": {
+   "length": "as above, plus a second paragraph in **one** cell",
+   "lenses": 3
+  },
+  "5": {
+   "length": "as above, plus a second paragraph in **one** cell",
+   "lenses": 3
+  }
+ },
  "lenses": [
   {
    "file": "jungian.md",

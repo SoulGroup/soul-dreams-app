@@ -11,7 +11,9 @@
 #    the step files carry that a copy can fill, its text (`marks`), and
 #    the twelve lenses in W13's order (`lenses`): each one's label, its
 #    file, and whether its section 10 opens by saying it has an account of
-#    a night (`night`, the arc's speakers, Lens Practice §9).
+#    a night (`night`, the arc's speakers, Lens Practice §9); and Lens
+#    Practice §3.2's table, the lenses and the length each depth score
+#    buys (`budget`, its Length cells word for word).
 #
 # The marks it fills: `TECH·n English` (the founder's list, items joined
 # by ", "); `<handle> Must` and `<handle> Never` (the register's columns);
@@ -39,6 +41,9 @@ import wordsgen  # noqa: E402
 from guardlib import CSV, INSERTS, INSTRUCTIONS, LENSES, LISTS, report  # noqa: E402
 
 OPENING = 'docs/source/the-opening.md'
+LENS_PRACTICE = 'docs/source/lens-practice.md'
+BUDGET_HEAD = '| Score | Lenses for the night | Length |'
+BUDGET_ROW = re.compile(r'^\| ([1-5]) \| ([1-3]) \| (\S.*\S) \|$')
 CLOSE = 'docs/source/the-close.md'
 INSERTS_FILE = INSERTS + 'inserts.json'
 # W13's parts, in its order (C155-I items 2 and 3), and the file of each.
@@ -67,7 +72,7 @@ def lens_source(name):
 
 def copies():
     # The checked copies only this generator reads.
-    return [OPENING, CLOSE] + [lens_source(n) for n in LENS_NAMES]
+    return [OPENING, CLOSE, LENS_PRACTICE] + [lens_source(n) for n in LENS_NAMES]
 
 
 def sources():
@@ -117,6 +122,22 @@ def night_of(text):
     if not body:
         raise ModelError('lens-section-missing')
     return body[0].startswith('**Yes')
+
+
+def budget_of(text):
+    # §3.2's table: the five rows under its header, score 1 to 5 in order.
+    lines = text.split('\n')
+    try:
+        at = lines.index(BUDGET_HEAD)
+    except ValueError:
+        raise ModelError('budget-table-missing')
+    budget = {}
+    for line in lines[at + 2:at + 7]:
+        m = BUDGET_ROW.match(line)
+        if not m or m.group(1) != str(len(budget) + 1):
+            raise ModelError('budget-table-shape')
+        budget[m.group(1)] = {'lenses': int(m.group(2)), 'length': m.group(3)}
+    return budget
 
 
 def register_rows(data):
@@ -203,7 +224,8 @@ def generate(read, step_files):
             if not text:
                 raise ModelError('register-cell-empty')
             marks[mark] = text
-    body = json.dumps({'marks': marks, 'lenses': lenses}, ensure_ascii=False, indent=1, sort_keys=True)
+    budget = budget_of(text_of(read(LENS_PRACTICE), 'lens-practice-not-text'))
+    body = json.dumps({'marks': marks, 'lenses': lenses, 'budget': budget}, ensure_ascii=False, indent=1, sort_keys=True)
     outputs[INSERTS_FILE] = (body + '\n').encode('utf-8')
     return outputs
 

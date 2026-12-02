@@ -12,6 +12,7 @@ import { standInReflectionCaller } from '../src/reflection.ts';
 import { type BflSend, type Clock, promptOf } from '../src/painting.ts';
 import { ANTHROPIC_KEY_PARAMETER, BFL_KEY_PARAMETER, COHORT0_BETA_KEY_PARAMETER } from '../src/parameter-names.ts';
 import { type AnthropicSend, anthropicPrices } from '../src/anthropic.ts';
+import { readInserts } from '../src/instructions.ts';
 import { markOf, parseTable } from '../src/steps-table.ts';
 import { aiTagged } from '../src/jpeg.ts';
 import { fakeJpeg } from './curated-fakes.ts';
@@ -386,7 +387,7 @@ const serverDoor = (env: Record<string, string>, models: 'stand-in' | 'anthropic
     models,
     send,
     table,
-    inserts: () => ({ marks: {}, lenses: [] }),
+    inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
   });
 
 test("the testers' server never reaches Anthropic, whatever the setting", async () => {

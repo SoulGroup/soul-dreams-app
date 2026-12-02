@@ -38,11 +38,16 @@ def copy_section(n):
     return ('# Doc\n\n## Copy the founder must write\n\nIntro.\n\n' + '\n'.join(items) + '\n\n---\n').encode('utf-8')
 
 
+def budget_table():
+    rows = ['| %d | %d | len %d |' % (n, min(n, 3), n) for n in range(1, 6)]
+    return ('# LP\n\n' + modelgen.BUDGET_HEAD + '\n|---|---|---|\n' + '\n'.join(rows) + '\n').encode('utf-8')
+
+
 def sources():
     labels = ' / '.join('L%d' % i for i in range(12))
     register = HEADER + 'W13,p,s,x,,m,,,,written,,%s,,\n' % labels + 'W1,p,s,x,,m,must one,never one,,written,,a,b,\n'
     files = {CSV: register.encode('utf-8'), LISTS: lists(), modelgen.OPENING: copy_section(5),
-             modelgen.CLOSE: copy_section(9)}
+             modelgen.CLOSE: copy_section(9), modelgen.LENS_PRACTICE: budget_table()}
     for i, name in enumerate(modelgen.LENS_NAMES):
         files[modelgen.lens_source(name)] = lens(i, night=i in (6, 7))
     return files
@@ -81,6 +86,18 @@ class Generate(unittest.TestCase):
             'D8 item 1 Must': 'm1 a b.',
             'Close item 8 Fails if': 'f8.',
         })
+
+    def test_the_budget_is_lens_practice_table(self):
+        budget = json.loads(made(sources())[modelgen.INSERTS_FILE])['budget']
+        self.assertEqual(budget['1'], {'lenses': 1, 'length': 'len 1'})
+        self.assertEqual(budget['5'], {'lenses': 3, 'length': 'len 5'})
+
+    def test_a_budget_table_out_of_order_refuses(self):
+        files = sources()
+        files[modelgen.LENS_PRACTICE] = files[modelgen.LENS_PRACTICE].replace(b'| 2 | 2 |', b'| 3 | 2 |')
+        with self.assertRaises(modelgen.ModelError) as e:
+            made(files)
+        self.assertEqual(e.exception.code, 'budget-table-shape')
 
     def test_a_mark_no_copy_fills_is_left_out(self):
         self.assertNotIn('LP §15.1', json.loads(made(sources())[modelgen.INSERTS_FILE])['marks'])

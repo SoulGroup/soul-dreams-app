@@ -54,10 +54,17 @@ export interface Lens {
   readonly night: boolean;
 }
 
-/** Each build-time mark's text, word for word from a checked copy; and the twelve lenses. */
+/** What a depth score buys (Lens Practice §3.2): its lens count and its Length cell, word for word. */
+export interface Budget {
+  readonly lenses: number;
+  readonly length: string;
+}
+
+/** Each build-time mark's text, word for word from a checked copy; the twelve lenses; the budget by score. */
 export interface Inserts {
   readonly marks: Readonly<Record<string, string>>;
   readonly lenses: readonly Lens[];
+  readonly budget: Readonly<Record<'1' | '2' | '3' | '4' | '5', Budget>>;
 }
 
 const record = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -73,8 +80,14 @@ export function parseInserts(text: string): Inserts {
   } catch {
     return bad();
   }
-  if (!record(json) || Object.keys(json).sort().join() !== 'lenses,marks') return bad();
-  const { marks, lenses } = json;
+  if (!record(json) || Object.keys(json).sort().join() !== 'budget,lenses,marks') return bad();
+  const { marks, lenses, budget } = json;
+  if (!record(budget) || Object.keys(budget).sort().join() !== '1,2,3,4,5') return bad();
+  for (const b of Object.values(budget)) {
+    if (!record(b) || Object.keys(b).sort().join() !== 'length,lenses') return bad();
+    if (!Number.isInteger(b['lenses']) || (b['lenses'] as number) < 1 || (b['lenses'] as number) > 3) return bad();
+    if (typeof b['length'] !== 'string' || b['length'].trim() === '') return bad();
+  }
   if (!record(marks) || !Object.values(marks).every((v) => typeof v === 'string' && v.trim() !== '')) return bad();
   if (!Array.isArray(lenses) || lenses.length !== 12) return bad();
   const list = lenses.map((l: unknown): Lens => {
@@ -84,7 +97,11 @@ export function parseInserts(text: string): Inserts {
     if (typeof file !== 'string' || !/^[a-z-]+\.md$/.test(file)) return bad();
     return Object.freeze({ label, file, night });
   });
-  return Object.freeze({ marks: Object.freeze({ ...(marks as Record<string, string>) }), lenses: Object.freeze(list) });
+  return Object.freeze({
+    marks: Object.freeze({ ...(marks as Record<string, string>) }),
+    lenses: Object.freeze(list),
+    budget: Object.freeze(budget as unknown as Inserts['budget']),
+  });
 }
 
 /** The inserts in [dir]. */

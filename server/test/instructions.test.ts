@@ -80,7 +80,8 @@ test('the fingerprints file is never an instruction', () => {
 // D182: the inserts the build makes from the checked copies, read strictly.
 test('inserts: marks and lenses, refused on doubt, never a word told', () => {
   const lens = { label: 'L', file: 'a-b.md', night: false };
-  const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens) };
+  const budget = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }]));
+  const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens), budget };
   assert.equal(parseInserts(JSON.stringify(good)).marks['W1 Must'], 'must one');
   const bad = [
     '{',
@@ -89,9 +90,11 @@ test('inserts: marks and lenses, refused on doubt, never a word told', () => {
     JSON.stringify({ ...good, lenses: good.lenses.slice(1) }),
     JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, file: '../x.md' }] }),
     JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, night: 'yes' }] }),
+    JSON.stringify({ ...good, budget: { ...budget, '5': { lenses: 4, length: 'x' } } }),
   ];
   for (const text of bad) assert.throws(() => parseInserts(text), (e: Error) => e.message === 'inserts-file', text);
   const real = readInserts(new URL('../instructions/', import.meta.url));
   assert.equal(real.lenses.length, 12);
+  assert.deepEqual([1, 2, 3, 4, 5].map((n) => real.budget[String(n) as '1'].lenses), [1, 2, 3, 3, 3]);
   assert.deepEqual(real.lenses.filter((l) => l.night).map((l) => l.file), ['talmudic.md', 'biblical.md']);
 });
