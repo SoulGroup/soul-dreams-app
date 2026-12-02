@@ -18,17 +18,17 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     server.listen((request) async {
-      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await Future<void>.delayed(const Duration(seconds: 1));
       request.response.write('{}');
       await request.response.close();
     });
     final url = Uri.parse('http://127.0.0.1:${server.port}/');
-    final quick = postJson(url, 'reading', 'b', {}, wait: const Duration(milliseconds: 50));
+    final quick = postJson(url, 'reading', 'b', {}, wait: const Duration(milliseconds: 300));
     await expectLater(quick, throwsA(isA<ReadingFailure>().having((e) => e.status, 'status', 0)));
     expect(await postJson(url, 'reading', 'b', {}, wait: const Duration(seconds: 5)), <String, Object?>{});
   });
 
-  test('mirror, turn, readings and reflection wait the chain; correction does not', () {
+  test('the composed answers wait the chain; the correction does not', () {
     final opening = _code('lib/readings/opening.dart');
     for (final path in ['mirror', 'opening']) {
       expect(opening, contains("postJson(server, '$path', betaKey, body, wait: chainWait)"), reason: path);

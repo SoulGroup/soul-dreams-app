@@ -99,12 +99,12 @@ void main() {
 
   // The mirror read back as sent: the stand-in's way (Part 4).
   Future<void> mirror(WidgetTester tester) async {
-    server.answer((dreams: n.dreams, splits: const <MirrorSplit>[], usage: null));
+    server.answer((dreams: n.dreams, splits: const <MirrorSplit>[], usage: null, lines: null));
     await tester.pumpAndSettle();
   }
 
   Future<void> next(WidgetTester tester, Turn? turn) async {
-    server.answer((next: turn, usage: null));
+    server.answer((next: turn, usage: null, state: null));
     await tester.pumpAndSettle();
   }
 
@@ -192,7 +192,7 @@ void main() {
     final told = n.dreams.single;
     final at = told.indexOf(' ', told.indexOf(' ') + 1);
     final phrase = told.substring(at + 1);
-    server.answer((dreams: n.dreams, splits: [(recording: 0, starts: [phrase])], usage: null));
+    server.answer((dreams: n.dreams, splits: [(recording: 0, starts: [phrase])], usage: null, lines: null));
     await tester.pumpAndSettle();
     expect(find.text(Lines.W6.text(Lang.en)), findsOneWidget);
     for (final (i, d) in [told.substring(0, at), phrase].indexed) {
@@ -620,7 +620,7 @@ void main() {
     await open(tester);
     await tester.tap(find.byKey(BackControl.buttonKey));
     await tester.pumpAndSettle();
-    server.answer((dreams: n.dreams, splits: const <MirrorSplit>[], usage: null));
+    server.answer((dreams: n.dreams, splits: const <MirrorSplit>[], usage: null, lines: null));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect((await h.journal.night(n.id))!.opening, isNull);

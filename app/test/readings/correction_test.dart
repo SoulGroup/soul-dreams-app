@@ -1059,8 +1059,8 @@ void main() {
       journal: journal,
       id: n.id,
       send: OpeningSend(
-        mirror: (body) async => (dreams: body['dreams']! as List<String>, splits: const <MirrorSplit>[], usage: null),
-        next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
+        mirror: (body) async => (dreams: body['dreams']! as List<String>, splits: const <MirrorSplit>[], usage: null, lines: null),
+        next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
         correct: withCorrect
             ? (body) async {
                 sent.add(body);

@@ -87,6 +87,23 @@ String lensLabel(Line line, int lens, Lang lang) {
   return line.written && lens < parts.length ? parts[lens] : '[${line.handle}]';
 }
 
+/// A reading's label: its tradition's, or the arc's (MP·52) with it.
+String readingLabel(Reading r, Lang lang) {
+  final tradition = lensLabel(Lines.W13, r.lens, lang);
+  return r.kind == ReadingKind.arc ? Lines.MP_52(tradition: tradition).text(lang) : tradition;
+}
+
+/// A reading's words as its bubble shows them, in the plainest form the
+/// bubble allows (D183, TO TRY: Product refines the look later): its
+/// why-line after W12 (its handle while W12 has no words, R1), then its
+/// paragraphs, a blank line between.
+String readingText(Reading r, Lang lang) {
+  final why = r.why;
+  if (why == null) return r.text;
+  final head = Lines.W12.written ? Lines.W12.text(lang) : '[${Lines.W12.handle}]';
+  return [[head, why].join(' '), r.text].join('\n\n');
+}
+
 /// A read night's jump buttons, in MP·77's order (C18-P; D119 item 4).
 enum Jump {
   dreams,
@@ -742,8 +759,8 @@ class _NightPageState extends State<NightPage> {
         for (final (i, r) in readings.indexed) ...[
           ReadingBubble(
             key: NightPage.readingKey(i),
-            label: lensLabel(Lines.W13, r.lens, appLanguage),
-            text: r.text,
+            label: readingLabel(r, appLanguage),
+            text: readingText(r, appLanguage),
             mark: Lines.MP_71.text(appLanguage),
           ),
           const SizedBox(height: StandIns.bubbleGap),

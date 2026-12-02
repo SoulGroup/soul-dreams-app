@@ -1,6 +1,6 @@
-// A night and its file format: version 5 written, versions 1 to 4 still
-// read (D49 b; D92, D93 Q2; D155 item 2; D164 item 2; D171;
-// docs/workflow.md (c)).
+// A night and its file format: version 6 written, versions 1 to 5 still
+// read (D49 b; D92, D93 Q2; D155 item 2; D164 item 2; D171; the
+// orchestration, D182, D183; docs/workflow.md (c)).
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -15,11 +15,20 @@ Map<String, Object?> fields(Night n) =>
 
 Uint8List bytesOf(Map<String, Object?> json) => utf8.encode(jsonEncode(json));
 
-/// The night as a file of [version] held it: no band, close or before
-/// (version 5), readings with no kind; no opening before version 4, no
-/// readings or usage before version 3.
+/// The night as a file of [version] held it: no why-line, opening lines or
+/// state before version 6; no band, close or before (version 5), readings
+/// with no kind; no opening before version 4, no readings or usage before
+/// version 3.
 Map<String, Object?> asVersion(Night n, int version) {
-  final json = {...fields(n), 'version': version}..remove('band')..remove('close')..remove('before');
+  final json = {...fields(n), 'version': version};
+  if (version < 6) {
+    if (json['readings'] case final List<Object?> r) {
+      json['readings'] = [for (final x in r) {...x! as Map<String, Object?>}..remove('why')];
+    }
+    if (json['opening'] case final Map<String, Object?> o) json['opening'] = {...o}..remove('lines')..remove('state');
+  }
+  if (version == 5) return json;
+  json..remove('band')..remove('close')..remove('before');
   if (json['readings'] case final List<Object?> r) {
     json['readings'] = [for (final x in r) {...x! as Map<String, Object?>}..remove('kind')];
   }
@@ -41,12 +50,19 @@ Uint8List versionThree(Night n) => bytesOf(asVersion(n, 3));
 /// The night as a version-4 file held it: version 4, nothing of the close.
 Uint8List versionFour(Night n) => bytesOf(asVersion(n, 4));
 
+/// The night as a version-5 file held it: version 5, no why-line, no opening lines or state.
+Uint8List versionFive(Night n) => bytesOf(asVersion(n, 5));
+
 /// The keys version 5 adds, null on a night read from an older file.
 const closeKeys = {'band', 'close', 'before'};
 
-/// [saved]'s readings are [old]'s, each now of the kind `reading`.
-void sameReadings(Object? saved, Object? old) => expect(
-    saved, old == null ? isNull : [for (final r in old as List<Object?>) {...r! as Map<String, Object?>, 'kind': 'reading'}]);
+/// [saved]'s readings are [old]'s, each now of the kind `reading`, with no why-line.
+void sameReadings(Object? saved, Object? old) => expect(saved,
+    old == null ? isNull : [for (final r in old as List<Object?>) {...r! as Map<String, Object?>, 'kind': 'reading', 'why': null}]);
+
+/// [saved]'s opening is [old]'s, with no lines and no state.
+void sameOpening(Object? saved, Object? old) =>
+    expect(saved, old == null ? isNull : {...old as Map<String, Object?>, 'lines': null, 'state': null});
 
 /// An opening made up for the tests: placeholders, never a dreamer's words.
 Opening opening({bool answered = true}) => Opening(turns: [
@@ -80,14 +96,14 @@ void main() {
     }
   });
 
-  test('the file holds exactly the version-5 fields', () {
+  test('the file holds exactly the version-6 fields', () {
     final n = nightsFromFixtures().first;
     final json = fields(n);
     expect(json.keys.toSet(), {
       'version', 'id', 'firstRecorded', 'date', 'closes', 'lang', 'name', 'dreams', 'readings', 'usage', 'opening',
       'band', 'close', 'before',
     });
-    expect(json['version'], 5);
+    expect(json['version'], 6);
     expect(json['readings'], isNull);
     expect(json['opening'], isNull);
     expect(json['usage'], isNull);
@@ -104,7 +120,7 @@ void main() {
 
   // docs/workflow.md (c): the old format loads, and the new one loses
   // nothing; every night, dream and field counted before and after.
-  test('every version-1 night reads whole and saves as version 5', () {
+  test('every version-1 night reads whole and saves as version 6', () {
     final nights = nightsFromFixtures();
     var dreams = 0;
     for (final n in nights) {
@@ -113,7 +129,7 @@ void main() {
       expect(read, n);
       expect(read!.readings, isNull);
       final saved = fields(read);
-      expect(saved['version'], 5);
+      expect(saved['version'], 6);
       expect(saved.keys.toSet(), {...old.keys, 'readings', 'usage', 'opening', ...closeKeys});
       expect(saved['readings'], isNull);
       expect(saved['usage'], isNull);
@@ -135,7 +151,7 @@ void main() {
   // docs/workflow.md (c), D155 item 2: every version-2 night, waiting
   // recordings among its dreams, reads whole and unread, and saves as
   // version 4 losing nothing; every night, dream and field counted.
-  test('every version-2 night reads whole, unread, and saves as version 5', () {
+  test('every version-2 night reads whole, unread, and saves as version 6', () {
     final nights = [
       for (final (i, n) in nightsFromFixtures().indexed)
         i.isEven ? n : n.withEntries([...n.entries, Waiting(audioA, 2 * i)]),
@@ -149,7 +165,7 @@ void main() {
       expect(read, n);
       expect(read!.readings, isNull);
       final saved = fields(read);
-      expect(saved['version'], 5);
+      expect(saved['version'], 6);
       expect(saved.keys.toSet(), {...old.keys, 'readings', 'usage', 'opening', ...closeKeys});
       expect(saved['opening'], isNull);
       for (final key in closeKeys) {
@@ -170,7 +186,7 @@ void main() {
   // docs/workflow.md (c), D164 item 2: every version-3 night, read or not,
   // with its calls or not, reads whole and saves as version 4 with no
   // opening, losing nothing; every night, dream, reading and call counted.
-  test('every version-3 night reads whole and saves as version 5', () {
+  test('every version-3 night reads whole and saves as version 6', () {
     final nights = [
       for (final (i, n) in nightsFromFixtures().indexed)
         switch (i % 3) {
@@ -188,7 +204,7 @@ void main() {
       expect(back!.opening, isNull);
       expect(back.readings?.map((r) => r.kind).toSet() ?? {ReadingKind.reading}, {ReadingKind.reading});
       final saved = fields(back);
-      expect(saved['version'], 5);
+      expect(saved['version'], 6);
       expect(saved.keys.toSet(), {...old.keys, 'opening', ...closeKeys});
       expect(saved['opening'], isNull);
       for (final key in closeKeys) {
@@ -211,9 +227,9 @@ void main() {
 
   // docs/workflow.md (c), D171: every version-4 night, read with its
   // readings, calls and opening, waiting on a recording, opened at its
-  // mirror or not opened, reads whole and saves as version 5 with nothing
+  // mirror or not opened, reads whole and saves as version 6 with nothing
   // of the close; every night, dream, reading, call and turn counted.
-  test('every version-4 night reads whole and saves as version 5', () {
+  test('every version-4 night reads whole and saves as version 6', () {
     final mirror = Opening(mirror: ['[m]'], built: ['[a]']);
     final nights = [
       for (final (i, n) in nightsFromFixtures().indexed)
@@ -236,15 +252,16 @@ void main() {
       expect(back.close, isNull);
       expect(back.before, isNull);
       final saved = fields(back);
-      expect(saved['version'], 5);
+      expect(saved['version'], 6);
       expect(saved.keys.toSet(), {...old.keys, ...closeKeys});
       for (final key in closeKeys) {
         expect(saved[key], isNull);
       }
-      for (final key in old.keys.where((k) => k != 'version' && k != 'readings')) {
+      for (final key in old.keys.where((k) => k != 'version' && k != 'readings' && k != 'opening')) {
         expect(saved[key], old[key], reason: '${n.id} $key');
       }
       sameReadings(saved['readings'], old['readings']);
+      sameOpening(saved['opening'], old['opening']);
       expect(decodeNight(encodeNight(back)), n);
       dreams += back.dreams.length;
       waiting += back.entries.whereType<Waiting>().length;
@@ -260,6 +277,94 @@ void main() {
     expect(read.opening, opening());
     expect(read.usage, [call(), call(7)]);
     expect(decodeNight(versionFour(nights[2]))!.opening, mirror);
+  });
+
+  // docs/workflow.md (c), D182, D183: every version-5 night (read with its
+  // readings of each kind, its band and close; opened at its mirror; in
+  // progress; unread) reads whole and saves as version 6 with no why-line,
+  // no lines and no state; every night, dream, reading, call, turn and
+  // invitation counted before and after.
+  test('every version-5 night reads whole and saves as version 6', () {
+    final mirror = Opening(mirror: ['[m]'], built: ['[a]']);
+    final kinds = [Reading(0, '[one]'), Reading(4, '[no]', kind: ReadingKind.decline), Reading(1, '[arc]', kind: ReadingKind.arc)];
+    final close = Close(asked: [Asked(AskKind.response, answer: '[r]'), Asked(AskKind.night)], last: DateTime.utc(2026, 10, 12, 8));
+    final nights = [
+      for (final (i, n) in nightsFromFixtures().indexed)
+        switch (i) {
+          0 => n.withOpening(opening(), usage: [call()]).withReadings(kinds, usage: [call(), call(7)], band: Band(press: '[p]')).withClose(close),
+          1 => n.withEntries([...n.entries, Waiting(audioA, 64)]),
+          2 => n.withOpening(mirror, usage: [call(3)]),
+          3 => n.withOpening(opening(answered: false)),
+          _ => n,
+        },
+    ];
+    var (dreams, kept, calls, turns, asked) = (0, 0, 0, 0, 0);
+    for (final n in nights) {
+      final old = jsonDecode(utf8.decode(versionFive(n))) as Map<String, Object?>;
+      expect(old['version'], 5);
+      final back = decodeNight(versionFive(n));
+      expect(back, n);
+      final saved = fields(back!);
+      expect(saved['version'], 6);
+      expect(saved.keys.toSet(), old.keys.toSet());
+      for (final key in old.keys.where((k) => k != 'version' && k != 'readings' && k != 'opening')) {
+        expect(saved[key], old[key], reason: '${n.id} $key');
+      }
+      expect(saved['readings'], switch (old['readings']) {
+        null => isNull,
+        final List<Object?> r => [for (final x in r) {...x! as Map<String, Object?>, 'why': null}],
+        _ => fail('readings'),
+      });
+      sameOpening(saved['opening'], old['opening']);
+      expect(decodeNight(encodeNight(back)), n);
+      dreams += back.dreams.length;
+      kept += back.readings?.length ?? 0;
+      calls += back.usage?.length ?? 0;
+      turns += back.opening?.turns.length ?? 0;
+      asked += back.close?.asked.length ?? 0;
+    }
+    expect(nights.length, inventedNights().length);
+    expect(dreams, inventedNights().fold<int>(0, (sum, n) => sum + n.dreams.length));
+    expect((kept, calls, turns, asked), (3, 3, 6, 2));
+    expect(decodeNight(versionFive(nights[0]))!.readings, kinds);
+  });
+
+  test('version 6: why-line, arc after three, lines and state kept', () {
+    final lines = OpeningLines(w1: '[w1]', mp21: '[mp21]');
+    final state = {'seed': 3, 'images': null, 'judged': <Object?>[]};
+    final o = Opening(turns: [Turn(TurnKind.stoodOut, line: '[w1]', answer: '[a]')], lines: lines, state: state);
+    final four = [
+      Reading(0, '[one]', why: '[why one]'),
+      Reading(1, '[two]', why: '[why two]'),
+      Reading(2, '[three]', kind: ReadingKind.decline),
+      Reading(6, '[arc]', kind: ReadingKind.arc, why: '[why arc]'),
+    ];
+    final n = nightsFromFixtures().first.withOpening(o).withReadings(four, band: Band());
+    final json = fields(n);
+    expect((json['opening'] as Map<String, Object?>)['lines'], {'W1': '[w1]', 'W3': null, 'W4': null, 'MP21': '[mp21]', 'MP22': null, 'W17': null});
+    expect((json['opening'] as Map<String, Object?>)['state'], state);
+    expect((json['readings'] as List<Object?>).first, {'lens': 0, 'text': '[one]', 'kind': 'reading', 'why': '[why one]'});
+    final back = decodeNight(encodeNight(n))!;
+    expect(back, n);
+    expect(back.opening!.lines!.forTurn(TurnKind.stoodOut), '[w1]');
+    expect(back.opening!.lines!.forAsk(AskKind.response), '[mp21]');
+    expect(back.opening!.state, state);
+    // Four readings with no arc among them, or a blank why-line, are not a night.
+    expect(() => nightsFromFixtures().first.withReadings([...four.take(3), Reading(5, '[x]')]), throwsArgumentError);
+    expect(() => Reading(0, '[x]', why: ' '), throwsArgumentError);
+    final good = fields(n);
+    for (final (i, bad) in <Map<String, Object?>>[
+      {...good, 'readings': [{'lens': 0, 'text': '[x]', 'kind': 'reading'}]},
+      {...good, 'readings': [{'lens': 0, 'text': '[x]', 'kind': 'reading', 'why': ''}]},
+      {...good, 'opening': {...good['opening']! as Map<String, Object?>, 'lines': {'W1': '[w1]'}}},
+      {...good, 'opening': {...good['opening']! as Map<String, Object?>, 'lines': {...lines.toJson(), 'W1': ' '}}},
+      {...good, 'opening': {...good['opening']! as Map<String, Object?>, 'state': '[s]'}},
+      // A version-5 file never held them: its readings, or its opening's lines alone.
+      {...good, 'version': 5},
+      {...asVersion(n, 5), 'opening': good['opening']},
+    ].indexed) {
+      expect(decodeNight(bytesOf(bad)), isNull, reason: 'case $i');
+    }
   });
 
   test('an opening in a version-1, 2 or 3 file is refused', () {
@@ -281,6 +386,8 @@ void main() {
         {'kind': 'bridge', 'line': null, 'image': '[image]', 'answer': null},
       ],
       'now': false,
+      'lines': null,
+      'state': null,
     });
     final read = decodeNight(encodeNight(n))!;
     expect(read, n);
@@ -294,7 +401,8 @@ void main() {
   test('the mirror being corrected is kept, and only before any turn', () {
     final mirror = Opening(mirror: ['[one]', '[two]']);
     final n = nightsFromFixtures().first.withOpening(mirror);
-    expect(fields(n)['opening'], {'mirror': ['[one]', '[two]'], 'built': null, 'turns': <Object?>[], 'now': false});
+    expect(fields(n)['opening'],
+        {'mirror': ['[one]', '[two]'], 'built': null, 'turns': <Object?>[], 'now': false, 'lines': null, 'state': null});
     expect(decodeNight(encodeNight(n)), n);
     expect(() => Opening(mirror: ['[one]'], turns: [Turn(TurnKind.stoodOut)]),
         throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'mirror')));
@@ -307,7 +415,14 @@ void main() {
   test('the mirror keeps its built-from dreams through its file', () {
     final built = Opening(mirror: ['[one]', '[two]'], built: ['[a]', '[b]']);
     final n = nightsFromFixtures().first.withOpening(built);
-    expect(fields(n)['opening'], {'mirror': ['[one]', '[two]'], 'built': ['[a]', '[b]'], 'turns': <Object?>[], 'now': false});
+    expect(fields(n)['opening'], {
+      'mirror': ['[one]', '[two]'],
+      'built': ['[a]', '[b]'],
+      'turns': <Object?>[],
+      'now': false,
+      'lines': null,
+      'state': null,
+    });
     final read = decodeNight(encodeNight(n))!;
     expect(read, n);
     expect(read.opening!.built, ['[a]', '[b]']);
@@ -327,7 +442,7 @@ void main() {
     final read = decodeNight(bytesOf({...good, 'opening': x}))!;
     expect(read.opening, Opening(mirror: ['[x]']));
     expect(read.opening!.built, isNull);
-    expect(fields(read)['opening'], {...x, 'built': null});
+    expect(fields(read)['opening'], {...x, 'built': null, 'lines': null, 'state': null});
   });
 
   test('a read night keeps its opening beside its readings', () {
@@ -419,9 +534,9 @@ void main() {
   test('a read night keeps its readings, in order, through its file', () {
     final n = nightsFromFixtures().first.withReadings(readings);
     expect(fields(n)['readings'], [
-      {'lens': 0, 'text': '[one]', 'kind': 'reading'},
-      {'lens': 4, 'text': '[two]', 'kind': 'reading'},
-      {'lens': 1, 'text': '[three]', 'kind': 'reading'},
+      {'lens': 0, 'text': '[one]', 'kind': 'reading', 'why': null},
+      {'lens': 4, 'text': '[two]', 'kind': 'reading', 'why': null},
+      {'lens': 1, 'text': '[three]', 'kind': 'reading', 'why': null},
     ]);
     final read = decodeNight(encodeNight(n))!;
     expect(read, n);
@@ -496,11 +611,12 @@ void main() {
   });
 
   test('misshapen readings decode to null', () {
-    final good = fields(nightsFromFixtures().first);
+    final good = asVersion(nightsFromFixtures().first, 5);
     const k = 'kind';
     for (final (i, r) in <Object?>[
       <Object?>[],
       [for (var k = 0; k < 4; k++) {'lens': k, 'text': '[x]', 'kind': 'reading'}],
+      [for (var k = 0; k < 5; k++) {'lens': k, 'text': '[x]', 'kind': k == 4 ? 'arc' : 'reading'}],
       [{'lens': -1, 'text': '[x]', k: 'reading'}],
       [{'lens': 1.0, 'text': '[x]', k: 'reading'}],
       [{'lens': '1', 'text': '[x]', k: 'reading'}],
@@ -561,9 +677,9 @@ void main() {
     final round = n.withReadings([no, readings[1], arc]);
     expect(decodeNight(encodeNight(round)), round);
     expect(fields(round)['readings'], [
-      {'lens': 2, 'text': '[no]', 'kind': 'decline'},
-      {'lens': 4, 'text': '[two]', 'kind': 'reading'},
-      {'lens': 3, 'text': '[arc]', 'kind': 'arc'},
+      {'lens': 2, 'text': '[no]', 'kind': 'decline', 'why': null},
+      {'lens': 4, 'text': '[two]', 'kind': 'reading', 'why': null},
+      {'lens': 3, 'text': '[arc]', 'kind': 'arc', 'why': null},
     ]);
   });
 
@@ -638,7 +754,7 @@ void main() {
     );
   });
 
-  test('not a night of version 1 to 5: null', () {
+  test('not a night of version 1 to 6: null', () {
     final good = fields(nightsFromFixtures().first);
     Map<String, Object?> without(String key) => {...good}..remove(key);
     Map<String, Object?> with_(String key, Object? value) => {...good, key: value};
@@ -650,7 +766,7 @@ void main() {
       bytesOf(without('dreams')),
       bytesOf(with_('extra', 1)),
       bytesOf(with_('version', 0)),
-      bytesOf(with_('version', 6)),
+      bytesOf(with_('version', 7)),
       bytesOf(with_('version', 4)),
       bytesOf(without('readings')),
       bytesOf(without('usage')),
@@ -662,7 +778,7 @@ void main() {
       // The version check itself: the version-2 keys, so only an unknown
       // version can refuse them (the cases above fail the key set first).
       bytesOf({...two, 'version': 0}),
-      bytesOf({...two, 'version': 6}),
+      bytesOf({...two, 'version': 7}),
       bytesOf(with_('id', 'ABC')),
       bytesOf(with_('firstRecorded', '2026-10-12T06:40:00.000')),
       bytesOf(with_('firstRecorded', 'tomorrow')),

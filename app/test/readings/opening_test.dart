@@ -411,8 +411,9 @@ void main() {
             dreams: [for (final d in body['dreams']! as List<Object?>) '[mirrored] $d'],
             splits: const <MirrorSplit>[],
             usage: mirrorUsage,
+            lines: null,
           )),
-          next: (body) => step('opening', body, () => (next: script.removeAt(0), usage: openingUsage)),
+          next: (body) => step('opening', body, () => (next: script.removeAt(0), usage: openingUsage, state: null)),
         ),
         reader: Reader((body) => step('reading', body, () => (readings: readings, band: band, usage: null)), () async => null),
         capture: (night, text) async {
@@ -454,9 +455,10 @@ void main() {
               dreams: n.dreams,
               splits: [(recording: 0, starts: [first, second])],
               usage: null,
+              lines: null,
             );
           },
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
+          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
         ),
         reader: Reader((body) async => (readings: readings, band: band, usage: null), () async => null),
       );
@@ -704,8 +706,8 @@ void main() {
         journal: journal,
         id: nights[0].id,
         send: OpeningSend(
-          mirror: (body) async => (dreams: nights[0].dreams, splits: const <MirrorSplit>[], usage: null),
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
+          mirror: (body) async => (dreams: nights[0].dreams, splits: const <MirrorSplit>[], usage: null, lines: null),
+          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
         ),
         reader: Reader(liveReading(betaKey: beta, server: '${server.url}'), () async => null),
       );
@@ -832,8 +834,8 @@ void main() {
         journal: broken,
         id: nights[0].id,
         send: OpeningSend(
-          mirror: (body) async => (dreams: nights[0].dreams, splits: const <MirrorSplit>[], usage: null),
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null),
+          mirror: (body) async => (dreams: nights[0].dreams, splits: const <MirrorSplit>[], usage: null, lines: null),
+          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
         ),
         reader: Reader((body) async {
           files.failing = true;
@@ -986,10 +988,10 @@ void main() {
           journal: journal,
           id: nights[0].id,
           send: OpeningSend(
-            mirror: (body) async => (dreams: nights[0].dreams, splits: const <MirrorSplit>[], usage: null),
+            mirror: (body) async => (dreams: nights[0].dreams, splits: const <MirrorSplit>[], usage: null, lines: null),
             next: (body) async {
               asks.add(body);
-              return (next: script.removeAt(0), usage: null);
+              return (next: script.removeAt(0), usage: null, state: null);
             },
           ),
           reader: Reader((body) async => (readings: readings, band: band, usage: null), () => keptFor(life)),

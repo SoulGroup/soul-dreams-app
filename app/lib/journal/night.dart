@@ -18,9 +18,14 @@
 // (what was asked and answered, the space's writes, the reflections, the
 // marks, when it was added and last touched); and any night, what was
 // written before the readings. None of these holds a count, a presence
-// figure, a status shown, or anything about distress. Version 1 to 4 files still read, with
-// what they did not hold null and each reading a reading, and are written
-// as version 5 when next saved.
+// figure, a status shown, or anything about distress. Version 6 (the
+// orchestration, D182, D183; its questions 10 and 11): a reading holds its
+// why-line, which W12 heads, and an arc may follow three readings; the
+// opening holds the six lines D composed with the mirror and what our
+// server's next opening call needs (its state, kept whole and read by
+// nothing on the phone). Version 1 to 5 files still read, with what they
+// did not hold null and each reading a reading, and are written as version
+// 6 when next saved.
 import 'dart:convert';
 import 'dart:math';
 
@@ -29,15 +34,17 @@ import 'package:flutter/foundation.dart';
 import '../words/lines.g.dart' show Lang;
 
 /// The file format's version, written in every night's file.
-const formatVersion = 5;
+const formatVersion = 6;
 
 /// The versions before it, still read (docs/workflow.md (c)).
 const _firstVersion = 1;
 const _secondVersion = 2;
 const _thirdVersion = 3;
 const _fourthVersion = 4;
+const _fifthVersion = 5;
 
-/// At most three readings a night (L3).
+/// At most three readings a night (L3), besides the arc, which may follow
+/// them (Lens Practice §9; the orchestration, D183).
 const maxReadings = 3;
 
 final _id = RegExp(r'^[0-9a-f]{32}$');
@@ -49,6 +56,7 @@ const _openingKeys = {..._readKeys, 'opening'};
 const _closeKeys = {..._openingKeys, 'band', 'close', 'before'};
 const _readingKeys = {'lens', 'text'};
 const _kindKeys = {..._readingKeys, 'kind'};
+const _whyKeys = {..._kindKeys, 'why'};
 const _bandKeys = {'press', 'pressFailed', 'series', 'cap'};
 const _seriesKeys = {'lens', 'text'};
 const _closedKeys = {'asked', 'met', 'writes', 'reflections', 'marks', 'added', 'last'};
@@ -59,7 +67,8 @@ const _quoteKeys = {'source', 'start', 'end'};
 const _sourceKeys = {'list', 'index'};
 const _markKeys = {'reading', 'start', 'end'};
 const _beforeKeys = {'writes', 'reflections'};
-const _openKeys = {'mirror', 'built', 'turns', 'now'};
+const _openKeys = {'mirror', 'built', 'turns', 'now', 'lines', 'state'};
+const _linesKeys = {'W1', 'W3', 'W4', 'MP21', 'MP22', 'W17'};
 const _turnKeys = {'kind', 'line', 'image', 'answer'};
 const _usageKeys = {'step', 'model', 'input', 'output', 'cacheRead', 'cacheWrite', 'cost'};
 
@@ -131,28 +140,93 @@ enum ReadingKind { reading, arc, decline }
 
 /// One of a read night's readings, as our server gave it (head's message
 /// 33): its tradition, as its place among the lens labels (W13), its
-/// words, and its [kind].
+/// words, its [kind], and (from version 6, D183) its why-line, which W12
+/// heads, or null where it has none (a stand-in; a decline with no paragraph).
 final class Reading {
-  Reading(this.lens, this.text, {this.kind = ReadingKind.reading}) {
+  Reading(this.lens, this.text, {this.kind = ReadingKind.reading, this.why}) {
     if (lens < 0) throw ArgumentError('lens');
     if (text.isEmpty) throw ArgumentError('text');
+    if (why != null && why!.trim().isEmpty) throw ArgumentError('why');
   }
 
   final int lens;
   final String text;
   final ReadingKind kind;
+  final String? why;
 
   @override
-  bool operator ==(Object other) => other is Reading && other.lens == lens && other.text == text && other.kind == kind;
+  bool operator ==(Object other) =>
+      other is Reading && other.lens == lens && other.text == text && other.kind == kind && other.why == why;
 
   @override
-  int get hashCode => Object.hash(lens, text, kind);
+  int get hashCode => Object.hash(lens, text, kind, why);
 }
 
-// At most one arc, and it is last (D171).
+// At most one arc, and it is last (D171); at most three readings besides it.
 bool _arcLast(List<Reading> readings) {
   final arc = readings.indexWhere((r) => r.kind == ReadingKind.arc);
-  return arc == -1 || arc == readings.length - 1;
+  final others = readings.where((r) => r.kind != ReadingKind.arc).length;
+  return (arc == -1 || arc == readings.length - 1) && others <= maxReadings;
+}
+
+/// The six lines D composed for a night (the orchestration, D182, D183),
+/// each null where its register stand-in shows: the stood-out line, the
+/// stance, the asking (W1, W3, W4), and the close's three invitations
+/// (MP·21, MP·22, W17). Kept in the opening as they came with the mirror.
+final class OpeningLines {
+  OpeningLines({this.w1, this.w3, this.w4, this.mp21, this.mp22, this.w17}) {
+    for (final l in [w1, w3, w4, mp21, mp22, w17]) {
+      if (l != null && l.trim().isEmpty) throw ArgumentError('lines');
+    }
+  }
+
+  final String? w1;
+  final String? w3;
+  final String? w4;
+  final String? mp21;
+  final String? mp22;
+  final String? w17;
+
+  /// The line for a turn of [kind], where D composes one.
+  String? forTurn(TurnKind kind) => switch (kind) {
+        TurnKind.stoodOut => w1,
+        TurnKind.stance => w3,
+        TurnKind.asking => w4,
+        _ => null,
+      };
+
+  /// The line for the close's invitation [kind].
+  String? forAsk(AskKind kind) => switch (kind) {
+        AskKind.response => mp21,
+        AskKind.night => mp22,
+        AskKind.waking => w17,
+      };
+
+  Map<String, Object?> toJson() => {'W1': w1, 'W3': w3, 'W4': w4, 'MP21': mp21, 'MP22': mp22, 'W17': w17};
+
+  /// The lines in [x], six keys, each a line or null; null when it is not that.
+  static OpeningLines? fromJson(Object? x) {
+    if (x is! Map<String, Object?> || !setEquals(x.keys.toSet(), _linesKeys)) return null;
+    if (x.values.any((v) => v != null && v is! String)) return null;
+    try {
+      return OpeningLines(
+        w1: x['W1'] as String?,
+        w3: x['W3'] as String?,
+        w4: x['W4'] as String?,
+        mp21: x['MP21'] as String?,
+        mp22: x['MP22'] as String?,
+        w17: x['W17'] as String?,
+      );
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  @override
+  bool operator ==(Object other) => other is OpeningLines && mapEquals(other.toJson(), toJson());
+
+  @override
+  int get hashCode => Object.hashAll(toJson().values);
 }
 
 /// One model call's counts, as our server gave them (head's message 34): its
@@ -274,10 +348,17 @@ final class Turn {
 /// dream that arrives while it is open, or before it is resumed, is told
 /// from the ones it was built from; null in a file written before the field.
 final class Opening {
-  Opening({List<String>? mirror, List<String>? built, List<Turn> turns = const [], this.now = false})
-      : mirror = mirror == null ? null : List.unmodifiable(mirror),
+  Opening({
+    List<String>? mirror,
+    List<String>? built,
+    List<Turn> turns = const [],
+    this.now = false,
+    this.lines,
+    Map<String, Object?>? state,
+  })  : mirror = mirror == null ? null : List.unmodifiable(mirror),
         built = built == null ? null : List.unmodifiable(built),
-        turns = List.unmodifiable(turns) {
+        turns = List.unmodifiable(turns),
+        state = state == null ? null : Map.unmodifiable(state) {
     if (mirror != null && (mirror.isEmpty || mirror.any(_blank) || turns.isNotEmpty || now)) {
       throw ArgumentError('mirror');
     }
@@ -294,6 +375,18 @@ final class Opening {
   final List<Turn> turns;
   final bool now;
 
+  /// D's six lines, as they came with the mirror (version 6); null before.
+  final OpeningLines? lines;
+
+  /// What our server's next opening call needs, as its last answer gave it
+  /// (version 6; the orchestration's question 11): kept whole, read by
+  /// nothing on the phone, sent back with the next turn and the readings.
+  final Map<String, Object?>? state;
+
+  /// This opening with [turns], [now] and [state] in place of its own; its lines kept.
+  Opening next({List<Turn>? turns, bool? now, Map<String, Object?>? state}) =>
+      Opening(turns: turns ?? this.turns, now: now ?? this.now, lines: lines, state: state ?? this.state);
+
   /// Whether the last turn asked waits for its answer.
   bool get waiting => turns.isNotEmpty && turns.last.answer == null;
 
@@ -302,6 +395,8 @@ final class Opening {
     'built': built,
     'turns': [for (final t in turns) t.toJson()],
     'now': now,
+    'lines': lines?.toJson(),
+    'state': state,
   };
 
   @override
@@ -310,7 +405,9 @@ final class Opening {
       listEquals(other.mirror, mirror) &&
       listEquals(other.built, built) &&
       listEquals(other.turns, turns) &&
-      other.now == now;
+      other.now == now &&
+      other.lines == lines &&
+      jsonEncode(other.state) == jsonEncode(state);
 
   @override
   int get hashCode => Object.hash(
@@ -641,8 +738,7 @@ final class Night {
     if (usage != null && readings == null && opening == null) throw ArgumentError('usage');
     if (readings != null && opening?.mirror != null) throw ArgumentError('opening');
     if (entries != null && dreams.isNotEmpty) throw ArgumentError('dreams');
-    if (readings != null && (readings.isEmpty || readings.length > maxReadings)) throw ArgumentError('readings');
-    if (readings != null && !_arcLast(readings)) throw ArgumentError('readings');
+    if (readings != null && (readings.isEmpty || !_arcLast(readings))) throw ArgumentError('readings');
     if (band != null && readings == null) throw ArgumentError('band');
     if (close != null && readings == null) throw ArgumentError('close');
     if (close != null && !_marksFit(close!.marks, readings!)) throw ArgumentError('marks');
@@ -829,7 +925,7 @@ Uint8List encodeNight(Night n) => utf8.encode(jsonEncode({
       ],
       'readings': switch (n.readings) {
         null => null,
-        final readings => [for (final r in readings) {'lens': r.lens, 'text': r.text, 'kind': r.kind.name}],
+        final readings => [for (final r in readings) {'lens': r.lens, 'text': r.text, 'kind': r.kind.name, 'why': r.why}],
       },
       'usage': n.usage?.map((u) => u.toJson()).toList(),
       'opening': n.opening?.toJson(),
@@ -851,21 +947,24 @@ Dream? _dreamOf(Object? x, int version) {
   return Waiting(audio, from);
 }
 
-// A version-3 to 5 file's readings: (null,) for an unread night; null when
+// A version-3 to 6 file's readings: (null,) for an unread night; null when
 // they are not one to three whole readings, at most one arc and it last.
-// Only version 5 names each one's kind ([kinds]); before, each is a reading.
-(List<Reading>?,)? _readingsOf(Object? x, bool kinds) {
+// From version 5 each names its kind, from 6 its why-line ([version]);
+// before, each is a reading with none.
+(List<Reading>?,)? _readingsOf(Object? x, int version) {
   if (x == null) return (null,);
-  if (x is! List<Object?> || x.isEmpty || x.length > maxReadings) return null;
+  if (x is! List<Object?> || x.isEmpty) return null;
+  final keys = version >= formatVersion ? _whyKeys : (version == _fifthVersion ? _kindKeys : _readingKeys);
   final readings = <Reading>[];
   for (final r in x) {
-    if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), kinds ? _kindKeys : _readingKeys)) return null;
+    if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), keys)) return null;
     final lens = r['lens'];
     final text = r['text'];
-    final kind = kinds ? ReadingKind.values.where((k) => k.name == r['kind']).firstOrNull : ReadingKind.reading;
+    final why = r['why'];
+    final kind = version >= _fifthVersion ? ReadingKind.values.where((k) => k.name == r['kind']).firstOrNull : ReadingKind.reading;
     if (lens is! int || lens < 0 || text is! String || text.isEmpty) return null;
-    if (kind == null) return null;
-    readings.add(Reading(lens, text, kind: kind));
+    if (kind == null || (why != null && (why is! String || why.trim().isEmpty))) return null;
+    readings.add(Reading(lens, text, kind: kind, why: why as String?));
   }
   return _arcLast(readings) ? (readings,) : null;
 }
@@ -1026,12 +1125,19 @@ Turn? _turnOf(Object? x) {
   return null;
 }
 
-// A version-4 file's opening: (null,) for none; null when it is not one
-// whole opening, or a read night's held at its mirror.
-(Opening?,)? _openingOf(Object? x, bool read) {
+// A version-4 to 6 file's opening: (null,) for none; null when it is not
+// one whole opening, or a read night's held at its mirror. Its lines and
+// state only from version 6.
+(Opening?,)? _openingOf(Object? x, bool read, int version) {
   if (x == null) return (null,);
   // `built` may be missing: a file written before D168 still reads whole.
   if (x is! Map<String, Object?> || !x.keys.every(_openKeys.contains)) return null;
+  if (version < formatVersion && (x.containsKey('lines') || x.containsKey('state'))) return null;
+  final linesJson = x['lines'];
+  final lines = linesJson == null ? null : OpeningLines.fromJson(linesJson);
+  if (linesJson != null && lines == null) return null;
+  final state = x['state'];
+  if (state != null && state is! Map<String, Object?>) return null;
   if (x case {'mirror': final List<Object?>? mirror, 'turns': final List<Object?> list, 'now': final bool now}) {
     final built = x['built'];
     if (built != null && (built is! List<Object?> || built.any((b) => b is! String))) return null;
@@ -1045,6 +1151,8 @@ Turn? _turnOf(Object? x) {
           built: (built as List<Object?>?)?.cast<String>(),
           turns: turns.cast<Turn>(),
           now: now,
+          lines: lines,
+          state: state as Map<String, Object?>?,
         ),
       );
     } on ArgumentError {
@@ -1064,7 +1172,7 @@ Turn? _turnOf(Object? x) {
 }
 
 /// The night in [bytes], or null when they are not a whole night of
-/// version 1 to 5. Nothing is guessed or repaired.
+/// version 1 to 6. Nothing is guessed or repaired.
 Night? decodeNight(Uint8List bytes) {
   final Object? json;
   try {
@@ -1073,10 +1181,10 @@ Night? decodeNight(Uint8List bytes) {
     return null;
   }
   if (json is! Map<String, Object?>) return null;
-  // Only versions 3 to 5 hold the readings' field (D155 item 2), only 4
-  // and 5 the opening's (D164 item 2), only 5 the close's (D171).
+  // Only versions 3 to 6 hold the readings' field (D155 item 2), only 4
+  // to 6 the opening's (D164 item 2), only 5 and 6 the close's (D171).
   final keys = switch (json['version']) {
-    formatVersion => _closeKeys,
+    formatVersion || _fifthVersion => _closeKeys,
     _fourthVersion => _openingKeys,
     _thirdVersion => _readKeys,
     _ => _keys,
@@ -1098,6 +1206,7 @@ Night? decodeNight(Uint8List bytes) {
     final d = _date.firstMatch(date);
     final language = Lang.values.where((l) => l.name == lang).firstOrNull;
     if (version != formatVersion &&
+        version != _fifthVersion &&
         version != _fourthVersion &&
         version != _thirdVersion && version != _secondVersion && version != _firstVersion) {
       return null;
@@ -1110,9 +1219,9 @@ Night? decodeNight(Uint8List bytes) {
     if (entries.contains(null)) return null;
     final audio = [for (final e in entries) if (e is Waiting) e.audio];
     if (audio.toSet().length != audio.length) return null;
-    final read = version >= _thirdVersion ? _readingsOf(json['readings'], version == formatVersion) : (null,);
+    final read = version >= _thirdVersion ? _readingsOf(json['readings'], version) : (null,);
     if (read == null) return null;
-    final opened = version >= _fourthVersion ? _openingOf(json['opening'], read.$1 != null) : (null,);
+    final opened = version >= _fourthVersion ? _openingOf(json['opening'], read.$1 != null, version) : (null,);
     if (opened == null) return null;
     final used = version >= _thirdVersion ? _usageOf(json['usage'], read.$1 != null || opened.$1 != null) : (null,);
     if (used == null) return null;

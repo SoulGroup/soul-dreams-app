@@ -33,7 +33,7 @@ typedef MirrorSplit = ({int recording, List<String> starts});
 
 /// The mirror's answer: the dreams read back, step A's splits, and the
 /// call's counts where kept.
-typedef MirrorAnswer = ({List<String> dreams, List<MirrorSplit> splits, List<ModelUsage>? usage});
+typedef MirrorAnswer = ({List<String> dreams, List<MirrorSplit> splits, List<ModelUsage>? usage, OpeningLines? lines});
 
 /// The text step A's phrases are searched in, and the cut is made in: the
 /// recording as sent. When The Model Work states what A receives with
@@ -90,7 +90,7 @@ List<String> cutMirror(
 typedef Next = Turn?;
 
 /// A turn's answer: the next turn, and the call's counts where kept.
-typedef NextAnswer = ({Next next, List<ModelUsage>? usage});
+typedef NextAnswer = ({Next next, List<ModelUsage>? usage, Map<String, Object?>? state});
 
 /// The correction's answer (step B): the operations, the words the model
 /// could not place, and the call's counts where kept.
@@ -125,6 +125,7 @@ Map<String, Object?> openingRequest(Night night, List<String>? kept) => {
   'dreams': night.dreams,
   'turns': turnsOf(night.opening ?? Opening()),
   'kept': ?kept,
+  'state': ?night.opening?.state,
 };
 
 // Step A's splits in [x]: those of their shape (head's message 41), a split of
@@ -151,16 +152,20 @@ Future<MirrorAnswer> postMirror(
 }) async {
   final json = await postJson(server, 'mirror', betaKey, body, wait: chainWait);
   final sent = body['dreams'];
-  if (json is! Map<String, Object?> || !setEquals(json.keys.toSet()..remove('splits'), _mirrorKeys)) {
+  if (json is! Map<String, Object?> || !setEquals(json.keys.toSet()..remove('splits')..remove('lines'), _mirrorKeys)) {
     throw const ReadingFailure(-1);
   }
+  // D's six lines, where our server composed them (the orchestration, D182):
+  // each a line or null, else the answer is not whole.
+  final lines = json.containsKey('lines') ? OpeningLines.fromJson(json['lines']) : null;
+  if (json.containsKey('lines') && lines == null) throw const ReadingFailure(-1);
   final dreams = json['dreams'];
   final usage = usageOf(json['usage'], UsageRoute.mirror, strict: strictUsage);
   if (usage == null || dreams is! List<Object?> || sent is! List<Object?> || dreams.length != sent.length) {
     throw const ReadingFailure(-1);
   }
   if (dreams.any((d) => d is! String || d.trim().isEmpty)) throw const ReadingFailure(-1);
-  return (dreams: dreams.cast<String>(), splits: _splitsOf(json['splits']), usage: usage);
+  return (dreams: dreams.cast<String>(), splits: _splitsOf(json['splits']), usage: usage, lines: lines);
 }
 
 // The next turn in [x], or (null,) for the readings; null when it is
@@ -184,11 +189,16 @@ Future<MirrorAnswer> postMirror(
 /// usage not whole fails it only when [strictUsage] (usage.dart).
 Future<NextAnswer> postOpening(Uri server, String betaKey, Map<String, Object?> body, {bool strictUsage = true}) async {
   final json = await postJson(server, 'opening', betaKey, body, wait: chainWait);
-  if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _nextKeys)) throw const ReadingFailure(-1);
+  if (json is! Map<String, Object?> || !setEquals(json.keys.toSet()..remove('state'), _nextKeys)) {
+    throw const ReadingFailure(-1);
+  }
+  // What the server's next call needs, where it composes the opening: kept whole, never read here.
+  final state = json['state'];
+  if (json.containsKey('state') && state is! Map<String, Object?>) throw const ReadingFailure(-1);
   final next = _nextOf(json['next']);
   final usage = usageOf(json['usage'], UsageRoute.opening, strict: strictUsage);
   if (next == null || usage == null) throw const ReadingFailure(-1);
-  return (next: next.$1, usage: usage);
+  return (next: next.$1, usage: usage, state: state as Map<String, Object?>?);
 }
 
 /// Sends [body] to [server]'s /correction; completes with the operations as
@@ -227,11 +237,11 @@ OpeningSend liveOpening({
   return OpeningSend(
     mirror: (body) async {
       final a = await postMirror(at(), betaKey, body, strictUsage: strictUsage);
-      return (dreams: a.dreams, splits: a.splits, usage: keepUsage ? a.usage : null);
+      return (dreams: a.dreams, splits: a.splits, usage: keepUsage ? a.usage : null, lines: a.lines);
     },
     next: (body) async {
       final a = await postOpening(at(), betaKey, body, strictUsage: strictUsage);
-      return (next: a.next, usage: keepUsage ? a.usage : null);
+      return (next: a.next, usage: keepUsage ? a.usage : null, state: a.state);
     },
     correct: (body) async {
       final a = await postCorrection(at(), betaKey, body, strictUsage: strictUsage);
@@ -390,7 +400,8 @@ final class Session extends ChangeNotifier {
     if (_closed) return;
     // One box per dream (D174); the dreams told stay what it was built from.
     _mirror = cutMirror(n.dreams, answer.dreams, answer.splits);
-    if (await _keep(Opening(mirror: _mirror, built: n.dreams), _plus(n.usage, answer.usage))) _to(Stage.mirror);
+    final opened = Opening(mirror: _mirror, built: n.dreams, lines: answer.lines);
+    if (await _keep(opened, _plus(n.usage, answer.usage))) _to(Stage.mirror);
   }
 
   // Keeps [opening] and [usage] in the night, and [dreams] with them. False
@@ -419,7 +430,7 @@ final class Session extends ChangeNotifier {
     _mirror = mirror;
     notifyListeners();
     if (mirror.any((d) => d.trim().isEmpty)) return;
-    await _keep(Opening(mirror: mirror, built: _night?.opening?.built), _night?.usage);
+    await _keep(Opening(mirror: mirror, built: _night?.opening?.built, lines: _night?.opening?.lines), _night?.usage);
   }
 
   /// Moves dream [i] up one place.
@@ -487,7 +498,7 @@ final class Session extends ChangeNotifier {
       if (_closed) return;
       final applied = applyOps(_mirror, utterance, answer.ops);
       if (!await _keep(
-        Opening(mirror: applied.dreams, built: _night?.opening?.built),
+        Opening(mirror: applied.dreams, built: _night?.opening?.built, lines: _night?.opening?.lines),
         _plus(_night?.usage, answer.usage),
       )) {
         return;
@@ -506,7 +517,7 @@ final class Session extends ChangeNotifier {
   Future<bool> looksRight() async {
     if (_busy || _stage != Stage.mirror || _mirror.any((d) => d.trim().isEmpty)) return false;
     await _once(() async {
-      if (!await _keep(Opening(), _night?.usage, dreams: _mirror, was: _was)) return;
+      if (!await _keep(Opening(lines: _night?.opening?.lines), _night?.usage, dreams: _mirror, was: _was)) return;
       await _askNext();
     });
     return true;
@@ -528,10 +539,16 @@ final class Session extends ChangeNotifier {
       // The order's first turn is always asked (O12); "readings" before it
       // is not an opening, and the night is not read without one (D170).
       if (o.turns.isEmpty) return _fail(LogEvent.openingFailed, [1, -4]);
-      if (await _keep(o, _plus(n.usage, answer.usage))) await _read();
+      if (await _keep(o.next(state: answer.state), _plus(n.usage, answer.usage))) await _read();
       return;
     }
-    if (await _keep(Opening(turns: [...o.turns, next]), _plus(n.usage, answer.usage))) _to(Stage.turn);
+    // A turn D composed a line for takes it, kept verbatim with its answer
+    // (C128-I item 1); where none, the register's stand-in shows (lineOf).
+    final composed = next.line ?? o.lines?.forTurn(next.kind);
+    final asked = composed == next.line ? next : Turn(next.kind, line: composed, image: next.image);
+    if (await _keep(o.next(turns: [...o.turns, asked], state: answer.state), _plus(n.usage, answer.usage))) {
+      _to(Stage.turn);
+    }
   }
 
   /// The dreamer's answer to the turn asked: false when it is blank. Said
@@ -554,7 +571,7 @@ final class Session extends ChangeNotifier {
     final o = _night!.opening!;
     final turns = [...o.turns];
     if (rest.trim().isNotEmpty) turns.last = turns.last.withAnswer(rest);
-    if (!await _keep(Opening(turns: turns, now: now), _night!.usage)) return;
+    if (!await _keep(o.next(turns: turns, now: now), _night!.usage)) return;
     return now ? _read() : _askNext();
   }
 

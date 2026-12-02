@@ -47,6 +47,7 @@ const _wait = Duration(seconds: 30);
 const chainWait = Duration(seconds: 290);
 final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
 const _readingKeys = {'lens', 'text'};
+const _composedKeys = {'lens', 'text', 'kind', 'why'};
 const _answerKeys = {'readings', 'band', 'usage'};
 const _bandKeys = {'press', 'series'};
 const _seriesKeys = {'lens', 'text'};
@@ -62,6 +63,7 @@ Map<String, Object?> requestOf(Night night, List<String>? kept) => {
     final o => turnsOf(o),
   },
   'kept': ?kept,
+  'state': ?night.opening?.state,
 };
 
 /// [opening]'s answered turns, as a request holds them.
@@ -97,15 +99,25 @@ NightAnswer? _answerOf(Object? json, {required bool strict}) {
   final usage = usageOf(json['usage'], UsageRoute.reading, strict: strict);
   if (usage == null) return null;
   final list = json['readings'];
-  if (list is! List<Object?> || list.isEmpty || list.length > maxReadings) return null;
+  if (list is! List<Object?>) return null;
   final readings = <Reading>[];
   for (final r in list) {
-    if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), _readingKeys)) return null;
+    // A composed reading (the orchestration, D183) names its kind and its
+    // why-line; the stand-in's has neither and is a reading.
+    if (r is! Map<String, Object?>) return null;
+    final keys = r.keys.toSet();
+    if (!setEquals(keys, _readingKeys) && !setEquals(keys, _composedKeys)) return null;
     final lens = r['lens'];
     final text = r['text'];
-    if (lens is! int || lens < 0 || text is! String || text.isEmpty) return null;
-    readings.add(Reading(lens, text));
+    final why = r['why'];
+    final kind = keys.contains('kind') ? ReadingKind.values.where((k) => k.name == r['kind']).firstOrNull : ReadingKind.reading;
+    if (lens is! int || lens < 0 || text is! String || text.isEmpty || kind == null) return null;
+    if (why != null && (why is! String || why.trim().isEmpty)) return null;
+    readings.add(Reading(lens, text, kind: kind, why: why as String?));
   }
+  final arc = readings.indexWhere((r) => r.kind == ReadingKind.arc);
+  final others = readings.where((r) => r.kind != ReadingKind.arc).length;
+  if ((arc != -1 && arc != readings.length - 1) || others < 1 || others > maxReadings) return null;
   return (readings: readings, band: band, usage: usage);
 }
 

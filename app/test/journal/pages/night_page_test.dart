@@ -987,11 +987,11 @@ void main() {
       send: OpeningSend(
         mirror: (body) async {
           sent.add('mirror');
-          return (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null);
+          return (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null, lines: null);
         },
         next: (body) async {
           sent.add('opening');
-          return (next: Turn(TurnKind.stoodOut), usage: null);
+          return (next: Turn(TurnKind.stoodOut), usage: null, state: null);
         },
       ),
       reader: Reader((body) async {

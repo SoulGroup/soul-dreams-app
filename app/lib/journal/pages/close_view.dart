@@ -417,7 +417,8 @@ class _CloseViewState extends State<CloseView> {
     final asking = _asking;
     final asked = [
       ...?n.close?.asked,
-      if (asking != null && !(n.close?.asked.any((a) => a.kind == asking) ?? false)) Asked(asking),
+      if (asking != null && !(n.close?.asked.any((a) => a.kind == asking) ?? false))
+        Asked(asking, line: n.opening?.lines?.forAsk(asking)),
     ];
     return [
       if (band?.press case final press?) ...[

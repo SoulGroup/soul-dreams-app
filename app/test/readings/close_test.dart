@@ -257,6 +257,20 @@ void main() {
       expect(c.marks, isEmpty);
     });
 
+    // The orchestration (D182): an invitation D composed a line for takes
+    // it, kept with its answer; one with none keeps the stand-in (null).
+    test('each invitation takes the line D composed, kept', () async {
+      final lines = OpeningLines(mp21: '[mp21]', w17: '[w17]');
+      final composed = Opening(turns: opening.turns, now: opening.now, lines: lines);
+      expect(await journal.keepReadings(nights[0].id, readings, opening: composed, band: band), isTrue);
+      final s = await session();
+      expect(await s.answer('[r]'), isTrue);
+      expect((await closeOf()).asked, [Asked(AskKind.response, line: '[mp21]', answer: '[r]'), Asked(AskKind.night)]);
+      tick();
+      expect(await s.answer('[n]'), isTrue);
+      expect((await closeOf()).asked.last, Asked(AskKind.waking, line: '[w17]'));
+    });
+
     test('Next moves on with no answer, at each invitation', () async {
       await readIt();
       final s = await session();

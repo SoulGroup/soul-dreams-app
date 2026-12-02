@@ -371,12 +371,17 @@ final class CloseSession extends ChangeNotifier {
       );
 
   // [asked] with [kind] answered by [answer] (null for Next), its line
-  // kept, and the next invitation waiting after it.
-  static List<Asked> _resolved(List<Asked> asked, AskKind kind, String? answer) {
+  // kept (the one D composed with the mirror, from [lines], where the
+  // invitation was not yet kept), and the next invitation waiting after it,
+  // with its own composed line (the orchestration, D182).
+  static List<Asked> _resolved(List<Asked> asked, AskKind kind, String? answer, OpeningLines? lines) {
     final out = [...asked];
-    final line = out.isNotEmpty && out.last.kind == kind ? out.removeLast().line : null;
+    final line = out.isNotEmpty && out.last.kind == kind ? out.removeLast().line : lines?.forAsk(kind);
     out.add(Asked(kind, line: line, answer: answer));
-    if (kind != AskKind.waking) out.add(Asked(AskKind.values[kind.index + 1]));
+    if (kind != AskKind.waking) {
+      final next = AskKind.values[kind.index + 1];
+      out.add(Asked(next, line: lines?.forAsk(next)));
+    }
     return out;
   }
 
@@ -384,7 +389,7 @@ final class CloseSession extends ChangeNotifier {
     final was = _night!.close;
     final now = _now();
     final live = !closeEnded(was, now);
-    final asked = _resolved(was?.asked ?? const [], kind, text);
+    final asked = _resolved(was?.asked ?? const [], kind, text, _night!.opening?.lines);
     final met = kind == AskKind.waking;
     final close = was == null
         ? Close(asked: asked, last: now)
