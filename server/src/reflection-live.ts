@@ -1,0 +1,128 @@
+// The close's reflection composed at run time (the plan's Task 10; The
+// Close Draft 5, "The reflection"): U-read on a read night, U-unread on one
+// not yet read, then U-check on the paragraph with each quotation and the
+// source the server found for it. A quotation is the dreamer's or the
+// night's words letter for letter: the server finds each in what the phone
+// sent and hands the phone its site; a quotation it cannot find, a sixth
+// quotation, more than 120 words, a paragraph not ending on a full stop, or
+// a first quotation that is not from what the dreamer wrote, is refused, and
+// so is the paragraph. "Nothing connected" is the empty case (W22). The
+// table's own fallback, the closed-set stand-in, needs the register's
+// phrases, which are not filed (the plan's question 20): until then a
+// reflection that fails fails its hand-over, and the phone shows nothing.
+// Nothing is logged but codes and numbers (R3).
+import type { Lens } from './instructions.ts';
+import type { Call } from './models.ts';
+import { type Asker, filled, isRecord, keysOf, once, passOf, wordCount } from './orchestrate.ts';
+import { type Reflected, type ReflectionRequest, type Site, type SourceList, shuffled } from './reflection.ts';
+
+/** Where U says a quotation comes from, and the list of the request it is found in. */
+const READ_FROM: Readonly<Record<string, SourceList>> = Object.freeze({
+  response: 'writes',
+  dream: 'dreams',
+  late_telling: 'dreams',
+  reading: 'readings',
+  arc: 'readings',
+});
+const UNREAD_FROM: Readonly<Record<string, SourceList>> = Object.freeze({ written_before_read: 'writes', dream: 'dreams' });
+const FIRST = { read: 'response', unread: 'written_before_read' };
+
+/** At most this many quotations and words in a reflection (U's file; The Close). */
+export const MOST_QUOTES = 5;
+export const MOST_WORDS = 120;
+
+/** What the reflection needs besides the asker: the lenses' labels, U's built prompt (U-check's rules). */
+export interface ReflectionContext {
+  readonly lenses: readonly Lens[];
+  readonly rulesOf: (id: string) => string;
+}
+
+const overlaps = (a: Site, b: Site): boolean =>
+  a.source.list === b.source.list && a.source.index === b.source.index && a.start < b.end && b.start < a.end;
+
+/** The reflection for one hand-over, or null (nothing connected); a failed one throws ('reflection-unreadable'). */
+export async function reflectLive(
+  ask: Asker,
+  request: ReflectionRequest,
+  ctx: ReflectionContext,
+  seed: number,
+): Promise<Reflected> {
+  const label = (lens: number): string => ctx.lenses[lens]?.label ?? '';
+  const id = request.read ? 'U-read' : 'U-unread';
+  const from = request.read ? READ_FROM : UNREAD_FROM;
+  const texts: Readonly<Record<SourceList, readonly (string | null)[]>> = {
+    dreams: request.dreams,
+    writes: request.writes,
+    readings: request.read ? request.readings.map((r) => (r.kind === 'decline' ? null : r.text)) : [],
+  };
+  const writes = request.writes.map((text, i) => ({ text, start: i === request.from }));
+  const quoted = request.quoted;
+  const words = request.read
+    ? {
+        account: request.dreams.map((text, i) => ({ dream: i + 1, text })),
+        readings: shuffled(
+          request.readings.filter((r) => r.kind === 'reading').map((r) => ({ label: label(r.lens), text: r.text })),
+          seed,
+        ),
+        marked: [],
+        arc: request.readings.filter((r) => r.kind === 'arc').map((r) => ({ label: label(r.lens), text: r.text }))[0] ?? null,
+        series_question: request.series === null ? null : { label: label(request.series.lens), text: request.series.text },
+        writes,
+        quoted,
+      }
+    : { account: request.dreams.map((text, i) => ({ dream: i + 1, text })), writes, quoted };
+
+  // A quotation's site: the first place its words stand, letter for letter,
+  // in the list U names (a reading by its tradition's label), not quoted before.
+  const siteOf = (q: Record<string, unknown>): Site | null => {
+    const list = typeof q['from'] === 'string' ? from[q['from']] : undefined;
+    const text = q['text'];
+    if (list === undefined || !filled(text)) return null;
+    const candidates = texts[list]
+      .map((t, index) => ({ t, index }))
+      .filter(({ t, index }) => {
+        if (t === null) return false;
+        if (list !== 'readings') return true;
+        const r = request.read ? request.readings[index] : undefined;
+        const kind = q['from'] === 'arc' ? 'arc' : 'reading';
+        return r !== undefined && r.kind === kind && label(r.lens) === q['label'];
+      });
+    for (const { t, index } of candidates) {
+      const start = (t as string).indexOf(text);
+      if (start === -1) continue;
+      const site = { source: { list, index }, start, end: start + text.length };
+      if (!quoted.some((s) => overlaps(s, site))) return site;
+    }
+    return null;
+  };
+
+  type Made = { text: string; quotes: Site[]; quotations: { text: string; from: string }[] } | 'none';
+  const parse = (a: Record<string, unknown>): Made | null => {
+  if (typeof a['thanked'] !== 'boolean' || typeof a['asked_what_app_is'] !== 'boolean') return null;
+    if (a['nothing_connected'] === true && keysOf(a) === 'asked_what_app_is,nothing_connected,thanked') return 'none';
+    if (keysOf(a) !== 'asked_what_app_is,quotes,reflection,thanked') return null;
+    const text = a['reflection'];
+    const list = a['quotes'];
+    if (!filled(text) || !Array.isArray(list) || list.length === 0 || list.length > MOST_QUOTES) return null;
+    if (wordCount(text) > MOST_WORDS || !text.trim().endsWith('.') || text.includes('?')) return null;
+    if (!list.every(isRecord) || list[0]?.['from'] !== FIRST[request.read ? 'read' : 'unread']) return null;
+    const sites: Site[] = [];
+    for (const q of list) {
+      const site = siteOf(q);
+      if (site === null || !text.includes(q['text'] as string) || sites.some((s) => overlaps(s, site))) return null;
+      sites.push(site);
+    }
+    return { text, quotes: sites, quotations: list.map((q) => ({ text: q['text'] as string, from: q['from'] as string })) };
+  };
+  const usage: Call[] = [];
+  const u = await once(ask, id, JSON.stringify(words));
+  usage.push(...u.calls);
+  const made = u.answer === null ? null : parse(u.answer);
+  if (made === null) throw new Error('reflection-unreadable');
+  if (made === 'none') return { reflection: null, usage };
+  const quotations = made.quotations.map((q) => ({ text: q.text, source: q.from }));
+  const check = await once(ask, 'U-check', JSON.stringify({ paragraph: made.text, quotations, rules: ctx.rulesOf(id) }));
+  usage.push(...check.calls);
+  if (check.answer === null || passOf(check.answer) !== true) throw new Error('reflection-unreadable');
+  return { reflection: { text: made.text, quotes: made.quotes }, usage };
+}

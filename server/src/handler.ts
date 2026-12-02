@@ -56,7 +56,9 @@ import { type Asker, filledIn } from './orchestrate.ts';
 import { follows } from './turns.ts';
 import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } from './painting.ts';
 import { type Ask, readNight } from './reading.ts';
-import { reflectNight, standInReflectionCaller } from './reflection.ts';
+import { reflectNight, type Reflected, type ReflectionRequest, standInReflectionCaller } from './reflection.ts';
+import { reflectLive } from './reflection-live.ts';
+import { randomInt } from 'node:crypto';
 import { safeLog } from './safe-log.ts';
 import { requestTemporaryKey } from './soniox.ts';
 import { LETTERS, checkLetters, instructionsFor } from './steps.ts';
@@ -124,6 +126,7 @@ export function wire(
     of: (step: Step) => readonly Instruction[];
     mirror: (request: Parameters<typeof mirrorNight>[1]) => Promise<Mirrored>;
     open: (request: OpeningRequest) => Promise<Opened>;
+    reflect: (request: ReflectionRequest) => Promise<Reflected>;
   } => {
     const claude = anthropicCaller(cohort0.send, () => read(ANTHROPIC_KEY_PARAMETER), GEO);
     const liveCallers = { ...callers, ...Object.fromEntries(CLAUDE_NAMES.map((name) => [name, claude])) };
@@ -175,6 +178,8 @@ export function wire(
         if (!follows(request.turns, opened.next)) throw new Error('opening-unreadable');
         return opened;
       },
+      // The close's reflection, composed (Task 10); its readings in a fresh seeded order per call.
+      reflect: (request) => reflectLive(asker, request, { lenses: cohort0.inserts().lenses, rulesOf: system }, randomInt(2 ** 32)),
     };
   };
   const standIns = {
@@ -182,8 +187,9 @@ export function wire(
     of: lettered,
     mirror: (request: Parameters<typeof mirrorNight>[1]) => mirrorNight(lettered('mirror'), request, ask),
     open: (request: OpeningRequest) => openNight(lettered('opening'), request, ask),
+    reflect: (request: ReflectionRequest) => reflectNight(lettered('reflection'), request, ask),
   };
-  const { asking, of, mirror, open } = anthropic ? live() : standIns;
+  const { asking, of, mirror, open, reflect } = anthropic ? live() : standIns;
   return makeDoor({
     readParameter: read,
     betaKeyParameter: BETA_KEY_OF[deployment],
@@ -193,7 +199,7 @@ export function wire(
     paintNight: (bflKey) => paintNight(asking, (scene) => paint(send, bflKey, clock, scene)),
     mirrorNight: mirror,
     openNight: open,
-    reflectNight: (request) => reflectNight(of('reflection'), request, asking),
+    reflectNight: reflect,
     correctNight: (request) => correctNight(of('correction'), request, asking),
     now: () => new Date(),
   });
