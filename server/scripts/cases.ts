@@ -1,6 +1,10 @@
 // Draft 2's invented cases against a real model (D179): N21 (step A, one
 // recording of three dreams), N23 and N25 (step B, an utterance at the
-// mirror), each asked of Opus 5.5, Sonnet 5.5 and Haiku 5.5 through the
+// mirror), and, from the revised copy (head's messages 48 and 49), N27 (step
+// A, two recordings, numbered from 1), N28 and N29 (step B; N29 a read case
+// with its known limit: no exact check catches an "old" that takes in a
+// neighbouring word, so its answer is read, not judged), each asked of Opus
+// 5.5, Sonnet 5.5 and Haiku 5.5 through the
 // app's own routes (mirrorNight, correctNight) with the system prompt the
 // route composes. The cases' words are read from the one checked copy in
 // scripts/draft2/, never written here (R2); what each model answered is
@@ -50,7 +54,7 @@ export function quotesOf(copy: string, name: string, count: number): string[] {
 }
 
 export interface Case {
-  readonly name: 'N21' | 'N23' | 'N25';
+  readonly name: 'N21' | 'N23' | 'N25' | 'N27' | 'N28' | 'N29';
   readonly step: 'mirror' | 'correction';
   readonly entry: 'A' | 'B';
   readonly dreams: readonly string[];
@@ -65,11 +69,17 @@ export function casesOf(copy: string): Case[] {
   const n21 = quotesOf(copy, 'N21', 5);
   const n23 = quotesOf(copy, 'N23', 7);
   const n25 = quotesOf(copy, 'N25', 13);
+  const n27 = quotesOf(copy, 'N27', 3);
+  const n28 = quotesOf(copy, 'N28', 8);
+  const n29 = quotesOf(copy, 'N29', 11);
   const kept = (n21[0] ?? '').replace(` ${n21[1] ?? ''} `, ' ');
   return [
     { name: 'N21', step: 'mirror', entry: 'A', dreams: [kept] },
     { name: 'N23', step: 'correction', entry: 'B', dreams: n23.slice(0, 2), utterance: n23[2] ?? '' },
     { name: 'N25', step: 'correction', entry: 'B', dreams: n25.slice(0, 2), utterance: n25[2] ?? '' },
+    { name: 'N27', step: 'mirror', entry: 'A', dreams: n27.slice(0, 2) },
+    { name: 'N28', step: 'correction', entry: 'B', dreams: [n28[0] ?? ''], utterance: n28[1] ?? '' },
+    { name: 'N29', step: 'correction', entry: 'B', dreams: [n29[1] ?? ''], utterance: n29[2] ?? '' },
   ];
 }
 

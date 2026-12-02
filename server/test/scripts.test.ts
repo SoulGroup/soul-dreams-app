@@ -14,7 +14,7 @@ import { COPY, casesOf, entryText, quotesOf, runCases } from '../scripts/cases.t
 import { splitsOf } from '../src/opening.ts';
 import { setSink } from '../src/safe-log.ts';
 import { markOf, parseTable } from '../src/steps-table.ts';
-import { knownBad, type KnownBad } from '../scripts/known-bad.ts';
+import { knownBad, type KnownBad, rejects } from '../scripts/known-bad.ts';
 import { main, readNights } from '../scripts/run.ts';
 import { modelsFor, threeModels } from '../scripts/three-models.ts';
 
@@ -68,7 +68,9 @@ function recorder() {
       system: input.system.map((s) => s.text),
       words: input.messages[0]?.content[0]?.text ?? '',
     });
-    const says = input.messages[0]?.content[0]?.text.includes('[bad]') ? '[FAILS the check]' : '[passes]';
+    const says = input.messages[0]?.content[0]?.text.includes('[bad]')
+      ? JSON.stringify({ pass: false, broken: ['[rule]'] })
+      : JSON.stringify({ pass: true, broken: [] });
     return { output: { message: { content: [{ text: says }] } }, usage: { inputTokens: 10, outputTokens: 5 } };
   };
   return { requests, converse };
@@ -191,7 +193,7 @@ test('the runner reads its nights from the fixtures file', () => {
 });
 
 const fixtures: Record<string, KnownBad> = {
-  'D-check': { input: '[bad] output for the check', failMarker: 'FAILS' },
+  'D-check': { inputs: ['[bad] one', '[bad] two'] },
 };
 
 test('known-bad: checks shown failing; a missing fixture reported', async () => {
@@ -203,21 +205,23 @@ test('known-bad: checks shown failing; a missing fixture reported', async () => 
       prices: PRICES,
       table,
       instructions,
+      marks: {},
       fixture: (id) => fixtures[id],
       save: () => {},
     });
-    assert.deepEqual(result, { shown: ['D-check'], missing: ['E-check'], notShown: [] });
-    // On each setup's model: setup A's Opus and setup B's Haiku.
-    assert.deepEqual(requests.map((r) => r.words), ['[bad] output for the check', '[bad] output for the check']);
-    assert.deepEqual(requests.map((r) => r.modelId), ['profile-opus', 'profile-haiku']);
-    assert.deepEqual(requests[0]?.system, ['[placeholder for _preface-data.md]', '[placeholder for D-check.md]']);
-    assert.deepEqual(log.lines, ['scriptStep 2 0 0 10 5 35', 'scriptStep 2 2 0 10 5 35', 'scriptEnd 1 1 0']);
+    assert.deepEqual(result, { shown: ['D-check'], missing: ['E-check'], notShown: [], haikuMissed: [] });
+    // Every fixture, on each setup's model: setup A's Opus and setup B's Haiku.
+    assert.deepEqual(requests.map((r) => r.words), ['[bad] one', '[bad] two', '[bad] one', '[bad] two']);
+    assert.deepEqual(requests.map((r) => r.modelId), ['profile-opus', 'profile-opus', 'profile-haiku', 'profile-haiku']);
+    // Its system as the server builds it: the check's preface, then its file.
+    assert.deepEqual(requests[0]?.system, ['[placeholder for _preface-data.md]\n\n[placeholder for D-check.md]']);
+    assert.deepEqual(log.lines, ['scriptStep 2 0 0 10 5 35', 'scriptStep 2 0 1 10 5 35', 'scriptStep 2 2 0 10 5 35', 'scriptStep 2 2 1 10 5 35', 'scriptEnd 1 1 0']);
   } finally {
     log.restore();
   }
 });
 
-test('known-bad: a check that passes bad output is not shown', async () => {
+test('known-bad: a passed bad output is hidden; Haiku’s miss is named', async () => {
   const { converse } = recorder();
   const log = logged();
   try {
@@ -226,11 +230,13 @@ test('known-bad: a check that passes bad output is not shown', async () => {
       prices: PRICES,
       table,
       instructions,
-      fixture: (id) => (id === 'D-check' ? { input: 'fine output', failMarker: 'FAILS' } : undefined),
+      marks: {},
+      fixture: (id) => (id === 'D-check' ? { inputs: ['[bad] one', 'fine output'] } : undefined),
       save: () => {},
     });
     assert.deepEqual(result.notShown, ['D-check']);
     assert.deepEqual(result.shown, []);
+    assert.deepEqual(result.haikuMissed, ['D-check']);
   } finally {
     log.restore();
   }
@@ -240,7 +246,7 @@ test('no price read: either script fails with a code', async () => {
   const { converse } = recorder();
   const base = { caller: bedrockCaller(converse, PROFILES), prices: {}, table, instructions, save: () => {} };
   await assert.rejects(() => threeModels({ ...base, nights }), { message: 'no-price' });
-  await assert.rejects(() => knownBad({ ...base, fixture: (id) => fixtures[id] }), { message: 'no-price' });
+  await assert.rejects(() => knownBad({ ...base, marks: {}, fixture: (id) => fixtures[id] }), { message: 'no-price' });
 });
 
 test('the runner refuses without --live, and without its config', async () => {
@@ -253,22 +259,20 @@ test('no price read: no request goes out, in either script', async () => {
   const { requests, converse } = recorder();
   const base = { caller: bedrockCaller(converse, PROFILES), prices: {}, table, instructions, save: () => {} };
   await assert.rejects(() => threeModels({ ...base, nights }), { message: 'no-price' });
-  await assert.rejects(() => knownBad({ ...base, fixture: (id) => fixtures[id] }), { message: 'no-price' });
+  await assert.rejects(() => knownBad({ ...base, marks: {}, fixture: (id) => fixtures[id] }), { message: 'no-price' });
   const negative = { prices: { ...PRICES, 'claude-opus-5-5': { ...price, input: -1 } } };
   await assert.rejects(() => threeModels({ ...base, ...negative, nights }), { message: 'no-price' });
   assert.equal(requests.length, 0);
 });
 
-test('known-bad: a marker empty or in the input is refused', async () => {
-  const { requests, converse } = recorder();
-  const base = { caller: bedrockCaller(converse, PROFILES), prices: PRICES, table, instructions, save: () => {} };
-  for (const bad of [
-    { input: 'some output', failMarker: '' },
-    { input: 'some output with FAILS in it', failMarker: 'FAILS' },
-  ]) {
-    await assert.rejects(() => knownBad({ ...base, fixture: () => bad }), { message: 'bad-fixture' });
-  }
-  assert.equal(requests.length, 0);
+test("known-bad: each check's verdict, read strictly", () => {
+  assert.equal(rejects('D-check', JSON.stringify({ pass: false, broken: ['r'] })), true);
+  assert.equal(rejects('D-check', JSON.stringify({ pass: true, broken: [] })), false);
+  assert.equal(rejects('D-check', 'not json'), false);
+  assert.equal(rejects('C-check', JSON.stringify({ missing: [{ word: 'w', dream: 1 }] })), true);
+  assert.equal(rejects('C-check', JSON.stringify({ missing: [] })), false);
+  assert.equal(rejects('G-check', JSON.stringify({ fail: [{}] })), true);
+  assert.equal(rejects('I-check', JSON.stringify({ should_hold: true, pass: true, broken: [] })), true);
 });
 
 // D179: the setups, Draft 2's cases and the runner's Anthropic way, against
@@ -283,7 +287,7 @@ test('a setup asks each step of its own model and effort', () => {
 
 const copy = readFileSync(COPY, 'utf8');
 
-test("the cases from the checked copy: N21's kept text, N23, N25", () => {
+test("cases from the checked copy: N21's kept text, N23, N25, N27-N29", () => {
   const [n21, n23, n25] = casesOf(copy);
   const q21 = quotesOf(copy, 'N21', 5);
   assert.deepEqual(n21?.dreams, [q21[0]?.replace(` ${q21[1]} `, ' ')]);
@@ -292,6 +296,12 @@ test("the cases from the checked copy: N21's kept text, N23, N25", () => {
   assert.deepEqual([n23?.dreams.length, n23?.step, n23?.entry], [2, 'correction', 'B']);
   assert.equal(n23?.utterance, quotesOf(copy, 'N23', 7)[2]);
   assert.equal(n25?.utterance, quotesOf(copy, 'N25', 13)[2]);
+  // The revised copy's cases (head's messages 48 and 49): N27's two
+  // recordings; N28's and N29's dream and utterance, N29 read, not judged.
+  const [, , , n27, n28, n29] = casesOf(copy);
+  assert.deepEqual(n27?.dreams, quotesOf(copy, 'N27', 3).slice(0, 2));
+  assert.deepEqual([n28?.entry, n28?.dreams, n28?.utterance], ['B', [quotesOf(copy, 'N28', 8)[0]], quotesOf(copy, 'N28', 8)[1]]);
+  assert.deepEqual([n29?.entry, n29?.dreams, n29?.utterance], ['B', [quotesOf(copy, 'N29', 11)[1]], quotesOf(copy, 'N29', 11)[2]]);
   assert.throws(() => quotesOf(copy, 'N21', 4), /quotes-changed/);
   assert.throws(() => entryText(copy, 'N99'), /no-entry/);
 });
@@ -339,8 +349,8 @@ test('the cases: each on three models, through the routes, numbers logged', asyn
   } finally {
     log.restore();
   }
-  assert.deepEqual(result, { answered: 9, failed: 0 });
-  assert.equal(asked.length, 9);
+  assert.deepEqual(result, { answered: 18, failed: 0 });
+  assert.equal(asked.length, 18);
   assert.deepEqual(saved.map(([n]) => n).slice(0, 3), ['case-N21-claude-opus-5-5', 'case-N21-claude-sonnet-5-5', 'case-N21-claude-haiku-5-5']);
   const n21 = saved[0]?.[1] as { answer: { dreams: string[]; splits: unknown[] } };
   assert.deepEqual(n21.answer.dreams, casesOf(copy)[0]?.dreams);
@@ -352,7 +362,7 @@ test('the cases: each on three models, through the routes, numbers logged', asyn
   assert.equal(n25.answer.invalid, true);
   assert.deepEqual(asked[0]?.['system'], [{ type: 'text', text: '[placeholder for _preface-data.md][placeholder for A.md]' }]);
   assert.ok(log.lines.slice(0, -1).every((l) => /^(scriptStep|modelUsage)( -?[\d.]+)+$/.test(l)), log.lines.join('|'));
-  assert.equal(log.lines.at(-1), 'scriptEnd 9 0');
+  assert.equal(log.lines.at(-1), 'scriptEnd 18 0');
 });
 
 test('a case whose call fails is saved as failed, nothing more', async () => {
@@ -368,12 +378,12 @@ test('a case whose call fails is saved as failed, nothing more', async () => {
       save: (name, value) => saved.push([name, value]),
       copy,
     });
-    assert.deepEqual(result, { answered: 0, failed: 9 });
+    assert.deepEqual(result, { answered: 0, failed: 18 });
   } finally {
     log.restore();
   }
   assert.deepEqual(saved[0]?.[1], { case: 'N21', model: 'claude-opus-5-5', failed: true });
-  assert.equal(log.lines.at(-1), 'scriptEnd 0 9');
+  assert.equal(log.lines.at(-1), 'scriptEnd 0 18');
 });
 
 test("the runner's Anthropic way: the key by name, no config", async () => {
@@ -397,6 +407,6 @@ test("the runner's Anthropic way: the key by name, no config", async () => {
     log.restore();
   }
   assert.ok(keysRead.length > 0 && keysRead.every((k) => k === '/souldreams/anthropic-key'));
-  assert.equal(readdirSync(out).filter((f) => f.startsWith('case-')).length, 9);
+  assert.equal(readdirSync(out).filter((f) => f.startsWith('case-')).length, 18);
   assert.ok(asked.every((b) => b['inference_geo'] === 'us'));
 });

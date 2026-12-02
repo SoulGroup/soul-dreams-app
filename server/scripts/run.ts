@@ -16,13 +16,14 @@
 //   node scripts/run.ts cases --live --via anthropic --out <folder>
 //   node scripts/run.ts three-models --live --config <file>
 //   node scripts/run.ts known-bad --live --config <file> --fixtures <folder>
-// A known-bad fixture is <folder>/<check id>.json: {"input", "failMarker"}.
+// A known-bad fixture is <folder>/<check id>.json: {"inputs": [<the check's tail>, ...]}.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { anthropicCaller, type AnthropicSend, anthropicPrices, fetchSend, GEO } from '../src/anthropic.ts';
 import { bedrockCaller, type Converse } from '../src/bedrock.ts';
 import type { Caller, ClaudeName, Price } from '../src/models.ts';
 import { ANTHROPIC_KEY_PARAMETER } from '../src/parameter-names.ts';
+import { readInserts } from '../src/instructions.ts';
 import { readTable } from '../src/steps-table.ts';
 import { runCases } from './cases.ts';
 import { type KnownBad, knownBad } from './known-bad.ts';
@@ -102,11 +103,13 @@ export async function main(argv: readonly string[], reach?: Reach): Promise<numb
     const folder = flag(argv, '--fixtures');
     const result = await knownBad({
       ...common,
+      marks: readInserts(INSTRUCTIONS).marks,
       fixture: (id) => {
         const path = join(folder, `${id}.json`);
         return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as KnownBad) : undefined;
       },
     });
+    common.save('known-bad-report', result);
     return result.missing.length === 0 && result.notShown.length === 0 ? 0 : 1;
   }
   throw new Error('no-script');
