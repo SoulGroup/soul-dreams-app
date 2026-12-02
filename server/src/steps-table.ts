@@ -145,30 +145,48 @@ export function filesFor(step: TableStep): readonly string[] {
 export const markOf = (file: string): string => `\u27e8${file}\u27e9`;
 
 /** Any mark of a build-time insert, the preface's included. */
-const MARK = /\u27e8[^\u27e9]*\u27e9/;
+const MARK = /\u27e8([^\u27e9]*)\u27e9/g;
+
+const LEFT = /\u27e8[^\u27e9]*\u27e9/;
+
+/** A mark naming a file of the instructions folder (`_limits.md`, which the composing preface carries). */
+const FILE_MARK = /\u27e8(_[a-z-]+\.md)\u27e9/g;
 
 /**
- * [step]'s system prompt as one text (D179; the plan's question 4): its
- * instruction file with its role's preface put where the file marks it,
- * exactly once. A file with no such mark, or with any other mark left (a
- * build-time insert not built yet), is refused: never a model given half its
- * instructions. Nothing is written here; only the copied files are joined.
+ * [step]'s system prompt as one text (D179; the plan's questions 2 and 4):
+ * its instruction file with its role's preface put where the file marks it,
+ * exactly once, then each file the preface itself marks (the limits), then
+ * each build-time mark filled from [marks], the inserts the build makes word
+ * for word from the checked copies (D182). A check's file carries no preface
+ * mark: its preface comes first, then the file (question 4, the lean). A
+ * file of another role with no mark, or any mark left unfilled, is refused:
+ * never a model given half its instructions. Nothing is written here; only
+ * the copied files and the copies' words are joined.
  */
-export function systemOf(step: TableStep, read: (file: string) => string): string {
+export function systemOf(
+  step: TableStep,
+  read: (file: string) => string,
+  marks: Readonly<Record<string, string>> = {},
+): string {
   const preface = PREFACES[step.role];
-  const parts = read(step.system).split(markOf(preface));
-  if (parts.length !== 2) throw new Error('no-preface-mark');
-  const text = parts.join(read(preface));
-  if (MARK.test(text)) throw new Error('inserts');
+  const own = read(step.system);
+  const parts = own.split(markOf(preface));
+  let text: string;
+  if (parts.length === 2) text = parts.join(read(preface));
+  else if (parts.length === 1 && step.role === 'check') text = `${read(preface)}\n\n${own}`;
+  else throw new Error('no-preface-mark');
+  text = text.replace(FILE_MARK, (_mark, file: string) => read(file));
+  text = text.replace(MARK, (mark, name: string) => marks[name] ?? mark);
+  if (LEFT.test(text)) throw new Error('inserts');
   return text;
 }
 
-/** The one table entry [step] runs live, or undefined: one entry, run in Cohort 0, with no inserts. */
+/** The one table entry [step] runs live, or undefined: one entry, run in Cohort 0. */
 export function liveEntry(step: Step, table: readonly TableStep[]): TableStep | undefined {
   const runs: readonly string[] = STEP_RUNS[step];
   if (runs.length !== 1) return undefined;
   const entry = table.find((t) => t.id === runs[0]);
-  return entry !== undefined && entry.cohort0 && entry.inserts === 0 ? entry : undefined;
+  return entry !== undefined && entry.cohort0 ? entry : undefined;
 }
 
 /**

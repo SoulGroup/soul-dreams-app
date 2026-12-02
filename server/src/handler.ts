@@ -28,6 +28,8 @@ import {
   INSTRUCTIONS_STATUSES,
   type InstructionsStatus,
   instructionsStatus,
+  type Inserts,
+  readInserts,
   readInstructions,
 } from './instructions.ts';
 import { anthropicCaller, type AnthropicSend, anthropicPrices, fetchSend as anthropicFetch, GEO } from './anthropic.ts';
@@ -57,11 +59,12 @@ import { requestTemporaryKey } from './soniox.ts';
 import { LETTERS, checkLetters, instructionsFor } from './steps.ts';
 import { liveEntry, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
 
-/** What the Cohort 0 server needs besides the rest (D179, D180): the one setting, Anthropic's way of sending, the table. */
+/** What the Cohort 0 server needs besides the rest (D179, D180): the one setting, Anthropic's way of sending, the table, the inserts (D182). */
 export interface Cohort0Wiring {
   readonly models: Cohort0Models;
   readonly send: AnthropicSend;
   readonly table: () => readonly TableStep[];
+  readonly inserts: () => Inserts;
 }
 
 /** The door, wired: [env] names the feedback bucket, [put] sends to it. */
@@ -82,7 +85,12 @@ export function wire(
   clock: Clock = realClock,
   letters: Readonly<Partial<Record<string, Step>>> = LETTERS,
   status: () => InstructionsStatus = () => instructionsStatus(INSTRUCTIONS),
-  cohort0: Cohort0Wiring = { models: COHORT0_MODELS, send: anthropicFetch, table: () => readTable(INSTRUCTIONS) },
+  cohort0: Cohort0Wiring = {
+    models: COHORT0_MODELS,
+    send: anthropicFetch,
+    table: () => readTable(INSTRUCTIONS),
+    inserts: () => readInserts(INSTRUCTIONS),
+  },
 ) {
   checkLetters(letters);
   let held: readonly Instruction[] | undefined;
@@ -128,7 +136,7 @@ export function wire(
         }),
       of: (step) => {
         const entry = liveEntry(step, tableOf());
-        return entry === undefined ? lettered(step) : [{ name: entry.system, text: systemOf(entry, file) }];
+        return entry === undefined ? lettered(step) : [{ name: entry.system, text: systemOf(entry, file, cohort0.inserts().marks) }];
       },
     };
   };

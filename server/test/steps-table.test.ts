@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { LETTER_STEPS, STAND_INS, STEPS } from '../src/models.ts';
+import { readInserts } from '../src/instructions.ts';
+import { LETTER_STEPS, STAND_INS, type Step, STEPS } from '../src/models.ts';
 import {
   CLAUDE_MODELS,
   PREFACES,
@@ -193,7 +194,43 @@ test('no preface mark, two marks, or another mark left: refused', () => {
   assert.throws(run(`${mark} TASK ${markOf('W1 Must')}`), /inserts/);
 });
 
-test("Draft 2's A and B compose; only they run live", () => {
+// D182: the limits the composing preface marks, the inserts the build
+// makes from the checked copies, and a check's preface before its file.
+test('a system prompt: the limits inside the preface, then each insert', () => {
+  const [d, c] = parseTable(table(step('D', { role: 'compose' }), step('D-check', { role: 'check' })));
+  assert.ok(d !== undefined && c !== undefined);
+  const read = files({
+    'D.md': `${markOf('_preface-composing.md')}\n\nTASK ${markOf('W1 Must')} and ${markOf('TECH·3 English')}.`,
+    '_preface-composing.md': `PRE ${markOf('_limits.md')} FACE`,
+    '_limits.md': 'LIMITS',
+    'D-check.md': 'CHECK.',
+    '_preface-data.md': 'DATA',
+  });
+  assert.equal(systemOf(d, read, { 'W1 Must': 'must one', 'TECH·3 English': 'a, b' }), 'PRE LIMITS FACE\n\nTASK must one and a, b.');
+  assert.throws(() => systemOf(d, read, { 'W1 Must': 'must one' }), /inserts/);
+  assert.equal(systemOf(c, read), 'DATA\n\nCHECK.');
+});
+
+test('every Cohort 0 entry builds from the copies but L', () => {
+  const here = new URL('../instructions/', import.meta.url);
+  const real = readTable(here);
+  const read = (f: string) => readFileSync(new URL(f, here), 'utf8');
+  const { marks } = readInserts(here);
+  const refused: string[] = [];
+  for (const entry of real.filter((e) => e.cohort0)) {
+    try {
+      const text = systemOf(entry, read, marks);
+      assert.equal(/\u27e8/.test(text), false, entry.id);
+      const preface = read(PREFACES[entry.role]).split('\u27e8')[0] ?? 'x';
+      assert.ok(text.startsWith(preface), entry.id);
+    } catch {
+      refused.push(entry.id);
+    }
+  }
+  assert.deepEqual(refused, ['L']);
+});
+
+test("Draft 2's A and B compose; each letter runs live", () => {
   const here = new URL('../instructions/', import.meta.url);
   const real = readTable(here);
   const read = (f: string) => readFileSync(new URL(f, here), 'utf8');
@@ -209,6 +246,7 @@ test("Draft 2's A and B compose; only they run live", () => {
   for (const step of ['opening', 'readings', 'checks', 'scenery', 'recurrence', 'reflection'] as const) {
     assert.equal(liveEntry(step, real), undefined);
   }
+  for (const id of ['C', 'D', 'E', 'N', 'U-check']) assert.equal(liveEntry(id as Step, real)?.id, id);
 });
 
 test("each setup's effort is one of the five", () => {
@@ -233,13 +271,13 @@ test("the copied table: setup B is head's message 48's", () => {
   assert.deepEqual(real.filter((e) => !e.cohort0).map((e) => e.id), ['M']);
 });
 
-test('live: one Cohort 0 entry, no inserts', () => {
+test('live: one Cohort 0 entry, inserts filled when built', () => {
   const steps = parseTable(
     table(step('A', { role: 'data' }), step('B', { role: 'data', cohort_0: false }), step('C', { role: 'data', inserts_at_build: ['x'] })),
   );
   assert.equal(liveEntry('mirror', steps)?.id, 'A');
   assert.equal(liveEntry('correction', steps), undefined);
-  assert.equal(liveEntry('C', steps), undefined);
+  assert.equal(liveEntry('C', steps)?.id, 'C');
   assert.equal(liveEntry('D', steps), undefined);
   assert.equal(liveEntry('readings', steps), undefined);
 });

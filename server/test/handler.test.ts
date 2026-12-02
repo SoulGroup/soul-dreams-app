@@ -386,6 +386,7 @@ const serverDoor = (env: Record<string, string>, models: 'stand-in' | 'anthropic
     models,
     send,
     table,
+    inserts: () => ({ marks: {}, lenses: [] }),
   });
 
 test("the testers' server never reaches Anthropic, whatever the setting", async () => {

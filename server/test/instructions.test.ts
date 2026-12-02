@@ -6,7 +6,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { test } from 'node:test';
-import { FINGERPRINTS, INSTRUCTIONS_STATUSES, PLACEHOLDER, instructionsStatus, readInstructions } from '../src/instructions.ts';
+import {
+  FINGERPRINTS,
+  INSTRUCTIONS_STATUSES,
+  PLACEHOLDER,
+  instructionsStatus,
+  parseInserts,
+  readInserts,
+  readInstructions,
+} from '../src/instructions.ts';
 
 const folder = (files: Record<string, string>): URL => {
   const dir = mkdtempSync(join(tmpdir(), 'instructions-'));
@@ -67,4 +75,23 @@ test('the fingerprints file is never an instruction', () => {
   assert.deepEqual(readInstructions(folder({ [FINGERPRINTS]: '# x\n# DRAFT: y\n', 'A.md': 'a' })), [
     { name: 'A.md', text: 'a' },
   ]);
+});
+
+// D182: the inserts the build makes from the checked copies, read strictly.
+test('inserts: marks and lenses, refused on doubt, never a word told', () => {
+  const lens = { label: 'L', file: 'a-b.md', night: false };
+  const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens) };
+  assert.equal(parseInserts(JSON.stringify(good)).marks['W1 Must'], 'must one');
+  const bad = [
+    '{',
+    JSON.stringify({ ...good, extra: 1 }),
+    JSON.stringify({ ...good, marks: { x: '' } }),
+    JSON.stringify({ ...good, lenses: good.lenses.slice(1) }),
+    JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, file: '../x.md' }] }),
+    JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, night: 'yes' }] }),
+  ];
+  for (const text of bad) assert.throws(() => parseInserts(text), (e: Error) => e.message === 'inserts-file', text);
+  const real = readInserts(new URL('../instructions/', import.meta.url));
+  assert.equal(real.lenses.length, 12);
+  assert.deepEqual(real.lenses.filter((l) => l.night).map((l) => l.file), ['talmudic.md', 'biblical.md']);
 });

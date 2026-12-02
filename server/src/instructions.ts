@@ -42,3 +42,57 @@ export function readInstructions(dir: URL): Instruction[] {
     .sort()
     .map((name) => ({ name, text: readFileSync(new URL(name, dir), 'utf8') }));
 }
+
+/** What the build makes from the checked copies (D182; tool/checks/modelgen.py), beside the instructions. */
+export const INSERTS = 'inserts/inserts.json';
+export const LENS_FOLDER = 'lenses/';
+
+/** One admitted lens, in W13's order: its label, its file (sections 3, 4, 5, 6, 11), whether it has an account of a night. */
+export interface Lens {
+  readonly label: string;
+  readonly file: string;
+  readonly night: boolean;
+}
+
+/** Each build-time mark's text, word for word from a checked copy; and the twelve lenses. */
+export interface Inserts {
+  readonly marks: Readonly<Record<string, string>>;
+  readonly lenses: readonly Lens[];
+}
+
+const record = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+
+/** [text] as the inserts, checked whole; anything else is refused ('inserts-file'), never a word of it. */
+export function parseInserts(text: string): Inserts {
+  const bad = (): never => {
+    throw new Error('inserts-file');
+  };
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return bad();
+  }
+  if (!record(json) || Object.keys(json).sort().join() !== 'lenses,marks') return bad();
+  const { marks, lenses } = json;
+  if (!record(marks) || !Object.values(marks).every((v) => typeof v === 'string' && v.trim() !== '')) return bad();
+  if (!Array.isArray(lenses) || lenses.length !== 12) return bad();
+  const list = lenses.map((l: unknown): Lens => {
+    if (!record(l) || Object.keys(l).sort().join() !== 'file,label,night') return bad();
+    const { label, file, night } = l;
+    if (typeof label !== 'string' || label.trim() === '' || typeof night !== 'boolean') return bad();
+    if (typeof file !== 'string' || !/^[a-z-]+\.md$/.test(file)) return bad();
+    return Object.freeze({ label, file, night });
+  });
+  return Object.freeze({ marks: Object.freeze({ ...(marks as Record<string, string>) }), lenses: Object.freeze(list) });
+}
+
+/** The inserts in [dir]. */
+export function readInserts(dir: URL): Inserts {
+  return parseInserts(readFileSync(new URL(INSERTS, dir), 'utf8'));
+}
+
+/** One lens's file in [dir], word for word. */
+export function readLens(dir: URL, file: string): string {
+  return readFileSync(new URL(LENS_FOLDER + file, dir), 'utf8');
+}
