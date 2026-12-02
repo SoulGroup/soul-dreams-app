@@ -8,6 +8,7 @@
 // interface's steps each entry belongs to waits for the orchestration (the
 // plan's question 30).
 import { readFileSync } from 'node:fs';
+import { EFFORTS, type Effort } from './effort.ts';
 import { LETTER_STEPS, type ModelChoice, type Setup, STAND_INS, STEPS, type Step } from './models.ts';
 
 /** The table's file name in the instructions folder. */
@@ -22,7 +23,7 @@ export type Role = (typeof ROLES)[number];
 
 export interface StepSetting {
   readonly model: ClaudeModel;
-  readonly thinkingBudget: number;
+  readonly effort: Effort;
 }
 
 export interface TableStep {
@@ -52,7 +53,8 @@ const whole = (v: unknown, least: number): number => (Number.isInteger(v) && (v 
 function settingOf(v: unknown): StepSetting {
   const s = record(v);
   const model = (CLAUDE_MODELS as readonly unknown[]).includes(s['model']) ? (s['model'] as ClaudeModel) : bad();
-  return { model, thinkingBudget: whole(s['thinking_budget'], 0) };
+  const effort = (EFFORTS as readonly unknown[]).includes(s['effort']) ? (s['effort'] as Effort) : bad();
+  return { model, effort };
 }
 
 /** The steps of [text], checked whole. */
@@ -171,8 +173,8 @@ export function liveEntry(step: Step, table: readonly TableStep[]): TableStep | 
 
 /**
  * The two setups of [table] (head's message 35; D179): each step that runs
- * one entry live takes that entry's model, thinking budget and output cap in
- * the setup; every other step keeps its stand-in.
+ * one entry live takes that entry's model, effort and output cap in the
+ * setup; every other step keeps its stand-in.
  */
 export function setupsFrom(table: readonly TableStep[]): Readonly<Record<'A' | 'B', Setup>> {
   const setup = (which: 'A' | 'B'): Setup =>
@@ -182,7 +184,7 @@ export function setupsFrom(table: readonly TableStep[]): Readonly<Record<'A' | '
           const entry = liveEntry(step, table);
           if (entry === undefined) return [step, Object.freeze({ model: STAND_INS[step] })];
           const s = entry.setups[which];
-          return [step, Object.freeze({ model: s.model, reasoningCap: s.thinkingBudget, maxOutputTokens: entry.maxOutputTokens })];
+          return [step, Object.freeze({ model: s.model, effort: s.effort, maxOutputTokens: entry.maxOutputTokens })];
         }),
       ) as Record<Step, ModelChoice>,
     );

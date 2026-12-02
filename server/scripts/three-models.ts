@@ -7,6 +7,7 @@
 // a file of the owner's choosing (for the founder's comparison), never
 // logged; the log gets numbers only (R3). The other steps need the
 // orchestration for their tails (part four). Run through run.ts with --live.
+import type { Effort } from '../src/effort.ts';
 import { type Caller, CLAUDE_NAMES, type ClaudeName, costOf, type Price, validPrice } from '../src/models.ts';
 import { promptOf } from '../src/opening.ts';
 import type { Lang } from '../src/reading.ts';
@@ -16,10 +17,10 @@ import { systemOf, type TableStep } from '../src/steps-table.ts';
 /** Which models each step is asked of: all three, or its own in setup A or B. */
 export type Pick = 'three' | 'A' | 'B';
 
-/** [step]'s models and thinking budgets for [pick]. */
-export function modelsFor(step: TableStep, pick: Pick): { model: ClaudeName; budget: number }[] {
-  if (pick !== 'three') return [{ model: step.setups[pick].model, budget: step.setups[pick].thinkingBudget }];
-  return CLAUDE_NAMES.map((model) => ({ model, budget: step.setups.A.thinkingBudget }));
+/** [step]'s models and efforts for [pick]: all three at setup A's effort, or the setup's own. */
+export function modelsFor(step: TableStep, pick: Pick): { model: ClaudeName; effort: Effort }[] {
+  if (pick !== 'three') return [{ model: step.setups[pick].model, effort: step.setups[pick].effort }];
+  return CLAUDE_NAMES.map((model) => ({ model, effort: step.setups.A.effort }));
 }
 
 /** The entries whose tail is only the night, and which part of it. */
@@ -70,14 +71,14 @@ export async function threeModels(deps: ThreeModelsDeps): Promise<Run[]> {
       continue;
     }
     const system = [{ name: step.system, text: systemOf(step, deps.instructions) }];
-    for (const { model, budget } of modelsFor(step, deps.pick ?? 'three')) {
+    for (const { model, effort } of modelsFor(step, deps.pick ?? 'three')) {
       const modelIndex = CLAUDE_NAMES.indexOf(model);
       // The price is read before the request goes out, never after.
       const price = deps.prices[model];
       if (!validPrice(price)) throw new Error('no-price');
       for (const [night, n] of deps.nights.entries()) {
         const prompt = part === 'dreams' ? promptOf(system, { lang: n.lang as Lang, dreams: n.dreams }) : { fixed: [system[0]!.text], words: n.lang };
-        const answer = await deps.caller({ model, reasoningCap: budget, maxOutputTokens: step.maxOutputTokens }, prompt, false);
+        const answer = await deps.caller({ model, effort, maxOutputTokens: step.maxOutputTokens }, prompt, false);
         const cost = costOf(price, answer.usage);
         deps.save(`three-models-${step.id}-${model}-${night}`, { step: step.id, model, night, text: answer.text, usage: answer.usage, cost });
         safeLog('scriptStep', [index, modelIndex, night, answer.usage.input, answer.usage.output, cost]);

@@ -31,8 +31,8 @@ const entry = (id: string, role: string, over: Record<string, unknown> = {}) => 
   role,
   system: `${id}.md`,
   check_step: null,
-  setup_A: { model: 'claude-opus-5-5', thinking_budget: 0 },
-  setup_B: { model: 'claude-haiku-5-5', thinking_budget: 0 },
+  setup_A: { model: 'claude-opus-5-5', effort: 'low' },
+  setup_B: { model: 'claude-haiku-5-5', effort: 'low' },
   max_output_tokens: 100,
   cohort_0: true,
   ...over,
@@ -273,11 +273,11 @@ test('known-bad: a marker empty or in the input is refused', async () => {
 
 // D179: the setups, Draft 2's cases and the runner's Anthropic way, against
 // a fake send; nothing here reaches Anthropic or AWS.
-test('a setup asks each step of its own model and budget', () => {
-  const [a] = parseTable(JSON.stringify({ steps: [entry('A', 'data', { setup_B: { model: 'claude-sonnet-5-5', thinking_budget: 1024 } })] }));
+test('a setup asks each step of its own model and effort', () => {
+  const [a] = parseTable(JSON.stringify({ steps: [entry('A', 'data', { setup_B: { model: 'claude-sonnet-5-5', effort: 'medium' } })] }));
   assert.ok(a !== undefined);
-  assert.deepEqual(modelsFor(a, 'A'), [{ model: 'claude-opus-5-5', budget: 0 }]);
-  assert.deepEqual(modelsFor(a, 'B'), [{ model: 'claude-sonnet-5-5', budget: 1024 }]);
+  assert.deepEqual(modelsFor(a, 'A'), [{ model: 'claude-opus-5-5', effort: 'low' }]);
+  assert.deepEqual(modelsFor(a, 'B'), [{ model: 'claude-sonnet-5-5', effort: 'medium' }]);
   assert.deepEqual(modelsFor(a, 'three').map((m) => m.model), ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
 });
 

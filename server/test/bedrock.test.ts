@@ -20,7 +20,7 @@ const answered: Converse = async () => ({
   usage: { inputTokens: 11, outputTokens: 7, cacheReadInputTokens: 0, cacheWriteInputTokens: 0 },
 });
 
-const choice = { model: 'claude-opus-5-5', maxOutputTokens: 200 } as const;
+const choice = { model: 'claude-opus-5-5', effort: 'low', maxOutputTokens: 200 } as const;
 const prompt = { fixed: ['[fixed one]', '[fixed two]'], words: '[the words]' };
 
 test('off: profiles and prices unset, the models not live', () => {
@@ -45,28 +45,26 @@ test('a request: fixed text as the system, words last', async () => {
     modelId: 'profile-opus',
     system: [{ text: '[fixed one]' }, { text: '[fixed two]' }],
     messages: [{ role: 'user', content: [{ text: '[the words]' }] }],
-    inferenceConfig: { maxTokens: 200 + THINKING_ROOM },
+    inferenceConfig: { maxTokens: 200 + THINKING_ROOM.low },
     additionalModelRequestFields: { output_config: { effort: 'low' } },
   });
   assert.equal(got.text, '[answer a][answer b]');
   assert.deepEqual(got.usage, { input: 11, output: 7, cacheRead: 0, cacheWrite: 0 });
 });
 
-test('thinking as effort, never a budget, the room on top', async () => {
+test('the effort alone, the room for thinking on top', async () => {
   let seen: ConverseInput | undefined;
   const caller = bedrockCaller(async (input) => {
     seen = input;
     return answered(input);
   }, PROFILES);
-  await caller({ model: 'claude-sonnet-5-5', reasoningCap: 1024, maxOutputTokens: 500 }, prompt, false);
+  await caller({ model: 'claude-sonnet-5-5', effort: 'medium', maxOutputTokens: 500 }, prompt, false);
   assert.equal(seen?.modelId, 'profile-sonnet');
-  assert.deepEqual(seen?.additionalModelRequestFields, { output_config: { effort: 'medium' }, thinking: { type: 'adaptive' } });
+  assert.deepEqual(seen?.additionalModelRequestFields, { output_config: { effort: 'medium' } });
   assert.equal(JSON.stringify(seen).includes('budget'), false);
-  assert.equal(seen?.inferenceConfig.maxTokens, 500 + THINKING_ROOM);
-  await caller({ model: 'claude-haiku-5-5', maxOutputTokens: 200 }, prompt, false);
-  assert.deepEqual(seen?.additionalModelRequestFields, { output_config: { effort: 'low' }, thinking: { type: 'disabled' } });
-  assert.equal(tokensFor({ model: 'claude-sonnet-5-5', reasoningCap: 1024, maxOutputTokens: 500 }), 500 + THINKING_ROOM);
-  assert.equal(tokensFor({ model: 'claude-haiku-5-5', maxOutputTokens: 200 }), 200 + THINKING_ROOM);
+  assert.equal(seen?.inferenceConfig.maxTokens, 500 + THINKING_ROOM.medium);
+  assert.equal(tokensFor({ model: 'claude-haiku-5-5', effort: 'low', maxOutputTokens: 200 }), 200 + THINKING_ROOM.low);
+  assert.throws(() => tokensFor({ model: 'claude-haiku-5-5', maxOutputTokens: 200 }), /no-effort/);
 });
 
 test('what fails, with a code and never a word', async () => {

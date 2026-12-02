@@ -25,14 +25,14 @@ import {
   takesInstructions,
 } from '../src/steps-table.ts';
 
-const setup = (model = 'claude-opus-5-5', budget = 0) => ({ model, thinking_budget: budget });
+const setup = (model = 'claude-opus-5-5', effort = 'low') => ({ model, effort });
 const step = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   role: 'compose',
   system: `${id}.md`,
   check_step: null,
   setup_A: setup(),
-  setup_B: setup('claude-haiku-5-5', 1024),
+  setup_B: setup('claude-haiku-5-5', 'medium'),
   max_output_tokens: 200,
   cohort_0: true,
   ...over,
@@ -47,8 +47,8 @@ test('a step with its check step, both setups and its cap', () => {
     system: 'A.md',
     checkStep: 'A-check',
     setups: {
-      A: { model: 'claude-opus-5-5', thinkingBudget: 0 },
-      B: { model: 'claude-haiku-5-5', thinkingBudget: 1024 },
+      A: { model: 'claude-opus-5-5', effort: 'low' },
+      B: { model: 'claude-haiku-5-5', effort: 'medium' },
     },
     maxOutputTokens: 200,
     cohort0: true,
@@ -63,8 +63,8 @@ test('what is refused: a code, never a word of the table', () => {
     'not JSON': '{',
     'no steps': '{}',
     'a model not known': table(step('A', { setup_A: setup('gpt') })),
-    'a budget below zero': table(step('A', { setup_B: setup('claude-haiku-5-5', -1) })),
-    'a budget not whole': table(step('A', { setup_B: setup('claude-haiku-5-5', 1.5) })),
+    'an effort not known': table(step('A', { setup_B: setup('claude-haiku-5-5', 'none') })),
+    'a budget in place of an effort': table(step('A', { setup_B: { model: 'claude-haiku-5-5', thinking_budget: 0 } })),
     'a cap of zero': table(step('A', { max_output_tokens: 0 })),
     'a role not known': table(step('A', { role: 'x' })),
     'a file in a folder': table(step('A', { system: 'a/A.md' })),
@@ -211,6 +211,28 @@ test("Draft 2's A and B compose; only they run live", () => {
   }
 });
 
+test("each setup's effort is one of the five", () => {
+  for (const effort of ['low', 'medium', 'high', 'xhigh', 'max']) {
+    assert.equal(parseTable(table(step('A', { setup_A: setup('claude-opus-5-5', effort) })))[0]?.setups.A.effort, effort);
+  }
+  for (const bad of [{ model: 'claude-opus-5-5', thinking_budget: 0 }, { model: 'claude-opus-5-5' }, setup('claude-opus-5-5', 'none')]) {
+    assert.throws(() => parseTable(table(step('A', { setup_B: bad }))), /steps-table/);
+  }
+});
+
+test("the copied table: setup B is head's message 48's", () => {
+  const real = readTable(new URL('../instructions/', import.meta.url));
+  const model = (id: string): string | undefined => real.find((e) => e.id === id)?.setups.B.model;
+  for (const id of ['A', 'B']) assert.equal(model(id), 'claude-sonnet-5-5', id);
+  for (const id of ['C', 'F', 'W', 'X']) assert.equal(model(id), 'claude-haiku-5-5', id);
+  for (const e of real.filter((e) => e.role === 'check')) assert.equal(e.setups.B.model, 'claude-haiku-5-5', e.id);
+  for (const e of real.filter((e) => e.role !== 'check' && !['A', 'B', 'C', 'F', 'W', 'X'].includes(e.id))) {
+    assert.equal(e.setups.B.model, 'claude-sonnet-5-5', e.id);
+  }
+  assert.equal(real.length, 31);
+  assert.deepEqual(real.filter((e) => !e.cohort0).map((e) => e.id), ['M']);
+});
+
 test('live: one Cohort 0 entry, no inserts', () => {
   const steps = parseTable(
     table(step('A', { role: 'data' }), step('B', { role: 'data', cohort_0: false }), step('C', { role: 'data', inserts_at_build: ['x'] })),
@@ -225,10 +247,11 @@ test('live: one Cohort 0 entry, no inserts', () => {
 test("Draft 2's setups: A all Opus, B its own", () => {
   const real = readTable(new URL('../instructions/', import.meta.url));
   const { A, B } = setupsFrom(real);
-  assert.deepEqual(A.mirror, { model: 'claude-opus-5-5', reasoningCap: 0, maxOutputTokens: 300 });
-  assert.deepEqual(B.mirror, { model: 'claude-haiku-5-5', reasoningCap: 0, maxOutputTokens: 300 });
-  assert.deepEqual(A.correction, { model: 'claude-opus-5-5', reasoningCap: 0, maxOutputTokens: 500 });
-  assert.deepEqual(B.correction, { model: 'claude-haiku-5-5', reasoningCap: 0, maxOutputTokens: 500 });
+  // Head's message 48: setup B runs A and B on Sonnet 5.5 at low effort.
+  assert.deepEqual(A.mirror, { model: 'claude-opus-5-5', effort: 'low', maxOutputTokens: 300 });
+  assert.deepEqual(B.mirror, { model: 'claude-sonnet-5-5', effort: 'low', maxOutputTokens: 300 });
+  assert.deepEqual(A.correction, { model: 'claude-opus-5-5', effort: 'low', maxOutputTokens: 500 });
+  assert.deepEqual(B.correction, { model: 'claude-sonnet-5-5', effort: 'low', maxOutputTokens: 500 });
   for (const s of STEPS) {
     const entry = liveEntry(s, real);
     if (entry === undefined) {
@@ -237,7 +260,7 @@ test("Draft 2's setups: A all Opus, B its own", () => {
     } else {
       assert.equal(A[s].model, 'claude-opus-5-5');
       assert.equal(B[s].model, entry.setups.B.model);
-      assert.equal(B[s].reasoningCap, entry.setups.B.thinkingBudget);
+      assert.equal(B[s].effort, entry.setups.B.effort);
     }
   }
   assert.ok(Object.isFrozen(A) && Object.isFrozen(A.mirror));

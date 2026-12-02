@@ -95,7 +95,7 @@ export async function runCases(deps: CasesDeps): Promise<{ answered: number; fai
     for (const [modelIndex, model] of CLAUDE_NAMES.entries()) {
       const price = deps.prices[model];
       if (!validPrice(price)) throw new Error('no-price');
-      const choice = { model, reasoningCap: entry.setups.A.thinkingBudget, maxOutputTokens: entry.maxOutputTokens };
+      const choice = { model, effort: entry.setups.A.effort, maxOutputTokens: entry.maxOutputTokens };
       const ask: Ask = (step: Step, prompt) =>
         callModel(step, prompt, {
           setup: { ...setupsFrom(deps.table).A, [c.step]: choice },

@@ -361,8 +361,8 @@ const entry = (id: string) => ({
   role: 'data',
   system: `${id}.md`,
   check_step: null,
-  setup_A: { model: 'claude-opus-5-5', thinking_budget: 0 },
-  setup_B: { model: 'claude-haiku-5-5', thinking_budget: 0 },
+  setup_A: { model: 'claude-haiku-5-5', effort: 'low' },
+  setup_B: { model: 'claude-opus-5-5', effort: 'low' },
   max_output_tokens: 300,
   cohort_0: true,
 });

@@ -15,13 +15,13 @@ import {
   REQUEST_MS,
   requestOf,
 } from '../src/anthropic.ts';
-import { EFFORTS, THINKING_ROOM, thinkingFor } from '../src/effort.ts';
+import { EFFORTS, THINKING_ROOM, roomFor } from '../src/effort.ts';
 import { ANTHROPIC_MESSAGES_URL } from '../src/hosts.ts';
 import { CLAUDE_NAMES, ModelFailure } from '../src/models.ts';
 
 const KEY = 'invented-anthropic-key';
 const prompt = { fixed: ['first fixed', 'second fixed'], words: '{"dreams":["the words"]}' };
-const opus = { model: 'claude-opus-5-5', maxOutputTokens: 300 } as const;
+const opus = { model: 'claude-opus-5-5', effort: 'low', maxOutputTokens: 300 } as const;
 
 interface Sent {
   url: string;
@@ -69,7 +69,6 @@ test('US-only inference, the API version, Anthropic offers two geos', () => {
   assert.equal(ANTHROPIC_VERSION, '2026-10-21');
   assert.equal(REQUEST_MS, 50000);
   assert.equal(REQUEST_BYTES_LIMIT, 90000);
-  assert.equal(THINKING_ROOM, 8000);
 });
 
 test('the request: system blocks first, the words last, nothing else', async () => {
@@ -81,7 +80,7 @@ test('the request: system blocks first, the words last, nothing else', async () 
   assert.deepEqual(s?.headers, { 'x-api-key': KEY, 'anthropic-version': '2026-10-21', 'content-type': 'application/json' });
   assert.deepEqual(s?.body, {
     model: 'claude-opus-5-5',
-    max_tokens: 300 + THINKING_ROOM,
+    max_tokens: 300 + THINKING_ROOM.low,
     system: [
       { type: 'text', text: 'first fixed' },
       { type: 'text', text: 'second fixed' },
@@ -118,24 +117,19 @@ test('inference anywhere but where asked, or not said, fails', async () => {
   await code(anthropicCaller(fake(200, unsaid).send, async () => KEY)(opus, prompt, false), -6);
 });
 
-test('the thinking budget as effort: each model its least thinking', () => {
-  assert.deepEqual(EFFORTS, { 0: 'low', 1024: 'medium', 2048: 'high' });
-  assert.deepEqual(thinkingFor('claude-opus-5-5', 0), { effort: 'low' });
-  assert.deepEqual(thinkingFor('claude-sonnet-5-5', 0), { effort: 'low', thinking: { type: 'between_tools' } });
-  assert.deepEqual(thinkingFor('claude-haiku-5-5', 0), { effort: 'low', thinking: { type: 'disabled' } });
+test("the table's effort alone; its room for thinking", () => {
+  assert.deepEqual(EFFORTS, ['low', 'medium', 'high', 'xhigh', 'max']);
+  assert.deepEqual(THINKING_ROOM, { low: 2000, medium: 8000, high: 8000, xhigh: 8000, max: 8000 });
   for (const model of CLAUDE_NAMES) {
-    assert.deepEqual(thinkingFor(model, 1024), { effort: 'medium', thinking: { type: 'adaptive' } });
-    assert.deepEqual(thinkingFor(model, 2048), { effort: 'high', thinking: { type: 'adaptive' } });
-    assert.throws(() => thinkingFor(model, 512), /no-effort/);
+    for (const effort of EFFORTS) {
+      const body = requestOf({ model, effort, maxOutputTokens: 700 }, prompt, 'us');
+      assert.deepEqual(body['output_config'], { effort });
+      assert.equal('thinking' in body, false);
+      assert.equal(body['max_tokens'], 700 + roomFor(effort));
+      assert.equal(JSON.stringify(body).includes('budget'), false);
+    }
   }
-});
-
-test('a budget goes as effort, never as budget_tokens', () => {
-  const body = requestOf({ model: 'claude-sonnet-5-5', reasoningCap: 2048, maxOutputTokens: 700 }, prompt, 'us');
-  assert.deepEqual(body['output_config'], { effort: 'high' });
-  assert.deepEqual(body['thinking'], { type: 'adaptive' });
-  assert.equal(body['max_tokens'], 700 + THINKING_ROOM);
-  assert.equal(JSON.stringify(body).includes('budget'), false);
+  assert.throws(() => requestOf({ model: 'claude-opus-5-5', maxOutputTokens: 1 }, prompt, 'us'), /no-effort/);
 });
 
 test('refused before sending: no cap, no words, caching, not Claude', async () => {

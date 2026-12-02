@@ -63,10 +63,10 @@ test('the steps, and one setting naming each step its model', () => {
   assert.ok(Object.isFrozen(SETUP));
 });
 
-test('setups A and B; A in force; both stand-ins for now', () => {
+test('setups A and B; B in force; both stand-ins for now', () => {
   assert.deepEqual(Object.keys(SETUPS), ['A', 'B']);
-  assert.equal(ACTIVE, 'A');
-  assert.equal(SETUP, SETUPS.A);
+  assert.equal(ACTIVE, 'B');
+  assert.equal(SETUP, SETUPS.B);
   assert.deepEqual(SETUPS.B, SETUPS.A);
   assert.ok(Object.isFrozen(SETUPS) && Object.isFrozen(SETUPS.B));
 });
@@ -128,15 +128,15 @@ test('prompt caching is off until confirmed', () => {
   assert.equal(PROMPT_CACHING, false);
 });
 
-test("a call goes to its step's model, prompt and caching switch", async () => {
+test("a call goes to its step's model and effort", async () => {
   const seen: unknown[] = [];
   const caller: Caller = async (choice, p, cache) => {
     seen.push([choice, p, cache]);
     return { text: 'x', usage: { input: 10, output: 2, cacheRead: 3, cacheWrite: 4 } };
   };
-  const setup = { ...SETUP, readings: { model: 'stand-in' as const, reasoningCap: 64 } };
+  const setup = { ...SETUP, readings: { model: 'stand-in' as const, effort: 'high' as const } };
   const answer = await callModel('readings', prompt, { setup, callers: { 'stand-in': caller, 'stand-in-scenery': standInSceneryCaller }, caching: false, live: true });
-  assert.deepEqual(seen, [[{ model: 'stand-in', reasoningCap: 64 }, prompt, false]]);
+  assert.deepEqual(seen, [[{ model: 'stand-in', effort: 'high' }, prompt, false]]);
   assert.deepEqual(answer, {
     text: 'x',
     call: { step: 'readings', model: 'stand-in', input: 10, output: 2, cacheRead: 3, cacheWrite: 4, cost: 0 },

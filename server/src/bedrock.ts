@@ -13,7 +13,7 @@
 // activation. A model's profile id and price are read from
 // AWS's own pages at activation, never assumed: both are unset here, and a
 // call with either unset fails. Every error is a code, never a word (R3).
-import { type Effort, THINKING_ROOM, type Thinking, thinkingFor } from './effort.ts';
+import { type Effort, roomFor } from './effort.ts';
 import type { Answer, Caller, ClaudeName, ModelChoice, Prompt } from './models.ts';
 
 /** The part of Bedrock's Converse request this adapter uses. */
@@ -27,7 +27,6 @@ export interface ConverseInput {
   readonly inferenceConfig: { readonly maxTokens: number };
   readonly additionalModelRequestFields: {
     readonly output_config: { readonly effort: Effort };
-    readonly thinking?: Thinking['thinking'];
   };
 }
 
@@ -55,7 +54,7 @@ export const PROFILE_IDS: ProfileIds = Object.freeze({});
  */
 export function tokensFor(choice: ModelChoice): number {
   if (choice.maxOutputTokens === undefined) throw new Error('no-max');
-  return choice.maxOutputTokens + THINKING_ROOM;
+  return choice.maxOutputTokens + roomFor(choice.effort);
 }
 
 function count(n: number | undefined, required: boolean): number {
@@ -75,13 +74,12 @@ export function bedrockCaller(converse: Converse, profiles: ProfileIds = PROFILE
     if (modelId === undefined) throw new Error('no-profile');
     const maxTokens = tokensFor(choice);
     if (prompt.words === '') throw new Error('no-words');
-    const { effort, thinking } = thinkingFor(choice.model as ClaudeName, choice.reasoningCap ?? 0);
     const reply = await converse({
       modelId,
       system: prompt.fixed.map((text) => ({ text })),
       messages: [{ role: 'user', content: [{ text: prompt.words }] }],
       inferenceConfig: { maxTokens },
-      additionalModelRequestFields: { output_config: { effort }, ...(thinking === undefined ? {} : { thinking }) },
+      additionalModelRequestFields: { output_config: { effort: choice.effort as Effort } },
     });
     const text = (reply.output?.message?.content ?? []).map((part) => part.text ?? '').join('');
     if (text === '') throw new Error('no-text');

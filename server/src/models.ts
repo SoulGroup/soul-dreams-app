@@ -10,6 +10,7 @@
 // table, filled at the intake); one names the setup in force. The models
 // stay switched off (D164 item 3, one setting) until AWS grants access and
 // their caller exists: while off, every step calls its stand-in.
+import type { Effort } from './effort.ts';
 import { safeLog } from './safe-log.ts';
 
 /**
@@ -63,10 +64,10 @@ export const MODELS = [
 ] as const;
 export type ModelName = (typeof MODELS)[number];
 
-/** A step's model, with its reasoning capped in tokens where it has one, and its output cap. */
+/** A step's model, its effort (the settings table's) and its output cap. */
 export interface ModelChoice {
   readonly model: ModelName;
-  readonly reasoningCap?: number;
+  readonly effort?: Effort;
   readonly maxOutputTokens?: number;
 }
 
@@ -91,8 +92,8 @@ const standIns = (): Setup =>
 /** The two setups of Draft 2's settings table (head's message 35); the stand-ins until the intake fills them. */
 export const SETUPS: Readonly<Record<'A' | 'B', Setup>> = Object.freeze({ A: standIns(), B: standIns() });
 
-/** The setup in force. */
-export const ACTIVE: 'A' | 'B' = 'A';
+/** The setup in force: B (head's message 48; the plan's question 8); A by the scripts only. */
+export const ACTIVE: 'A' | 'B' = 'B';
 
 /** The one setting: the model for each step. */
 export const SETUP: Setup = SETUPS[ACTIVE];

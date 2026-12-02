@@ -12,7 +12,7 @@
 // 2026-11-28: Models overview, API versions, Data residency, Effort, Errors,
 // Handling stop reasons, Pricing, Prompt caching, API and data retention.]
 import { ANTHROPIC_MESSAGES_URL } from './hosts.ts';
-import { THINKING_ROOM, thinkingFor } from './effort.ts';
+import { roomFor } from './effort.ts';
 import { type Answer, type Caller, CLAUDE_NAMES, type ClaudeName, type ModelChoice, ModelFailure, type Price, type Prompt } from './models.ts';
 
 /** The API version sent with every request [READ, API versions]. */
@@ -40,14 +40,13 @@ export function requestOf(choice: ModelChoice, prompt: Prompt, geo: Geo): Record
   if (!(CLAUDE_NAMES as readonly string[]).includes(choice.model)) throw new Error('no-model');
   if (choice.maxOutputTokens === undefined) throw new Error('no-max');
   if (prompt.words === '') throw new Error('no-words');
-  const { effort, thinking } = thinkingFor(choice.model as ClaudeName, choice.reasoningCap ?? 0);
+  const room = roomFor(choice.effort);
   return {
     model: choice.model,
-    max_tokens: choice.maxOutputTokens + THINKING_ROOM,
+    max_tokens: choice.maxOutputTokens + room,
     system: prompt.fixed.map((text) => ({ type: 'text', text })),
     messages: [{ role: 'user', content: prompt.words }],
-    output_config: { effort },
-    ...(thinking === undefined ? {} : { thinking }),
+    output_config: { effort: choice.effort },
     inference_geo: geo,
   };
 }

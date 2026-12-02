@@ -49,7 +49,7 @@ export async function knownBad(deps: KnownBadDeps): Promise<KnownBadResult> {
       const price = deps.prices[setup.model];
       if (!validPrice(price)) throw new Error('no-price');
       const answer = await deps.caller(
-        { model: setup.model, reasoningCap: setup.thinkingBudget, maxOutputTokens: step.maxOutputTokens },
+        { model: setup.model, effort: setup.effort, maxOutputTokens: step.maxOutputTokens },
         { fixed: filesFor(step).map(deps.instructions), words: fixture.input },
         false,
       );
