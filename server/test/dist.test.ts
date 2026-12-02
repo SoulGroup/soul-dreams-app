@@ -26,6 +26,7 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
     'instructions.js',
     'jpeg.js',
     'models.js',
+    'opening-live.js',
     'opening.js',
     'orchestrate.js',
     'package.json',

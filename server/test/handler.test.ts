@@ -352,34 +352,65 @@ const keys = async (name: string): Promise<string> =>
 const postAs = (door: ReturnType<typeof wire>, key: string, rawPath: string, body: unknown) =>
   door({ rawPath, headers: { authorization: `Bearer ${key}` }, body: JSON.stringify(body), requestContext: { http: { method: 'POST' } } });
 const PREFACE = 'PREFACE.';
+const COMPOSING = 'COMPOSING.';
+// D's file, as Draft 2 lays it out: each line's key, a dash, its job (placeholders).
+const D_FILE = [markOf('_preface-composing.md'), ...['W1', 'W3', 'W4', 'MP21', 'MP22', 'W17'].map((k) => ` ${k} \u2014 job ${k}.`), 'TASK D.'].join('\n');
 const instructionFiles = () => [
   { name: '_preface-data.md', text: PREFACE },
+  { name: '_preface-composing.md', text: COMPOSING },
   { name: 'A.md', text: `${markOf('_preface-data.md')}\n\nTASK A.` },
   { name: 'B.md', text: `${markOf('_preface-data.md')}\n\nTASK B.` },
+  { name: 'D.md', text: D_FILE },
+  { name: 'D-check.md', text: 'TASK D-check.' },
 ];
-const entry = (id: string) => ({
+const entry = (id: string, role = 'data', check: string | null = null) => ({
   id,
-  role: 'data',
+  role,
   system: `${id}.md`,
-  check_step: null,
+  check_step: check,
   setup_A: { model: 'claude-haiku-5-5', effort: 'low' },
   setup_B: { model: 'claude-opus-5-5', effort: 'low' },
   max_output_tokens: 300,
   cohort_0: true,
 });
-const draftTable = () => parseTable(JSON.stringify({ steps: [entry('A'), entry('B')] }));
+const draftTable = () =>
+  parseTable(JSON.stringify({ steps: [entry('A'), entry('B'), entry('D', 'compose', 'D-check'), entry('D-check', 'check')] }));
 
-function anthropicFake(status = 200, text = '{"splits":[]}', tokens = { input_tokens: 100, output_tokens: 10 }) {
+/** Which entry a request was sent to: its system prompt's TASK line. */
+const taskOf = (body: Record<string, unknown>): string =>
+  /TASK ([A-Z](-[a-z]+)?)\./.exec(JSON.stringify(body['system']))?.[1] ?? '';
+
+/** D's six lines and D-check passing them all (placeholders). */
+const D_ANSWERS = {
+  D: JSON.stringify(Object.fromEntries(['W1', 'W3', 'W4', 'MP21', 'MP22', 'W17'].map((k) => [k, `[line ${k}]`]))),
+  'D-check': JSON.stringify(Object.fromEntries(['W1', 'W3', 'W4', 'MP21', 'MP22', 'W17'].map((k) => [k, { pass: true, broken: [] }]))),
+};
+
+function anthropicFake(
+  status = 200,
+  text = '{"splits":[]}',
+  tokens = { input_tokens: 100, output_tokens: 10 },
+  byTask: Record<string, string> = D_ANSWERS,
+) {
   const sent: { headers: Record<string, string>; body: Record<string, unknown> }[] = [];
   const send: AnthropicSend = async (_url, init) => {
-    sent.push({ headers: init.headers, body: JSON.parse(init.body) as Record<string, unknown> });
+    const body = JSON.parse(init.body) as Record<string, unknown>;
+    sent.push({ headers: init.headers, body });
+    const answer = byTask[taskOf(body)] ?? text;
     return {
       status,
-      json: async () => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { ...tokens, inference_geo: 'us' } }),
+      json: async () => ({ content: [{ type: 'text', text: answer }], stop_reason: 'end_turn', usage: { ...tokens, inference_geo: 'us' } }),
     };
   };
   return { send, sent };
 }
+
+/** The one request sent to [task]. */
+const sentTo = (sent: { body: Record<string, unknown> }[], task: string) => {
+  const found = sent.filter((x) => taskOf(x.body) === task);
+  assert.equal(found.length, 1, task);
+  return found[0] as { headers?: Record<string, string>; body: Record<string, unknown> };
+};
 
 const COHORT0_ENV = { SOULDREAMS_DEPLOYMENT: 'cohort0' };
 const serverDoor = (env: Record<string, string>, models: 'stand-in' | 'anthropic', send: AnthropicSend, table = draftTable) =>
@@ -425,16 +456,20 @@ test('Cohort 0, Anthropic off: the stand-ins, nothing sent', async () => {
   assert.equal(COHORT0_MODELS, 'anthropic');
 });
 
-test('Cohort 0, Anthropic on: the mirror calls Opus, A composed', async () => {
+test('Anthropic on: mirror calls Opus, A composed; D and D-check beside', async () => {
   const f = anthropicFake();
   const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
   assert.equal(reply.statusCode, 200);
-  assert.equal(f.sent.length, 1);
-  assert.equal(f.sent[0]?.headers['x-api-key'], ANTHROPIC);
-  assert.equal(f.sent[0]?.body['model'], 'claude-opus-5-5');
-  assert.deepEqual(f.sent[0]?.body['system'], [{ type: 'text', text: `${PREFACE}\n\nTASK A.` }]);
-  assert.deepEqual(f.sent[0]?.body['messages'], [{ role: 'user', content: JSON.stringify({ lang: 'en', dreams: ['a'] }) }]);
-  const [call] = JSON.parse(reply.body ?? '').usage;
+  assert.deepEqual(f.sent.map((x) => taskOf(x.body)).sort(), ['A', 'D', 'D-check']);
+  const a = sentTo(f.sent, 'A');
+  assert.equal(a.headers?.['x-api-key'], ANTHROPIC);
+  assert.equal(a.body['model'], 'claude-opus-5-5');
+  assert.deepEqual(a.body['system'], [{ type: 'text', text: `${PREFACE}\n\nTASK A.` }]);
+  assert.deepEqual(a.body['messages'], [{ role: 'user', content: JSON.stringify({ lang: 'en', dreams: ['a'] }) }]);
+  const answer = JSON.parse(reply.body ?? '');
+  assert.deepEqual(answer.lines, { W1: '[line W1]', W3: '[line W3]', W4: '[line W4]', MP21: '[line MP21]', MP22: '[line MP22]', W17: '[line W17]' });
+  assert.deepEqual(answer.usage.map((c: { step: string }) => c.step), ['mirror', 'D', 'D-check']);
+  const [call] = answer.usage;
   const usage = { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 };
   assert.deepEqual(call, { step: 'mirror', model: 'claude-opus-5-5', ...usage, cost: costOf(anthropicPrices('us')['claude-opus-5-5'], usage) });
   assert.equal(Math.round(call.cost), 660);
@@ -446,7 +481,7 @@ test('Cohort 0, Anthropic on: the mirror calls Opus, A composed', async () => {
 // mirror fails). The log says the same number.
 test('Cohort 0, Anthropic on: a fractional cost goes out whole', async () => {
   const text = '{"splits":[{"recording":1,"starts":["then a second"]}]}';
-  const f = anthropicFake(200, text, { input_tokens: 736, output_tokens: 166 });
+  const f = anthropicFake(200, text, { input_tokens: 736, output_tokens: 166 }, {});
   const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['one then a second'] });
   assert.equal(reply.statusCode, 200);
   const answer = JSON.parse(reply.body ?? '');
@@ -455,27 +490,32 @@ test('Cohort 0, Anthropic on: a fractional cost goes out whole', async () => {
   const [call] = answer.usage;
   assert.equal(Number.isInteger(call.cost), true, String(call.cost));
   assert.equal(call.cost, 6890);
-  assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 0 6 736 166 0 0 6890', 'mirrorGiven 1']);
+  // D answers A's words, not six lines: no line, nothing checked, the mirror stands.
+  assert.deepEqual(answer.lines, { W1: null, W3: null, W4: null, MP21: null, MP22: null, W17: null });
+  assert.deepEqual(lines.filter((l) => !l.startsWith('modelUsage 9 ')), ['instructionsStatus 0', 'modelUsage 0 6 736 166 0 0 6890', 'mirrorGiven 1']);
 });
 
 test('Cohort 0, Anthropic on: the correction gets B composed, alone', async () => {
   const f = anthropicFake(200, '{"ops":[],"unapplied":""}');
   const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/correction', { lang: 'en', dreams: ['a'], utterance: 'x' });
   assert.equal(reply.statusCode, 200);
+  assert.deepEqual(f.sent.map((x) => taskOf(x.body)), ['B']);
   assert.deepEqual(f.sent[0]?.body['system'], [{ type: 'text', text: `${PREFACE}\n\nTASK B.` }]);
 });
 
-test('Cohort 0, Anthropic on: an unwired step keeps its stand-in', async () => {
+test('Anthropic on: Swedish night gets no composed line, D never asked', async () => {
   const f = anthropicFake();
-  const door = serverDoor(COHORT0_ENV, 'anthropic', f.send);
-  assert.equal((await postAs(door, COHORT0_KEY, '/reading', { lang: 'en', dreams: ['a'] })).statusCode, 200);
-  assert.equal((await postAs(door, COHORT0_KEY, '/opening', { lang: 'en', dreams: ['a'], turns: [] })).statusCode, 200);
-  assert.deepEqual(f.sent, []);
+  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'sv', dreams: ['a'] });
+  assert.equal(reply.statusCode, 200);
+  assert.deepEqual(f.sent.map((x) => taskOf(x.body)), ['A']);
+  assert.deepEqual(JSON.parse(reply.body ?? '').lines, { W1: null, W3: null, W4: null, MP21: null, MP22: null, W17: null });
 });
 
 test('Cohort 0, Anthropic failing: 502, its code logged, no words', async () => {
   const f = anthropicFake(529);
   const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
   assert.equal(reply.statusCode, 502);
-  assert.deepEqual(lines, ['instructionsStatus 0', 'modelFailed 0 6 529', 'mirrorFailed']);
+  assert.ok(lines.includes('modelFailed 0 6 529'));
+  assert.equal(lines.at(-1), 'mirrorFailed');
+  assert.equal(lines.some((l) => l.startsWith('modelUsage')), false);
 });

@@ -50,7 +50,10 @@ import {
   standInCaller,
   standInSceneryCaller,
 } from './models.ts';
-import { mirrorNight, openNight, standInMirrorCaller, standInOpeningCaller } from './opening.ts';
+import { type Mirrored, mirrorNight, type Opened, type OpeningRequest, openNight, standInMirrorCaller, standInOpeningCaller } from './opening.ts';
+import { composeLines, drawSeed, openLive } from './opening-live.ts';
+import { type Asker, filledIn } from './orchestrate.ts';
+import { follows } from './turns.ts';
 import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } from './painting.ts';
 import { type Ask, readNight } from './reading.ts';
 import { reflectNight, standInReflectionCaller } from './reflection.ts';
@@ -116,7 +119,12 @@ export function wire(
   const anthropic = deployment === 'cohort0' && cohort0.models === 'anthropic';
   let table: readonly TableStep[] | undefined;
   const tableOf = (): readonly TableStep[] => (table ??= cohort0.table());
-  const live = (): { asking: Ask; of: (step: Step) => readonly Instruction[] } => {
+  const live = (): {
+    asking: Ask;
+    of: (step: Step) => readonly Instruction[];
+    mirror: (request: Parameters<typeof mirrorNight>[1]) => Promise<Mirrored>;
+    open: (request: OpeningRequest) => Promise<Opened>;
+  } => {
     const claude = anthropicCaller(cohort0.send, () => read(ANTHROPIC_KEY_PARAMETER), GEO);
     const liveCallers = { ...callers, ...Object.fromEntries(CLAUDE_NAMES.map((name) => [name, claude])) };
     const file = (name: string): string => {
@@ -124,23 +132,58 @@ export function wire(
       if (found === undefined) throw new Error('no-file');
       return found.text;
     };
+    const asking: Ask = (step, prompt) =>
+      callModel(step, prompt, {
+        setup: setupsFrom(tableOf())[ACTIVE],
+        callers: liveCallers,
+        caching: PROMPT_CACHING,
+        live: liveEntry(step, tableOf()) !== undefined,
+        prices: anthropicPrices(GEO),
+        instructed: takesInstructions,
+      });
+    const marks = (): Readonly<Record<string, string>> => cohort0.inserts().marks;
+    // Each entry of the table by its id (the orchestration, Task 7): its
+    // system prompt from the copies, its run-time fills, a lens's sections
+    // after it; A is the mirror's step and B the correction's.
+    const system = (id: string): string => {
+      const entry = tableOf().find((e) => e.id === id && e.cohort0);
+      if (entry === undefined) throw new Error('no-entry');
+      return systemOf(entry, file, marks());
+    };
+    const asker: Asker = (id, words, more = {}) => {
+      const step = (id === 'A' ? 'mirror' : id === 'B' ? 'correction' : id) as Step;
+      return asking(step, { fixed: [filledIn(system(id), more.fills ?? {}), ...(more.blocks ?? [])], words });
+    };
+    const of = (step: Step): readonly Instruction[] => {
+      const entry = liveEntry(step, tableOf());
+      return entry === undefined ? lettered(step) : [{ name: entry.system, text: systemOf(entry, file, marks()) }];
+    };
     return {
-      asking: (step, prompt) =>
-        callModel(step, prompt, {
-          setup: setupsFrom(tableOf())[ACTIVE],
-          callers: liveCallers,
-          caching: PROMPT_CACHING,
-          live: liveEntry(step, tableOf()) !== undefined,
-          prices: anthropicPrices(GEO),
-          instructed: takesInstructions,
-        }),
-      of: (step) => {
-        const entry = liveEntry(step, tableOf());
-        return entry === undefined ? lettered(step) : [{ name: entry.system, text: systemOf(entry, file, cohort0.inserts().marks) }];
+      asking,
+      of,
+      // The mirror with D's six lines beside it (Task 8).
+      mirror: async (request) => {
+        const [mirrored, composed] = await Promise.all([
+          mirrorNight(of('mirror'), request, asking),
+          composeLines(asker, request.lang, { marks: marks(), dFile: file('D.md') }),
+        ]);
+        return { ...mirrored, usage: [...mirrored.usage, ...composed.usage], lines: composed.lines };
+      },
+      // The opening's turns, composed (Task 9).
+      open: async (request) => {
+        const opened = await openLive(asker, request, request.state, { marks: marks(), rulesOf: system, seed: drawSeed });
+        if (!follows(request.turns, opened.next)) throw new Error('opening-unreadable');
+        return opened;
       },
     };
   };
-  const { asking, of } = anthropic ? live() : { asking: ask, of: lettered };
+  const standIns = {
+    asking: ask,
+    of: lettered,
+    mirror: (request: Parameters<typeof mirrorNight>[1]) => mirrorNight(lettered('mirror'), request, ask),
+    open: (request: OpeningRequest) => openNight(lettered('opening'), request, ask),
+  };
+  const { asking, of, mirror, open } = anthropic ? live() : standIns;
   return makeDoor({
     readParameter: read,
     betaKeyParameter: BETA_KEY_OF[deployment],
@@ -148,8 +191,8 @@ export function wire(
     keepFeedback: makeFeedbackStore(env[FEEDBACK_BUCKET_VARIABLE] ?? '', put),
     readNight: (request) => readNight(of('readings'), request, asking),
     paintNight: (bflKey) => paintNight(asking, (scene) => paint(send, bflKey, clock, scene)),
-    mirrorNight: (request) => mirrorNight(of('mirror'), request, asking),
-    openNight: (request) => openNight(of('opening'), request, asking),
+    mirrorNight: mirror,
+    openNight: open,
     reflectNight: (request) => reflectNight(of('reflection'), request, asking),
     correctNight: (request) => correctNight(of('correction'), request, asking),
     now: () => new Date(),

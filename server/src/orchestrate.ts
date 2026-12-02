@@ -156,3 +156,10 @@ export function seeded<T>(items: readonly T[], seed: number): T[] {
   }
   return out;
 }
+
+/** [system] with each run-time fill (`{{name}}`, steps' own) put in from [fills]; one left unfilled is refused. */
+export function filledIn(system: string, fills: Readonly<Record<string, string>>): string {
+  const text = system.replace(/\{\{([a-z_]+)\}\}/g, (mark, name: string) => fills[name] ?? mark);
+  if (/\{\{[a-z_]+\}\}/.test(text)) throw new Error('fills');
+  return text;
+}

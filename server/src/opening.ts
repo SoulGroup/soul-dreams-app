@@ -9,6 +9,8 @@
 // anything of the phone (R4). Nothing here logs or keeps anything (R3).
 import type { Instruction } from './instructions.ts';
 import type { Call, Caller, Prompt } from './models.ts';
+import type { Lines, State } from './opening-live.ts';
+import { stateOf } from './opening-live.ts';
 import { type Ask, type Lang, READING_BODY_LIMIT } from './reading.ts';
 import { type Kind, type Next, NEXT_KINDS, type Turn, follows, shaped, turnsOf } from './turns.ts';
 
@@ -26,6 +28,8 @@ export interface OpeningRequest extends MirrorRequest {
   readonly turns: readonly Turn[];
   /** Empty while Life Context is off: nothing kept was sent. */
   readonly kept: readonly string[];
+  /** The opening's state as the last answer gave it (opening-live.ts; the plan's question 11); none at the first call. */
+  readonly state?: State;
 }
 
 type Parsed<T> = { readonly request: T } | { readonly refused: 400 | 413 };
@@ -58,12 +62,15 @@ export function parseMirror(body: string): Parsed<MirrorRequest> {
 
 /** One night's opening request, as sent; or the status that refuses it. */
 export function parseOpening(body: string): Parsed<OpeningRequest> {
-  const json = objectOf(body, ['lang', 'dreams', 'turns', 'kept']);
+  const json = objectOf(body, ['lang', 'dreams', 'turns', 'kept', 'state']);
   if (typeof json === 'number') return { refused: json };
   const turns = turnsOf(json['turns']);
   const { kept = [] } = json;
   if (turns === null || !strings(kept)) return { refused: 400 };
-  return { request: { lang: json['lang'] as Lang, dreams: json['dreams'] as string[], turns, kept } };
+  const request = { lang: json['lang'] as Lang, dreams: json['dreams'] as string[], turns, kept };
+  if (!('state' in json)) return { request };
+  const state = stateOf(json['state']);
+  return state === undefined ? { refused: 400 } : { request: { ...request, state } };
 }
 
 /** The prompt: the step's instructions first, in their order; the night last. */
@@ -155,6 +162,8 @@ export interface Mirrored {
   readonly dreams: readonly string[];
   readonly splits: readonly Split[];
   readonly usage: readonly Call[];
+  /** D's six lines, each null where its stand-in shows; only where D runs (the Cohort 0 server, live). */
+  readonly lines?: Lines;
 }
 
 /** Mirrors one night: the mirror step, through [ask]; an answer not of the night fails. */
@@ -174,6 +183,8 @@ export async function mirrorNight(instructions: readonly Instruction[], request:
 export interface Opened {
   readonly next: Next;
   readonly usage: readonly Call[];
+  /** What the next call needs, only where the opening is composed (opening-live.ts). */
+  readonly state?: State;
 }
 
 /** Asks one night's next turn: the opening step, through [ask]; out of order or unreadable fails. */

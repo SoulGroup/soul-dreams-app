@@ -243,6 +243,7 @@ async function giveMirror(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
     body: JSON.stringify({
       dreams: mirrored.dreams,
       ...(mirrored.splits.length > 0 ? { splits: mirrored.splits } : {}),
+      ...(mirrored.lines === undefined ? {} : { lines: mirrored.lines }),
       usage: mirrored.usage,
     }),
   };
@@ -267,7 +268,7 @@ async function giveOpening(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ next: opened.next, usage: opened.usage }),
+    body: JSON.stringify({ next: opened.next, usage: opened.usage, ...(opened.state === undefined ? {} : { state: opened.state }) }),
   };
 }
 
