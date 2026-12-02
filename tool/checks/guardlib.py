@@ -56,6 +56,9 @@ INSTRUCTIONS = 'server/instructions/'
 INSTRUCTION_PRINTS = 'server/instructions/FINGERPRINTS.txt'
 INSTRUCTION_PLACEHOLDER = 'server/instructions/AWAITING-INSTRUCTIONS.md'
 LENSES = 'server/instructions/lenses/'
+# What the build makes from the checked copies for the model (D182):
+# the marks' texts and the lenses' list (tool/checks/modelgen.py; G1).
+INSERTS = 'server/instructions/inserts/'
 # The Draft 2 documents' fixtures and known-bad tables (head's message 43,
 # item 60): the owner's second intake copies those sections here and lists
 # each in DRAFT2_PRINTS, which G2 proves against INSTRUCTION_PRINTS (the

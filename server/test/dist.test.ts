@@ -2,7 +2,7 @@
 // marker and the model's instructions folder beside it (head's message 33).
 // `npm test` builds it first.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 
 const CODE = new URL('../dist/src/', import.meta.url);
@@ -10,7 +10,7 @@ const SOURCE = new URL('../instructions/', import.meta.url);
 
 test('the compiled files, the marker and the instructions, nothing else', () => {
   const files = readdirSync(CODE, { recursive: true }).map(String).sort();
-  const shipped = readdirSync(SOURCE).map((name) => `instructions/${name}`);
+  const shipped = readdirSync(SOURCE, { recursive: true }).map((name) => `instructions/${String(name)}`);
   assert.deepEqual(files, [
     'anthropic.js',
     'bedrock.js',
@@ -63,8 +63,11 @@ test("imports: its own, Node's, and the two AWS clients", () => {
   assert.deepEqual([...outside].sort(), ['@aws-sdk/client-s3', '@aws-sdk/client-ssm', 'node:crypto', 'node:fs']);
 });
 
+// Its subfolders too: the lens files and the inserts made from the checked
+// copies (D182; tool/checks/modelgen.py).
 test('the instructions folder is copied whole, byte for byte', () => {
-  for (const name of readdirSync(SOURCE)) {
+  for (const name of readdirSync(SOURCE, { recursive: true }).map(String)) {
+    if (statSync(new URL(name, SOURCE)).isDirectory()) continue;
     assert.deepEqual(readFileSync(new URL(`instructions/${name}`, CODE)), readFileSync(new URL(name, SOURCE)), name);
   }
 });

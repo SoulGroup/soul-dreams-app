@@ -16,7 +16,7 @@
 # it, see draft2_findings.
 import re
 
-from guardlib import (CSV, DRAFT2, DRAFT2_HEAD, DRAFT2_PRINTS, FINGERPRINT, FINGERPRINTS, FONTS,
+from guardlib import (INSERTS, CSV, DRAFT2, DRAFT2_HEAD, DRAFT2_PRINTS, FINGERPRINT, FINGERPRINTS, FONTS,
                       INSTRUCTION_PLACEHOLDER, INSTRUCTION_PRINTS, INSTRUCTIONS, LENSES, LISTS, MARKER,
                       PAINTING_PRINTS, PAINTINGS, SCREEN_PRINTS, SCREENS, SOURCES, Finding,
                       parse_sources, sha256)
@@ -67,10 +67,11 @@ def instruction_findings(src):
     files = [p for p in src.paths if p.startswith(INSTRUCTIONS) and '/' not in p[len(INSTRUCTIONS):]
              and p != INSTRUCTION_PRINTS]
     # G4 exempts the whole folder and G2 proves only its top: nothing may
-    # sit below it but the lens files, which are G10's.
+    # sit below it but the lens files (G10's) and the inserts, both made
+    # from the checked copies (modelgen.py; G1's, D182).
     findings = [Finding(p, 0, 'instruction-subfolder') for p in src.paths
                 if p.startswith(INSTRUCTIONS) and '/' in p[len(INSTRUCTIONS):]
-                and not p.startswith(LENSES)]
+                and not p.startswith((LENSES, INSERTS))]
     if not src.has(INSTRUCTION_PRINTS):
         for path in files:
             if path != INSTRUCTION_PLACEHOLDER:

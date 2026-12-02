@@ -81,7 +81,7 @@ class G2Instructions(GuardTest):
         self.refused(t, 'placeholder-with-instructions')
 
     def test_other_subfolders_refused(self):
-        for path in ('extra/night.md', 'Lenses/x.md', 'lenses2/x.md'):
+        for path in ('extra/night.md', 'Lenses/x.md', 'lenses2/x.md', 'inserts2/x.json'):
             t = tree()
             t[DIR + path] = 'x\n'
             self.refused(t, 'instruction-subfolder')
@@ -89,6 +89,12 @@ class G2Instructions(GuardTest):
     def test_lens_folder_is_not_this_row(self):
         t = tree()
         t[DIR + 'lenses/a.md'] = '## 3. Account\n'
+        self.passed(t)
+
+    # D182: the inserts made from the checked copies (G1 proves them).
+    def test_inserts_folder_is_not_this_row(self):
+        t = tree()
+        t[DIR + 'inserts/inserts.json'] = '{}\n'
         self.passed(t)
 
 
