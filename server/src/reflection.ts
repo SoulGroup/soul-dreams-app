@@ -92,9 +92,9 @@ const place = (x: unknown, length: number): x is number => Number.isInteger(x) &
 const within = (start: unknown, end: unknown, text: string): boolean =>
   Number.isInteger(start) && Number.isInteger(end) && (start as number) >= 0 && (start as number) < (end as number) && (end as number) <= text.length;
 
-/** [x] as one to three whole readings, an arc only last; or null. */
+/** [x] as one to three whole readings and an arc, only last; or null. */
 export function readingsOf(x: unknown): SentReading[] | null {
-  if (!Array.isArray(x) || x.length === 0 || x.length > 3) return null;
+  if (!Array.isArray(x) || x.length === 0 || x.length > 4) return null;
   const readings: SentReading[] = [];
   for (const r of x as unknown[]) {
     if (!record(r) || keysOf(r) !== READING_KEYS) return null;
@@ -104,7 +104,8 @@ export function readingsOf(x: unknown): SentReading[] | null {
     readings.push({ lens: lens as number, text, kind: kind as ReadingKind });
   }
   const arc = readings.findIndex((r) => r.kind === 'arc');
-  return arc === -1 || arc === readings.length - 1 ? readings : null;
+  if (arc === -1) return readings.length <= 3 ? readings : null;
+  return arc === readings.length - 1 ? readings : null;
 }
 
 /** [x] as marks, each inside its reading's text and never on a decline; or null. */

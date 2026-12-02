@@ -419,6 +419,7 @@ const serverDoor = (env: Record<string, string>, models: 'stand-in' | 'anthropic
     send,
     table,
     inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
+    lens: () => '## 5. Q\n\nquestion\n',
   });
 
 test("the testers' server never reaches Anthropic, whatever the setting", async () => {

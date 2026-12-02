@@ -31,7 +31,9 @@ import {
   type Inserts,
   readInserts,
   readInstructions,
+  readLens,
 } from './instructions.ts';
+import { readLive } from './reading-live.ts';
 import { anthropicCaller, type AnthropicSend, anthropicPrices, fetchSend as anthropicFetch, GEO } from './anthropic.ts';
 import { readParameter } from './parameters.ts';
 import { ANTHROPIC_KEY_PARAMETER, BETA_KEY_OF, deploymentOf } from './parameter-names.ts';
@@ -55,7 +57,7 @@ import { composeLines, drawSeed, openLive } from './opening-live.ts';
 import { type Asker, filledIn } from './orchestrate.ts';
 import { follows } from './turns.ts';
 import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } from './painting.ts';
-import { type Ask, readNight } from './reading.ts';
+import { type Ask, type Read, type ReadingRequest, readNight } from './reading.ts';
 import { reflectNight, type Reflected, type ReflectionRequest, standInReflectionCaller } from './reflection.ts';
 import { reflectLive } from './reflection-live.ts';
 import { randomInt } from 'node:crypto';
@@ -70,6 +72,8 @@ export interface Cohort0Wiring {
   readonly send: AnthropicSend;
   readonly table: () => readonly TableStep[];
   readonly inserts: () => Inserts;
+  /** A lens file's text, by its name in the lens folder. */
+  readonly lens: (file: string) => string;
 }
 
 /** The door, wired: [env] names the feedback bucket, [put] sends to it. */
@@ -95,6 +99,7 @@ export function wire(
     send: anthropicFetch,
     table: () => readTable(INSTRUCTIONS),
     inserts: () => readInserts(INSTRUCTIONS),
+    lens: (file) => readLens(INSTRUCTIONS, file),
   },
 ) {
   checkLetters(letters);
@@ -127,6 +132,7 @@ export function wire(
     mirror: (request: Parameters<typeof mirrorNight>[1]) => Promise<Mirrored>;
     open: (request: OpeningRequest) => Promise<Opened>;
     reflect: (request: ReflectionRequest) => Promise<Reflected>;
+    read: (request: ReadingRequest) => Promise<Read>;
   } => {
     const claude = anthropicCaller(cohort0.send, () => read(ANTHROPIC_KEY_PARAMETER), GEO);
     const liveCallers = { ...callers, ...Object.fromEntries(CLAUDE_NAMES.map((name) => [name, claude])) };
@@ -180,6 +186,8 @@ export function wire(
       },
       // The close's reflection, composed (Task 10); its readings in a fresh seeded order per call.
       reflect: (request) => reflectLive(asker, request, { lenses: cohort0.inserts().lenses, rulesOf: system }, randomInt(2 ** 32)),
+      // The readings' chain, composed (Task 11).
+      read: (request) => readLive(asker, request, { inserts: cohort0.inserts(), lensText: cohort0.lens, rulesOf: system, seed: drawSeed }),
     };
   };
   const standIns = {
@@ -188,14 +196,15 @@ export function wire(
     mirror: (request: Parameters<typeof mirrorNight>[1]) => mirrorNight(lettered('mirror'), request, ask),
     open: (request: OpeningRequest) => openNight(lettered('opening'), request, ask),
     reflect: (request: ReflectionRequest) => reflectNight(lettered('reflection'), request, ask),
+    read: (request: ReadingRequest) => readNight(lettered('readings'), request, ask),
   };
-  const { asking, of, mirror, open, reflect } = anthropic ? live() : standIns;
+  const { asking, of, mirror, open, reflect, read: readOne } = anthropic ? live() : standIns;
   return makeDoor({
     readParameter: read,
     betaKeyParameter: BETA_KEY_OF[deployment],
     temporaryKey: (projectKey) => requestTemporaryKey(projectKey),
     keepFeedback: makeFeedbackStore(env[FEEDBACK_BUCKET_VARIABLE] ?? '', put),
-    readNight: (request) => readNight(of('readings'), request, asking),
+    readNight: readOne,
     paintNight: (bflKey) => paintNight(asking, (scene) => paint(send, bflKey, clock, scene)),
     mirrorNight: mirror,
     openNight: open,

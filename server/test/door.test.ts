@@ -689,3 +689,42 @@ test("the door reads its own deployment's beta key", async () => {
   assert.equal((await makeDoor(d.deps)(event('POST', '/', `Bearer ${KEY}`))).statusCode, 200);
   assert.deepEqual(d.calls.read, ['/souldreams/cohort0/beta-key', SONIOX_KEY_PARAMETER]);
 });
+
+// The orchestration (Tasks 8, 9, 11): the mirror's lines and the opening's
+// state go out only where composed; a state comes back as given or is refused.
+test("composed: mirror lines, opening state, reading kind and why-line go out", async () => {
+  const lines6 = { W1: '[W1]', W3: null, W4: null, MP21: null, MP22: null, W17: null };
+  const state = { seed: 1, images: null, shape: null, oneImage: false, anchors: [], judged: [], stop: null, f: null, markers: null, chosen: null };
+  const reading = { lens: 2, text: '[text]', kind: 'decline' as const, why: '[why]' };
+  const given: unknown[] = [];
+  const d = deps({
+    mirrorNight: async () => ({ dreams: ['a'], splits: [], usage: [], lines: lines6 }),
+    openNight: async (request) => {
+      given.push(request.state);
+      return { next: { kind: 'stance', line: null, image: null }, usage: [], state };
+    },
+    readNight: async (request) => {
+      given.push(request.state);
+      return { readings: [reading], band: { press: null, series: null }, usage: [] };
+    },
+  });
+  const door = makeDoor(d.deps);
+  const mirror = await door(event('POST', '/mirror', `Bearer ${KEY}`, JSON.stringify({ lang: 'en', dreams: ['a'] })));
+  assert.deepEqual(JSON.parse(mirror.body ?? '').lines, lines6);
+  const opened = await door(event('POST', '/opening', `Bearer ${KEY}`, JSON.stringify({ lang: 'en', dreams: ['a'], turns: [], state })));
+  assert.deepEqual(JSON.parse(opened.body ?? '').state, state);
+
+  const read = await door(event('POST', '/reading', `Bearer ${KEY}`, JSON.stringify({ lang: 'en', dreams: ['a'], state })));
+  assert.deepEqual(JSON.parse(read.body ?? '').readings, [reading]);
+  assert.deepEqual(given, [state, state]);
+});
+
+test('a state that is not one whole: 400, nothing asked', async () => {
+  const d = deps();
+  const door = makeDoor(d.deps);
+  for (const path of ['/opening', '/reading']) {
+    const body = { lang: 'en', dreams: ['a'], turns: [], state: { seed: 1 } };
+    assert.equal((await door(event('POST', path, `Bearer ${KEY}`, JSON.stringify(body)))).statusCode, 400);
+  }
+  assert.deepEqual([d.calls.opened, d.calls.nights], [[], []]);
+});

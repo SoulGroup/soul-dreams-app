@@ -1,0 +1,334 @@
+// The readings composed at run time (the plan's Task 11; Lens Practice
+// Draft 11 §3, §4, §6, §7, §9): the markers and the chain where the opening
+// did not reach them (Interpret Now), the budget from the depth score, K's
+// purchase on dream material, the traditions chosen (anchor before spill,
+// a seeded order inside each group; never one whose reading needs what was
+// not told), one N for each in parallel with its span checked and N-check,
+// a decline at most once a night, O's divergence on a block that passed and
+// N-check again, then the arc (P, P-check) by the lens with a night account
+// and purchase in the most dreams. A reading whose span fails, twice, is not
+// offered; a decline that fails, or a second decline, gives its slot to the
+// next tradition with purchase, else the slot stays empty; no reading
+// passing at all is the failed reading (C4-P·6). The press (Q) waits for
+// TECH·5's additions and the series question (X) for the recurrence, so the
+// band carries neither (the plan's questions 3 and 7). Nothing is logged but
+// codes and numbers (R3).
+import type { Inserts } from './instructions.ts';
+import type { Call } from './models.ts';
+import {
+  askingPresent,
+  chainOrder,
+  depthScore,
+  freshState,
+  type Image,
+  type Marker,
+  MARKERS,
+  placeMarkers,
+  returned,
+  type State,
+  stoodOutSet,
+} from './opening-live.ts';
+import {
+  type Asker,
+  type Check,
+  checked,
+  filled,
+  isRecord,
+  keysOf,
+  occursIn,
+  once,
+  passOf,
+  run,
+  seeded,
+  wordCount,
+} from './orchestrate.ts';
+import type { Band, ReadingRequest } from './reading.ts';
+import type { Turn } from './turns.ts';
+
+/** What a tradition's reading may need, by kind (K's file; Lens Practice §3.1). */
+export const NEEDS = ['station', 'history', 'asking_of_the_night', 'day_residue', 'tonight_stance', 'session_asking'] as const;
+export type Need = (typeof NEEDS)[number];
+
+/** A reading as the phone keeps it: its tradition (W13's place), its words, its kind, its why-line (W12 heads it). */
+export interface LiveReading {
+  readonly lens: number;
+  readonly text: string;
+  readonly kind: 'reading' | 'decline' | 'arc';
+  readonly why: string | null;
+}
+
+/** What the readings need besides the asker: the inserts, a lens file's text, an entry's built prompt (the checks' rules). */
+export interface ReadingContext {
+  readonly inserts: Inserts;
+  readonly lensText: (file: string) => string;
+  readonly rulesOf: (id: string) => string;
+  readonly seed: () => number;
+}
+
+/** A lens's section 5, its question and its condition (K's fixed block). */
+export function sectionFive(text: string): string {
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => l.startsWith('## 5.'));
+  if (start === -1) throw new Error('no-section');
+  const end = lines.findIndex((l, i) => i > start && l.startsWith('## '));
+  return lines.slice(start, end === -1 ? undefined : end).join('\n').trim();
+}
+
+interface Purchase {
+  readonly label: string;
+  readonly word: string;
+  readonly purchase: boolean;
+  readonly needs: readonly Need[];
+}
+
+interface Block {
+  readonly kind: 'reading' | 'decline';
+  readonly whyText: string;
+  readonly paragraphs: readonly { readonly dream: number; readonly text: string }[];
+}
+
+const numbered = (dreams: readonly string[]) => dreams.map((text, i) => ({ dream: i + 1, text }));
+const same = (a: Image, b: Image): boolean => a.dream === b.dream && a.word.toLowerCase() === b.word.toLowerCase();
+const answered = (turns: readonly Turn[], kind: Turn['kind']): boolean => turns.some((t) => t.kind === kind);
+
+/** A block's words as the phone shows them: its paragraphs, a blank line between. */
+const textOf = (b: Block): string => b.paragraphs.map((p) => p.text).join('\n\n');
+
+/** The night's readings, its band and every call, run as the table says; a failed reading throws ('reading-unreadable'). */
+export async function readLive(
+  ask: Asker,
+  request: ReadingRequest & { readonly state?: State },
+  ctx: ReadingContext,
+): Promise<{ readings: LiveReading[]; band: Band; usage: Call[] }> {
+  const usage: Call[] = [];
+  const turns = request.turns ?? [];
+  const dreams = request.dreams;
+  const night = { lang: request.lang, dreams, turns };
+  let state = request.state ?? freshState(ctx.seed());
+  const { lenses, budget } = ctx.inserts;
+  const labels = lenses.map((l) => l.label);
+  const band: Band = { press: null, series: null };
+
+  // Interpret Now came before the markers: they are read now, from what exists.
+  if (state.markers === null) state = { ...state, markers: await placeMarkers(ask, night, state, usage) };
+  const markers: readonly Marker[] = state.markers === 'failed' ? [] : (state.markers as readonly Marker[]);
+  const images = state.images ?? [];
+  const order = chainOrder(markers, stoodOutSet(images, turns), returned(images, turns, state.anchors), state.seed);
+  const chosen = state.chosen !== null && order.some((i) => same(i, state.chosen as Image)) ? state.chosen : (order[0] ?? null);
+  const chain = chosen === null ? order : [chosen, ...order.filter((i) => !same(i, chosen))];
+  const score = depthScore(turns, state);
+  const spend = budget[String(score) as '1'];
+  const told: Readonly<Record<Need, boolean>> = {
+    station: false,
+    history: false,
+    asking_of_the_night: false,
+    day_residue: false,
+    tonight_stance: answered(turns, 'stance'),
+    session_asking: askingPresent(turns, state),
+  };
+  const evidenced = (m: Marker) => ({ marker: m.marker, evidence: dreams.some((d) => occursIn(m.evidence, d)) ? m.evidence : '' });
+
+  // K: purchase on dream material, for every lens and candidate (Lens Practice §3.1).
+  let purchases: Purchase[] = [];
+  if (chain.length > 0) {
+    const ran = await run<Purchase[]>(ask, {
+      id: 'K',
+      words: JSON.stringify({
+        candidates: chain.map((i) => ({ word: i.word, dream: i.dream, markers: markers.filter((m) => same(m, i)).map(evidenced) })),
+        account: numbered(dreams),
+      }),
+      blocks: [lenses.map((l) => `${l.label}\n\n${sectionFive(ctx.lensText(l.file))}`).join('\n\n')],
+      tries: 2,
+      parse: (a) => {
+        if (keysOf(a) !== 'lenses' || !Array.isArray(a['lenses'])) return null;
+        const out: Purchase[] = [];
+        for (const l of a['lenses'] as unknown[]) {
+          if (!isRecord(l) || keysOf(l) !== 'images,label' || !labels.includes(l['label'] as string) || !Array.isArray(l['images'])) return null;
+          for (const i of l['images'] as unknown[]) {
+            if (!isRecord(i) || keysOf(i) !== 'evidence,needs_not_told,purchase,word') return null;
+            const { word, purchase, evidence, needs_not_told: needs } = i;
+            if (typeof word !== 'string' || typeof purchase !== 'boolean' || typeof evidence !== 'string' || !Array.isArray(needs)) return null;
+            if (!needs.every((n) => (NEEDS as readonly unknown[]).includes(n))) return null;
+            if (!chain.some((c) => c.word === word)) return null;
+            // Purchase stands only on the account's own words.
+            out.push({ label: l['label'] as string, word, purchase: purchase && occursIn(evidence, dreams.join('\n')), needs: needs as Need[] });
+          }
+        }
+        return out;
+      },
+    });
+    usage.push(...ran.calls);
+    if (ran.value === null) throw new Error('reading-unreadable');
+    purchases = ran.value;
+  }
+
+  // The traditions: those with purchase on the chosen image first, then the
+  // spill's, each group in the night's seeded order; never one needing what
+  // was not told. None with purchase anywhere: drawn by the seed, each to read
+  // or decline (C156-I ruling 8).
+  const eligible = (img: Image): string[] =>
+    labels.filter((label) => purchases.some((p) => p.label === label && p.word === img.word && p.purchase && p.needs.every((n) => told[n])));
+  const anchor = chosen === null ? [] : seeded(eligible(chosen), state.seed);
+  const spill = seeded(
+    chain.slice(1).flatMap(eligible).filter((l, i, all) => all.indexOf(l) === i && !anchor.includes(l)),
+    state.seed + 1,
+  );
+  const ranked = anchor.length + spill.length > 0 ? [...anchor, ...spill] : seeded(labels, state.seed);
+  const queue = [...ranked];
+
+  // N, its span checked by the server, then N-check, composed again once.
+  const unresolvedByDream = numbered(dreams).map(({ dream }) => ({
+    dream,
+    images: chain.filter((i) => i.dream === dream).map((i) => ({ word: i.word, markers: markers.filter((m) => same(m, i)).map(evidenced) })),
+  }));
+  const chosenMarker = chosen === null ? null : (markers.find((m) => same(m, chosen)) ?? null);
+  const twoIn = score >= 4 && chosen !== null ? chosen.dream : null;
+  const nCheck: Check<Block> = {
+    id: 'N-check',
+    words: (b) => JSON.stringify({ block: { kind: b.kind, why: b.whyText, paragraphs: b.paragraphs.map((p) => p.text) }, rules: ctx.rulesOf('N') }),
+    passes: passOf,
+  };
+  const parseBlock = (a: Record<string, unknown>): Block | null => {
+    if (keysOf(a) !== 'kind,paragraphs,why' || (a['kind'] !== 'reading' && a['kind'] !== 'decline')) return null;
+    const why = a['why'];
+    if (!isRecord(why) || keysOf(why) !== 'dream,marker,span,term,text') return null;
+    const { dream, span, marker, term, text } = why;
+    if (!Number.isInteger(dream) || (dream as number) < 1 || (dream as number) > dreams.length) return null;
+    if (!filled(span) || wordCount(span) > 10 || !occursIn(span, dreams[(dream as number) - 1] ?? '')) return null;
+    if (!(MARKERS as readonly unknown[]).includes(marker) || !filled(term) || !filled(text) || !text.includes(span.trim())) return null;
+    const list = a['paragraphs'];
+    if (!Array.isArray(list)) return null;
+    const paragraphs: { dream: number; text: string }[] = [];
+    for (const p of list) {
+      if (!isRecord(p) || keysOf(p) !== 'dream,span,text') return null;
+      const d = p['dream'];
+      if (!Number.isInteger(d) || (d as number) < 1 || (d as number) > dreams.length) return null;
+      if (!filled(p['span']) || !occursIn(p['span'], dreams[(d as number) - 1] ?? '') || !filled(p['text'])) return null;
+      if (!(p['text'] as string).includes((p['span'] as string).trim())) return null;
+      const here = paragraphs.filter((x) => x.dream === d).length;
+      if (here >= (d === twoIn ? 2 : 1)) return null;
+      paragraphs.push({ dream: d as number, text: p['text'] as string });
+    }
+    if (a['kind'] === 'reading' && paragraphs.length === 0) return null;
+    paragraphs.sort((x, y) => x.dream - y.dream);
+    return { kind: a['kind'], whyText: text, paragraphs };
+  };
+  const compose = async (label: string): Promise<{ label: string; block: Block | null }> => {
+    const lens = lenses.find((l) => l.label === label);
+    if (lens === undefined) throw new Error('no-lens');
+    const ran = await run<Block>(ask, {
+      id: 'N',
+      words: JSON.stringify({
+        chosen: chosen === null ? null : { ...chosen, marker: chosenMarker?.marker ?? null, evidence: chosenMarker === null ? null : evidenced(chosenMarker).evidence },
+        unresolved: unresolvedByDream,
+        account: numbered(dreams),
+      }),
+      fills: { paragraph_budget: spend.length, second_paragraph_dream: String(chosen?.dream ?? 1) },
+      blocks: [`${lens.label}\n\n${ctx.lensText(lens.file)}`],
+      tries: 2,
+      parse: parseBlock,
+      check: nCheck,
+    });
+    usage.push(...ran.calls);
+    return { label, block: ran.value };
+  };
+  const shown: { label: string; block: Block }[] = [];
+  let failed = 0;
+  let declines = 0;
+  let batch = queue.splice(0, spend.lenses);
+  while (batch.length > 0) {
+    const done = await Promise.all(batch.map(compose));
+    let open = 0;
+    for (const { label, block } of done) {
+      if (block === null) {
+        failed++;
+        continue;
+      }
+      if (block.kind === 'decline' && declines >= 1) {
+        open++;
+        continue;
+      }
+      if (block.kind === 'decline') declines++;
+      shown.push({ label, block });
+    }
+    // A reading that failed is not offered; a second decline gives its slot
+    // to the next tradition with purchase, else the slot stays empty. (A
+    // block that failed twice cannot say whether it was a decline: it is not
+    // offered; the plan's question 16.)
+    batch = queue.splice(0, open);
+  }
+  if (!shown.some((s) => s.block.kind === 'reading') && (failed > 0 || shown.length === 0)) throw new Error('reading-unreadable');
+
+  // O on each reading where another stands beside it: one sentence, N-check again, else the block stands without it.
+  const readingsShown = shown.filter((s) => s.block.kind === 'reading');
+  if (readingsShown.length >= 2 && chosen !== null) {
+    await Promise.all(
+      readingsShown.map(async (s) => {
+        const others = readingsShown.filter((o) => o !== s).map((o) => ({ label: o.label, text: textOf(o.block) }));
+        const o = await once(ask, 'O', JSON.stringify({ block: { why: s.block.whyText, paragraphs: s.block.paragraphs }, others, image: chosen.word }));
+        usage.push(...o.calls);
+        const d = o.answer?.['diverges'];
+        if (o.answer === null || keysOf(o.answer) !== 'diverges' || !isRecord(d)) return;
+        if (keysOf(d) !== 'after_paragraph,from,sentence,span' || !others.some((x) => x.label === d['from'])) return;
+        if (!filled(d['span']) || !dreams.some((x) => occursIn(d['span'] as string, x)) || !filled(d['sentence'])) return;
+        if (!(d['sentence'] as string).includes((d['span'] as string).trim())) return;
+        const at = s.block.paragraphs.findIndex((p) => p.dream === d['after_paragraph']);
+        if (at === -1) return;
+        const amended: Block = {
+          ...s.block,
+          paragraphs: s.block.paragraphs.map((p, i) => (i === at ? { ...p, text: `${p.text} ${d['sentence'] as string}` } : p)),
+        };
+        const again = await checked(ask, nCheck, amended);
+        usage.push(...again.calls);
+        if (again.passed) (s as { block: Block }).block = amended;
+      }),
+    );
+  }
+
+  const readings: LiveReading[] = shown.map((s) => ({
+    lens: labels.indexOf(s.label),
+    text: s.block.paragraphs.length > 0 ? textOf(s.block) : s.block.whyText,
+    kind: s.block.kind,
+    why: s.block.paragraphs.length > 0 ? s.block.whyText : null,
+  }));
+
+  // The arc (Lens Practice §9): a night of several dreams, never all declines;
+  // spoken by a shown tradition with an account of a night, the one with
+  // purchase in the most dreams, ties by the seed; none such: no arc.
+  if (dreams.length >= 2 && readingsShown.length > 0) {
+    const dreamsOf = (label: string): number =>
+      new Set(purchases.filter((p) => p.label === label && p.purchase).flatMap((p) => chain.filter((c) => c.word === p.word).map((c) => c.dream))).size;
+    const capable = seeded(
+      readingsShown.map((s) => s.label).filter((l) => lenses.find((x) => x.label === l)?.night === true),
+      state.seed + 2,
+    );
+    const most = Math.max(-1, ...capable.map(dreamsOf));
+    const speaker = capable.find((l) => dreamsOf(l) === most);
+    if (speaker !== undefined) {
+      const lens = lenses.find((l) => l.label === speaker) as (typeof lenses)[number];
+      const ran = await run<{ why: string; text: string }>(ask, {
+        id: 'P',
+        words: JSON.stringify({ account: numbered(dreams), readings: shown.filter((s) => s.block.kind === 'reading').map((s) => ({ label: s.label, text: textOf(s.block) })) }),
+        blocks: [`${lens.label}\n\n${ctx.lensText(lens.file)}`],
+        tries: 2,
+        parse: (a) => {
+          const why = a['why'];
+          if (keysOf(a) !== 'text,why' || !filled(a['text']) || !isRecord(why) || keysOf(why) !== 'spans,text' || !filled(why['text'])) return null;
+          const spans = why['spans'];
+          if (!Array.isArray(spans)) return null;
+          const at = new Set<number>();
+          for (const s of spans) {
+            if (!isRecord(s) || keysOf(s) !== 'dream,span' || !Number.isInteger(s['dream']) || !filled(s['span'])) return null;
+            if (!occursIn(s['span'], dreams[(s['dream'] as number) - 1] ?? '') || !(why['text'] as string).includes((s['span'] as string).trim())) return null;
+            at.add(s['dream'] as number);
+          }
+          return at.size >= 2 ? { why: why['text'] as string, text: a['text'] as string } : null;
+        },
+        check: { id: 'P-check', words: (v) => JSON.stringify({ arc: v, rules: ctx.rulesOf('P') }), passes: passOf },
+      });
+      usage.push(...ran.calls);
+      if (ran.value !== null) readings.push({ lens: labels.indexOf(speaker), text: ran.value.text, kind: 'arc', why: ran.value.why });
+    }
+  }
+  return { readings, band, usage };
+}

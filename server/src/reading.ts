@@ -13,6 +13,7 @@ import {
   STAND_IN_READINGS as MODEL_STAND_IN,
   type Step,
 } from './models.ts';
+import { type State, stateOf } from './opening-live.ts';
 import { type Turn, turnsOf } from './turns.ts';
 
 /** A body longer than this is refused before it is read. */
@@ -27,12 +28,19 @@ export interface ReadingRequest {
   readonly kept: readonly string[];
   /** The opening's turns, answered and in order, when it ran. */
   readonly turns?: readonly Turn[];
+  /** The opening's state as its last answer gave it (opening-live.ts), when the opening was composed. */
+  readonly state?: State;
 }
 
-/** One reading: its tradition, as its place among the lens labels (W13), and its words. */
+/**
+ * One reading: its tradition, as its place among the lens labels (W13), and
+ * its words; where composed (reading-live.ts), its kind and its why-line too.
+ */
 export interface Reading {
   readonly lens: number;
   readonly text: string;
+  readonly kind?: 'reading' | 'decline' | 'arc';
+  readonly why?: string | null;
 }
 
 /** The series question, where it runs: its tradition (W13's place) and its words. */
@@ -53,7 +61,7 @@ export interface Band {
 
 export type ParsedReading = { readonly request: ReadingRequest } | { readonly refused: 400 | 413 };
 
-const KEYS = new Set(['lang', 'dreams', 'kept', 'turns']);
+const KEYS = new Set(['lang', 'dreams', 'kept', 'turns', 'state']);
 
 const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
 
@@ -73,11 +81,18 @@ export function parseReading(body: string): ParsedReading {
   if (lang !== 'en' && lang !== 'sv') return { refused: 400 };
   if (!strings(dreams) || dreams.length === 0 || dreams.some((d) => d.trim() === '')) return { refused: 400 };
   if (!strings(kept)) return { refused: 400 };
+  let request: ReadingRequest = { lang, dreams, kept };
   if ('turns' in json) {
     const turns = turnsOf(json['turns']);
-    return turns === null ? { refused: 400 } : { request: { lang, dreams, kept, turns } };
+    if (turns === null) return { refused: 400 };
+    request = { ...request, turns };
   }
-  return { request: { lang, dreams, kept } };
+  if ('state' in json) {
+    const state = stateOf(json['state']);
+    if (state === undefined) return { refused: 400 };
+    request = { ...request, state };
+  }
+  return { request };
 }
 
 /** The readings' prompt: the instructions first, in their order; the night last. */
