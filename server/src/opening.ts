@@ -10,7 +10,7 @@
 import type { Instruction } from './instructions.ts';
 import type { Call, Caller, Prompt } from './models.ts';
 import type { Lines, State } from './opening-live.ts';
-import { stateOf } from './opening-live.ts';
+import { isSeed, stateOf } from './opening-live.ts';
 import { type Ask, type Lang, READING_BODY_LIMIT } from './reading.ts';
 import { type Kind, type Next, NEXT_KINDS, type Turn, follows, shaped, turnsOf } from './turns.ts';
 
@@ -30,6 +30,8 @@ export interface OpeningRequest extends MirrorRequest {
   readonly kept: readonly string[];
   /** The opening's state as the last answer gave it (opening-live.ts; the plan's question 11); none at the first call. */
   readonly state?: State;
+  /** The night's seed, drawn once on the phone (head's message 50, item 5). */
+  readonly seed?: number;
 }
 
 type Parsed<T> = { readonly request: T } | { readonly refused: 400 | 413 };
@@ -62,12 +64,19 @@ export function parseMirror(body: string): Parsed<MirrorRequest> {
 
 /** One night's opening request, as sent; or the status that refuses it. */
 export function parseOpening(body: string): Parsed<OpeningRequest> {
-  const json = objectOf(body, ['lang', 'dreams', 'turns', 'kept', 'state']);
+  const json = objectOf(body, ['lang', 'dreams', 'turns', 'kept', 'state', 'seed']);
   if (typeof json === 'number') return { refused: json };
   const turns = turnsOf(json['turns']);
   const { kept = [] } = json;
   if (turns === null || !strings(kept)) return { refused: 400 };
-  const request = { lang: json['lang'] as Lang, dreams: json['dreams'] as string[], turns, kept };
+  if ('seed' in json && !isSeed(json['seed'])) return { refused: 400 };
+  const request = {
+    lang: json['lang'] as Lang,
+    dreams: json['dreams'] as string[],
+    turns,
+    kept,
+    ...('seed' in json ? { seed: json['seed'] as number } : {}),
+  };
   if (!('state' in json)) return { request };
   const state = stateOf(json['state']);
   return state === undefined ? { refused: 400 } : { request: { ...request, state } };

@@ -694,7 +694,7 @@ test("the door reads its own deployment's beta key", async () => {
 // state go out only where composed; a state comes back as given or is refused.
 test('composed: lines, state, kind and why-line go out as made', async () => {
   const lines6 = { W1: '[W1]', W3: null, W4: null, MP21: null, MP22: null, W17: null };
-  const state = { seed: 1, images: null, shape: null, oneImage: false, anchors: [], judged: [], stop: null, f: null, markers: null, chosen: null };
+  const state = { images: null, shape: null, oneImage: false, anchors: [], judged: [], stop: null, f: null, markers: null, chosen: null };
   const reading = { lens: 2, text: '[text]', kind: 'decline' as const, why: '[why]' };
   const given: unknown[] = [];
   const d = deps({
@@ -714,17 +714,23 @@ test('composed: lines, state, kind and why-line go out as made', async () => {
   const opened = await door(event('POST', '/opening', `Bearer ${KEY}`, JSON.stringify({ lang: 'en', dreams: ['a'], turns: [], state })));
   assert.deepEqual(JSON.parse(opened.body ?? '').state, state);
 
-  const read = await door(event('POST', '/reading', `Bearer ${KEY}`, JSON.stringify({ lang: 'en', dreams: ['a'], state })));
+  const read = await door(event('POST', '/reading', `Bearer ${KEY}`, JSON.stringify({ lang: 'en', dreams: ['a'], state, seed: 7 })));
   assert.deepEqual(JSON.parse(read.body ?? '').readings, [reading]);
   assert.deepEqual(given, [state, state]);
 });
 
-test('a state that is not one whole: 400, nothing asked', async () => {
+test('a state or a seed not whole: 400, nothing asked', async () => {
   const d = deps();
   const door = makeDoor(d.deps);
   for (const path of ['/opening', '/reading']) {
-    const body = { lang: 'en', dreams: ['a'], turns: [], state: { seed: 1 } };
+    const body = { lang: 'en', dreams: ['a'], turns: [], state: { images: 1 } };
     assert.equal((await door(event('POST', path, `Bearer ${KEY}`, JSON.stringify(body)))).statusCode, 400);
+  }
+  for (const path of ['/opening', '/reading']) {
+    for (const seed of [-1, 2 ** 32, 1.5, '7']) {
+      const body = { lang: 'en', dreams: ['a'], turns: [], seed };
+      assert.equal((await door(event('POST', path, `Bearer ${KEY}`, JSON.stringify(body)))).statusCode, 400, `${path} ${seed}`);
+    }
   }
   assert.deepEqual([d.calls.opened, d.calls.nights], [[], []]);
 });

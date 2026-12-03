@@ -62,7 +62,6 @@ export interface ReadingContext {
   readonly inserts: Inserts;
   readonly lensText: (file: string) => string;
   readonly rulesOf: (id: string) => string;
-  readonly seed: () => number;
 }
 
 /** A lens's section 5, its question and its condition (K's fixed block). */
@@ -80,6 +79,19 @@ interface Purchase {
   readonly purchase: boolean;
   readonly needs: readonly Need[];
 }
+
+/** The checks N's answer may fail, by code (head's message 50, item 16): what a second composition is told. */
+export type NFailure =
+  | 'not_the_output'
+  | 'why_dream_not_in_the_night'
+  | 'why_span_over_ten_words'
+  | 'why_span_not_in_its_dream'
+  | 'why_line_without_its_span'
+  | 'paragraph_dream_not_in_the_night'
+  | 'paragraph_span_not_in_its_dream'
+  | 'paragraph_without_its_span'
+  | 'paragraphs_over_the_budget'
+  | 'reading_without_a_paragraph';
 
 interface Block {
   readonly kind: 'reading' | 'decline';
@@ -103,8 +115,11 @@ export async function readLive(
   const usage: Call[] = [];
   const turns = request.turns ?? [];
   const dreams = request.dreams;
-  const night = { lang: request.lang, dreams, turns };
-  let state = request.state ?? freshState(ctx.seed());
+  const night = { lang: request.lang, dreams, turns, seed: request.seed ?? 0 };
+  // The night's seed, from the phone (head's message 50, item 5).
+  const seed = request.seed;
+  if (seed === undefined) throw new Error('no-seed');
+  let state = request.state ?? freshState();
   const { lenses, budget } = ctx.inserts;
   const labels = lenses.map((l) => l.label);
   const band: Band = { press: null, series: null };
@@ -113,7 +128,7 @@ export async function readLive(
   if (state.markers === null) state = { ...state, markers: await placeMarkers(ask, night, state, usage) };
   const markers: readonly Marker[] = state.markers === 'failed' ? [] : (state.markers as readonly Marker[]);
   const images = state.images ?? [];
-  const order = chainOrder(markers, stoodOutSet(images, turns), returned(images, turns, state.anchors), state.seed);
+  const order = chainOrder(markers, stoodOutSet(images, turns), returned(images, turns, state.anchors), seed);
   const chosen = state.chosen !== null && order.some((i) => same(i, state.chosen as Image)) ? state.chosen : (order[0] ?? null);
   const chain = chosen === null ? order : [chosen, ...order.filter((i) => !same(i, chosen))];
   const score = depthScore(turns, state);
@@ -168,12 +183,12 @@ export async function readLive(
   // or decline (C156-I ruling 8).
   const eligible = (img: Image): string[] =>
     labels.filter((label) => purchases.some((p) => p.label === label && p.word === img.word && p.purchase && p.needs.every((n) => told[n])));
-  const anchor = chosen === null ? [] : seeded(eligible(chosen), state.seed);
+  const anchor = chosen === null ? [] : seeded(eligible(chosen), seed);
   const spill = seeded(
     chain.slice(1).flatMap(eligible).filter((l, i, all) => all.indexOf(l) === i && !anchor.includes(l)),
-    state.seed + 1,
+    seed + 1,
   );
-  const ranked = anchor.length + spill.length > 0 ? [...anchor, ...spill] : seeded(labels, state.seed);
+  const ranked = anchor.length + spill.length > 0 ? [...anchor, ...spill] : seeded(labels, seed);
   const queue = [...ranked];
 
   // N, its span checked by the server, then N-check, composed again once.
@@ -188,49 +203,77 @@ export async function readLive(
     words: (b) => JSON.stringify({ block: { kind: b.kind, why: b.whyText, paragraphs: b.paragraphs.map((p) => p.text) }, rules: ctx.rulesOf('N') }),
     passes: passOf,
   };
-  const parseBlock = (a: Record<string, unknown>): Block | null => {
-    if (keysOf(a) !== 'kind,paragraphs,why' || (a['kind'] !== 'reading' && a['kind'] !== 'decline')) return null;
+  // N's answer checked as Lens Practice §4.2 asks (the spans, at two
+  // levels): the block, or the code of the check it failed, which is all a
+  // second composition is told (head's message 50, item 16: the rule broken,
+  // never the dreamer's words).
+  const checkBlock = (a: Record<string, unknown>): Block | NFailure => {
+    if (keysOf(a) !== 'kind,paragraphs,why' || (a['kind'] !== 'reading' && a['kind'] !== 'decline')) return 'not_the_output';
     const why = a['why'];
-    if (!isRecord(why) || keysOf(why) !== 'dream,marker,span,term,text') return null;
+    if (!isRecord(why) || keysOf(why) !== 'dream,marker,span,term,text') return 'not_the_output';
     const { dream, span, marker, term, text } = why;
-    if (!Number.isInteger(dream) || (dream as number) < 1 || (dream as number) > dreams.length) return null;
-    if (!filled(span) || wordCount(span) > 10 || !occursIn(span, dreams[(dream as number) - 1] ?? '')) return null;
-    if (!(MARKERS as readonly unknown[]).includes(marker) || !filled(term) || !filled(text) || !text.includes(span.trim())) return null;
+    if (!Number.isInteger(dream) || (dream as number) < 1 || (dream as number) > dreams.length) return 'why_dream_not_in_the_night';
+    if (!filled(span) || wordCount(span) > 10) return 'why_span_over_ten_words';
+    if (!occursIn(span, dreams[(dream as number) - 1] ?? '')) return 'why_span_not_in_its_dream';
+    if (!(MARKERS as readonly unknown[]).includes(marker) || !filled(term) || !filled(text)) return 'not_the_output';
+    if (!text.includes(span.trim())) return 'why_line_without_its_span';
     const list = a['paragraphs'];
-    if (!Array.isArray(list)) return null;
+    if (!Array.isArray(list)) return 'not_the_output';
     const paragraphs: { dream: number; text: string }[] = [];
     for (const p of list) {
-      if (!isRecord(p) || keysOf(p) !== 'dream,span,text') return null;
+      if (!isRecord(p) || keysOf(p) !== 'dream,span,text' || !filled(p['span']) || !filled(p['text'])) return 'not_the_output';
       const d = p['dream'];
-      if (!Number.isInteger(d) || (d as number) < 1 || (d as number) > dreams.length) return null;
-      if (!filled(p['span']) || !occursIn(p['span'], dreams[(d as number) - 1] ?? '') || !filled(p['text'])) return null;
-      if (!(p['text'] as string).includes((p['span'] as string).trim())) return null;
+      if (!Number.isInteger(d) || (d as number) < 1 || (d as number) > dreams.length) return 'paragraph_dream_not_in_the_night';
+      if (!occursIn(p['span'], dreams[(d as number) - 1] ?? '')) return 'paragraph_span_not_in_its_dream';
+      if (!(p['text'] as string).includes((p['span'] as string).trim())) return 'paragraph_without_its_span';
       const here = paragraphs.filter((x) => x.dream === d).length;
-      if (here >= (d === twoIn ? 2 : 1)) return null;
+      if (here >= (d === twoIn ? 2 : 1)) return 'paragraphs_over_the_budget';
       paragraphs.push({ dream: d as number, text: p['text'] as string });
     }
-    if (a['kind'] === 'reading' && paragraphs.length === 0) return null;
+    if (a['kind'] === 'reading' && paragraphs.length === 0) return 'reading_without_a_paragraph';
     paragraphs.sort((x, y) => x.dream - y.dream);
     return { kind: a['kind'], whyText: text, paragraphs };
   };
-  const compose = async (label: string): Promise<{ label: string; block: Block | null }> => {
+  const rules = ctx.rulesOf('N');
+  // N for one tradition (steps.json, N's on_failure; Lens Practice §4.2;
+  // head's message 51 on 29): a READING whose spans or check fail is
+  // composed again once, told the failed check (its code, or the broken
+  // rules N-check names that stand word for word in N's own rules), then not
+  // offered and not replaced; a DECLINE that fails its spans or its check is
+  // replaced by the next tradition with purchase (the caller), never retried.
+  const compose = async (label: string): Promise<{ label: string; block: Block | null; declineFailed: boolean }> => {
     const lens = lenses.find((l) => l.label === label);
     if (lens === undefined) throw new Error('no-lens');
-    const ran = await run<Block>(ask, {
-      id: 'N',
-      words: JSON.stringify({
-        chosen: chosen === null ? null : { ...chosen, marker: chosenMarker?.marker ?? null, evidence: chosenMarker === null ? null : evidenced(chosenMarker).evidence },
-        unresolved: unresolvedByDream,
-        account: numbered(dreams),
-      }),
+    const tail = {
+      chosen: chosen === null ? null : { ...chosen, marker: chosenMarker?.marker ?? null, evidence: chosenMarker === null ? null : evidenced(chosenMarker).evidence },
+      unresolved: unresolvedByDream,
+      account: numbered(dreams),
+    };
+    const more = {
       fills: { paragraph_budget: spend.length, second_paragraph_dream: String(chosen?.dream ?? 1) },
       blocks: [`${lens.label}\n\n${ctx.lensText(lens.file)}`],
-      tries: 2,
-      parse: parseBlock,
-      check: nCheck,
-    });
-    usage.push(...ran.calls);
-    return { label, block: ran.value };
+    };
+    let failedCheck: { code: NFailure } | { broken: string[] } | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const words = JSON.stringify(failedCheck === null ? tail : { ...tail, failed_check: failedCheck });
+      const n = await once(ask, 'N', words, more);
+      usage.push(...n.calls);
+      const answer = n.answer;
+      const declining = answer?.['kind'] === 'decline';
+      const made = answer === null ? 'not_the_output' : checkBlock(answer);
+      if (typeof made === 'string') {
+        if (declining) return { label, block: null, declineFailed: true };
+        failedCheck = { code: made };
+        continue;
+      }
+      const verdict = await once(ask, 'N-check', nCheck.words(made));
+      usage.push(...verdict.calls);
+      if (verdict.answer !== null && passOf(verdict.answer) === true) return { label, block: made, declineFailed: false };
+      if (made.kind === 'decline') return { label, block: null, declineFailed: true };
+      const broken = Array.isArray(verdict.answer?.['broken']) ? (verdict.answer?.['broken'] as unknown[]) : [];
+      failedCheck = { broken: broken.filter((b): b is string => typeof b === 'string' && b.trim() !== '' && rules.includes(b)) };
+    }
+    return { label, block: null, declineFailed: false };
   };
   const shown: { label: string; block: Block }[] = [];
   let failed = 0;
@@ -239,7 +282,11 @@ export async function readLive(
   while (batch.length > 0) {
     const done = await Promise.all(batch.map(compose));
     let open = 0;
-    for (const { label, block } of done) {
+    for (const { label, block, declineFailed } of done) {
+      if (declineFailed) {
+        open++;
+        continue;
+      }
       if (block === null) {
         failed++;
         continue;
@@ -251,10 +298,9 @@ export async function readLive(
       if (block.kind === 'decline') declines++;
       shown.push({ label, block });
     }
-    // A reading that failed is not offered; a second decline gives its slot
-    // to the next tradition with purchase, else the slot stays empty. (A
-    // block that failed twice cannot say whether it was a decline: it is not
-    // offered; the plan's question 16.)
+    // A reading that failed is not offered and not replaced; a decline that
+    // failed, or a second decline, gives its slot to the next tradition with
+    // purchase, else the slot stays empty (head's message 51 on 29).
     batch = queue.splice(0, open);
   }
   if (!shown.some((s) => s.block.kind === 'reading') && (failed > 0 || shown.length === 0)) throw new Error('reading-unreadable');
@@ -300,7 +346,7 @@ export async function readLive(
       new Set(purchases.filter((p) => p.label === label && p.purchase).flatMap((p) => chain.filter((c) => c.word === p.word).map((c) => c.dream))).size;
     const capable = seeded(
       readingsShown.map((s) => s.label).filter((l) => lenses.find((x) => x.label === l)?.night === true),
-      state.seed + 2,
+      seed + 2,
     );
     const most = Math.max(-1, ...capable.map(dreamsOf));
     const speaker = capable.find((l) => dreamsOf(l) === most);

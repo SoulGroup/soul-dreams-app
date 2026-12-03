@@ -216,10 +216,11 @@ final class Journal {
   /// was built from: a told dream in the night that is not one of them
   /// arrived since (a recording's words, D166), and is kept after the
   /// corrected dreams, before the recordings still waiting. A read night
-  /// keeps the opening it was read with. Returns whether the night was
-  /// there.
+  /// keeps the opening it was read with. [seed], where given, becomes the
+  /// night's seed if it has none (it keeps its first). Returns whether the
+  /// night was there.
   Future<bool> keepOpening(String id, Opening? opening,
-          {List<ModelUsage>? usage, List<String>? dreams, List<String>? was}) =>
+          {List<ModelUsage>? usage, List<String>? dreams, List<String>? was, int? seed}) =>
       _store.update(id, (n) {
         if (n.readings != null) return n;
         final entries = dreams == null
@@ -231,7 +232,9 @@ final class Journal {
                 ...n.entries.whereType<Waiting>(),
               ];
         if (entries.isEmpty) return null;
-        return n.withEntries(entries).withOpening(opening, usage: usage);
+        // The night's seed: the first given is kept, never another (head's message 50, item 5).
+        final kept = seed == null ? n : n.withSeed(seed);
+        return kept.withEntries(entries).withOpening(opening, usage: usage);
       });
 
   // The told dreams of [entries] that are not among [was], each of [was]

@@ -64,6 +64,7 @@ Map<String, Object?> requestOf(Night night, List<String>? kept) => {
   },
   'kept': ?kept,
   'state': ?night.opening?.state,
+  'seed': ?night.seed,
 };
 
 /// [opening]'s answered turns, as a request holds them.

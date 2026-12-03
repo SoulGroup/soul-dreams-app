@@ -22,6 +22,7 @@ Uint8List bytesOf(Map<String, Object?> json) => utf8.encode(jsonEncode(json));
 Map<String, Object?> asVersion(Night n, int version) {
   final json = {...fields(n), 'version': version};
   if (version < 6) {
+    json.remove('seed');
     if (json['readings'] case final List<Object?> r) {
       json['readings'] = [for (final x in r) {...x! as Map<String, Object?>}..remove('why')];
     }
@@ -53,8 +54,8 @@ Uint8List versionFour(Night n) => bytesOf(asVersion(n, 4));
 /// The night as a version-5 file held it: version 5, no why-line, no opening lines or state.
 Uint8List versionFive(Night n) => bytesOf(asVersion(n, 5));
 
-/// The keys version 5 adds, null on a night read from an older file.
-const closeKeys = {'band', 'close', 'before'};
+/// The keys versions 5 and 6 add, null on a night read from an older file.
+const closeKeys = {'band', 'close', 'before', 'seed'};
 
 /// [saved]'s readings are [old]'s, each now of the kind `reading`, with no why-line.
 void sameReadings(Object? saved, Object? old) => expect(saved,
@@ -101,7 +102,7 @@ void main() {
     final json = fields(n);
     expect(json.keys.toSet(), {
       'version', 'id', 'firstRecorded', 'date', 'closes', 'lang', 'name', 'dreams', 'readings', 'usage', 'opening',
-      'band', 'close', 'before',
+      'band', 'close', 'before', 'seed',
     });
     expect(json['version'], 6);
     expect(json['readings'], isNull);
@@ -110,6 +111,7 @@ void main() {
     expect(json['band'], isNull);
     expect(json['close'], isNull);
     expect(json['before'], isNull);
+    expect(json['seed'], isNull);
     expect(json['id'], n.id);
     expect(json['firstRecorded'], '2026-10-12T06:40:00.000Z');
     expect(json['date'], '2026-10-12');
@@ -306,7 +308,8 @@ void main() {
       expect(back, n);
       final saved = fields(back!);
       expect(saved['version'], 6);
-      expect(saved.keys.toSet(), old.keys.toSet());
+      expect(saved.keys.toSet(), {...old.keys, 'seed'});
+      expect(saved['seed'], isNull);
       for (final key in old.keys.where((k) => k != 'version' && k != 'readings' && k != 'opening')) {
         expect(saved[key], old[key], reason: '${n.id} $key');
       }
@@ -365,6 +368,22 @@ void main() {
     ].indexed) {
       expect(decodeNight(bytesOf(bad)), isNull, reason: 'case $i');
     }
+  });
+
+  // Head's message 50, item 5: the night's seed, a bare number, kept once.
+  test("version 6: the night's seed, kept once, through the file", () {
+    final n = nightsFromFixtures().first.withSeed(7);
+    expect(n.withSeed(8).seed, 7);
+    expect(fields(n)['seed'], 7);
+    expect(decodeNight(encodeNight(n)), n);
+    expect(nightsFromFixtures().first.withSeed(maxSeed).seed, maxSeed);
+    expect(() => nightsFromFixtures().first.withSeed(-1), throwsArgumentError);
+    expect(() => nightsFromFixtures().first.withSeed(maxSeed + 1), throwsArgumentError);
+    final good = fields(n);
+    for (final bad in <Object?>[-1, maxSeed + 1, 1.5, '7']) {
+      expect(decodeNight(bytesOf({...good, 'seed': bad})), isNull, reason: '$bad');
+    }
+    expect(decodeNight(bytesOf({...asVersion(n, 5), 'seed': 7})), isNull);
   });
 
   test('an opening in a version-1, 2 or 3 file is refused', () {

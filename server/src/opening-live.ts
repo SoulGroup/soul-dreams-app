@@ -12,7 +12,6 @@
 // keeps in the night and sends back (the plan's question 11), and which no
 // later night reads. Every word a model composed reaches the phone only
 // where it passed its check; nothing is logged but codes and numbers (R3).
-import { randomInt } from 'node:crypto';
 import type { Call } from './models.ts';
 import {
   type Asker,
@@ -144,14 +143,12 @@ export interface FJudged {
 
 /**
  * What the opening carries between calls (the plan's question 11): the
- * night's seed (Lens Practice §3.3 step 3, §7.3; drawn once, at the first
- * call), the inventory (null: "inventory unknown") and the shape, whether the
+ * inventory (null: "inventory unknown") and the shape, whether the
  * night held one image at the mirror, each question's anchor, E's judgement
  * of each answer, why the questions stopped, F's judgement, the markers
  * (null: not yet; 'failed': G failed twice), the image chosen.
  */
 export interface State {
-  readonly seed: number;
   readonly images: readonly Image[] | null;
   readonly shape: Shape | null;
   readonly oneImage: boolean;
@@ -163,7 +160,7 @@ export interface State {
   readonly chosen: Image | null;
 }
 
-const STATE_KEYS = ['anchors', 'chosen', 'f', 'images', 'judged', 'markers', 'oneImage', 'seed', 'shape', 'stop'].join();
+const STATE_KEYS = ['anchors', 'chosen', 'f', 'images', 'judged', 'markers', 'oneImage', 'shape', 'stop'].join();
 const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
 const whole = (x: unknown, least: number): x is number => Number.isInteger(x) && (x as number) >= least;
 
@@ -198,8 +195,8 @@ const judgedOf = (x: unknown): Judged | null => {
 /** [x] as the opening's state, checked whole, or undefined; the phone sends it back as it was given. */
 export function stateOf(x: unknown): State | undefined {
   if (!isRecord(x) || keysOf(x) !== STATE_KEYS) return undefined;
-  const { seed, images, shape, oneImage, anchors, judged, stop, f, markers, chosen } = x;
-  if (!whole(seed, 0) || (seed as number) >= 2 ** 32 || typeof oneImage !== 'boolean' || !strings(anchors)) return undefined;
+  const { images, shape, oneImage, anchors, judged, stop, f, markers, chosen } = x;
+  if (typeof oneImage !== 'boolean' || !strings(anchors)) return undefined;
   const imgs = images === null ? null : imagesOf(images);
   if (images !== null && imgs === null) return undefined;
   if (shape !== null && !(SHAPES as readonly unknown[]).includes(shape)) return undefined;
@@ -224,7 +221,6 @@ export function stateOf(x: unknown): State | undefined {
   const ch = chosen === null ? null : imageOf(chosen);
   if (chosen !== null && ch === null) return undefined;
   return {
-    seed: seed as number,
     images: imgs,
     shape: shape as Shape | null,
     oneImage,
@@ -237,9 +233,8 @@ export function stateOf(x: unknown): State | undefined {
   };
 }
 
-/** A night's first state, its seed drawn once. */
-export const freshState = (seed: number): State => ({
-  seed,
+/** A night's first state. */
+export const freshState = (): State => ({
   images: null,
   shape: null,
   oneImage: false,
@@ -253,12 +248,20 @@ export const freshState = (seed: number): State => ({
 
 // ---------------------------------------------------------------- the night
 
-/** What an opening call holds: the night, its answered turns, the state given back. */
+/**
+ * What an opening call holds: the night, its answered turns, and its seed,
+ * drawn once on the phone and kept in the night (head's message 50, item 5;
+ * Lens Practice §3.3 step 3, §7.3): a bare number that identifies nothing.
+ */
 export interface Night {
   readonly lang: Lang;
   readonly dreams: readonly string[];
   readonly turns: readonly Turn[];
+  readonly seed: number;
 }
+
+/** Whether [x] is a night's seed: a whole number of 32 bits. */
+export const isSeed = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 2 ** 32;
 
 const numbered = (dreams: readonly string[]) => dreams.map((text, i) => ({ dream: i + 1, text }));
 const inDreams = (span: string, dreams: readonly string[]): boolean => dreams.some((d) => occursIn(span, d));
@@ -346,7 +349,6 @@ export interface OpeningContext {
   readonly marks: Readonly<Record<string, string>>;
   /** An entry's system prompt as built, for a check whose tail holds "rules". */
   readonly rulesOf: (id: string) => string;
-  readonly seed: () => number;
 }
 
 /** C, then C-check, which may only add images the account names word for word (the plan's question 17); twice failed: unknown. */
@@ -600,7 +602,7 @@ function afterQuestions(night: Night, state: State): Next {
 /** The opening's next turn for [night], run as the table says, from [given] (the phone's state) or a fresh one. */
 export async function openLive(ask: Asker, night: Night, given: State | undefined, ctx: OpeningContext): Promise<OpenedLive> {
   const usage: Call[] = [];
-  let state = given ?? freshState(ctx.seed());
+  let state = given ?? freshState();
   const last = night.turns.at(-1);
   const english = night.lang === 'en';
   const done = (next: Next): OpenedLive => ({ next, usage, state });
@@ -647,7 +649,7 @@ export async function openLive(ask: Asker, night: Night, given: State | undefine
   if (last.kind === 'asking') {
     const markers = await placeMarkers(ask, night, state, usage);
     state = { ...state, markers };
-    const order = chainOrder(markers === 'failed' ? [] : markers, stoodOutSet(state.images ?? [], night.turns), returned(state.images ?? [], night.turns, state.anchors), state.seed);
+    const order = chainOrder(markers === 'failed' ? [] : markers, stoodOutSet(state.images ?? [], night.turns), returned(state.images ?? [], night.turns, state.anchors), night.seed);
     const chosen = order[0] ?? (state.images?.length === 1 ? (state.images[0] as Image) : null);
     state = { ...state, chosen };
     // No image: no bridge (The Opening, "The bridge").
@@ -659,6 +661,3 @@ export async function openLive(ask: Asker, night: Night, given: State | undefine
   }
   return done(turn('readings'));
 }
-
-/** A seed for a night: 32 bits, drawn once at its first call and kept in its state. */
-export const drawSeed = (): number => randomInt(2 ** 32);

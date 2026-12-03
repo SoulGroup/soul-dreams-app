@@ -20,13 +20,12 @@ const ctx = (night: number[] = []) => ({
   inserts: inserts(night),
   lensText: (file: string) => ['## 3. A', `account ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
   rulesOf: (id: string) => `[rules ${id}]`,
-  seed: () => 3,
 });
 const dreams = ['a door in the field', 'a boat on the sea'];
 const door = { word: 'a door', dream: 1 };
 const boat = { word: 'a boat', dream: 2 };
 const state = (over: Partial<State> = {}): State => ({
-  ...freshState(3),
+  ...freshState(),
   images: [door, boat],
   shape: 'full',
   markers: [
@@ -54,7 +53,7 @@ const block = (kind: 'reading' | 'decline', paragraphs = [{ dream: 1, span: 'a d
   });
 const pass = JSON.stringify({ pass: true, broken: [] });
 const failV = JSON.stringify({ pass: false, broken: ['r'] });
-const request = (turns: Turn[] = [], s: State = state()) => ({ lang: 'en' as const, dreams, kept: [], turns, state: s });
+const request = (turns: Turn[] = [], s: State = state()) => ({ lang: 'en' as const, dreams, kept: [], turns, state: s, seed: 3 });
 
 test("a lens's section 5 alone, for K", () => {
   const file = ['## 4. V', 'v', '## 5. Q', 'q here', '## 6. T'].join('\n\n');
@@ -165,4 +164,42 @@ test('Interpret Now: G now; no purchase: traditions by seed', async () => {
 test('K failing twice is the failed reading', async () => {
   const { ask } = scripted({ K: ['x', 'y'] });
   await assert.rejects(readLive(ask, request(), ctx()), /reading-unreadable/);
+});
+
+test("the night's seed comes from the phone; none is refused", async () => {
+  const { ask, asked } = scripted({});
+  await assert.rejects(readLive(ask, { ...request(), seed: undefined }, ctx()), /no-seed/);
+  assert.equal(asked.length, 0);
+});
+
+// Head's message 51 on 29: a decline that fails is replaced, never retried.
+test('a failed decline gives its slot to the next tradition', async () => {
+  // Score 2 buys two traditions; three have purchase, so the third takes a failed decline's slot.
+  const rows = ['L1', 'L2', 'L3'].map((label) => ({ label, word: 'a door', purchase: true }));
+  const one = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
+  const badSpan = block('decline', [{ dream: 2, span: 'a door', text: 'x "a door"' }]);
+  for (const answers of [
+    { K: [k(rows)], N: [block('decline'), block('reading'), block('reading')], 'N-check': [failV, pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] },
+    { K: [k(rows)], N: [badSpan, block('reading'), block('reading')], 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] },
+  ]) {
+    const { ask, asked } = scripted(answers);
+    const read = await readLive(ask, request([], one), ctx());
+    assert.deepEqual(read.readings.map((r) => r.kind), ['reading', 'reading']);
+    assert.equal(asked.filter((a) => a.id === 'N').length, 3);
+  }
+});
+
+// Head's message 50, item 16: a reading composed again is told the check it failed, never a dreamer's word.
+test("a reading's second try names the failed check", async () => {
+  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
+  const one = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
+  const bad = block('reading', [{ dream: 2, span: 'a door', text: 'x "a door"' }]);
+  const span = scripted({ K: [k(rows)], N: [bad, block('reading')], 'N-check': [pass] });
+  await readLive(span.ask, request([], one), ctx());
+  const tries = span.asked.filter((a) => a.id === 'N').map((a) => JSON.parse(a.words).failed_check);
+  assert.deepEqual(tries, [undefined, { code: 'paragraph_span_not_in_its_dream' }]);
+  const broken = JSON.stringify({ pass: false, broken: ['[rules N]', 'a door in the field'] });
+  const check = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [broken, pass] });
+  await readLive(check.ask, request([], one), ctx());
+  assert.deepEqual(JSON.parse(check.asked.filter((a) => a.id === 'N')[1]?.words ?? '{}').failed_check, { broken: ['[rules N]'] });
 });

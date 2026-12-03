@@ -15,6 +15,8 @@
 // handover §5). Nothing of a night is logged: a failure logs its step and
 // status (R3). SoulDreams Dev only; until the instructions come, our server
 // answers with its stand-in.
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import '../core/hosts.dart';
@@ -126,6 +128,7 @@ Map<String, Object?> openingRequest(Night night, List<String>? kept) => {
   'turns': turnsOf(night.opening ?? Opening()),
   'kept': ?kept,
   'state': ?night.opening?.state,
+  'seed': ?night.seed,
 };
 
 // Step A's splits in [x]: those of their shape (head's message 41), a split of
@@ -294,7 +297,11 @@ List<ModelUsage>? _plus(List<ModelUsage>? had, List<ModelUsage>? more) => more =
 
 /// One night's interpretation, from Start Interpretation to its readings.
 final class Session extends ChangeNotifier {
-  Session({required this.journal, required this.id, required this.send, required this.reader, this.capture});
+  Session({required this.journal, required this.id, required this.send, required this.reader, this.capture, Random? random})
+      : _random = random ?? Random.secure();
+
+  // Where the night's seed is drawn from, once (head's message 50, item 5).
+  final Random _random;
 
   final Journal journal;
   final OpeningSend send;
@@ -401,15 +408,17 @@ final class Session extends ChangeNotifier {
     // One box per dream (D174); the dreams told stay what it was built from.
     _mirror = cutMirror(n.dreams, answer.dreams, answer.splits);
     final opened = Opening(mirror: _mirror, built: n.dreams, lines: answer.lines);
-    if (await _keep(opened, _plus(n.usage, answer.usage))) _to(Stage.mirror);
+    // The night's seed, drawn once at its first Start Interpretation and kept.
+    final seed = n.seed ?? _random.nextInt(maxSeed + 1);
+    if (await _keep(opened, _plus(n.usage, answer.usage), seed: seed)) _to(Stage.mirror);
   }
 
   // Keeps [opening] and [usage] in the night, and [dreams] with them. False
   // when the night is gone or could not be kept (the stage says which).
-  Future<bool> _keep(Opening? opening, List<ModelUsage>? usage, {List<String>? dreams, List<String>? was}) async {
+  Future<bool> _keep(Opening? opening, List<ModelUsage>? usage, {List<String>? dreams, List<String>? was, int? seed}) async {
     final bool there;
     try {
-      there = await journal.keepOpening(id, opening, usage: usage, dreams: dreams, was: was);
+      there = await journal.keepOpening(id, opening, usage: usage, dreams: dreams, was: was, seed: seed);
       _night = await journal.night(id);
     } on Object {
       SafeLog.event(LogEvent.openingKeepFailed);

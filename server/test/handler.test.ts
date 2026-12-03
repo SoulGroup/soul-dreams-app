@@ -362,6 +362,7 @@ const instructionFiles = () => [
   { name: 'B.md', text: `${markOf('_preface-data.md')}\n\nTASK B.` },
   { name: 'D.md', text: D_FILE },
   { name: 'D-check.md', text: 'TASK D-check.' },
+  { name: 'C.md', text: `${markOf('_preface-data.md')}\n\nTASK C.` },
 ];
 const entry = (id: string, role = 'data', check: string | null = null) => ({
   id,
@@ -374,7 +375,7 @@ const entry = (id: string, role = 'data', check: string | null = null) => ({
   cohort_0: true,
 });
 const draftTable = () =>
-  parseTable(JSON.stringify({ steps: [entry('A'), entry('B'), entry('D', 'compose', 'D-check'), entry('D-check', 'check')] }));
+  parseTable(JSON.stringify({ steps: [entry('A'), entry('B'), entry('C'), entry('D', 'compose', 'D-check'), entry('D-check', 'check')] }));
 
 /** Which entry a request was sent to: its system prompt's TASK line. */
 const taskOf = (body: Record<string, unknown>): string =>
@@ -519,4 +520,12 @@ test('Cohort 0, Anthropic failing: 502, its code logged, no words', async () => 
   assert.ok(lines.includes('modelFailed 0 6 529'));
   assert.equal(lines.at(-1), 'mirrorFailed');
   assert.equal(lines.some((l) => l.startsWith('modelUsage')), false);
+});
+
+// Head's message 50, item 5: the night's seed comes from the phone; an opening without one asks nothing.
+test('Cohort 0: an opening with no seed fails, nothing sent', async () => {
+  const f = anthropicFake();
+  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/opening', { lang: 'en', dreams: ['a'], turns: [] });
+  assert.equal(reply.statusCode, 502);
+  assert.deepEqual(f.sent, []);
 });

@@ -13,7 +13,7 @@ import {
   STAND_IN_READINGS as MODEL_STAND_IN,
   type Step,
 } from './models.ts';
-import { type State, stateOf } from './opening-live.ts';
+import { isSeed, type State, stateOf } from './opening-live.ts';
 import { type Turn, turnsOf } from './turns.ts';
 
 /** A body longer than this is refused before it is read. */
@@ -30,6 +30,8 @@ export interface ReadingRequest {
   readonly turns?: readonly Turn[];
   /** The opening's state as its last answer gave it (opening-live.ts), when the opening was composed. */
   readonly state?: State;
+  /** The night's seed, drawn once on the phone (head's message 50, item 5). */
+  readonly seed?: number;
 }
 
 /**
@@ -61,7 +63,7 @@ export interface Band {
 
 export type ParsedReading = { readonly request: ReadingRequest } | { readonly refused: 400 | 413 };
 
-const KEYS = new Set(['lang', 'dreams', 'kept', 'turns', 'state']);
+const KEYS = new Set(['lang', 'dreams', 'kept', 'turns', 'state', 'seed']);
 
 const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
 
@@ -91,6 +93,10 @@ export function parseReading(body: string): ParsedReading {
     const state = stateOf(json['state']);
     if (state === undefined) return { refused: 400 };
     request = { ...request, state };
+  }
+  if ('seed' in json) {
+    if (!isSeed(json['seed'])) return { refused: 400 };
+    request = { ...request, seed: json['seed'] as number };
   }
   return { request };
 }

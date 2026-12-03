@@ -23,7 +23,8 @@
 // why-line, which W12 heads, and an arc may follow three readings; the
 // opening holds the six lines D composed with the mirror and what our
 // server's next opening call needs (its state, kept whole and read by
-// nothing on the phone). Version 1 to 5 files still read, with what they
+// nothing on the phone); and the night holds its seed, drawn once on the
+// phone (head's message 50, item 5). Version 1 to 5 files still read, with what they
 // did not hold null and each reading a reading, and are written as version
 // 6 when next saved.
 import 'dart:convert';
@@ -54,6 +55,10 @@ const _keys = {'version', 'id', 'firstRecorded', 'date', 'closes', 'lang', 'name
 const _readKeys = {..._keys, 'readings', 'usage'};
 const _openingKeys = {..._readKeys, 'opening'};
 const _closeKeys = {..._openingKeys, 'band', 'close', 'before'};
+const _seedKeys = {..._closeKeys, 'seed'};
+
+/// The largest seed a night holds: 32 bits.
+const maxSeed = 0xFFFFFFFF;
 const _readingKeys = {'lens', 'text'};
 const _kindKeys = {..._readingKeys, 'kind'};
 const _whyKeys = {..._kindKeys, 'why'};
@@ -732,6 +737,7 @@ final class Night {
     this.band,
     this.close,
     this.before,
+    this.seed,
   }) : entries = List.unmodifiable(entries ?? [for (final d in dreams) Told(d)]),
        readings = readings == null ? null : List.unmodifiable(readings),
        usage = usage == null ? null : List.unmodifiable(usage) {
@@ -739,6 +745,7 @@ final class Night {
     if (readings != null && opening?.mirror != null) throw ArgumentError('opening');
     if (entries != null && dreams.isNotEmpty) throw ArgumentError('dreams');
     if (readings != null && (readings.isEmpty || !_arcLast(readings))) throw ArgumentError('readings');
+    if (seed != null && (seed! < 0 || seed! > maxSeed)) throw ArgumentError('seed');
     if (band != null && readings == null) throw ArgumentError('band');
     if (close != null && readings == null) throw ArgumentError('close');
     if (close != null && !_marksFit(close!.marks, readings!)) throw ArgumentError('marks');
@@ -795,6 +802,32 @@ final class Night {
   /// What was written in its space before it was read; null when nothing.
   final Before? before;
 
+  /// The night's seed (version 6; head's message 50, item 5; Lens Practice
+  /// §3.3 step 3, §7.3): drawn once on the phone at its first Start
+  /// Interpretation and kept, so the chain's tie and the readings' order are
+  /// the same each time; sent as a bare number with each turn and the
+  /// readings. It identifies nothing and no other night reads it. Null before.
+  final int? seed;
+
+  /// The same night holding [seed]; a night keeps the first it was given.
+  Night withSeed(int seed) => this.seed != null ? this : _copy(seed: seed);
+
+  Night _copy({int? seed}) => Night(
+      id: id,
+      firstRecorded: firstRecorded,
+      date: date,
+      closes: closes,
+      lang: lang,
+      name: name,
+      entries: entries,
+      band: band,
+      close: close,
+      before: before,
+      readings: readings,
+      opening: opening,
+      usage: usage,
+      seed: seed ?? this.seed);
+
   /// The dreams told in words, in order.
   List<String> get dreams => List.unmodifiable([for (final e in entries) if (e is Told) e.text]);
 
@@ -812,7 +845,8 @@ final class Night {
       before: before,
       readings: readings,
       opening: opening,
-      usage: usage);
+      usage: usage,
+      seed: seed);
 
   /// The same night, read: holding [readings], and [usage] if kept; its
   /// opening as it was; its [band] if given, else the one it held.
@@ -829,7 +863,8 @@ final class Night {
       before: before,
       readings: readings,
       opening: opening,
-      usage: usage);
+      usage: usage,
+      seed: seed);
 
   /// The same night holding [opening] and [usage] (both replaced).
   Night withOpening(Opening? opening, {List<ModelUsage>? usage}) => Night(
@@ -845,7 +880,8 @@ final class Night {
       before: before,
       readings: readings,
       opening: opening,
-      usage: usage);
+      usage: usage,
+      seed: seed);
 
   /// The same night holding [close] instead (null for none).
   Night withClose(Close? close) => Night(
@@ -861,7 +897,8 @@ final class Night {
       before: before,
       readings: readings,
       opening: opening,
-      usage: usage);
+      usage: usage,
+      seed: seed);
 
   /// The same night holding [before] instead (null for none).
   Night withBefore(Before? before) => Night(
@@ -877,7 +914,8 @@ final class Night {
       before: before,
       readings: readings,
       opening: opening,
-      usage: usage);
+      usage: usage,
+      seed: seed);
 
   /// The same night holding [dreams], all told, instead.
   Night withDreams(List<String> dreams) => withEntries([for (final d in dreams) Told(d)]);
@@ -897,12 +935,13 @@ final class Night {
       other.band == band &&
       other.close == close &&
       other.before == before &&
+      other.seed == seed &&
       listEquals(other.usage, usage);
 
   @override
   int get hashCode => Object.hash(id, firstRecorded, date, closes, lang, name, Object.hashAll(entries),
       switch (readings) { null => null, final r => Object.hashAll(r) }, opening,
-      switch (usage) { null => null, final u => Object.hashAll(u) }, band, close, before);
+      switch (usage) { null => null, final u => Object.hashAll(u) }, band, close, before, seed);
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
@@ -932,6 +971,7 @@ Uint8List encodeNight(Night n) => utf8.encode(jsonEncode({
       'band': n.band?.toJson(),
       'close': n.close?.toJson(),
       'before': n.before?.toJson(),
+      'seed': n.seed,
     }));
 
 // One dream as its file holds it: words, or (from version 2) a waiting
@@ -1184,7 +1224,8 @@ Night? decodeNight(Uint8List bytes) {
   // Only versions 3 to 6 hold the readings' field (D155 item 2), only 4
   // to 6 the opening's (D164 item 2), only 5 and 6 the close's (D171).
   final keys = switch (json['version']) {
-    formatVersion || _fifthVersion => _closeKeys,
+    formatVersion => _seedKeys,
+    _fifthVersion => _closeKeys,
     _fourthVersion => _openingKeys,
     _thirdVersion => _readKeys,
     _ => _keys,
@@ -1230,6 +1271,8 @@ Night? decodeNight(Uint8List bytes) {
     if (banded == null) return null;
     final closed = _closeOf(json['close'], read.$1);
     if (closed == null) return null;
+    final seed = json['seed'];
+    if (seed != null && (seed is! int || seed < 0 || seed > maxSeed)) return null;
     final written = _beforeOf(json['before']);
     if (written == null) return null;
     return Night(
@@ -1246,6 +1289,7 @@ Night? decodeNight(Uint8List bytes) {
       band: banded.$1,
       close: closed.$1,
       before: written.$1,
+      seed: seed as int?,
     );
   }
   return null;

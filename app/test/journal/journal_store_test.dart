@@ -127,6 +127,7 @@ void main() {
       await files.open();
       for (final n in nights) {
         final json = {...jsonDecode(utf8.decode(encodeNight(n))) as Map<String, Object?>, 'version': version};
+        json.remove('seed');
         if (version < 5) json..remove('band')..remove('close')..remove('before');
         if (version < 4) json.remove('opening');
         if (version < 3) json..remove('readings')..remove('usage');

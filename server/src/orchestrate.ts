@@ -106,9 +106,14 @@ export async function checked<T>(ask: Asker, check: Check<T>, value: T): Promise
 }
 
 /** Asks one entry once and reads its answer (a check whose answer amends rather than passes); null where it failed. */
-export async function once(ask: Asker, id: string, words: string): Promise<{ answer: Record<string, unknown> | null; calls: readonly Call[] }> {
+export async function once(
+  ask: Asker,
+  id: string,
+  words: string,
+  more: Parameters<Asker>[2] = {},
+): Promise<{ answer: Record<string, unknown> | null; calls: readonly Call[] }> {
   const calls: Call[] = [];
-  const answer = await asked(ask, id, words, {}, calls);
+  const answer = await asked(ask, id, words, more, calls);
   return { answer, calls };
 }
 

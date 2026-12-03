@@ -66,15 +66,15 @@ test('D or its check unreadable: every line its stand-in', async () => {
 });
 
 test('the state: as given back, or refused whole', () => {
-  const s: State = { ...freshState(7), images: [{ word: 'door', dream: 1 }], shape: 'full', anchors: ['door'], markers: 'failed', f: 'unjudged' };
+  const s: State = { ...freshState(), images: [{ word: 'door', dream: 1 }], shape: 'full', anchors: ['door'], markers: 'failed', f: 'unjudged' };
   assert.deepEqual(stateOf(JSON.parse(JSON.stringify(s))), s);
-  for (const bad of [{ ...s, extra: 1 }, { ...s, seed: -1 }, { ...s, shape: 'x' }, { ...s, images: [{ word: '', dream: 1 }] }, { ...s, stop: 'x' }]) {
+  for (const bad of [{ ...s, extra: 1 }, { ...s, seed: 7 }, { ...s, shape: 'x' }, { ...s, images: [{ word: '', dream: 1 }] }, { ...s, stop: 'x' }]) {
     assert.equal(stateOf(bad), undefined);
   }
 });
 
-const night = (turns: Turn[] = [], dreams = ['a door in the field. the bell rang']): Night => ({ lang: 'en', dreams, turns });
-const ctx = { marks, rulesOf: (id: string) => `[rules ${id}]`, seed: () => 7 };
+const night = (turns: Turn[] = [], dreams = ['a door in the field. the bell rang']): Night => ({ lang: 'en', dreams, turns, seed: 7 });
+const ctx = { marks, rulesOf: (id: string) => `[rules ${id}]` };
 const inv = (images: Image[], shape = 'full') => JSON.stringify({ images, shape });
 const none = JSON.stringify({ missing: [] });
 const t = (kind: Turn['kind'], answer: string, line: string | null = null, image: string | null = null): Turn => ({ kind, line, image, answer });
@@ -96,7 +96,6 @@ test('the first call: the inventory, then what stood out', async () => {
   const opened = await openLive(ask, night(), undefined, ctx);
   assert.deepEqual(opened.next, { kind: 'stoodOut', line: null, image: null });
   assert.deepEqual(opened.state.images, [{ word: 'a door', dream: 1 }, { word: 'the bell', dream: 1 }]);
-  assert.equal(opened.state.seed, 7);
   assert.equal(opened.usage.length, 2);
 });
 
@@ -121,7 +120,7 @@ test('one image: no stood-out, the first question at once', async () => {
 });
 
 const asked = (over: Partial<State> = {}): State => ({
-  ...freshState(7),
+  ...freshState(),
   images: [{ word: 'a door', dream: 1 }, { word: 'the bell', dream: 1 }],
   shape: 'full',
   ...over,

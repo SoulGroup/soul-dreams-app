@@ -150,6 +150,7 @@ void main() {
     Session session(Night n) => Session(
       journal: journal,
       id: n.id,
+      random: Random(9),
       send: OpeningSend(
         mirror: (body) async {
           sent.add(('mirror', body));
@@ -197,6 +198,14 @@ void main() {
       expect(sent.last.$2['state'], {..._state, 'seed': 5});
       expect((await kept(n)).readings, [Reading(0, '[one]', why: '[why]')]);
       expect(lineOf((await kept(n)).opening!.turns.first, Lang.en), '[w1]');
+      // The night's seed: drawn once at Start Interpretation, kept, sent as a bare number.
+      final seed = Random(9).nextInt(maxSeed + 1);
+      expect((await kept(n)).seed, seed);
+      expect([
+        for (final (path, body) in sent)
+          if (path != 'mirror') body['seed'],
+      ], everyElement(seed));
+      expect(sent.first.$2.containsKey('seed'), isFalse);
     });
   });
 

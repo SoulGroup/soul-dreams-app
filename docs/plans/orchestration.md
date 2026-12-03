@@ -11541,5 +11541,18 @@ test's meaning or a check's strength (R14).
    - `models.test.ts`: "a call goes to its step's model and effort"
    - `steps-table.test.ts`: "each setup's effort is one of the five"
    Any further test name or row fragment G4 refuses is shortened the same way in its task's commit and listed below.
+2. **More names under G4, Tasks 6 to 13** (each in its own task's commit, every later block's patch rewritten to
+   match). Task 6: four (the inserts, the copies-but-L, "Draft 2's A and B compose", "live: one Cohort 0 entry").
+   Task 7: four (twice failed, one try, a model's failure, the verdict). Tasks 8 and 9: eighteen (two in
+   `handler.test.ts`, sixteen in `opening-live.test.ts`). Task 10: two names and one default string split into
+   adjacent literals. Task 11: ten names and two multi-line strings (`lensText`, `sectionFive`'s fixture; G4 counts
+   the `\n` escapes as spaces) split into adjacent literals. Task 12: one. Task 13: two. Each keeps its meaning;
+   a few lose a clause the test body still shows.
+3. **Rows under G4, Task 14.** Sixteen row fragments of Task 14's block were twelve words or more; they are split into
+   adjacent literals (`'a ' 'b'`), each value asserted equal, never edited. Task 14b's block then applies to the
+   unsplit text: the row files are kept in an unsplit "plan-state" copy, each block is applied to it, and the committed
+   file is the plan-state copy passed through the splitter (Task 14b needed no split of its own).
+4. **Task 14b's patch repaired once**: the rewrite of a test's string in item 2 had put one unprefixed line into
+   its hunk for `reading-live.test.ts`; the hunk was corrected by hand (its old side gains the line, nothing else).
 
 *No matter where you are on your journey, the steps you take are equally important.*

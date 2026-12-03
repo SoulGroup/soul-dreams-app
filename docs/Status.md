@@ -2342,6 +2342,15 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   `lib/`; two loops, `a97897b` and `d1a682f`), and to the defect the by-eye look found (`1a57993`).
 - The owner's word for the switch (Task 12), 2026-11-30: `COHORT0_MODELS` is `'anthropic'`; THE GATE stays shut.
 
+## Rulings during orchestration
+
+- D184 (owner, standing): a test name or mutation-row fragment that G4 refuses (twelve words or more) is shortened,
+  keeping its meaning, in the task's own commit, and any later block that rewrites those lines is adjusted; the guards
+  run on the staged files before every commit; the hook is never bypassed; the departures are in the plan's Part 8.
+- D185 (owner, standing): every wait and every long-running job has a time limit. Long jobs run as tracked background
+  jobs that report their exit, never an unbounded wait loop; each is given an expected duration, and if it runs past
+  twice that, it is stopped, checked and reported before any retry.
+
 ## Documents as last imported
 
 Imported by the owner in branch `c19p-import` (C19-P: the register, the Design System and Product's record), at the

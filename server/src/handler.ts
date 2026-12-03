@@ -53,7 +53,7 @@ import {
   standInSceneryCaller,
 } from './models.ts';
 import { type Mirrored, mirrorNight, type Opened, type OpeningRequest, openNight, standInMirrorCaller, standInOpeningCaller } from './opening.ts';
-import { composeLines, drawSeed, openLive } from './opening-live.ts';
+import { composeLines, openLive } from './opening-live.ts';
 import { type Asker, filledIn } from './orchestrate.ts';
 import { follows } from './turns.ts';
 import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } from './painting.ts';
@@ -180,14 +180,16 @@ export function wire(
       },
       // The opening's turns, composed (Task 9).
       open: async (request) => {
-        const opened = await openLive(asker, request, request.state, { marks: marks(), rulesOf: system, seed: drawSeed });
+        if (request.seed === undefined) throw new Error('no-seed');
+        const night = { lang: request.lang, dreams: request.dreams, turns: request.turns, seed: request.seed };
+        const opened = await openLive(asker, night, request.state, { marks: marks(), rulesOf: system });
         if (!follows(request.turns, opened.next)) throw new Error('opening-unreadable');
         return opened;
       },
       // The close's reflection, composed (Task 10); its readings in a fresh seeded order per call.
       reflect: (request) => reflectLive(asker, request, { lenses: cohort0.inserts().lenses, rulesOf: system }, randomInt(2 ** 32)),
       // The readings' chain, composed (Task 11).
-      read: (request) => readLive(asker, request, { inserts: cohort0.inserts(), lensText: cohort0.lens, rulesOf: system, seed: drawSeed }),
+      read: (request) => readLive(asker, request, { inserts: cohort0.inserts(), lensText: cohort0.lens, rulesOf: system }),
     };
   };
   const standIns = {
