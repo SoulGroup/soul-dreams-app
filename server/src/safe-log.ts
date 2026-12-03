@@ -18,7 +18,8 @@ export const LOG_EVENTS = [
   'feedbackRefused',
   'feedbackFailed',
   // A night's readings (head's message 33): given (with their count);
-  // refused (with its status, 400 or 413); the model failing. Never a word.
+  // refused (with its status, 400 or 413); failed (with a code, failure-code.ts:
+  // the model's, or the build's place in its list). Never a word.
   'readingGiven',
   'readingRefused',
   'readingFailed',
@@ -80,6 +81,10 @@ export const LOG_EVENTS = [
   // images, chain, purchases, anchor, spill, waking, places). Numbers only.
   'markersPlaced',
   'readingPlan',
+  // A try the build refused (D190): the step's place in STEPS, then 0 its answer
+  // was no object, 1 its shape or rules refused it, 2 a check's verdict was
+  // unreadable, 3 a check said no. Numbers only.
+  'answerRefused',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

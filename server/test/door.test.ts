@@ -8,6 +8,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { type DoorDeps, type DoorEvent, makeDoor } from '../src/door.ts';
+import { BUILD_FAILURES, UNLISTED_FAILURE } from '../src/failure-code.ts';
+import { ModelFailure } from '../src/models.ts';
 import { PaintingFailure } from '../src/painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from '../src/parameter-names.ts';
 import type { CorrectionRequest } from '../src/correction.ts';
@@ -384,7 +386,33 @@ test('a reading: the model failing: 502 and a code', async () => {
     },
   });
   assert.deepEqual(await makeDoor(d.deps)(event('POST', '/reading', `Bearer ${KEY}`, night)), { statusCode: 502 });
-  assert.deepEqual(lines, ['readingFailed']);
+  assert.deepEqual(lines, ['readingFailed ' + UNLISTED_FAILURE]);
+});
+
+test('a failing route says why, by code', async () => {
+  const routes: [string, string, keyof DoorDeps][] = [
+    ['/mirror', 'mirrorFailed', 'mirrorNight'],
+    ['/opening', 'openingFailed', 'openNight'],
+    ['/reading', 'readingFailed', 'readNight'],
+    ['/reflection', 'reflectionFailed', 'reflectNight'],
+  ];
+  const bodies: Record<string, string> = { '/mirror': dreams, '/opening': asked, '/reading': night, '/reflection': JSON.stringify(handOver) };
+  for (const [path, line, dep] of routes) {
+    for (const [failure, code] of [
+      [new ModelFailure(-3), -3],
+      [new Error(BUILD_FAILURES[2]), 10002],
+    ] as const) {
+      lines.length = 0;
+      const d = deps({
+        [dep]: async () => {
+          throw failure;
+        },
+      } as Partial<DoorDeps>);
+      const reply = await makeDoor(d.deps)(event('POST', path, `Bearer ${KEY}`, bodies[path] as string));
+      assert.equal(reply.statusCode, 502, path);
+      assert.deepEqual(lines, [`${line} ${code}`], path);
+    }
+  }
 });
 
 test('a reading: Parameter Store failing: 500, nothing read', async () => {
@@ -515,7 +543,7 @@ test('a mirror: the model failing: 502 and a code', async () => {
     },
   });
   assert.deepEqual(await makeDoor(d.deps)(event('POST', '/mirror', `Bearer ${KEY}`, dreams)), { statusCode: 502 });
-  assert.deepEqual(lines, ['mirrorFailed']);
+  assert.deepEqual(lines, ['mirrorFailed ' + UNLISTED_FAILURE]);
 });
 
 test('an opening: 200, the next turn, its calls, two numbers', async () => {
@@ -556,7 +584,7 @@ test('an opening: the model failing: 502 and a code', async () => {
     },
   });
   assert.deepEqual(await makeDoor(d.deps)(event('POST', '/opening', `Bearer ${KEY}`, asked)), { statusCode: 502 });
-  assert.deepEqual(lines, ['openingFailed']);
+  assert.deepEqual(lines, ['openingFailed ' + UNLISTED_FAILURE]);
 });
 
 // The close's reflection (D171; Q1): one hand-over, its whitelist alone,
@@ -613,7 +641,7 @@ test('a reflection: the model failing: 502 and a code', async () => {
   });
   const reply = await makeDoor(d.deps)(event('POST', '/reflection', `Bearer ${KEY}`, JSON.stringify(handOver)));
   assert.deepEqual(reply, { statusCode: 502 });
-  assert.deepEqual(lines, ['reflectionFailed']);
+  assert.deepEqual(lines, ['reflectionFailed ' + UNLISTED_FAILURE]);
 });
 
 // The correction (step B; head's message 42): the dreams as shown and what
@@ -676,7 +704,7 @@ test('a correction: the model failing: 502 and a code', async () => {
     },
   });
   assert.deepEqual(await makeDoor(d.deps)(event('POST', '/correction', `Bearer ${KEY}`, said)), { statusCode: 502 });
-  assert.deepEqual(lines, ['correctionFailed']);
+  assert.deepEqual(lines, ['correctionFailed ' + UNLISTED_FAILURE]);
 });
 
 test('a correction: only a POST is answered', async () => {

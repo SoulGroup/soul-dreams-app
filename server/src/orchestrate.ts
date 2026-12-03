@@ -8,8 +8,10 @@
 // HTTP status, no answer in time, a refusal, a cut) is one failed try; any
 // other error (no instructions, a mark left unfilled, a fill missing) is a
 // fault of the build and fails the route. Every call is counted, a retry's
-// and a check's included. Nothing here logs or keeps a word (R3).
-import { type Call, ModelFailure } from './models.ts';
+// and a check's included. Nothing here keeps a word; it logs numbers only,
+// the step's place and why a try was refused (R3, D190).
+import { type Call, ModelFailure, STEPS, type Step } from './models.ts';
+import { safeLog } from './safe-log.ts';
 
 /**
  * Asks one entry of the table: its system prompt built from the copies
@@ -72,13 +74,25 @@ export function passOf(answer: Record<string, unknown>): boolean | null {
   return pass && broken.length === 0;
 }
 
+// A step's place in STEPS, or -1; the number a log may carry for it.
+const placeOf = (id: string): number => STEPS.indexOf(id as Step);
+
+// Whether a check's verdict passes; a verdict unreadable (2) or a no (3) is logged as a number (D190).
+function verdictRead<T>(check: Check<T>, verdict: Record<string, unknown>): boolean {
+  const passed = check.passes(verdict);
+  if (passed !== true) safeLog('answerRefused', [placeOf(check.id), passed === null ? 2 : 3]);
+  return passed === true;
+}
+
 // One call: its answer as an object, or null where the model failed (one
 // failed try); any other error is the build's and goes on.
 async function asked(ask: Asker, id: string, words: string, more: Parameters<Asker>[2], calls: Call[]): Promise<Record<string, unknown> | null> {
   try {
     const { text, call } = await ask(id, words, more);
     calls.push(call);
-    return objectIn(text);
+    const answer = objectIn(text);
+    if (answer === null) safeLog('answerRefused', [placeOf(id), 0]);
+    return answer;
   } catch (failure) {
     if (failure instanceof ModelFailure) {
       if (failure.call !== undefined) calls.push(failure.call);
@@ -94,10 +108,11 @@ export async function run<T>(ask: Asker, rule: Rule<T>): Promise<Ran<T>> {
   for (let attempt = 0; attempt < rule.tries; attempt++) {
     const answer = await asked(ask, rule.id, rule.words, { fills: rule.fills, blocks: rule.blocks }, calls);
     const value = answer === null ? null : rule.parse(answer);
+    if (answer !== null && value === null) safeLog('answerRefused', [placeOf(rule.id), 1]);
     if (value === null) continue;
     if (rule.check === undefined) return { value, calls };
     const verdict = await asked(ask, rule.check.id, rule.check.words(value), {}, calls);
-    if (verdict !== null && rule.check.passes(verdict) === true) return { value, calls };
+    if (verdict !== null && verdictRead(rule.check, verdict)) return { value, calls };
   }
   return { value: null, calls };
 }
@@ -106,7 +121,7 @@ export async function run<T>(ask: Asker, rule: Rule<T>): Promise<Ran<T>> {
 export async function checked<T>(ask: Asker, check: Check<T>, value: T): Promise<{ passed: boolean; calls: readonly Call[] }> {
   const calls: Call[] = [];
   const verdict = await asked(ask, check.id, check.words(value), {}, calls);
-  return { passed: verdict !== null && check.passes(verdict) === true, calls };
+  return { passed: verdict !== null && verdictRead(check, verdict), calls };
 }
 
 /** Asks one entry once and reads its answer (a check whose answer amends rather than passes); null where it failed. */

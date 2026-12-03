@@ -518,7 +518,7 @@ test('Cohort 0, Anthropic failing: 502, its code logged, no words', async () => 
   const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
   assert.equal(reply.statusCode, 502);
   assert.ok(lines.includes('modelFailed 0 6 529'));
-  assert.equal(lines.at(-1), 'mirrorFailed');
+  assert.equal(lines.at(-1), 'mirrorFailed 529');
   assert.equal(lines.some((l) => l.startsWith('modelUsage')), false);
 });
 

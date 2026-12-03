@@ -18,6 +18,7 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
       'correction.js',
     'door.js',
     'effort.js',
+    'failure-code.js',
     'feedback-store.js',
     'feedback.js',
     'handler.js',

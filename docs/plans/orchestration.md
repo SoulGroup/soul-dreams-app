@@ -11637,4 +11637,16 @@ test's meaning or a check's strength (R14).
     S655 and S679 are split into adjacent literals, two comment lines of `wordsgen.py` are shorter, and A1716's test name is
     shortened.
 
+13. **D190 (the owner): the whole-night run, five 502s.** Setup B, redeployed: mirrors of the two nights of several
+    recordings (`two-dreams-en`, `named-three-dreams-sv`) answered 502 at 2 to 5 seconds; the readings of the three
+    nights with a chain (`one-dream-sv`, `long-dream-en`, `one-telling-three-dreams-en`: one, two and two images
+    in it, K asked) at 22 to 29 seconds; the night with no marker read. The server's log held only `mirrorFailed`
+    and `readingFailed` (a call's own failure is `modelFailed`, with its code), so no log of the build could say
+    whether the model failed, K's answer or N's was refused, or the build threw. Built: `failureCode` (the model's
+    code, or 10000 and the place of the build's fixed word in `BUILD_FAILURES`, 9999 for any other; no message is
+    read) on the five failed events, and `answerRefused` (the step's place, then 0 no object, 1 shape or rules
+    refused, 2 verdict unreadable, 3 a check's no). Rows S696 to S711. A test name of twelve words is shortened
+    (D184). The Mac cannot read the Cohort 0 log (R13): the owner brings its `modelFailed`, `answerRefused`,
+    `markersPlaced`, `readingPlan`, `mirrorFailed` and `readingFailed` lines for the run.
+
 *No matter where you are on your journey, the steps you take are equally important.*

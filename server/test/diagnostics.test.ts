@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Inserts } from '../src/instructions.ts';
+import { ModelFailure, STEPS } from '../src/models.ts';
+import { objectIn, passOf, run } from '../src/orchestrate.ts';
 import { freshState, placeMarkers, type State } from '../src/opening-live.ts';
 import { readLive } from '../src/reading-live.ts';
 import { setSink } from '../src/safe-log.ts';
@@ -97,4 +99,52 @@ test('no marker, no chain: no K, one place drawn', async () => {
   assert.ok(log.lines.includes('readingPlan 1 0 0 0 0 0 0 1'), log.lines.join('|'));
   assert.equal(asked.some((a) => a.id === 'K'), false);
   assert.equal(asked.filter((a) => a.id === 'N').length, 1);
+});
+
+// An answer the build refused, or a check that said no, is a number too (D190):
+// the step's place, then 0 not an object, 1 its shape or rules refused, 2 a
+// verdict unreadable, 3 a check that did not pass.
+const place = (id: string): number => STEPS.indexOf(id as (typeof STEPS)[number]);
+const rule = {
+  id: 'N',
+  words: 'w',
+  tries: 2 as const,
+  parse: (a: Record<string, unknown>) => (typeof a['x'] === 'string' ? a['x'] : null),
+  check: { id: 'N-check', words: (v: string) => v, passes: passOf },
+};
+
+test('a try refused is logged: not an object, then its shape', async () => {
+  const { ask } = scripted({ N: ['not json at all', '{"y":1}'] });
+  const log = logged();
+  const ran = await run(ask, rule);
+  log.restore();
+  assert.equal(ran.value, null);
+  assert.deepEqual(log.lines, [`answerRefused ${place('N')} 0`, `answerRefused ${place('N')} 1`]);
+});
+
+test('a check that says no, or is unreadable, is logged', async () => {
+  const no = JSON.stringify({ pass: false, broken: ['r'] });
+  const { ask } = scripted({ N: ['{"x":"a"}', '{"x":"a"}'], 'N-check': [no, '{"pass":"maybe"}'] });
+  const log = logged();
+  await run(ask, rule);
+  log.restore();
+  assert.deepEqual(log.lines, [`answerRefused ${place('N-check')} 3`, `answerRefused ${place('N-check')} 2`]);
+});
+
+test('a model failure in a run adds no line', async () => {
+  const { ask } = scripted({ N: [new ModelFailure(-3), '{"x":"a"}'], 'N-check': [JSON.stringify({ pass: true, broken: [] })] });
+  const log = logged();
+  const ran = await run(ask, rule);
+  log.restore();
+  assert.equal(ran.value, 'a');
+  assert.deepEqual(log.lines, []);
+});
+
+test('a check answering no object is refused', async () => {
+  const { ask } = scripted({ N: ['{"x":"a"}', '{"x":"a"}'], 'N-check': ['no', 'no'] });
+  const log = logged();
+  await run(ask, rule);
+  log.restore();
+  assert.deepEqual(log.lines, [`answerRefused ${place('N-check')} 0`, `answerRefused ${place('N-check')} 0`]);
+  assert.equal(objectIn('no'), null);
 });

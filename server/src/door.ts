@@ -15,6 +15,7 @@
 // header. It logs codes and numbers only (R3, R4).
 import { isBetaKeyShape, sameKey } from './beta-key.ts';
 import { type Corrected, type CorrectionRequest, parseCorrection } from './correction.ts';
+import { failureCode } from './failure-code.ts';
 import { parseFeedback, utcDay } from './feedback.ts';
 import { type Mirrored, type MirrorRequest, type Opened, type OpeningRequest, parseMirror, parseOpening } from './opening.ts';
 import { PaintingFailure, paintingRefused, type Painted } from './painting.ts';
@@ -177,8 +178,8 @@ async function giveReading(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   let read: Read;
   try {
     read = await deps.readNight(parsed.request);
-  } catch {
-    safeLog('readingFailed');
+  } catch (failure) {
+    safeLog('readingFailed', [failureCode(failure)]);
     return { statusCode: 502 };
   }
   safeLog('readingGiven', [read.readings.length]);
@@ -232,8 +233,8 @@ async function giveMirror(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   let mirrored: Mirrored;
   try {
     mirrored = await deps.mirrorNight(parsed.request);
-  } catch {
-    safeLog('mirrorFailed');
+  } catch (failure) {
+    safeLog('mirrorFailed', [failureCode(failure)]);
     return { statusCode: 502 };
   }
   safeLog('mirrorGiven', [mirrored.dreams.length]);
@@ -261,8 +262,8 @@ async function giveOpening(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   let opened: Opened;
   try {
     opened = await deps.openNight(parsed.request);
-  } catch {
-    safeLog('openingFailed');
+  } catch (failure) {
+    safeLog('openingFailed', [failureCode(failure)]);
     return { statusCode: 502 };
   }
   safeLog('openingGiven', [parsed.request.turns.length, NEXT_KINDS.indexOf(opened.next.kind)]);
@@ -285,8 +286,8 @@ async function giveReflection(event: DoorEvent, deps: DoorDeps): Promise<Reply> 
   let reflected: Reflected;
   try {
     reflected = await deps.reflectNight(parsed.request);
-  } catch {
-    safeLog('reflectionFailed');
+  } catch (failure) {
+    safeLog('reflectionFailed', [failureCode(failure)]);
     return { statusCode: 502 };
   }
   safeLog('reflectionGiven', [parsed.request.given]);
@@ -309,8 +310,8 @@ async function giveCorrection(event: DoorEvent, deps: DoorDeps): Promise<Reply> 
   let corrected: Corrected;
   try {
     corrected = await deps.correctNight(parsed.request);
-  } catch {
-    safeLog('correctionFailed');
+  } catch (failure) {
+    safeLog('correctionFailed', [failureCode(failure)]);
     return { statusCode: 502 };
   }
   safeLog('correctionGiven', [corrected.ops.length, corrected.invalid ? 1 : 0]);

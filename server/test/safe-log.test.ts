@@ -54,6 +54,7 @@ test('the events are these', () => {
     'routeFailed',
     'markersPlaced',
     'readingPlan',
+    'answerRefused',
   ]);
 });
 
