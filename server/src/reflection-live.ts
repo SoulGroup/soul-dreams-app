@@ -13,7 +13,7 @@
 // Nothing is logged but codes and numbers (R3).
 import type { Lens } from './instructions.ts';
 import type { Call } from './models.ts';
-import { type Asker, filled, isRecord, keysOf, once, passOf, wordCount } from './orchestrate.ts';
+import { type Asker, filled, isRecord, keysOf, once, passOf, refusal, wordCount } from './orchestrate.ts';
 import { type Reflected, type ReflectionRequest, type Site, type SourceList, shuffled } from './reflection.ts';
 
 /** Where U says a quotation comes from, and the list of the request it is found in. */
@@ -97,19 +97,30 @@ export async function reflectLive(
   };
 
   type Made = { text: string; quotes: Site[]; quotations: { text: string; from: string }[] } | 'none';
+  // Why a parse refused, by the rule (D192): 1 the flags, 2 the shape, 3 the paragraph or the count of quotes,
+  // 4 its words (too many, no full stop, a question), 5 the first quotation's source, 6 a quotation not found
+  // where it should be, 7 a quotation not in the paragraph, 8 two quotations on the same words.
+  let why = 0;
+  const refuse = (reason: number): null => {
+    why = reason;
+    return null;
+  };
   const parse = (a: Record<string, unknown>): Made | null => {
-  if (typeof a['thanked'] !== 'boolean' || typeof a['asked_what_app_is'] !== 'boolean') return null;
+    if (typeof a['thanked'] !== 'boolean' || typeof a['asked_what_app_is'] !== 'boolean') return refuse(1);
     if (a['nothing_connected'] === true && keysOf(a) === 'asked_what_app_is,nothing_connected,thanked') return 'none';
-    if (keysOf(a) !== 'asked_what_app_is,quotes,reflection,thanked') return null;
+    if (keysOf(a) !== 'asked_what_app_is,quotes,reflection,thanked') return refuse(2);
     const text = a['reflection'];
     const list = a['quotes'];
-    if (!filled(text) || !Array.isArray(list) || list.length === 0 || list.length > MOST_QUOTES) return null;
-    if (wordCount(text) > MOST_WORDS || !text.trim().endsWith('.') || text.includes('?')) return null;
-    if (!list.every(isRecord) || list[0]?.['from'] !== FIRST[request.read ? 'read' : 'unread']) return null;
+    if (!filled(text) || !Array.isArray(list) || list.length === 0 || list.length > MOST_QUOTES) return refuse(3);
+    if (wordCount(text) > MOST_WORDS || !text.trim().endsWith('.') || text.includes('?')) return refuse(4);
+    if (!list.every(isRecord)) return refuse(3);
+    if (list[0]?.['from'] !== FIRST[request.read ? 'read' : 'unread']) return refuse(5);
     const sites: Site[] = [];
     for (const q of list) {
       const site = siteOf(q);
-      if (site === null || !text.includes(q['text'] as string) || sites.some((s) => overlaps(s, site))) return null;
+      if (site === null) return refuse(6);
+      if (!text.includes(q['text'] as string)) return refuse(7);
+      if (sites.some((s) => overlaps(s, site))) return refuse(8);
       sites.push(site);
     }
     return { text, quotes: sites, quotations: list.map((q) => ({ text: q['text'] as string, from: q['from'] as string })) };
@@ -118,11 +129,16 @@ export async function reflectLive(
   const u = await once(ask, id, JSON.stringify(words));
   usage.push(...u.calls);
   const made = u.answer === null ? null : parse(u.answer);
-  if (made === null) throw new Error('reflection-unreadable');
+  if (made === null) {
+    if (u.answer !== null) refusal(id, 1, why);
+    throw new Error('reflection-unreadable');
+  }
   if (made === 'none') return { reflection: null, usage };
   const quotations = made.quotations.map((q) => ({ text: q.text, source: q.from }));
   const check = await once(ask, 'U-check', JSON.stringify({ paragraph: made.text, quotations, rules: ctx.rulesOf(id) }));
   usage.push(...check.calls);
-  if (check.answer === null || passOf(check.answer) !== true) throw new Error('reflection-unreadable');
+  const verdict = check.answer === null ? null : passOf(check.answer);
+  if (check.answer !== null && verdict !== true) refusal('U-check', verdict === null ? 2 : 3);
+  if (verdict !== true) throw new Error('reflection-unreadable');
   return { reflection: { text: made.text, quotes: made.quotes }, usage };
 }

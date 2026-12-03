@@ -7,6 +7,8 @@ import { ModelFailure, STEPS } from '../src/models.ts';
 import { objectIn, passOf, run } from '../src/orchestrate.ts';
 import { freshState, placeMarkers, type State } from '../src/opening-live.ts';
 import { readLive } from '../src/reading-live.ts';
+import { reflectLive } from '../src/reflection-live.ts';
+import type { ReflectionRequest } from '../src/reflection.ts';
 import { setSink } from '../src/safe-log.ts';
 import { scripted } from './orchestrate.test.ts';
 
@@ -235,4 +237,75 @@ test('a decline failing with none left leaves the place open', async () => {
   await assert.rejects(readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx), /reading-unreadable/);
   log.restore();
   assert.ok(log.lines.includes('readingEnd 0 0 0 1'), log.lines.join('|'));
+});
+
+// The reflection's refusals and N-check's broken rules, as numbers (D192).
+const handOver: ReflectionRequest = {
+  lang: 'en',
+  read: true,
+  dreams: ['a door in the field'],
+  readings: [{ lens: 2, text: 'the door stands open', kind: 'reading' }],
+  marks: [],
+  series: null,
+  writes: ['I keep walking'],
+  from: 0,
+  quoted: [],
+  given: 0,
+};
+const reflected = (quotes: unknown[], text = 'You wrote "I keep walking." ' + 'In the dream: "a door in the field".') =>
+  JSON.stringify({ reflection: text, quotes, thanked: false, asked_what_app_is: false });
+const response = { text: 'I keep walking', from: 'response' };
+const dreamQuote = { text: 'a door in the field', from: 'dream' };
+const rctx = { lenses: inserts.lenses, rulesOf: (id: string) => `[rules ${id}]` };
+const reasonOf = async (u: string): Promise<string[]> => {
+  const { ask } = scripted({ 'U-read': [u], 'U-check': [pass] });
+  const log = logged();
+  await reflectLive(ask, handOver, rctx, 1).catch(() => undefined);
+  log.restore();
+  return log.lines.filter((l) => l.startsWith('answerRefused'));
+};
+
+test('a reflection refused says by which rule', async () => {
+  const u = place('U-read');
+  const flags = JSON.stringify({ reflection: 'x.', quotes: [response], thanked: 'yes', asked_what_app_is: false });
+  assert.deepEqual(await reasonOf(flags), [`answerRefused ${u} 1 1`]);
+  assert.deepEqual(await reasonOf(JSON.stringify({ thanked: false, asked_what_app_is: false, more: 1 })), [`answerRefused ${u} 1 2`]);
+  assert.deepEqual(await reasonOf(reflected([])), [`answerRefused ${u} 1 3`]);
+  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking"?')), [`answerRefused ${u} 1 4`]);
+  assert.deepEqual(await reasonOf(reflected([dreamQuote, response])), [`answerRefused ${u} 1 5`]);
+  assert.deepEqual(await reasonOf(reflected([response, { text: 'a cat', from: 'dream' }])), [`answerRefused ${u} 1 6`]);
+  assert.deepEqual(await reasonOf(reflected([response, dreamQuote], 'You wrote "I keep walking." And more.')), [`answerRefused ${u} 1 7`]);
+  assert.deepEqual(await reasonOf(reflected([response, response])), [`answerRefused ${u} 1 8`]);
+});
+
+test('a reflection whose check says no: the check logged', async () => {
+  const { ask } = scripted({ 'U-read': [reflected([response, dreamQuote])], 'U-check': [JSON.stringify({ pass: false, broken: ['r'] })] });
+  const log = logged();
+  await assert.rejects(reflectLive(ask, handOver, rctx, 1), /reflection-unreadable/);
+  log.restore();
+  assert.deepEqual(log.lines, [`answerRefused ${place('U-check')} 3`]);
+  const unread = scripted({ 'U-read': [reflected([response, dreamQuote])], 'U-check': ['{"pass":"maybe","broken":[]}'] });
+  const again = logged();
+  await assert.rejects(reflectLive(unread.ask, handOver, rctx, 1), /reflection-unreadable/);
+  again.restore();
+  assert.deepEqual(again.lines, [`answerRefused ${place('U-check')} 2`]);
+});
+
+test('N-check saying no: the rules, by place in N', async () => {
+  const log = logged();
+  const no = JSON.stringify({ pass: false, broken: ['[rules N]', 'a rule not in N', 'rules'] });
+  const { ask } = scripted({ K: [kWith('a door', true, 'a door in the field')], N: [block('reading'), block('reading')], 'N-check': [no, pass] });
+  await readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx);
+  log.restore();
+  const broken = log.lines.filter((l) => l.startsWith('readingBroken')).map((l) => l.split(' ').slice(2).join(' '));
+  assert.deepEqual(broken, ['0 0 3 0 -1 1']);
+});
+
+test('a decline N-check refuses is logged as a decline, once', async () => {
+  const log = logged();
+  const no = JSON.stringify({ pass: false, broken: ['[rules N]'] });
+  const { ask } = scripted({ K: [kWith('a door', true, 'a door in the field')], N: [block('decline')], 'N-check': [no] });
+  await readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx).catch(() => undefined);
+  log.restore();
+  assert.deepEqual(log.lines.filter((l) => l.startsWith('readingBroken')).map((l) => l.split(' ').slice(2).join(' ')), ['0 1 1 0']);
 });

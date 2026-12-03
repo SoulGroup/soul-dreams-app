@@ -93,6 +93,11 @@ export const LOG_EVENTS = [
   'purchaseRead',
   'readingTried',
   'readingEnd',
+  // The rules N-check named when it said no (D192): the tradition's place, the
+  // attempt, 0 a reading or 1 a decline, how many, then each one's place in N's
+  // rules (-1 where it is not there). And a refusal by the rule, in answerRefused's
+  // kind 1 for the reflection: its second number the rule. Numbers only.
+  'readingBroken',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

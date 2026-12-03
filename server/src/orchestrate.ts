@@ -77,6 +77,11 @@ export function passOf(answer: Record<string, unknown>): boolean | null {
 // A step's place in STEPS, or -1; the number a log may carry for it.
 const placeOf = (id: string): number => STEPS.indexOf(id as Step);
 
+/** A try refused, as numbers: the step's place, the kind (see safe-log.ts), and any more (D192). */
+export function refusal(id: string, kind: number, ...more: number[]): void {
+  safeLog('answerRefused', [placeOf(id), kind, ...more]);
+}
+
 // Whether a check's verdict passes; a verdict unreadable (2) or a no (3) is logged as a number (D190).
 function verdictRead<T>(check: Check<T>, verdict: Record<string, unknown>): boolean {
   const passed = check.passes(verdict);

@@ -11664,4 +11664,15 @@ test's meaning or a check's strength (R14).
     kind and code in the night's file. (d) `modelFailed 26 8 -3` (D-check cut at its cap) is Model Work's. Rows S712
     to S725.
 
+15. **D192 (the owner): the third whole-night run.** The mirrors read: step A's answer was prose before the JSON
+    (`answerRefused 0 0 290 84 125` and `0 0 237 84 125`: no object, 290 and 237 characters, first 'T', last '}'), so
+    the night carries on with no split, as the table says. K's purchases are not dropped by the build: `purchaseRead 12 24 0 0 0`
+    (and 36, 24, 36, 60) is entries, claimed 0, standing 0, so K itself says no on every pair of every night. Five readings
+    failed alike: `readingTried 7 0 20`, `readingEnd 0 0 0 1`: the one tradition ranked (the asking's) wrote a
+    decline, N-check said no, a decline is not retried, the queue held nothing else, and with nothing shown the route
+    answers 502. The sixth night's decline passed (`readingTried 7 0 0`, `readingEnd 0 1 0 0`) and its reflection failed
+    (502, cause not in the lines kept). Built: `readingBroken` (the rules N-check named, by their place in N's rules, and
+    whether a reading or a decline) and, for the reflection, the rule that refused U's answer (`answerRefused`, kind 1,
+    its second number 1 to 8) or U-check's verdict (2 unreadable, 3 no). Rows S726 to S740.
+
 *No matter where you are on your journey, the steps you take are equally important.*

@@ -307,6 +307,8 @@ export async function readLive(
       // How each try ended, as numbers (D191): the tradition's place, the attempt, then 0 passed,
       // 1 and up the check the build refused it by, 20 N-check said no, 21 its verdict unreadable, 22 no answer.
       const tried = (outcome: number): void => safeLog('readingTried', [labels.indexOf(label), attempt, outcome]);
+      const logBroken = (at: number, kind: number, named: readonly unknown[]): void =>
+        safeLog('readingBroken', [labels.indexOf(label), at, kind, named.length, ...named.slice(0, 10).map((b) => (typeof b === 'string' ? rules.indexOf(b) : -1))]);
       if (typeof made === 'string') {
         tried(answer === null ? 22 : N_FAILURES.indexOf(made) + 1);
         if (declining) return { label, block: null, declineFailed: true };
@@ -318,8 +320,14 @@ export async function readLive(
       const verdictPassed = verdict.answer === null ? null : passOf(verdict.answer);
       tried(verdictPassed === true ? 0 : verdictPassed === null ? 21 : 20);
       if (verdict.answer !== null && passOf(verdict.answer) === true) return { label, block: made, declineFailed: false };
-      if (made.kind === 'decline') return { label, block: null, declineFailed: true };
+      if (made.kind === 'decline') {
+        logBroken(attempt, 1, Array.isArray(verdict.answer?.['broken']) ? (verdict.answer?.['broken'] as unknown[]) : []);
+        return { label, block: null, declineFailed: true };
+      }
       const broken = Array.isArray(verdict.answer?.['broken']) ? (verdict.answer?.['broken'] as unknown[]) : [];
+      // Which rules N-check named, as numbers (D192): the attempt, 0 a reading or 1 a decline, how many, and
+      // where each stands in N's rules (-1 where it does not); never a word.
+      logBroken(attempt, 0, broken);
       failedCheck = { broken: broken.filter((b): b is string => typeof b === 'string' && b.trim() !== '' && rules.includes(b)) };
     }
     return { label, block: null, declineFailed: false };

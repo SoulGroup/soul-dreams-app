@@ -58,6 +58,7 @@ test('the events are these', () => {
     'purchaseRead',
     'readingTried',
     'readingEnd',
+    'readingBroken',
   ]);
 });
 
