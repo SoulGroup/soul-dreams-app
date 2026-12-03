@@ -34,7 +34,11 @@
    "runs": "Start Interpretation, after the filler rule",
    "on_failure": "invalid JSON: no split, nothing shown; a failed start: that start ignored, the rest stand",
    "cohort_0": true,
-   "exact_check": "for each recording, take its starts in order: a start is accepted when it occurs exactly once in the recording's kept text, begins after a whitespace character (never at position 0), and lies after the previous accepted cut; matching is code-point exact, except that any run of whitespace in the start matches any run of whitespace in the text; the phone cuts immediately before each accepted start. A start that fails is ignored; the accepted ones stand."
+   "exact_check": "for each recording, take its starts in order: a start is accepted when it occurs exactly once in the recording's kept text, begins after a whitespace character (never at position 0), and lies after the previous accepted cut; matching is code-point exact, except that any run of whitespace in the start matches any run of whitespace in the text; the phone cuts immediately before each accepted start. A start that fails is ignored; the accepted ones stand.",
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/A"
+   }
   },
   {
    "id": "B",
@@ -64,7 +68,11 @@
    "runs": "each utterance at the mirror",
    "on_failure": "invalid JSON: nothing applied, the whole utterance shows unplaced; a failing op: not applied, its words unplaced, the rest stand; left unplaced at Looks right: edit record only",
    "cohort_0": true,
-   "exact_check": "NUMBERS: every dream number counts from 1 and refers to the dreams AS SHOWN in the request; the phone maps them through its own changes. ORDER, fixed, whatever order the model lists: (1) moves, against the order as shown; (2) replace, insert and add, in the model's listed order among them; (3) split and merge. Each op is checked when it is applied, against the dream's text at that moment; a failing op is not applied and its words stay on screen unplaced (Q2); the ops that pass stand. MOVE: 'to' is a position in the order as shown, 1 to the number of dreams; a dream named in more than one move: every move of it refused. REPLACE: 'old' occurs exactly once in the dream; it starts and ends at word boundaries; neither 'old' nor 'new' begins or ends with whitespace (otherwise refused); 'new' is a contiguous verbatim substring of the utterance or empty; an empty 'new' removes 'old' and one adjacent space, so no double space is left. INSERT: 'after' occurs exactly once in the dream and ends at a word boundary; 'text' a contiguous verbatim substring of the utterance; placed right after the anchor, the phone adding a single joining space only where none is there, changing no existing character. ADD: 'text' verbatim from the utterance, appended at the end of dream n (null: the end of the night's last dream, as shown), with a single joining space; never a new dream. SPLIT: 'before' occurs exactly once in the dream, never at position 0, after whitespace; the phone cuts before it. MERGE: dream m's text joined onto the end of dream n with a single space; a merge naming a dream split in the same utterance is refused. ANCHOR MATCHING (before, after, old): code-point exact, any run of whitespace matching any run of whitespace, as for A. EMPTYING is judged on the result: an op that would leave a dream with no letter or digit in it is refused, and so is every later op on that dream in this utterance. After applying: every character of the account comes from the telling or the utterance, except single joining spaces added by the phone."
+   "exact_check": "NUMBERS: every dream number counts from 1 and refers to the dreams AS SHOWN in the request; the phone maps them through its own changes. ORDER, fixed, whatever order the model lists: (1) moves, against the order as shown; (2) replace, insert and add, in the model's listed order among them; (3) split and merge. Each op is checked when it is applied, against the dream's text at that moment; a failing op is not applied and its words stay on screen unplaced (Q2); the ops that pass stand. MOVE: 'to' is a position in the order as shown, 1 to the number of dreams; a dream named in more than one move: every move of it refused. REPLACE: 'old' occurs exactly once in the dream; it starts and ends at word boundaries; neither 'old' nor 'new' begins or ends with whitespace (otherwise refused); 'new' is a contiguous verbatim substring of the utterance or empty; an empty 'new' removes 'old' and one adjacent space, so no double space is left. INSERT: 'after' occurs exactly once in the dream and ends at a word boundary; 'text' a contiguous verbatim substring of the utterance; placed right after the anchor, the phone adding a single joining space only where none is there, changing no existing character. ADD: 'text' verbatim from the utterance, appended at the end of dream n (null: the end of the night's last dream, as shown), with a single joining space; never a new dream. SPLIT: 'before' occurs exactly once in the dream, never at position 0, after whitespace; the phone cuts before it. MERGE: dream m's text joined onto the end of dream n with a single space; a merge naming a dream split in the same utterance is refused. ANCHOR MATCHING (before, after, old): code-point exact, any run of whitespace matching any run of whitespace, as for A. EMPTYING is judged on the result: an op that would leave a dream with no letter or digit in it is refused, and so is every later op on that dream in this utterance. After applying: every character of the account comes from the telling or the utterance, except single joining spaces added by the phone.",
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/B"
+   }
   },
   {
    "id": "C",
@@ -92,7 +100,11 @@
    "max_output_tokens": 600,
    "runs": "after Looks right",
    "on_failure": "composed again once; then 'inventory unknown' (never a count of zero)",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/C"
+   }
   },
   {
    "id": "C-check",
@@ -121,7 +133,11 @@
    "max_output_tokens": 200,
    "runs": "after C",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/C-check"
+   }
   },
   {
    "id": "D",
@@ -154,7 +170,11 @@
    "max_output_tokens": 500,
    "runs": "Start Interpretation, beside A",
    "on_failure": "that line's register stand-in; others stand",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/D"
+   }
   },
   {
    "id": "D-check",
@@ -180,10 +200,14 @@
     "model": "claude-haiku-5-5",
     "effort": "low"
    },
-   "max_output_tokens": 400,
+   "max_output_tokens": 1200,
    "runs": "after D",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/D-check"
+   }
   },
   {
    "id": "E",
@@ -218,7 +242,11 @@
    "max_output_tokens": 500,
    "runs": "each turn",
    "on_failure": "composed again once; then questions end, stop reason 'composition_failed'",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/E"
+   }
   },
   {
    "id": "E-check",
@@ -247,7 +275,11 @@
    "max_output_tokens": 200,
    "runs": "after E",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/E-check"
+   }
   },
   {
    "id": "F",
@@ -276,7 +308,11 @@
    "max_output_tokens": 200,
    "runs": "after the stance answer, or at Interpret Now",
    "on_failure": "nothing detected; recorded 'unjudged'",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/F"
+   }
   },
   {
    "id": "G",
@@ -308,7 +344,11 @@
    "max_output_tokens": 900,
    "runs": "after the asking, or at Interpret Now",
    "on_failure": "composed again once; then no markers, score 1+asking, failure recorded, no W7 that night",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/G"
+   }
   },
   {
    "id": "G-check",
@@ -336,7 +376,11 @@
    "max_output_tokens": 300,
    "runs": "after G",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/G-check"
+   }
   },
   {
    "id": "I",
@@ -370,7 +414,11 @@
    "max_output_tokens": 200,
    "runs": "after the chain",
    "on_failure": "register W5 stand-in with the word; if the check says should_hold, held back silently",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/I"
+   }
   },
   {
    "id": "I-check",
@@ -401,7 +449,11 @@
    "max_output_tokens": 200,
    "runs": "after I",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/I-check"
+   }
   },
   {
    "id": "J",
@@ -432,11 +484,15 @@
    "max_output_tokens": 120,
    "runs": "first thanks of the night",
    "on_failure": "AI·10 stand-in",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/J"
+   }
   },
   {
    "id": "K",
-   "name": "purchase on dream material",
+   "name": "judge all twelve traditions' fit to this night (founder-ruled D191; Interpretation's ruling of 2026-12-03)",
    "document": "lens-practice",
    "role": "data",
    "system": "K.md",
@@ -444,14 +500,16 @@
    "request_layout": {
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
     "fixed_user_blocks": [
-     "each admitted lens: label (founder's twelve) + section 5 question and condition; cache breakpoint after"
+     "all twelve admitted lenses: label + section 5 question and the kind of material it reads; cache breakpoint after"
     ],
     "dynamic_tail": [
-     "candidates with words and markers (evidence only where verbatim in the account)",
-     "canonical account"
+     "candidate images in the chain's order, each with its markers (evidence only where verbatim in the account, LP-3)",
+     "which images the stood-out answer named (image words only, never the answer's own words)",
+     "the canonical account",
+     "the answers to the clarifying questions"
     ]
    },
-   "check_step": null,
+   "check_step": "K-check",
    "setup_A": {
     "model": "claude-opus-5-5",
     "effort": "medium"
@@ -460,10 +518,62 @@
     "model": "claude-sonnet-5-5",
     "effort": "medium"
    },
-   "max_output_tokens": 1200,
+   "max_output_tokens": 2000,
    "runs": "after the chain",
-   "on_failure": "composed again once; then the failed reading (C4-P·6)",
-   "cohort_0": true
+   "on_failure": "invalid or failing the exact check twice: the failed reading (C4-P·6)",
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/K"
+   },
+   "exact_check": "all twelve labels exactly once; fit one of four; above none: image is one of the candidates and evidence has at least one entry, each a verbatim substring of the account or of an answer to a clarifying question; none: image null, evidence empty; needs among the six kinds",
+   "rule_after": "[Head of Technology messages 23 and 24; Interpretation's review approved with changes, R1 and R2 confirmed] (1) An entry failing the exact check or K-check is treated as 'none'. (2) ORDER: by degree (strong, some, little, none), ties within a degree by the night's seed — never by K's order and never by which reading would be more striking. (3) OFFER the first three. (4) NEEDS never drop a tradition: each offered tradition's needs_not_told go to its N call as what the reading may not assume (C134-I item 2 as Interpretation now reads it). (5) REPLACEMENT: when an offered tradition cannot read in its own terms — N declines, or N fails its checks after its one recomposition — the next tradition down the same order takes its place, and so on. A decline is shown only when the order is exhausted: the last resort, never a filler. (6) IMAGE: each stands on its named image; a 'none' entry reached by replacement stands on the chain's chosen image. (7) WEAKER FIT: an entry at 'little' or 'none', and any replacement, is marked weaker fit for N (R1 confirmed). A 'none' reached by replacement stands on the chain's chosen image and reads as a weaker fit: one image, one paragraph, in its own terms, its characteristic question not put (R2 confirmed). (8) The score sets only length (Interpretation, Q2). SECOND PARAGRAPH at score 4-5: the seeded draw is among the shown readings in the full shape only; if none is in the full shape, no second paragraph that night. (9) Shown order is the night's seed, never the degree; the order and degrees stay in the night's record for Cohort 0, never shown. (10) SELECTION NEVER BY OUTPUT: replacements may be called speculatively, in parallel, to shorten the wait; which three show is decided by the order alone. A replacement takes a place only when the tradition above it declines, or fails its checks after its one recomposition — never because another reading came back first, longer, more striking or more comforting. Readings composed and not needed are discarded unshown and never compared or kept. (11) RECORD per night: replacements tried; time from the bridge answer to the first reading shown.",
+   "never_in_payload": [
+    "the stood-out answer's own words",
+    "stance",
+    "asking",
+    "bridge",
+    "kept words",
+    "another night",
+    "anything about the dreamer"
+   ],
+   "exact_tests": [
+    "with replacements run in parallel and returning in any order, the three shown are always the first three in the order that read",
+    "a score-5 night whose three shown readings are all weaker fits has no second paragraph"
+   ]
+  },
+  {
+   "id": "K-check",
+   "name": "ranking check",
+   "role": "check",
+   "system": "K-check.md",
+   "inserts_at_build": [],
+   "request_layout": {
+    "system": "fixed",
+    "fixed_user_blocks": [],
+    "dynamic_tail": [
+     "the account",
+     "the answers to the clarifying questions",
+     "EVERY entry above none: label, section 5 question, image, fit claimed, evidence"
+    ]
+   },
+   "check_step": null,
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "effort": "low"
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "effort": "low"
+   },
+   "max_output_tokens": 800,
+   "runs": "after K",
+   "on_failure": "none returned: no entry dropped by the check (the exact check still applies)",
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/K-check"
+   }
   },
   {
    "id": "L",
@@ -497,7 +607,11 @@
    "max_output_tokens": 150,
    "runs": "after K, before the bridge shows",
    "on_failure": "register stand-in with the words",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/L"
+   }
   },
   {
    "id": "L-check",
@@ -528,7 +642,11 @@
    "max_output_tokens": 200,
    "runs": "after L",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/L-check"
+   }
   },
   {
    "id": "M",
@@ -562,7 +680,7 @@
    "name": "one reading or its decline",
    "document": "lens-practice",
    "role": "compose",
-   "system": "N.md",
+   "system": "N.md (with the weaker-fit and may-not-assume block, N-weaker-fit.md, folded in before THE DECLINE)",
    "inserts_at_build": [],
    "request_layout": {
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
@@ -570,11 +688,13 @@
      "this lens: sections 3, 4, 5, 6, 11 (never 7, no passages); cache breakpoint after"
     ],
     "dynamic_tail": [
-     "paragraph budget and second-paragraph dream",
-     "chosen image with marker",
+     "weaker fit: true|false",
+     "this tradition's needs_not_told (what the reading may not assume)",
+     "paragraph budget and second-paragraph dream (a weaker fit: one paragraph, in the image's dream)",
+     "the image with marker",
      "unresolved images per dream (evidence only where verbatim in the account)",
      "canonical account; late tellings marked",
-     "kept words: only with Life Context on AND N-kept-words reviewed (not in Draft 2)"
+     "kept words: only with Life Context on AND the review returned (not yet)"
     ]
    },
    "check_step": "N-check",
@@ -589,7 +709,12 @@
    "max_output_tokens": 900,
    "runs": "after the budget, one per selected lens, in parallel",
    "on_failure": "span failure: composed again once with the error named, then not offered; decline failure: next tradition with purchase, else empty slot",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/N"
+   },
+   "exact_check_additions": "outside quotations, none of: perhaps you, it may be that you, you might be, maybe you, you may be, it could be that you, you seem, you must be, suggests you, suggests that you, this shows that you, deep down you (a floor beneath the model check); a weaker fit: exactly one paragraph, in the why-line's dream, on the named image's words; a weaker fit never holds the second paragraph"
   },
   {
    "id": "N-check",
@@ -602,6 +727,7 @@
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
     "fixed_user_blocks": [],
     "dynamic_tail": [
+     "the dreamer's account, late tellings marked",
      "block",
      "rules"
     ]
@@ -618,7 +744,11 @@
    "max_output_tokens": 300,
    "runs": "after N, and again after O amends a block",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/N-check"
+   }
   },
   {
    "id": "O",
@@ -648,7 +778,11 @@
    "max_output_tokens": 250,
    "runs": "after every block passes N-check",
    "on_failure": "block stands without the sentence",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/O"
+   }
   },
   {
    "id": "P",
@@ -679,7 +813,11 @@
    "max_output_tokens": 700,
    "runs": "multi-dream night, a lens with a night account whose reading was shown; never on the all-declines night",
    "on_failure": "composed again once; then no arc, nothing said",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/P"
+   }
   },
   {
    "id": "P-check",
@@ -692,6 +830,7 @@
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
     "fixed_user_blocks": [],
     "dynamic_tail": [
+     "tonight's dream material in full",
      "arc",
      "rules"
     ]
@@ -708,7 +847,11 @@
    "max_output_tokens": 300,
    "runs": "after P",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/P-check"
+   }
   },
   {
    "id": "Q",
@@ -741,7 +884,11 @@
    "max_output_tokens": 300,
    "runs": "after P; never on the all-declines night",
    "on_failure": "composed again once; then not shown, failure recorded with the press's audit",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/Q"
+   }
   },
   {
    "id": "Q-check",
@@ -770,7 +917,11 @@
    "max_output_tokens": 200,
    "runs": "after Q",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/Q-check"
+   }
   },
   {
    "id": "U-read",
@@ -807,7 +958,11 @@
    "max_output_tokens": 400,
    "runs": "each deliberate hand-over, up to three in the close",
    "on_failure": "closed-set stand-in from quotes passing every quote check, response quote first, at most five and 120 words; with no passing response quote, W22",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/U-read"
+   }
   },
   {
    "id": "U-unread",
@@ -840,7 +995,11 @@
    "max_output_tokens": 400,
    "runs": "each deliberate hand-over before the night is read, up to three",
    "on_failure": "as U-read, with the unread night's where-phrases",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/U-unread"
+   }
   },
   {
    "id": "U-check",
@@ -870,7 +1029,11 @@
    "max_output_tokens": 200,
    "runs": "after U",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/U-check"
+   }
   },
   {
    "id": "W",
@@ -898,7 +1061,11 @@
    "max_output_tokens": 500,
    "runs": "when tonight is read, beside G",
    "on_failure": "composed again once; then no anchor, no series question (the one silence)",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/W"
+   }
   },
   {
    "id": "X",
@@ -933,7 +1100,11 @@
    "runs": "after the press, when a word and a speaker exist",
    "on_failure": "composed again once; then silent, recorded 'no question'",
    "cohort_0": true,
-   "note": "setup B puts X on Haiku as Head of Technology proposed (message 12); it is a composed practice turn with no stand-in, so Interpretation may say otherwise."
+   "note": "setup B puts X on Haiku as Head of Technology proposed (message 12); it is a composed practice turn with no stand-in, so Interpretation may say otherwise.",
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/X"
+   }
   },
   {
    "id": "X-check",
@@ -962,7 +1133,11 @@
    "max_output_tokens": 200,
    "runs": "after X",
    "on_failure": "",
-   "cohort_0": true
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/X-check"
+   }
   }
  ],
  "reasoning": "Effort levels, not thinking budgets: low | medium | high | xhigh | max. Defaults: Opus 5.5 and Haiku 5.5 medium, Sonnet 5.5 high; omitting effort equals the model's default. Every value here is a starting value [ASSUMED], judged in Cohort 0. Sonnet 5.5 thinks adaptively on every request and rejects thinking 'disabled'; the build sends no thinking-disable on any step. [READ, platform.claude.com/docs/en/build-with-claude/effort, 2026-11-28]",
@@ -971,5 +1146,6 @@
   "cohort_1": "Amazon Bedrock, EU",
   "note": "the instructions, the request layout and the effort values are the same on both; effort is supported on both platforms"
  },
- "live_run_note": "First live run, Cohort 0, invented nights (Build worker, relayed): 39 calls, none failed, USD 0.116; A and B moved from Haiku to Sonnet in setup B after Haiku's failures there (Head of Technology, message 21)."
+ "live_run_note": "First live run, Cohort 0, invented nights (Build worker, relayed): 39 calls, none failed, USD 0.116; A and B moved from Haiku to Sonnet in setup B after Haiku's failures there (Head of Technology, message 21).",
+ "structured_output": "Every step uses the API's JSON-schema output mode (Head of Technology, message 22); each instruction also says 'JSON only'. Changing a step's schema invalidates its prompt cache."
 }

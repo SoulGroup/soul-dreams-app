@@ -11,3 +11,4 @@ RULES. Your why-line reads on from "Looking at:", which you never write, and quo
 OUTPUT. {"why":{"spans":[{"dream":<n>,"span":"<verbatim>"},{"dream":<m>,"span":"<verbatim>"}],
          "text":"<the why-line, spans in quotation marks>"},
          "text":"<the arc>"}
+Answer with the JSON object only.

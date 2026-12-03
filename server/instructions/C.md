@@ -11,3 +11,4 @@ This is a description of the account's shape, never of its meaning.
 
 OUTPUT. {"images":[{"word":"<exact span>","dream":<n>}, ...],
          "shape":"fragment|events_without_texture|already_interpreted|full"}
+Answer with the JSON object only.

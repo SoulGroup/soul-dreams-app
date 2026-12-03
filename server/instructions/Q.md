@@ -10,4 +10,4 @@ HOLD BACK. Where pressing tonight would cross any of the limits — toward the w
 
 The pass speaks of the readings, in at most four plain sentences, and does not label itself. It asks no question. None of these phrasings: ⟨TECH·5 English⟩. It never says "you should", "you must", "you need to".
 
-OUTPUT. {"press":"<at most four sentences>"} or {"held_back":true}
+OUTPUT. {"held_back":true|false,"press":"<at most four sentences>"|null}. Answer with the JSON object only.

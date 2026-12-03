@@ -12,3 +12,4 @@ For every marker give its evidence: the dreamer's exact words that show it, copi
 
 OUTPUT. {"dreams":[{"dream":<n>,"images":[{"word":"<inventory word>",
          "markers":[{"marker":"a|b|c1|c2|d","evidence":"<exact words>"}]}]}]}
+Answer with the JSON object only.

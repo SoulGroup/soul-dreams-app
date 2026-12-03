@@ -9,8 +9,9 @@ HOW IT IS BUILT. Begin from the dreamer's own words: your first quotation is fro
 Also say, plainly, whether the write you start from thanked or praised the app, and whether it asked what the app is.
 
 OUTPUT.
-{"reflection":"<one paragraph>",
+{"nothing_connected":true|false,
+ "reflection":"<one paragraph>"|null,
  "quotes":[{"text":"<verbatim>","from":"response|dream|late_telling|reading|arc|series_question",
-            "label":"<tradition, for a reading>","sentence_id":"<for a reading or the arc>"}],
+            "label":"<tradition, for a reading>"|null,"sentence_id":"<for a reading or the arc>"|null}],
  "thanked":true|false,"asked_what_app_is":true|false}
-or {"nothing_connected":true,"thanked":true|false,"asked_what_app_is":true|false}
+With nothing_connected true, reflection is null and quotes is empty. Answer with the JSON object only.

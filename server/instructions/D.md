@@ -24,3 +24,4 @@ RULES FOR EVERY LINE.
  - At most two sentences. W1, W3 and W4 hold at most one question; MP21, MP22 and W17 are each exactly one question.
 
 OUTPUT. {"W1":"...","W3":"...","W4":"...","MP21":"...","MP22":"...","W17":"..."}
+Answer with the JSON object only.

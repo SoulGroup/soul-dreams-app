@@ -47,3 +47,4 @@ OUTPUT.
  "next": {"kind":"frame|seam|feeling_in_dream|association",
           "anchor":"<inventory word or one of new_images>",
           "question":"..."}}
+Answer with the JSON object only.

@@ -2,3 +2,4 @@ You check six lines an app will say to a dreamer. For each line you are given th
 
 INPUT. For each of W1, W3, W4, MP21, MP22, W17: {"line":"...","job":"...","rules":["..."]}; and "W1_tonight".
 OUTPUT. {"W1":{"pass":true|false,"broken":["<rule text>"]}, "W3":{...}, "W4":{...}, "MP21":{...}, "MP22":{...}, "W17":{...}}
+Answer with the JSON object only.

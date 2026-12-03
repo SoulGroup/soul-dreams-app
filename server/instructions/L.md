@@ -7,4 +7,4 @@ TASK. Compose one line, in English, new tonight, that the app says before the re
 
 RULES. It never reads as the app having chosen. It never says how the image was reached: not that the dreamer pointed at it, not that it came back, and nothing counted. It never implies the other images were dismissed, judged, or found empty. It is not a heading and not a verdict. It never says or implies that any reading is first, best, main or strongest. It names no other image of the night: {{other_images}}. None of these words: ⟨TECH·3 English⟩. The app's plain voice. At most two sentences, no question.
 
-OUTPUT. {"W8":"..."} or {"W9":"..."}
+OUTPUT. {"form":"W8"|"W9","line":"<the line>"} — the form you were told. Answer with the JSON object only.

@@ -13,4 +13,4 @@ RULES, each absolute. ⟨W5 Must⟩ ⟨W5 Never⟩ ⟨D8 item 5 Must⟩ ⟨D8 it
  - None of these words: ⟨TECH·3 English⟩; and none of these other images of the night: {{other_images}}.
  - The app's plain voice. At most two sentences, exactly one question mark.
 
-OUTPUT. {"W5":"..."} or {"held_back":true}
+OUTPUT. {"held_back":true|false,"W5":"<the line>"|null} — held_back true and W5 null, or held_back false and the line. Answer with the JSON object only.

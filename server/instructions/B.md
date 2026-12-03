@@ -19,3 +19,4 @@ OPERATIONS. Dream numbers count from 1 and always mean the dreams AS SHOWN to yo
 "before" and "after" are copied letter for letter from dream n as shown, punctuation included, and must occur only once in that dream: if they occur more than once, give more words until they occur only once, up to fifteen. A split's "before" is never the very start of a dream. You never count characters. Never leave a dream with nothing in it.
 
 OUTPUT. {"ops":[...],"unapplied":"<any part of the utterance you could not place, or empty>"}
+Answer with the JSON object only.

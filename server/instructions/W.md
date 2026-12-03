@@ -10,3 +10,4 @@ For each unresolved image give: the dream number; the one sentence of the accoun
 
 OUTPUT. {"anchors":[{"dream":<n>,"sentence":"<verbatim>","image":"<verbatim>",
           "marker":"a|b|c1|c2|d","evidence":"<verbatim>","words":["<verbatim>", ...]}]}
+Answer with the JSON object only.

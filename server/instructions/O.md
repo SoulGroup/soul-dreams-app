@@ -5,3 +5,4 @@ TASK. You are the tradition whose reading is given first. The other readings sho
 OUTPUT. {"diverges": null | {"from":"<that tradition's label, exactly as given>",
          "span":"<the image's words, verbatim>","sentence":"<one sentence>",
          "after_paragraph":<n, the dream whose paragraph it follows>}}
+Answer with the JSON object only.

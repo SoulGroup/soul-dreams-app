@@ -1,0 +1,1389 @@
+{
+ "_note": "One schema per step, sent as output_config.format = {type: 'json_schema', schema}. Kept to the supported subset: every object additionalProperties false with every key required; nullable as anyOf with null; no length or numeric bounds (those stay in the exact checks). [READ, platform.claude.com/docs/en/build-with-claude/structured-outputs, 2026-12-03, summary only — the Build worker confirms each schema with one test call; an unsupported feature returns a 400.]",
+ "schemas": {
+  "A": {
+   "type": "object",
+   "properties": {
+    "splits": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "recording": {
+        "type": "integer"
+       },
+       "starts": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "recording",
+       "starts"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "splits"
+   ],
+   "additionalProperties": false
+  },
+  "B": {
+   "type": "object",
+   "properties": {
+    "ops": {
+     "type": "array",
+     "items": {
+      "anyOf": [
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "move"
+          ]
+         },
+         "dream": {
+          "type": "integer"
+         },
+         "to": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "op",
+         "dream",
+         "to"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "replace"
+          ]
+         },
+         "dream": {
+          "type": "integer"
+         },
+         "old": {
+          "type": "string"
+         },
+         "new": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "op",
+         "dream",
+         "old",
+         "new"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "insert"
+          ]
+         },
+         "dream": {
+          "type": "integer"
+         },
+         "after": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "op",
+         "dream",
+         "after",
+         "text"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "add"
+          ]
+         },
+         "dream": {
+          "anyOf": [
+           {
+            "type": "integer"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "text": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "op",
+         "dream",
+         "text"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "split"
+          ]
+         },
+         "dream": {
+          "type": "integer"
+         },
+         "before": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "op",
+         "dream",
+         "before"
+        ],
+        "additionalProperties": false
+       },
+       {
+        "type": "object",
+        "properties": {
+         "op": {
+          "type": "string",
+          "enum": [
+           "merge"
+          ]
+         },
+         "first": {
+          "type": "integer"
+         },
+         "second": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "op",
+         "first",
+         "second"
+        ],
+        "additionalProperties": false
+       }
+      ]
+     }
+    },
+    "unapplied": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "ops",
+    "unapplied"
+   ],
+   "additionalProperties": false
+  },
+  "C": {
+   "type": "object",
+   "properties": {
+    "images": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "word": {
+        "type": "string"
+       },
+       "dream": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "word",
+       "dream"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "shape": {
+     "type": "string",
+     "enum": [
+      "fragment",
+      "events_without_texture",
+      "already_interpreted",
+      "full"
+     ]
+    }
+   },
+   "required": [
+    "images",
+    "shape"
+   ],
+   "additionalProperties": false
+  },
+  "C-check": {
+   "type": "object",
+   "properties": {
+    "missing": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "word": {
+        "type": "string"
+       },
+       "dream": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "word",
+       "dream"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "missing"
+   ],
+   "additionalProperties": false
+  },
+  "D": {
+   "type": "object",
+   "properties": {
+    "W1": {
+     "type": "string"
+    },
+    "W3": {
+     "type": "string"
+    },
+    "W4": {
+     "type": "string"
+    },
+    "MP21": {
+     "type": "string"
+    },
+    "MP22": {
+     "type": "string"
+    },
+    "W17": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "W1",
+    "W3",
+    "W4",
+    "MP21",
+    "MP22",
+    "W17"
+   ],
+   "additionalProperties": false
+  },
+  "D-check": {
+   "type": "object",
+   "properties": {
+    "W1": {
+     "type": "object",
+     "properties": {
+      "pass": {
+       "type": "boolean"
+      },
+      "broken": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "pass",
+      "broken"
+     ],
+     "additionalProperties": false
+    },
+    "W3": {
+     "type": "object",
+     "properties": {
+      "pass": {
+       "type": "boolean"
+      },
+      "broken": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "pass",
+      "broken"
+     ],
+     "additionalProperties": false
+    },
+    "W4": {
+     "type": "object",
+     "properties": {
+      "pass": {
+       "type": "boolean"
+      },
+      "broken": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "pass",
+      "broken"
+     ],
+     "additionalProperties": false
+    },
+    "MP21": {
+     "type": "object",
+     "properties": {
+      "pass": {
+       "type": "boolean"
+      },
+      "broken": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "pass",
+      "broken"
+     ],
+     "additionalProperties": false
+    },
+    "MP22": {
+     "type": "object",
+     "properties": {
+      "pass": {
+       "type": "boolean"
+      },
+      "broken": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "pass",
+      "broken"
+     ],
+     "additionalProperties": false
+    },
+    "W17": {
+     "type": "object",
+     "properties": {
+      "pass": {
+       "type": "boolean"
+      },
+      "broken": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     },
+     "required": [
+      "pass",
+      "broken"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "W1",
+    "W3",
+    "W4",
+    "MP21",
+    "MP22",
+    "W17"
+   ],
+   "additionalProperties": false
+  },
+  "E": {
+   "type": "object",
+   "properties": {
+    "previous": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "new_images": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "word": {
+            "type": "string"
+           },
+           "dream": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "word",
+           "dream"
+          ],
+          "additionalProperties": false
+         }
+        },
+        "new_association": {
+         "type": "boolean"
+        },
+        "association_image": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "asked_about_dream": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "thanked": {
+         "type": "boolean"
+        },
+        "asked_what_app_is": {
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "new_images",
+        "new_association",
+        "association_image",
+        "asked_about_dream",
+        "thanked",
+        "asked_what_app_is"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "next": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "type": "string",
+       "enum": [
+        "frame",
+        "seam",
+        "feeling_in_dream",
+        "association"
+       ]
+      },
+      "anchor": {
+       "type": "string"
+      },
+      "question": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "kind",
+      "anchor",
+      "question"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "previous",
+    "next"
+   ],
+   "additionalProperties": false
+  },
+  "E-check": {
+   "type": "object",
+   "properties": {
+    "pass": {
+     "type": "boolean"
+    },
+    "broken": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "pass",
+    "broken"
+   ],
+   "additionalProperties": false
+  },
+  "F": {
+   "type": "object",
+   "properties": {
+    "answers": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "stood_out",
+         "stance"
+        ]
+       },
+       "asked_about_dream": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "thanked": {
+        "type": "boolean"
+       },
+       "asked_what_app_is": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "kind",
+       "asked_about_dream",
+       "thanked",
+       "asked_what_app_is"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "answers"
+   ],
+   "additionalProperties": false
+  },
+  "G": {
+   "type": "object",
+   "properties": {
+    "dreams": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "dream": {
+        "type": "integer"
+       },
+       "images": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "word": {
+           "type": "string"
+          },
+          "markers": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "marker": {
+              "type": "string",
+              "enum": [
+               "a",
+               "b",
+               "c1",
+               "c2",
+               "d"
+              ]
+             },
+             "evidence": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "marker",
+             "evidence"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "required": [
+          "word",
+          "markers"
+         ],
+         "additionalProperties": false
+        }
+       }
+      },
+      "required": [
+       "dream",
+       "images"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "dreams"
+   ],
+   "additionalProperties": false
+  },
+  "G-check": {
+   "type": "object",
+   "properties": {
+    "fail": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "dream": {
+        "type": "integer"
+       },
+       "word": {
+        "type": "string"
+       },
+       "marker": {
+        "type": "string",
+        "enum": [
+         "a",
+         "b",
+         "c1",
+         "c2",
+         "d"
+        ]
+       },
+       "why": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "dream",
+       "word",
+       "marker",
+       "why"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "fail"
+   ],
+   "additionalProperties": false
+  },
+  "I": {
+   "type": "object",
+   "properties": {
+    "held_back": {
+     "type": "boolean"
+    },
+    "W5": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "held_back",
+    "W5"
+   ],
+   "additionalProperties": false
+  },
+  "I-check": {
+   "type": "object",
+   "properties": {
+    "should_hold": {
+     "type": "boolean"
+    },
+    "pass": {
+     "type": "boolean"
+    },
+    "broken": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "should_hold",
+    "pass",
+    "broken"
+   ],
+   "additionalProperties": false
+  },
+  "J": {
+   "type": "object",
+   "properties": {
+    "AI10": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "AI10"
+   ],
+   "additionalProperties": false
+  },
+  "K": {
+   "type": "object",
+   "properties": {
+    "ranking": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "fit": {
+        "type": "string",
+        "enum": [
+         "strong",
+         "some",
+         "little",
+         "none"
+        ]
+       },
+       "image": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "evidence": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "needs_not_told": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "station",
+          "history",
+          "asking_of_the_night",
+          "day_residue",
+          "tonight_stance",
+          "session_asking"
+         ]
+        }
+       }
+      },
+      "required": [
+       "label",
+       "fit",
+       "image",
+       "evidence",
+       "needs_not_told"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "ranking"
+   ],
+   "additionalProperties": false
+  },
+  "K-check": {
+   "type": "object",
+   "properties": {
+    "fail": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "label": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "label",
+       "why"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "fail"
+   ],
+   "additionalProperties": false
+  },
+  "L": {
+   "type": "object",
+   "properties": {
+    "form": {
+     "type": "string",
+     "enum": [
+      "W8",
+      "W9"
+     ]
+    },
+    "line": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "form",
+    "line"
+   ],
+   "additionalProperties": false
+  },
+  "L-check": {
+   "type": "object",
+   "properties": {
+    "pass": {
+     "type": "boolean"
+    },
+    "broken": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "pass",
+    "broken"
+   ],
+   "additionalProperties": false
+  },
+  "N": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "reading",
+      "decline"
+     ]
+    },
+    "why": {
+     "type": "object",
+     "properties": {
+      "dream": {
+       "type": "integer"
+      },
+      "marker": {
+       "type": "string",
+       "enum": [
+        "a",
+        "b",
+        "c1",
+        "c2",
+        "d"
+       ]
+      },
+      "span": {
+       "type": "string"
+      },
+      "term": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "dream",
+      "marker",
+      "span",
+      "term",
+      "text"
+     ],
+     "additionalProperties": false
+    },
+    "paragraphs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "dream": {
+        "type": "integer"
+       },
+       "span": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "dream",
+       "span",
+       "text"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "kind",
+    "why",
+    "paragraphs"
+   ],
+   "additionalProperties": false
+  },
+  "N-check": {
+   "type": "object",
+   "properties": {
+    "pass": {
+     "type": "boolean"
+    },
+    "broken": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "pass",
+    "broken"
+   ],
+   "additionalProperties": false
+  },
+  "O": {
+   "type": "object",
+   "properties": {
+    "diverges": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "from": {
+         "type": "string"
+        },
+        "span": {
+         "type": "string"
+        },
+        "sentence": {
+         "type": "string"
+        },
+        "after_paragraph": {
+         "type": "integer"
+        }
+       },
+       "required": [
+        "from",
+        "span",
+        "sentence",
+        "after_paragraph"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "diverges"
+   ],
+   "additionalProperties": false
+  },
+  "P": {
+   "type": "object",
+   "properties": {
+    "why": {
+     "type": "object",
+     "properties": {
+      "spans": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "dream": {
+          "type": "integer"
+         },
+         "span": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "dream",
+         "span"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "text": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "spans",
+      "text"
+     ],
+     "additionalProperties": false
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "why",
+    "text"
+   ],
+   "additionalProperties": false
+  },
+  "P-check": {
+   "type": "object",
+   "properties": {
+    "pass": {
+     "type": "boolean"
+    },
+    "broken": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "pass",
+    "broken"
+   ],
+   "additionalProperties": false
+  },
+  "Q": {
+   "type": "object",
+   "properties": {
+    "held_back": {
+     "type": "boolean"
+    },
+    "press": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "held_back",
+    "press"
+   ],
+   "additionalProperties": false
+  },
+  "Q-check": {
+   "type": "object",
+   "properties": {
+    "pass": {
+     "type": "boolean"
+    },
+    "broken": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "pass",
+    "broken"
+   ],
+   "additionalProperties": false
+  },
+  "U-read": {
+   "type": "object",
+   "properties": {
+    "nothing_connected": {
+     "type": "boolean"
+    },
+    "reflection": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "quotes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string",
+        "enum": [
+         "response",
+         "dream",
+         "late_telling",
+         "reading",
+         "arc",
+         "series_question"
+        ]
+       },
+       "label": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "sentence_id": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "required": [
+       "text",
+       "from",
+       "label",
+       "sentence_id"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "thanked": {
+     "type": "boolean"
+    },
+    "asked_what_app_is": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "nothing_connected",
+    "reflection",
+    "quotes",
+    "thanked",
+    "asked_what_app_is"
+   ],
+   "additionalProperties": false
+  },
+  "U-unread": {
+   "type": "object",
+   "properties": {
+    "nothing_connected": {
+     "type": "boolean"
+    },
+    "reflection": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "quotes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "from": {
+        "type": "string",
+        "enum": [
+         "written_before_read",
+         "dream"
+        ]
+       }
+      },
+      "required": [
+       "text",
+       "from"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "thanked": {
+     "type": "boolean"
+    },
+    "asked_what_app_is": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "nothing_connected",
+    "reflection",
+    "quotes",
+    "thanked",
+    "asked_what_app_is"
+   ],
+   "additionalProperties": false
+  },
+  "U-check": {
+   "type": "object",
+   "properties": {
+    "pass": {
+     "type": "boolean"
+    },
+    "broken": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "pass",
+    "broken"
+   ],
+   "additionalProperties": false
+  },
+  "W": {
+   "type": "object",
+   "properties": {
+    "anchors": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "dream": {
+        "type": "integer"
+       },
+       "sentence": {
+        "type": "string"
+       },
+       "image": {
+        "type": "string"
+       },
+       "marker": {
+        "type": "string",
+        "enum": [
+         "a",
+         "b",
+         "c1",
+         "c2",
+         "d"
+        ]
+       },
+       "evidence": {
+        "type": "string"
+       },
+       "words": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "dream",
+       "sentence",
+       "image",
+       "marker",
+       "evidence",
+       "words"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "anchors"
+   ],
+   "additionalProperties": false
+  },
+  "X": {
+   "type": "object",
+   "properties": {
+    "W18": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "W18"
+   ],
+   "additionalProperties": false
+  },
+  "X-check": {
+   "type": "object",
+   "properties": {
+    "pass": {
+     "type": "boolean"
+    },
+    "broken": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "pass",
+    "broken"
+   ],
+   "additionalProperties": false
+  }
+ }
+}
