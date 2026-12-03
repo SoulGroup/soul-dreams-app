@@ -5,7 +5,8 @@
 # wrapping folder around them is allowed): instructions/, whose step files
 # (`A.md`, `U-read.md`, `_limits.md` and so on, any plain .md name) and
 # settings table (`steps.json`, named by --settings) are copied into
-# server/instructions/ under their own names, which becomes exactly that;
+# server/instructions/ under their own names, which becomes exactly that
+# (with `schemas.json`, the structured-output schemas, where the zip holds one: a JSON object);
 # docs/, the five documents, fingerprinted and not copied (a draft is not
 # a filed copy); and review/, which is left out: never read, copied or
 # fingerprinted, and counted only (C159-I item 10: not run until
@@ -17,6 +18,7 @@
 # Usage: instructions_import.py --zip PATH --sha HEX --label LABEL --settings NAME
 # Exit 0 done, 1 refused, 2 internal error.
 import io
+import json
 import os
 import re
 import sys
@@ -33,6 +35,7 @@ FILE_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*\.md')
 TABLE_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*\.(md|json)')
 HEX = re.compile(r'[0-9a-f]{64}')
 PLACEHOLDER = os.path.basename(INSTRUCTION_PLACEHOLDER).casefold()
+SCHEMAS = 'schemas.json'  # the structured-output schemas (head's message 54): a second table, optional
 TO_COPY = 'instructions'
 TO_RECORD = 'docs'
 TO_LEAVE = 'review'
@@ -73,7 +76,7 @@ def check_args(digest, label, settings):
         raise Refused('bad-label')
     if not TABLE_NAME.fullmatch(settings):
         raise Refused('bad-settings-name')
-    if settings.casefold() == PLACEHOLDER:
+    if settings.casefold() == PLACEHOLDER or settings.casefold() == SCHEMAS:
         raise Refused('bad-settings-name')
 
 
@@ -176,6 +179,14 @@ def sort_out(members, settings):
     for base, body in members[TO_COPY].items():
         if base == settings:
             table = body
+        elif base == SCHEMAS:
+            try:
+                parsed = json.loads(body.decode('utf-8'))
+            except ValueError:
+                raise Refused('bad-schemas')
+            if not isinstance(parsed, dict):
+                raise Refused('bad-schemas')
+            files[base] = body
         elif base.casefold() == PLACEHOLDER:
             raise Refused('unexpected-member')
         elif FILE_NAME.fullmatch(base):

@@ -133,6 +133,29 @@ class Intake(unittest.TestCase):
         docs = ['document %s  %s' % (digest(body(d)), d) for d in sorted(DOCS)]
         self.assertEqual(lines[3:], files + docs + [''])
 
+    # Head's message 54: the structured-output schemas come as one more file in instructions/, a JSON object.
+    def test_schemas_copied_and_fingerprinted(self):
+        files = members()
+        files['instructions/schemas.json'] = b'{"K": {"type": "object"}}\n'
+        rc, out = self.intake(self.put_zip(make_zip(files)))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out.split('\n')[0], 'instructions: copied 7 files, recorded 5 documents, skipped 2 review files')
+        self.assertEqual(self.folder(), sorted(COPIED + ['schemas.json']))
+        self.assertEqual(self.read('schemas.json'), b'{"K": {"type": "object"}}\n')
+        prints = self.read('FINGERPRINTS.txt').decode('utf-8')
+        self.assertIn('%s  schemas.json\n' % digest(b'{"K": {"type": "object"}}\n'), prints)
+
+    def test_schemas_not_a_json_object_refused(self):
+        for text in (b'not json\n', b'[1, 2]\n', b'"text"\n', b''):
+            files = members()
+            files['instructions/schemas.json'] = text
+            self.refused('bad-schemas', make_zip(files))
+
+    def test_schemas_is_not_the_settings_table(self):
+        files = members()
+        files['instructions/schemas.json'] = b'{}\n'
+        self.refused('bad-settings-name', make_zip(files), settings='schemas.json')
+
     def test_review_is_neither_copied_nor_fingerprinted(self):
         self.intake(self.put_zip(make_zip(members())))
         for name in REVIEW:
