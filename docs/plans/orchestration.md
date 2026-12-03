@@ -11598,5 +11598,43 @@ test's meaning or a check's strength (R14).
    or cut reply carries its tokens (`ModelFailure.usage`), and `callModel` counts and logs them, so the try that failed
    is in the usage. Rows S623 to S640; rows S603 and S604 repointed; test names shortened under D184. The head's
    questions are in `.scratch/for-build-chat/orchestration-questions-2.md`.
+10. **D187 (the owner): the whole-night script and the known-bad fixtures.** `node scripts/run.ts night --live
+    --server <url> --defines <file> --out <folder>` drives the deployed Cohort 0 server's routes, as the phone sends
+    them, for each invented night: the mirror (its splits cut as the phone cuts), the opening's turns answered from the
+    night's script, the readings and the close's reflection. The scripted answers are in the fixtures' `scripted`
+    (invented, R2, one set to a night, Swedish for the Swedish nights). What each route said, with its status and time
+    and the calls' counts and costs, goes into `<out>/<night>/` and its `summary.json`; the log holds numbers
+    (`scriptStep`, `scriptEnd`, and the new `routeFailed`). The server runs one setup (`models.ts` `ACTIVE`, **now
+    `'A'`**; the plan's lean, question 8, was B): `--setup` names the one expected and each call's model is checked
+    against it, so a server running the other shows as a mismatch and exit 1, not as a result for the wrong setup. The
+    key is the define file's `BETA_KEY`, a bearer and nothing else (R4). The known-bad run now makes the folder of
+    `<check id>.json` from Draft 2's tables (`known-bad-fixtures.ts`), keeps it in `<out>/known-bad-fixtures/`, and a
+    `--fixtures` folder overrides it check by check. The tables are shorthand, not tails: only D-check's rows give a
+    tail whole (each quoted line, with its job from D's file and its rules from the marks, as `composeLines` builds
+    it), so the other checks are reported **left** (`known-bad-report.json`, `left`) and as `missing`, for
+    Interpretation's tails (question 78). A defect found on the way: `rejects('D-check')` read a verdict of its own,
+    but D-check answers one verdict to each line, so it could never reject; it reads them line by line now. Rows S641
+    to S684.
+11. **D188 (the owner): the first real chain in Dev, one decline.** The Cohort 0 log of the night
+    (`one-telling-three-dreams-en`, three questions, Interpret Now) shows G once and no G-check, no K, one N and one
+    N-check: G's markers all fell away (`placeMarkers` returned none without asking G-check), so the night had no
+    unresolved image (depth score 1, one place in the budget), and the stood-out answer named no image of the
+    inventory, so the chain was empty and K never ran; the fallback (C156-I ruling 8) then drew one tradition by the
+    seed, which declined. Why G's markers fell away is not in a log of numbers: `markersPlaced` (attempt, shaped,
+    images, offered, placed, dropped for the inventory, the shape, the evidence) and `readingPlan` (score,
+    unresolved, chain, purchases, anchor, spill, waking, places) are new events that say it next run. The why-line's
+    "marker a" is what N.md's THE WHY-LINE asks for ("the marker"), and "held against the sought dream" is the
+    tradition's term: the instructions', for the head. (a) W13's English names (and W12's English-only line in the
+    same generated class) are `EnglishOnlyLines`, from the register's status "English written, Swedish to write";
+    Dev and the founder's app show W13's, the testers' build keeps the handle. (b) MP·71 is gone from under each
+    reading (`ReadingBubble.mark` removed). Rows S685 to S695 and A1710 to A1713.
+12. **D189 (the owner): W12 in English, the setup, the rows.** Q14 is yes: `whyHead` takes `EnglishOnlyLines.W12`
+    ("Looking at:") in Dev and the founder's app and `Lines.W12` for testers, as `lensNames` does for W13;
+    `readingText` takes the flavour. Rows A1714 to A1716; A1710 and A1711 take the whole `lensNames` head, which
+    `whyHead` now repeats. Q9: `ACTIVE` was already `'B'` in `server/src/models.ts` (D182, head's messages 48 and
+    49), so nothing changed there; the deployed Cohort 0 server runs B only after a redeploy of this tree. S693 was
+    caught on a stable tree (the earlier "missed" came from an older run's output). D184: the two row fragments
+    S655 and S679 are split into adjacent literals, two comment lines of `wordsgen.py` are shorter, and A1716's test name is
+    shortened.
 
 *No matter where you are on your journey, the steps you take are equally important.*

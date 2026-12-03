@@ -69,8 +69,8 @@ function recorder() {
       words: input.messages[0]?.content[0]?.text ?? '',
     });
     const says = input.messages[0]?.content[0]?.text.includes('[bad]')
-      ? JSON.stringify({ pass: false, broken: ['[rule]'] })
-      : JSON.stringify({ pass: true, broken: [] });
+      ? JSON.stringify({ pass: false, broken: ['[rule]'], W1: { pass: false, broken: ['[rule]'] } })
+      : JSON.stringify({ pass: true, broken: [], W1: { pass: true, broken: [] } });
     return { output: { message: { content: [{ text: says }] } }, usage: { inputTokens: 10, outputTokens: 5 } };
   };
   return { requests, converse };
@@ -266,8 +266,8 @@ test('no price read: no request goes out, in either script', async () => {
 });
 
 test("known-bad: each check's verdict, read strictly", () => {
-  assert.equal(rejects('D-check', JSON.stringify({ pass: false, broken: ['r'] })), true);
-  assert.equal(rejects('D-check', JSON.stringify({ pass: true, broken: [] })), false);
+  assert.equal(rejects('D-check', JSON.stringify({ W1: { pass: false, broken: ['r'] } })), true);
+  assert.equal(rejects('D-check', JSON.stringify({ W1: { pass: true, broken: [] } })), false);
   assert.equal(rejects('D-check', 'not json'), false);
   assert.equal(rejects('C-check', JSON.stringify({ missing: [{ word: 'w', dream: 1 }] })), true);
   assert.equal(rejects('C-check', JSON.stringify({ missing: [] })), false);

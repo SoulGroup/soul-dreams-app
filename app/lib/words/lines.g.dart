@@ -46,6 +46,17 @@ final class Line {
   static final _slot = RegExp(r'\{[a-z ]+\}');
 }
 
+/// English alone is written for these (D188): Cohort 0 reads
+/// in English only; Dev and the founder's app show them;
+/// the testers' build keeps [Lines], where each still waits.
+abstract final class EnglishOnlyLines {
+  static const W13 = Line('W13', ['Jungian', 'Adlerian', 'Existential', 'Artemidorus', 'Islamic taʿbīr', 'Sufi – Ibn ʿArabī', 'Talmudic', 'Biblical', 'Asclepian', 'Tibetan Dream Yoga', 'Advaita Vedanta', 'Zhuangzi–Liezi'], null);
+  static const W12 = Line('W12', ['Looking at:'], null);
+
+  /// Every place above, in the register's order.
+  static const all = <Line>[W13, W12];
+}
+
 /// Every place with a line, or waiting for one,
 /// by handle (D32 Q14).
 abstract final class Lines {

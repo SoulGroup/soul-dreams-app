@@ -24,9 +24,9 @@
 // A read night shows, under its dreams, its opening's turns (the app's
 // lines plain and centred, the dreamer's answers in their bubbles), which
 // the Questions jump brings into view; then MP·20, "The Readings" (MP·36) and its
-// readings, each in the readings' bubble under its tradition's label (W13,
-// its handle until it has a line), with "Made by AI" (MP·71) quietly under
-// each. A recording that
+// readings, each in the readings' bubble under its tradition's label (W13:
+// its English name in Dev and the founder's app, D188, else its handle until
+// it has a line). A recording that
 // waits to be turned into text shows nothing in its place and cannot be
 // tapped; while it is being turned into text, AI·6 shows in its place,
 // heard by a screen reader (D93 Q3; the shimmer is not built, a stand-in).
@@ -53,6 +53,7 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 
 import '../../core/app_line.dart';
+import '../../core/flavour.dart';
 import '../../core/language.dart';
 import '../../core/safe_log.dart';
 import '../../core/status_bar.dart';
@@ -87,9 +88,22 @@ String lensLabel(Line line, int lens, Lang lang) {
   return line.written && lens < parts.length ? parts[lens] : '[${line.handle}]';
 }
 
+/// The line the tradition names come from (W13): where Cohort 0 reads in
+/// English only, SoulDreams Dev and the founder's app (D188), the register's
+/// English-only line, whose Swedish stays owed; the testers' build, the
+/// register's own, which waits until both languages are filed.
+Line lensNames({String? flavor = appFlavor}) =>
+    flavor == Flavour.dev.name || flavor == Flavour.founder.name ? EnglishOnlyLines.W13 : Lines.W13;
+
+/// The line that heads a why-line (W12), chosen as the tradition names are
+/// (D189, Q14): English-only in Dev and the founder's app, the register's own
+/// for testers.
+Line whyHead({String? flavor = appFlavor}) =>
+    flavor == Flavour.dev.name || flavor == Flavour.founder.name ? EnglishOnlyLines.W12 : Lines.W12;
+
 /// A reading's label: its tradition's, or the arc's (MP·52) with it.
-String readingLabel(Reading r, Lang lang) {
-  final tradition = lensLabel(Lines.W13, r.lens, lang);
+String readingLabel(Reading r, Lang lang, {String? flavor = appFlavor}) {
+  final tradition = lensLabel(lensNames(flavor: flavor), r.lens, lang);
   return r.kind == ReadingKind.arc ? Lines.MP_52(tradition: tradition).text(lang) : tradition;
 }
 
@@ -97,10 +111,11 @@ String readingLabel(Reading r, Lang lang) {
 /// bubble allows (D183, TO TRY: Product refines the look later): its
 /// why-line after W12 (its handle while W12 has no words, R1), then its
 /// paragraphs, a blank line between.
-String readingText(Reading r, Lang lang) {
+String readingText(Reading r, Lang lang, {String? flavor = appFlavor}) {
   final why = r.why;
   if (why == null) return r.text;
-  final head = Lines.W12.written ? Lines.W12.text(lang) : '[${Lines.W12.handle}]';
+  final line = whyHead(flavor: flavor);
+  final head = line.written ? line.text(lang) : '[${line.handle}]';
   return [[head, why].join(' '), r.text].join('\n\n');
 }
 
@@ -761,7 +776,6 @@ class _NightPageState extends State<NightPage> {
             key: NightPage.readingKey(i),
             label: readingLabel(r, appLanguage),
             text: readingText(r, appLanguage),
-            mark: Lines.MP_71.text(appLanguage),
           ),
           const SizedBox(height: StandIns.bubbleGap),
         ],

@@ -71,6 +71,15 @@ export const LOG_EVENTS = [
   // A model call that failed (D179): its step's and model's places, and
   // its code (models.ts ModelFailure). Never a word.
   'modelFailed',
+  // The whole-night script (D187): a route that did not answer whole (its
+  // place in the routes, the night's place, its status; 0 where none came).
+  'routeFailed',
+  // Why a reading has the traditions it has (D188): what G's markers became
+  // (attempt, shaped, images, offered, placed, dropped for the inventory, the
+  // shape, the evidence) and the readings' plan (depth score, unresolved
+  // images, chain, purchases, anchor, spill, waking, places). Numbers only.
+  'markersPlaced',
+  'readingPlan',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

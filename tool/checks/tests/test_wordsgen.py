@@ -189,6 +189,28 @@ class Generator(unittest.TestCase):
             self.assertNotIn('draft', out)
             self.assertNotIn('reason', out)
 
+    def test_english_only_stands_apart_from_lines(self):
+        # D188: Cohort 0 reads in English only; the testers' Lines keep the place waiting.
+        out = lines(row('W' + DOT + '1', 'English written, Swedish to write', 'aaa / bbb', ''))
+        only, _, kept = out.partition('abstract final class Lines {')
+        self.assertIn("static const W_1 = Line('W·1', null, null);", kept)
+        self.assertNotIn('aaa', kept)
+        self.assertIn("static const W_1 = Line('W·1', ['aaa', 'bbb'], null);", only)
+        self.assertIn('abstract final class EnglishOnlyLines {', only)
+        self.assertIn('static const all = <Line>[W_1];', only)
+
+    def test_english_only_needs_english_and_no_swedish(self):
+        both = lines(row('W' + DOT + '1', 'English written, Swedish to write', 'aaa', 'ett'))
+        none = lines(row('W' + DOT + '2', 'English written, Swedish to write', '', ''))
+        other = lines(row('W' + DOT + '3', 'to write', 'aaa', ''))
+        for out in (both, none, other):
+            self.assertIn('abstract final class EnglishOnlyLines {\n\n', out)
+            self.assertIn('static const all = <Line>[];', out.partition('EnglishOnlyLines')[2])
+        self.assertNotIn('ett', both)
+
+    def test_english_only_refuses_a_slot(self):
+        self.refused('slots-differ', register(row('A' + DOT + '1', 'English written, Swedish to write', 'a {n}', '')))
+
     def test_statuses_without_constant(self):
         for status in ('retired', 'no line: by decision', 'no line: prohibition',
                        'merged into EM' + DOT + '3'):

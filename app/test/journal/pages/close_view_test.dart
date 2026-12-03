@@ -186,7 +186,6 @@ void main() {
       final bubble = tester.widget<ReadingBubble>(find.byKey(CloseView.seriesKey));
       expect(bubble.label, lensLabel(Lines.W13, 1, Lang.en));
       expect(bubble.text, '[STAND-IN · series question]');
-      expect(bubble.mark, isNull);
       final order = [
         top(tester, find.byKey(CloseView.pressKey)),
         top(tester, find.byKey(CloseView.seriesLabelKey)),

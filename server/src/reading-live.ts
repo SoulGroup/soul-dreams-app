@@ -29,6 +29,7 @@ import {
   returned,
   type State,
   stoodOutSet,
+  unresolved,
 } from './opening-live.ts';
 import {
   type Asker,
@@ -45,6 +46,7 @@ import {
   wordCount,
 } from './orchestrate.ts';
 import type { Band, ReadingRequest } from './reading.ts';
+import { safeLog } from './safe-log.ts';
 import type { Turn } from './turns.ts';
 
 /** What a tradition's reading may need, by kind (K's file; Lens Practice §3.1). */
@@ -218,6 +220,9 @@ export async function readLive(
   );
   const ranked = anchor.length + spill.length + waking.length > 0 ? [...anchor, ...spill, ...waking] : seeded(labels, seed);
   const queue = [...ranked];
+  // The plan as numbers (R3): the depth score, the images unresolved, the chain, the
+  // purchases standing, the traditions in each group and the places to fill.
+  safeLog('readingPlan', [score, unresolved(markers).length, chain.length, purchases.filter((p) => p.purchase).length, anchor.length, spill.length, waking.length, spend.lenses]);
 
   // N, its span checked by the server, then N-check, composed again once.
   const unresolvedByDream = numbered(dreams).map(({ dream }) => ({

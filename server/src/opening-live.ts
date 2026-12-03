@@ -28,6 +28,7 @@ import {
   seeded,
 } from './orchestrate.ts';
 import type { Lang } from './reading.ts';
+import { safeLog } from './safe-log.ts';
 import type { Next, Turn } from './turns.ts';
 
 // ---------------------------------------------------------------- the lines
@@ -541,6 +542,10 @@ export async function placeMarkers(ask: Asker, night: Night, state: State, usage
     if (!Array.isArray(dreams)) continue;
     const placed: Marker[] = [];
     let shaped = true;
+    // What G gave and what became of it, as numbers (R3): the images it named,
+    // the markers on those in the inventory, and those dropped for the
+    // inventory, the shape or the evidence.
+    const seen = { images: 0, offered: 0, outOfInventory: 0, badMarker: 0, notTheirs: 0 };
     for (const d of dreams) {
       if (!isRecord(d) || keysOf(d) !== 'dream,images' || !whole(d['dream'], 1) || !Array.isArray(d['images'])) {
         shaped = false;
@@ -551,18 +556,26 @@ export async function placeMarkers(ask: Asker, night: Night, state: State, usage
           shaped = false;
           break;
         }
+        seen.images++;
         // Where the inventory is known, a marker stands only on an image in it.
         const there = (i: Image): boolean => i.dream === d['dream'] && lower(i.word) === lower(img['word'] as string);
-        if (state.images !== null && !state.images.some(there)) continue;
+        if (state.images !== null && !state.images.some(there)) {
+          seen.outOfInventory++;
+          continue;
+        }
         for (const m of img['markers'] as unknown[]) {
+          seen.offered++;
           const marker = markerOf(isRecord(m) ? { ...m, dream: d['dream'], word: img['word'] } : null);
           // Closed: evidence that is not the dreamer's own words is not a marker
           // (c1 alone may stand on the stood-out answer).
           const words = marker?.marker === 'c1' && stood !== null ? [...sources, stood] : sources;
-          if (marker !== null && words.some((s) => occursIn(marker.evidence, s))) placed.push(marker);
+          if (marker === null) seen.badMarker++;
+          else if (!words.some((s) => occursIn(marker.evidence, s))) seen.notTheirs++;
+          else placed.push(marker);
         }
       }
     }
+    safeLog('markersPlaced', [attempt, shaped ? 1 : 0, seen.images, seen.offered, placed.length, seen.outOfInventory, seen.badMarker, seen.notTheirs]);
     if (!shaped) continue;
     if (placed.length === 0) return [];
     const check = await once(ask, 'G-check', JSON.stringify({ markers: placed }));

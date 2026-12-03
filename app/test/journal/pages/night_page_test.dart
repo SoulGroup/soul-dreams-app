@@ -1198,25 +1198,12 @@ void main() {
     expect(words.style!.color, LightColours.labelTradition.text);
   });
 
-  // MP·71 (C18-P, C19-P): "Made by AI", quietly, under each reading only.
-  testWidgets('MP·71 under each reading, quiet, in its margin', (tester) async {
+  // D188 (owner): no "Made by AI" (MP·71) under a reading; the first launch says it.
+  testWidgets('no AI mark stands under a reading', (tester) async {
     await open(tester, readings: three, read: isRead);
     await tall(tester);
-    final marks = find.text(Lines.MP_71.text(Lang.en));
-    expect(marks, findsNWidgets(3));
-    for (var i = 0; i < 3; i++) {
-      final bubble = find.byKey(NightPage.readingKey(i));
-      final box = find.descendant(of: bubble, matching: find.byType(DecoratedBox)).first;
-      final mark = find.descendant(of: bubble, matching: find.byKey(ReadingBubble.markKey));
-      expect(tester.getRect(mark).top, greaterThan(tester.getRect(box).bottom));
-      expect(tester.getRect(mark).left, closeTo(Spacing.bubbleTradition.left, 1));
-      final words = tester.widget<Text>(find.descendant(of: mark, matching: find.byType(Text)));
-      expect(words.data, Lines.MP_71.text(Lang.en));
-      expect(words.style!.fontSize, TypeRoles.buttonSmall.size);
-      expect(words.style!.color, LightColours.textSummary.colour);
-    }
-    // None elsewhere on the page: not on the painting, not under a dream.
-    expect(find.descendant(of: find.byType(NightArt), matching: marks), findsNothing);
+    expect(find.text(Lines.MP_71.text(Lang.en)), findsNothing);
+    expect(find.byType(ReadingBubble), findsNWidgets(3));
   });
 
   test("a tradition's label: W13's part at its place, else its handle", () {
@@ -1227,6 +1214,46 @@ void main() {
     expect(lensLabel(filed, 1, Lang.en), 'B');
     expect(lensLabel(filed, 0, Lang.sv), 'C');
     expect(lensLabel(filed, 2, Lang.en), '[W13]');
+  });
+
+  // D188 (owner): Cohort 0 reads in English only, so Dev and the founder's app name the traditions.
+  test("Dev and founder take the English-only names", () {
+    expect(lensNames(flavor: 'dev'), same(EnglishOnlyLines.W13));
+    expect(lensNames(flavor: 'founder'), same(EnglishOnlyLines.W13));
+    expect(lensNames(flavor: 'tester'), same(Lines.W13));
+    expect(lensNames(flavor: null), same(Lines.W13));
+  });
+
+  test('Dev labels a reading in English, testers by handle', () {
+    final names = EnglishOnlyLines.W13.parts(Lang.en);
+    expect(names, hasLength(12));
+    for (final lens in [0, 5, 8, 11]) {
+      expect(readingLabel(Reading(lens, '[t]'), Lang.en, flavor: 'dev'), names[lens]);
+      expect(readingLabel(Reading(lens, '[t]'), Lang.en, flavor: 'founder'), names[lens]);
+      expect(readingLabel(Reading(lens, '[t]'), Lang.en, flavor: 'tester'), '[W13]');
+    }
+  });
+
+  // D189 (owner, Q14): W12 stands as W13 does.
+  test("Dev and founder head the why-line in English", () {
+    expect(whyHead(flavor: 'dev'), same(EnglishOnlyLines.W12));
+    expect(whyHead(flavor: 'founder'), same(EnglishOnlyLines.W12));
+    expect(whyHead(flavor: 'tester'), same(Lines.W12));
+    expect(whyHead(flavor: null), same(Lines.W12));
+  });
+
+  test('a why-line follows its English head in Dev', () {
+    final r = Reading(0, '[t]', why: '[why]');
+    expect(readingText(r, Lang.en, flavor: 'dev'), 'Looking at: [why]\n\n[t]');
+    expect(readingText(r, Lang.en, flavor: 'founder'), 'Looking at: [why]\n\n[t]');
+    expect(readingText(r, Lang.en, flavor: 'tester'), '[W12] [why]\n\n[t]');
+    expect(readingText(r, Lang.sv, flavor: 'dev'), '[W12] [why]\n\n[t]');
+    expect(readingText(Reading(0, '[t]'), Lang.en, flavor: 'dev'), '[t]');
+  });
+
+  test('the Swedish names stay owed, in Dev as in the testers', () {
+    expect(readingLabel(Reading(3, '[t]'), Lang.sv, flavor: 'dev'), '[W13]');
+    expect(lensLabel(EnglishOnlyLines.W13, 3, Lang.sv), '[W13]');
   });
 
   testWidgets('the Readings jump brings "The Readings" to the top', (tester) async {

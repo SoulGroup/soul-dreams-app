@@ -261,8 +261,8 @@ void main() {
 
   test('a reading shown plainly: W12, its why-line, its words', () {
     final head = Lines.W12.written ? Lines.W12.text(Lang.en) : '[W12]';
-    expect(readingText(Reading(0, '[t]', why: '[why]'), Lang.en), '$head [why]\n\n[t]');
-    expect(readingText(Reading(0, '[t]'), Lang.en), '[t]');
+    expect(readingText(Reading(0, '[t]', why: '[why]'), Lang.en, flavor: 'tester'), '$head [why]\n\n[t]');
+    expect(readingText(Reading(0, '[t]'), Lang.en, flavor: 'tester'), '[t]');
     final arc = Reading(6, '[t]', kind: ReadingKind.arc);
     expect(readingLabel(arc, Lang.en), Lines.MP_52(tradition: readingLabel(Reading(6, '[t]'), Lang.en)).text(Lang.en));
   });

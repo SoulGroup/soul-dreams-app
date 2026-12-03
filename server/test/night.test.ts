@@ -1,0 +1,354 @@
+// The whole-night script (D187): one invented night through the deployed
+// server's routes, driven by the scripted answers in the fixtures. Tested here
+// against a fake server; nothing here reaches a network.
+import assert from 'node:assert/strict';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { cut, keyFrom, makeSend, type NightDeps, type Reply, type Route, runNights, scriptedOf } from '../scripts/night.ts';
+import { main } from '../scripts/run.ts';
+import { setSink } from '../src/safe-log.ts';
+
+const scripted = {
+  'n-one': { answers: { stoodOut: 'the lamp', question: ['first answer', 'second answer'], stance: 'a stance', asking: 'an asking', bridge: 'a bridge' }, writes: ['a write'] },
+  'n-two': { answers: { stoodOut: 'sa', question: ['qa'], stance: 'sb', asking: 'sc', bridge: 'sd' }, writes: ['wa'] },
+};
+const nights = [
+  { key: 'n-one', lang: 'en' as const, dreams: ['alpha beta gamma delta'] },
+  { key: 'n-two', lang: 'sv' as const, dreams: ['en', 'två'] },
+];
+const call = (step: string, model = 'claude-haiku-5-5') => ({ step, model, input: 10, output: 5, cacheRead: 0, cacheWrite: 0, cost: 70 });
+const SEQUENCE = [
+  { kind: 'stoodOut', line: null, image: null },
+  { kind: 'question', line: 'a question', image: null },
+  { kind: 'question', line: 'another question', image: null },
+  { kind: 'stance', line: null, image: null },
+  { kind: 'asking', line: null, image: null },
+  { kind: 'bridge', line: null, image: 'an image' },
+  { kind: 'readings', line: null, image: null },
+];
+
+interface Seen {
+  route: Route;
+  body: Record<string, unknown>;
+}
+
+/** A fake server: the routes as the real one answers them, every request kept. */
+function fake(over: Partial<Record<Route, (body: Record<string, unknown>, n: number) => Reply>> = {}) {
+  const seen: Seen[] = [];
+  const send = async (route: Route, body: unknown): Promise<Reply> => {
+    const b = JSON.parse(JSON.stringify(body)) as Record<string, unknown>;
+    seen.push({ route, body: b });
+    const n = seen.filter((s) => s.route === route).length;
+    const custom = over[route]?.(b, n);
+    if (custom !== undefined) return custom;
+    const ok = (json: unknown): Reply => ({ status: 200, body: json, ms: 3 });
+    if (route === 'mirror') return ok({ dreams: b['dreams'], usage: [call('mirror')] });
+    if (route === 'opening') {
+      const turns = b['turns'] as unknown[];
+      return ok({ next: SEQUENCE[turns.length], usage: [call('opening')], state: { at: turns.length } });
+    }
+    if (route === 'reading') return ok({ readings: [{ lens: 1, text: 'a reading', kind: 'reading', why: 'a why' }], band: { press: null, series: null }, usage: [call('readings'), call('readings')] });
+    return ok({ reflection: null, usage: [call('reflection')] });
+  };
+  return { seen, send };
+}
+
+function deps(send: NightDeps['send'], over: Partial<NightDeps> = {}) {
+  const saved: [string, string, unknown][] = [];
+  const d: NightDeps = {
+    send,
+    nights,
+    scripted,
+    setup: 'B',
+    expected: () => 'claude-haiku-5-5',
+    seed: 100,
+    save: (night, name, value) => saved.push([night, name, value]),
+    ...over,
+  };
+  return { d, saved };
+}
+
+function logged(): { lines: string[]; restore: () => void } {
+  const lines: string[] = [];
+  return { lines, restore: setSink((l) => lines.push(l)) };
+}
+
+test('a night goes mirror, turns, reading, reflection, each saved', async () => {
+  const server = fake();
+  const { d, saved } = deps(server.send);
+  const log = logged();
+  const result = await runNights({ ...d, only: ['n-one'] });
+  log.restore();
+  assert.deepEqual(result, { nights: 1, failed: 0, mismatched: 0 });
+  assert.deepEqual(server.seen.map((s) => s.route), ['mirror', ...Array<string>(7).fill('opening'), 'reading', 'reflection']);
+  assert.deepEqual(saved.map(([, name]) => name), ['mirror', 'opening-1', 'opening-2', 'opening-3', 'opening-4', 'opening-5', 'opening-6', 'opening-7', 'reading', 'reflection', 'summary']);
+  assert.ok(saved.every(([night]) => night === 'n-one'));
+});
+
+test("each turn is answered from the night's script, in its kind", async () => {
+  const server = fake();
+  await runNights({ ...deps(server.send).d, only: ['n-one'] });
+  const last = server.seen.filter((s) => s.route === 'opening').at(-1)?.body['turns'] as { kind: string; answer: string; line: string | null; image: string | null }[];
+  assert.deepEqual(last.map((t) => [t.kind, t.answer]), [
+    ['stoodOut', 'the lamp'],
+    ['question', 'first answer'],
+    ['question', 'second answer'],
+    ['stance', 'a stance'],
+    ['asking', 'an asking'],
+    ['bridge', 'a bridge'],
+  ]);
+  assert.equal(last[1]?.line, 'a question');
+  assert.equal(last[5]?.image, 'an image');
+});
+
+test('the last scripted question answers any more', async () => {
+  const server = fake();
+  await runNights({ ...deps(server.send).d, only: ['n-two'] });
+  const last = server.seen.filter((s) => s.route === 'opening').at(-1)?.body['turns'] as { kind: string; answer: string }[];
+  assert.deepEqual(last.filter((t) => t.kind === 'question').map((t) => t.answer), ['qa', 'qa']);
+});
+
+test('the state comes back as given; seed and keys stay', async () => {
+  const server = fake();
+  await runNights({ ...deps(server.send).d, only: ['n-one'] });
+  const opening = server.seen.filter((s) => s.route === 'opening').map((s) => s.body);
+  assert.equal('state' in (opening[0] ?? {}), false);
+  assert.deepEqual(opening[3]?.['state'], { at: 2 });
+  assert.deepEqual(Object.keys(opening[3] ?? {}).sort(), ['dreams', 'kept', 'lang', 'seed', 'state', 'turns']);
+  const reading = server.seen.find((s) => s.route === 'reading')?.body ?? {};
+  assert.deepEqual(Object.keys(reading).sort(), ['dreams', 'kept', 'lang', 'seed', 'state', 'turns']);
+  assert.deepEqual(reading['state'], { at: 6 });
+  const seeds = new Set(server.seen.filter((s) => s.route === 'opening' || s.route === 'reading').map((s) => s.body['seed']));
+  assert.deepEqual([...seeds], [100]);
+  assert.deepEqual(reading['kept'], []);
+});
+
+test('the seed differs from one night to the next', async () => {
+  const server = fake();
+  await runNights({ ...deps(server.send).d });
+  const seeds = server.seen.filter((s) => s.route === 'reading').map((s) => s.body['seed']);
+  assert.deepEqual(seeds, [100, 101]);
+});
+
+test("the mirror's splits cut the recording as the phone does", async () => {
+  const server = fake({ mirror: (b) => ({ status: 200, body: { dreams: b['dreams'], splits: [{ recording: 0, starts: ['gamma', 'nowhere'] }], usage: [] }, ms: 1 }) });
+  await runNights({ ...deps(server.send).d, only: ['n-one'] });
+  assert.deepEqual(server.seen.find((s) => s.route === 'opening')?.body['dreams'], ['alpha beta', 'gamma delta']);
+  assert.deepEqual(cut('one two three', ['two', 'three']), ['one', 'two', 'three']);
+  assert.deepEqual(cut('one two', ['zero']), ['one two']);
+  assert.deepEqual(cut('one two', ['one']), ['one two']);
+});
+
+test("the reflection takes the reading's readings and series", async () => {
+  const series = { question: 'x' };
+  const server = fake({
+    reading: () => ({ status: 200, body: { readings: [{ lens: 2, text: 'r', kind: 'reading', why: 'w' }, { lens: 9, text: 'a', kind: 'arc', why: 'v' }], band: { press: null, series }, usage: [] }, ms: 1 }),
+  });
+  await runNights({ ...deps(server.send).d, only: ['n-one'] });
+  const body = server.seen.find((s) => s.route === 'reflection')?.body ?? {};
+  assert.deepEqual(body, {
+    read: true,
+    lang: 'en',
+    dreams: ['alpha beta gamma delta'],
+    writes: ['a write'],
+    from: 0,
+    given: 0,
+    readings: [{ lens: 2, text: 'r', kind: 'reading' }, { lens: 9, text: 'a', kind: 'arc' }],
+    marks: [],
+    series,
+    quoted: [],
+  });
+});
+
+test('a failed route stops its night; the next goes on', async () => {
+  const server = fake({ opening: (_b, n) => (n === 2 ? { status: 502, body: null, ms: 9 } : (undefined as never)) });
+  const { d, saved } = deps(server.send);
+  const log = logged();
+  const result = await runNights(d);
+  log.restore();
+  assert.deepEqual(result, { nights: 2, failed: 1, mismatched: 0 });
+  assert.ok(!server.seen.some((s) => s.route === 'reading' && s.body['lang'] === 'en'));
+  assert.ok(server.seen.some((s) => s.route === 'reflection' && s.body['lang'] === 'sv'));
+  assert.ok(log.lines.some((l) => l === 'routeFailed 1 0 502'));
+  const summary = saved.find(([night, name]) => night === 'n-one' && name === 'summary')?.[2] as { done: boolean };
+  assert.equal(summary.done, false);
+});
+
+test('an opening that never reaches the readings stops at twelve turns', async () => {
+  const server = fake({ opening: () => ({ status: 200, body: { next: { kind: 'question', line: 'q', image: null }, usage: [] }, ms: 1 }) });
+  const log = logged();
+  const result = await runNights({ ...deps(server.send).d, only: ['n-one'] });
+  log.restore();
+  assert.equal(result.failed, 1);
+  assert.equal(server.seen.filter((s) => s.route === 'opening').length, 12);
+  assert.ok(!server.seen.some((s) => s.route === 'reading'));
+});
+
+test('the calls are counted in the summary and the log', async () => {
+  const server = fake();
+  const { d, saved } = deps(server.send);
+  const log = logged();
+  await runNights({ ...d, only: ['n-one'] });
+  log.restore();
+  const summary = saved.find(([, name]) => name === 'summary')?.[2] as { calls: number; input: number; output: number; cost: number; done: boolean; setup: string };
+  assert.deepEqual([summary.calls, summary.input, summary.output, summary.cost, summary.done, summary.setup], [11, 110, 55, 770, true, 'B']);
+  assert.ok(log.lines.every((l) => /^[A-Za-z]+( -?\d+)*$/.test(l)), log.lines.join('|'));
+  assert.ok(log.lines.some((l) => l.startsWith('scriptStep ')));
+  assert.ok(log.lines.some((l) => l === 'scriptEnd 1 0'));
+  const text = JSON.stringify(log.lines);
+  for (const word of ['alpha', 'lamp', 'write']) assert.equal(text.includes(word), false);
+});
+
+test("a call by a model the setup lacks is reported", async () => {
+  const server = fake({ mirror: (b) => ({ status: 200, body: { dreams: b['dreams'], usage: [call('mirror', 'claude-opus-5-5')] }, ms: 1 }) });
+  const { d, saved } = deps(server.send);
+  const log = logged();
+  const result = await runNights({ ...d, only: ['n-one'] });
+  log.restore();
+  assert.deepEqual(result, { nights: 1, failed: 0, mismatched: 1 });
+  const summary = saved.find(([, name]) => name === 'summary')?.[2] as { mismatched: { step: string; model: string; expected: string }[] };
+  assert.deepEqual(summary.mismatched, [{ step: 'mirror', model: 'claude-opus-5-5', expected: 'claude-haiku-5-5' }]);
+});
+
+test('a night with no script is refused before any request', async () => {
+  const server = fake();
+  await assert.rejects(runNights({ ...deps(server.send).d, scripted: { 'n-one': scripted['n-one'] } }), /no-script/);
+  assert.deepEqual(server.seen, []);
+});
+
+test('the scripts of the real nights are whole', () => {
+  const json = JSON.parse(readFileSync(new URL('../../fixtures/invented-nights.json', import.meta.url), 'utf8')) as { nights: { key: string }[]; scripted: unknown };
+  const all = scriptedOf(json.scripted);
+  assert.deepEqual(Object.keys(all).sort(), json.nights.map((n) => n.key).sort());
+});
+
+test('a script with a blank answer is refused', () => {
+  const blank = { x: { answers: { ...scripted['n-one'].answers, stance: ' ' }, writes: ['w'] } };
+  assert.throws(() => scriptedOf(blank), /no-script/);
+  assert.throws(() => scriptedOf({ x: { answers: scripted['n-one'].answers, writes: [] } }), /no-script/);
+});
+
+test("the key is the define file's, sent only as a bearer", async () => {
+  assert.equal(keyFrom('{"BETA_KEY": "k-1", "OTHER": "x"}'), 'k-1');
+  assert.throws(() => keyFrom('{"OTHER": "x"}'), /^Error: no-key$/);
+  assert.throws(() => keyFrom('not json'), /^Error: no-key$/);
+  const sent: { url: string; init: RequestInit }[] = [];
+  const fakeFetch = (async (url: string, init: RequestInit) => {
+    sent.push({ url, init });
+    return new Response(JSON.stringify({ ok: 1 }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const send = makeSend('https://example.test/', 'k-1', fakeFetch);
+  const reply = await send('opening', { lang: 'en' });
+  assert.deepEqual([reply.status, reply.body], [200, { ok: 1 }]);
+  assert.equal(sent[0]?.url, 'https://example.test/opening');
+  assert.equal(sent[0]?.init.method, 'POST');
+  assert.deepEqual(Object.keys(sent[0]?.init.headers as object).sort(), ['authorization', 'content-type']);
+  assert.equal((sent[0]?.init.headers as Record<string, string>)['authorization'], 'Bearer k-1');
+  assert.equal(sent[0]?.init.body, '{"lang":"en"}');
+});
+
+test('a reply that is not json is a failed route', async () => {
+  const fakeFetch = (async () => new Response('<html>words</html>', { status: 502 })) as unknown as typeof fetch;
+  const reply = await makeSend('https://example.test/', 'k', fakeFetch)('reading', {});
+  assert.deepEqual([reply.status, reply.body], [502, null]);
+});
+
+test('the runner reads the key file; one folder to a night', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'night-'));
+  const defines = join(dir, 'defines.json');
+  writeFileSync(defines, '{"BETA_KEY": "k-9"}');
+  const server = fake();
+  const requests: string[] = [];
+  const reach = {
+    anthropicSend: async () => ({ status: 200, body: '' }),
+    readKey: async () => 'x',
+    fetch: (async (url: string, init: RequestInit) => {
+      requests.push(url);
+      const route = new URL(url).pathname.slice(1) as Route;
+      const reply = await server.send(route, JSON.parse(init.body as string));
+      // No usage: the real table's models are not the fake's.
+      return new Response(JSON.stringify({ ...(reply.body as object), usage: [] }), { status: reply.status });
+    }) as unknown as typeof fetch,
+  };
+  const out = join(dir, 'out');
+  const log = logged();
+  const code = await main(['night', '--live', '--server', 'https://example.test/', '--defines', defines, '--setup', 'B', '--nights', 'one-dream-sv', '--out', out], reach as never);
+  log.restore();
+  assert.equal(code, 0);
+  assert.deepEqual(readdirSync(out), ['one-dream-sv']);
+  assert.ok(readdirSync(join(out, 'one-dream-sv')).includes('summary.json'));
+  assert.ok(requests[0]?.endsWith('/mirror'));
+});
+
+test('a night the fixtures do not hold is refused', async () => {
+  const server = fake();
+  await assert.rejects(runNights({ ...deps(server.send).d, only: ['n-three'] }), /no-night/);
+  assert.deepEqual(server.seen, []);
+});
+
+test('any status but 200 fails the route, body or none', async () => {
+  const server = fake({ mirror: () => ({ status: 500, body: { dreams: ['x'], usage: [] }, ms: 1 }) });
+  const log = logged();
+  const result = await runNights({ ...deps(server.send).d, only: ['n-one'] });
+  log.restore();
+  assert.equal(result.failed, 1);
+  assert.deepEqual(server.seen.map((s) => s.route), ['mirror']);
+});
+
+test('a blank key in the define file is none', () => {
+  assert.throws(() => keyFrom('{"BETA_KEY": " "}'), /^Error: no-key$/);
+  assert.throws(() => keyFrom('{"BETA_KEY": 7}'), /^Error: no-key$/);
+});
+
+async function runner(extra: string[], usage: unknown[] = []): Promise<{ code: number | Error; out: string }> {
+  const dir = mkdtempSync(join(tmpdir(), 'night-'));
+  const defines = join(dir, 'defines.json');
+  writeFileSync(defines, '{"BETA_KEY": "k-9"}');
+  const server = fake();
+  const reach = {
+    anthropicSend: async () => ({ status: 200, body: '' }),
+    readKey: async () => 'x',
+    fetch: (async (url: string, init: RequestInit) => {
+      const reply = await server.send(new URL(url).pathname.slice(1) as Route, JSON.parse(init.body as string));
+      return new Response(JSON.stringify({ ...(reply.body as object), usage }), { status: reply.status });
+    }) as unknown as typeof fetch,
+  };
+  const out = join(dir, 'out');
+  const log = logged();
+  try {
+    const code = await main(['night', '--live', '--server', 'https://example.test/', '--defines', defines, '--out', out, '--nights', 'one-dream-sv', ...extra], reach as never);
+    return { code, out };
+  } catch (failure) {
+    return { code: failure as Error, out };
+  } finally {
+    log.restore();
+  }
+}
+
+test('the runner takes setup A, and refuses another', async () => {
+  assert.equal((await runner(['--setup', 'A'])).code, 0);
+  assert.match(String(((await runner(['--setup', 'C'])).code as Error).message), /no-setup/);
+});
+
+test('the runner refuses a seed that is not whole', async () => {
+  for (const seed of ['x', '-1', '4294967296', '1.5']) assert.match(String(((await runner(['--seed', seed])).code as Error).message), /no-seed/);
+  assert.equal((await runner(['--seed', '4294967295'])).code, 0);
+});
+
+test('the runner exits 1 on a model the setup lacks', async () => {
+  const wrong = [{ step: 'mirror', model: 'stand-in', input: 1, output: 1, cacheRead: 0, cacheWrite: 0, cost: 1 }];
+  const { code, out } = await runner([], wrong);
+  assert.equal(code, 1);
+  const summary = JSON.parse(readFileSync(join(out, 'one-dream-sv', 'summary.json'), 'utf8')) as { mismatched: unknown[] };
+  assert.ok(summary.mismatched.length > 0);
+});
+
+test('a fetch that throws is a failed route with no status', async () => {
+  const thrown = (async () => {
+    throw new Error('words that must not travel');
+  }) as unknown as typeof fetch;
+  const reply = await makeSend('https://example.test/', 'k', thrown)('opening', {});
+  assert.deepEqual([reply.status, reply.body], [0, null]);
+});

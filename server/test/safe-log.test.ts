@@ -51,6 +51,9 @@ test('the events are these', () => {
     'scriptStep',
     'scriptEnd',
     'modelFailed',
+    'routeFailed',
+    'markersPlaced',
+    'readingPlan',
   ]);
 });
 

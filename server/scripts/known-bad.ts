@@ -44,6 +44,8 @@ export interface KnownBadResult {
 export function rejects(id: string, text: string): boolean {
   const a = objectIn(text);
   if (a === null) return false;
+  // D-check answers one verdict to each line it was given, not one of its own.
+  if (id === 'D-check') return Object.values(a).some((v) => typeof v === 'object' && v !== null && !Array.isArray(v) && passOf(v as Record<string, unknown>) === false);
   if (id === 'C-check') return Array.isArray(a['missing']) && a['missing'].length > 0;
   if (id === 'G-check') return Array.isArray(a['fail']) && a['fail'].length > 0;
   if (id === 'I-check' && a['should_hold'] === true) return true;

@@ -15,8 +15,13 @@
 //   node scripts/run.ts setup --setup A --live --via anthropic --out <folder>
 //   node scripts/run.ts cases --live --via anthropic --out <folder>
 //   node scripts/run.ts three-models --live --config <file>
-//   node scripts/run.ts known-bad --live --config <file> --fixtures <folder>
-// A known-bad fixture is <folder>/<check id>.json: {"inputs": [<the check's tail>, ...]}.
+//   node scripts/run.ts known-bad --live --config <file> [--fixtures <folder>]
+//   node scripts/run.ts known-bad --live --via anthropic --out <folder> [--fixtures <folder>]
+//   node scripts/run.ts night --live --server <url> --defines <file> --out <folder> [--setup A|B] [--nights k1,k2] [--seed N]
+// night drives the deployed server's routes for each invented night (night.ts);
+// the key is the define file's BETA_KEY, and nothing is sent to Anthropic by it.
+// A known-bad fixture is <folder>/<check id>.json: {"inputs": [<the check's tail>, ...]}; the run
+// makes those it can from Draft 2's tables (known-bad-fixtures.ts) and a --fixtures folder overrides them.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { anthropicCaller, type AnthropicSend, anthropicPrices, fetchSend, GEO } from '../src/anthropic.ts';
@@ -24,9 +29,12 @@ import { bedrockCaller, type Converse } from '../src/bedrock.ts';
 import type { Caller, ClaudeName, Price } from '../src/models.ts';
 import { ANTHROPIC_KEY_PARAMETER } from '../src/parameter-names.ts';
 import { readInserts } from '../src/instructions.ts';
-import { readTable } from '../src/steps-table.ts';
+import { readTable, setupsFrom } from '../src/steps-table.ts';
 import { runCases } from './cases.ts';
 import { type KnownBad, knownBad } from './known-bad.ts';
+import { fixturesFrom } from './known-bad-fixtures.ts';
+import { knownBadTables } from './known-bad-table.ts';
+import { keyFrom, makeSend, type NightFixture, runNights, scriptedOf } from './night.ts';
 import { type Night, type Pick, threeModels } from './three-models.ts';
 
 const INSTRUCTIONS = new URL('../instructions/', import.meta.url);
@@ -50,6 +58,8 @@ function flag(argv: readonly string[], name: string): string {
 export interface Reach {
   readonly anthropicSend: AnthropicSend;
   readonly readKey: (name: string) => Promise<string>;
+  /** The network, for the night script: a test's in place of the real one. */
+  readonly fetch?: typeof fetch;
 }
 
 const realReach = async (): Promise<Reach> => ({
@@ -60,6 +70,7 @@ const realReach = async (): Promise<Reach> => ({
 export async function main(argv: readonly string[], reach?: Reach): Promise<number> {
   const [what] = argv;
   if (!argv.includes('--live')) throw new Error('not-live');
+  if (what === 'night') return night(argv, reach);
   let caller: Caller;
   let prices: Readonly<Partial<Record<ClaudeName, Price>>>;
   let out: string;
@@ -100,16 +111,24 @@ export async function main(argv: readonly string[], reach?: Reach): Promise<numb
     return result.failed === 0 ? 0 : 1;
   }
   if (what === 'known-bad') {
-    const folder = flag(argv, '--fixtures');
+    // The folder of <check id>.json is made from Draft 2's tables as a step of
+    // the run (D187), and kept in the out folder; a --fixtures folder given
+    // overrides it, check by check.
+    const marks = readInserts(INSTRUCTIONS).marks;
+    const made = fixturesFrom(knownBadTables(new URL('./draft2/', import.meta.url)), common.instructions('D.md'), marks);
+    const own = argv.includes('--fixtures') ? flag(argv, '--fixtures') : undefined;
+    const kept = join(out, 'known-bad-fixtures');
+    mkdirSync(kept, { recursive: true });
+    for (const [id, fixture] of Object.entries(made.fixtures)) writeFileSync(join(kept, `${id}.json`), JSON.stringify(fixture, null, 1));
     const result = await knownBad({
       ...common,
-      marks: readInserts(INSTRUCTIONS).marks,
+      marks,
       fixture: (id) => {
-        const path = join(folder, `${id}.json`);
-        return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as KnownBad) : undefined;
+        const path = own === undefined ? undefined : join(own, `${id}.json`);
+        return path !== undefined && existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as KnownBad) : made.fixtures[id];
       },
     });
-    common.save('known-bad-report', result);
+    common.save('known-bad-report', { ...result, left: made.left });
     return result.missing.length === 0 && result.notShown.length === 0 ? 0 : 1;
   }
   throw new Error('no-script');
@@ -121,4 +140,29 @@ function bad(): never {
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   process.exitCode = await main(process.argv.slice(2));
+}
+
+/** The whole-night script: the deployed server's routes for each invented night, the setup it must be running named. */
+async function night(argv: readonly string[], reach?: Reach): Promise<number> {
+  const out = flag(argv, '--out');
+  const which = argv.includes('--setup') ? flag(argv, '--setup') : 'B';
+  if (which !== 'A' && which !== 'B') throw new Error('no-setup');
+  const raw = JSON.parse(readFileSync(new URL('../../fixtures/invented-nights.json', import.meta.url), 'utf8')) as { nights: NightFixture[]; scripted: unknown };
+  const setup = setupsFrom(readTable(INSTRUCTIONS))[which];
+  const seed = argv.includes('--seed') ? Number(flag(argv, '--seed')) : 1;
+  if (!Number.isInteger(seed) || seed < 0 || seed >= 2 ** 32) throw new Error('no-seed');
+  const result = await runNights({
+    send: makeSend(flag(argv, '--server'), keyFrom(readFileSync(flag(argv, '--defines'), 'utf8')), reach?.fetch ?? fetch),
+    nights: raw.nights,
+    scripted: scriptedOf(raw.scripted),
+    setup: which,
+    expected: (step) => setup[step]?.model,
+    seed,
+    save: (name, file, value) => {
+      mkdirSync(join(out, name), { recursive: true });
+      writeFileSync(join(out, name, `${file}.json`), JSON.stringify(value, null, 1));
+    },
+    ...(argv.includes('--nights') ? { only: flag(argv, '--nights').split(',') } : {}),
+  });
+  return result.failed === 0 && result.mismatched === 0 ? 0 : 1;
 }

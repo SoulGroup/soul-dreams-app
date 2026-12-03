@@ -42,6 +42,10 @@ IN_PARTS = 'written, in its parts'
 # D109: "English written, Swedish to write" waits until both are filed.
 WAITING = ('to write', 'composed, no stand-in',
            'English written, Swedish to write')
+# D188 (owner, 2026-12-03): Cohort 0 reads in English only, so the English of
+# this status also stands, for the Dev and founder builds, in EnglishOnlyLines;
+# in Lines the place keeps waiting (the testers' build), its Swedish owed.
+ENGLISH_ONLY = 'English written, Swedish to write'
 WAITING_PREFIXES = ('paused:', 'blocked:')
 NO_LINE = ('retired', 'no line: by decision', 'no line: prohibition')
 MERGED = 'merged into '
@@ -83,6 +87,8 @@ class Place:
         self.sv = sv
         self.stand_in = stand_in
         self.slots = slots
+        # The English parts of a place whose Swedish is owed (D188), else None.
+        self.en_only = None
 
 
 def decode(data, source):
@@ -205,7 +211,12 @@ def places_of(rows):
         if kind == 'none':
             continue
         if kind == 'waiting':
-            out.append(Place(row, handle, None, None, False, ()))
+            place = Place(row, handle, None, None, False, ())
+            if status == ENGLISH_ONLY and en.strip() and not sv.strip():
+                place.en_only = parse_text(en, row)
+                if slots_of(place.en_only, row):
+                    raise WordsError(REGISTER, 'slots-differ', row)
+            out.append(place)
             continue
         if status == IN_PARTS and not en.strip() and not sv.strip():
             continue
@@ -458,7 +469,19 @@ LINES_HEAD = ''.join(line + '\n' for line in (
 
 
 def lines_dart(places, digest):
-    out = [LINES_HEAD.replace('@SHA@', digest)]
+    # The English-only places (D188) come before Lines, the head's last doc comment.
+    head = LINES_HEAD.replace('@SHA@', digest)
+    cut = head.index('/// Every place with a line, or waiting for one,')
+    only = [p for p in places if p.en_only is not None]
+    english = ['/// English alone is written for these (D188): Cohort 0 reads\n',
+               '/// in English only; Dev and the founder\'s app show them;\n',
+               '/// the testers\' build keeps [Lines], where each still waits.\n',
+               'abstract final class EnglishOnlyLines {\n']
+    for p in only:
+        english.append('  static const %s = Line(%s, %s, null);\n' % (ident(p.handle), dart_string(p.handle), dart_list(p.en_only)))
+    english.append('\n  /// Every place above, in the register\'s order.\n')
+    english.append('  static const all = <Line>[%s];\n}\n\n' % ', '.join(ident(p.handle) for p in only))
+    out = [head[:cut]] + english + [head[cut:]]
     names = []
     for p in places:
         name = ident(p.handle)

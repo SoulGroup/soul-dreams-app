@@ -46,7 +46,7 @@ import '../../words/lines.g.dart';
 import '../journal.dart';
 import '../night.dart';
 import '../night_rules.dart' show isEmptyText;
-import 'night_page.dart' show lensLabel;
+import 'night_page.dart' show lensLabel, lensNames;
 import 'parts.dart';
 
 /// Invitation [kind]'s stand-in, shown while its line is not composed (Q7).
@@ -430,13 +430,13 @@ class _CloseViewState extends State<CloseView> {
         Center(
           child: SectionLabel(
             key: CloseView.seriesLabelKey,
-            Lines.AI_11(tradition: lensLabel(Lines.W13, series.lens, appLanguage)).text(appLanguage),
+            Lines.AI_11(tradition: lensLabel(lensNames(), series.lens, appLanguage)).text(appLanguage),
           ),
         ),
         const SizedBox(height: Spacing.labelReadings),
         ReadingBubble(
           key: CloseView.seriesKey,
-          label: lensLabel(Lines.W13, series.lens, appLanguage),
+          label: lensLabel(lensNames(), series.lens, appLanguage),
           text: series.text,
         ),
       ],

@@ -1,0 +1,245 @@
+// The whole-night script (D187): each invented night, through the DEPLOYED
+// Cohort 0 server's own routes, as the phone sends them: the mirror, the
+// opening's turns (each answered from the night's script in
+// fixtures/invented-nights.json), the readings and the close's reflection.
+// What each route said, with its status, its time and the calls' counts and
+// costs, goes into a folder to a night (never a log: the log gets numbers
+// only, R3); the key is only a bearer, and nothing else identifies the caller
+// (R4). The server runs one setup (models.ts ACTIVE): --setup names the one
+// expected, and each call's model is checked against it. Run through run.ts
+// with --live; the owner only (R13).
+import { CLAUDE_NAMES, type ModelName, STEPS, type Step } from '../src/models.ts';
+import { safeLog } from '../src/safe-log.ts';
+
+export const ROUTES = ['mirror', 'opening', 'reading', 'reflection'] as const;
+export type Route = (typeof ROUTES)[number];
+
+/** More turns than the opening ever asks: a server that never ends it fails the night. */
+const MAX_TURNS = 12;
+/** A little over the function's own five minutes (D182). */
+const WAIT_MS = 310_000;
+
+export interface NightFixture {
+  readonly key: string;
+  readonly lang: 'en' | 'sv';
+  readonly dreams: readonly string[];
+}
+
+/** What the dreamer says in a night: an answer to each kind of turn, the words written at the close. */
+export interface Scripted {
+  readonly answers: {
+    readonly stoodOut: string;
+    /** In the order asked; the last again if more come. */
+    readonly question: readonly string[];
+    readonly stance: string;
+    readonly asking: string;
+    readonly bridge: string;
+  };
+  readonly writes: readonly string[];
+}
+
+export interface Reply {
+  readonly status: number;
+  /** The answer's JSON, or null where it was none. */
+  readonly body: unknown;
+  readonly ms: number;
+}
+
+export type Send = (route: Route, body: unknown) => Promise<Reply>;
+
+export interface NightDeps {
+  readonly send: Send;
+  readonly nights: readonly NightFixture[];
+  readonly scripted: Readonly<Record<string, Scripted>>;
+  /** The setup the server is expected to run. */
+  readonly setup: 'A' | 'B';
+  /** The model that setup names for a step; undefined where it names none. */
+  readonly expected: (step: Step) => ModelName | undefined;
+  /** The first night's seed; each next night's is one more. */
+  readonly seed: number;
+  /** Where what the server said goes: a file, never the log. */
+  readonly save: (night: string, name: string, value: unknown) => void;
+  /** Only these nights, by key; all by default. */
+  readonly only?: readonly string[];
+}
+
+export interface NightResult {
+  readonly nights: number;
+  readonly failed: number;
+  /** Calls made by a model the setup does not name for their step. */
+  readonly mismatched: number;
+}
+
+const record = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const filled = (x: unknown): x is string => typeof x === 'string' && x.trim() !== '';
+const texts = (x: unknown): x is string[] => Array.isArray(x) && x.length > 0 && x.every(filled);
+
+/** The scripts in the fixtures' `scripted`, each whole; any blank or missing part refuses all (`no-script`). */
+export function scriptedOf(x: unknown): Record<string, Scripted> {
+  if (!record(x)) throw new Error('no-script');
+  const all: Record<string, Scripted> = {};
+  for (const [key, value] of Object.entries(x)) {
+    if (!record(value) || !record(value['answers']) || !texts(value['writes'])) throw new Error('no-script');
+    const a = value['answers'];
+    if (!filled(a['stoodOut']) || !filled(a['stance']) || !filled(a['asking']) || !filled(a['bridge']) || !texts(a['question'])) throw new Error('no-script');
+    all[key] = { answers: { stoodOut: a['stoodOut'], question: a['question'], stance: a['stance'], asking: a['asking'], bridge: a['bridge'] }, writes: value['writes'] };
+  }
+  return all;
+}
+
+/** The beta key in a define file's JSON (`BETA_KEY`, as the app's builds read it); never named in an error. */
+export function keyFrom(text: string): string {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error('no-key');
+  }
+  const key = record(json) ? json['BETA_KEY'] : undefined;
+  if (!filled(key)) throw new Error('no-key');
+  return key;
+}
+
+/** The server's route as the phone calls it: a POST with the key as a bearer and nothing else of the caller. */
+export function makeSend(server: string, key: string, fetchFn: typeof fetch): Send {
+  return async (route, body) => {
+    const started = Date.now();
+    try {
+      const response = await fetchFn(new URL(route, server).toString(), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(WAIT_MS),
+      });
+      let json: unknown = null;
+      try {
+        json = JSON.parse(await response.text());
+      } catch {
+        json = null;
+      }
+      return { status: response.status, body: json, ms: Date.now() - started };
+    } catch {
+      return { status: 0, body: null, ms: Date.now() - started };
+    }
+  };
+}
+
+/** A recording cut before each start phrase found in it, in order, as the phone cuts at the mirror. */
+export function cut(text: string, starts: readonly string[]): string[] {
+  const at: number[] = [];
+  let from = 0;
+  for (const start of starts) {
+    const i = filled(start) ? text.indexOf(start, from) : -1;
+    if (i > 0) {
+      at.push(i);
+      from = i + 1;
+    }
+  }
+  const edges = [0, ...at, text.length];
+  return edges.slice(1).map((end, n) => text.slice(edges[n], end).trim()).filter((piece) => piece !== '');
+}
+
+interface Counted {
+  readonly step: string;
+  readonly model: string;
+  readonly input: number;
+  readonly output: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+  readonly cost: number;
+}
+
+const whole = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+function callsOf(body: unknown): Counted[] {
+  const usage = record(body) ? body['usage'] : undefined;
+  if (!Array.isArray(usage)) return [];
+  return usage.filter(
+    (c): c is Counted =>
+      record(c) && typeof c['step'] === 'string' && typeof c['model'] === 'string' && whole(c['input']) && whole(c['output']) && whole(c['cacheRead']) && whole(c['cacheWrite']) && whole(c['cost']),
+  );
+}
+
+/** Runs each night, one after the other: its files and its summary saved, its counts in the log as numbers. */
+export async function runNights(deps: NightDeps): Promise<NightResult> {
+  const chosen = (deps.only ?? deps.nights.map((n) => n.key)).map((key) => {
+    const at = deps.nights.findIndex((n) => n.key === key);
+    if (at < 0) throw new Error('no-night');
+    return { night: deps.nights[at] as NightFixture, index: at };
+  });
+  if (chosen.some(({ night }) => deps.scripted[night.key] === undefined)) throw new Error('no-script');
+  let failed = 0;
+  let mismatched = 0;
+  for (const { night, index } of chosen) {
+    const script = deps.scripted[night.key] as Scripted;
+    const seed = deps.seed + index;
+    const steps: { route: Route; name: string; status: number; ms: number }[] = [];
+    const wrong: { step: string; model: string; expected: string }[] = [];
+    const total = { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
+    // One route: saved whole, its calls counted; its answer, or null when it failed.
+    const hop = async (route: Route, body: Record<string, unknown>, name: string): Promise<Record<string, unknown> | null> => {
+      const reply = await deps.send(route, body);
+      deps.save(night.key, name, { status: reply.status, ms: reply.ms, body: reply.body });
+      steps.push({ route, name, status: reply.status, ms: reply.ms });
+      for (const c of callsOf(reply.body)) {
+        total.calls++;
+        total.input += c.input;
+        total.output += c.output;
+        total.cacheRead += c.cacheRead;
+        total.cacheWrite += c.cacheWrite;
+        total.cost += c.cost;
+        safeLog('scriptStep', [STEPS.indexOf(c.step as Step), CLAUDE_NAMES.indexOf(c.model as (typeof CLAUDE_NAMES)[number]), index, c.input, c.output, c.cost]);
+        const expected = deps.expected(c.step as Step);
+        if (expected !== undefined && expected !== c.model) wrong.push({ step: c.step, model: c.model, expected });
+      }
+      if (reply.status !== 200 || !record(reply.body)) {
+        safeLog('routeFailed', [ROUTES.indexOf(route), index, reply.status]);
+        return null;
+      }
+      return reply.body;
+    };
+    const done = await oneNight(night, script, seed, hop);
+    mismatched += wrong.length;
+    if (!done) failed++;
+    deps.save(night.key, 'summary', { night: night.key, setup: deps.setup, seed, done, steps, ...total, mismatched: wrong });
+  }
+  safeLog('scriptEnd', [chosen.length, failed]);
+  return { nights: chosen.length, failed, mismatched };
+}
+
+type Hop = (route: Route, body: Record<string, unknown>, name: string) => Promise<Record<string, unknown> | null>;
+
+/** One night's four routes; whether it went through whole. */
+async function oneNight(night: NightFixture, script: Scripted, seed: number, hop: Hop): Promise<boolean> {
+  const { lang } = night;
+  const mirrored = await hop('mirror', { lang, dreams: night.dreams }, 'mirror');
+  if (mirrored === null || !texts(mirrored['dreams'])) return false;
+  const splits = Array.isArray(mirrored['splits']) ? mirrored['splits'] : [];
+  const dreams = mirrored['dreams'].flatMap((text, place) => {
+    const starts = splits.flatMap((s) => (record(s) && s['recording'] === place && Array.isArray(s['starts']) ? (s['starts'] as unknown[]).filter(filled) : []));
+    return cut(text, starts);
+  });
+  const turns: { kind: string; line: string | null; image: string | null; answer: string }[] = [];
+  let state: unknown;
+  let asked = 0;
+  for (;;) {
+    if (turns.length >= MAX_TURNS) return false;
+    const body: Record<string, unknown> = { lang, dreams, turns, kept: [], seed, ...(state === undefined ? {} : { state }) };
+    const opened = await hop('opening', body, `opening-${turns.length + 1}`);
+    if (opened === null || !record(opened['next'])) return false;
+    if ('state' in opened) state = opened['state'];
+    const { kind, line, image } = opened['next'];
+    if (kind === 'readings') break;
+    const answers = script.answers;
+    const answer =
+      kind === 'question' ? answers.question[Math.min(asked++, answers.question.length - 1)] : kind === 'stoodOut' || kind === 'stance' || kind === 'asking' || kind === 'bridge' ? answers[kind] : undefined;
+    if (answer === undefined || typeof kind !== 'string') return false;
+    turns.push({ kind, line: filled(line) ? line : null, image: filled(image) ? image : null, answer });
+  }
+  const read = await hop('reading', { lang, dreams, kept: [], turns, seed, ...(state === undefined ? {} : { state }) }, 'reading');
+  if (read === null || !Array.isArray(read['readings'])) return false;
+  const readings = read['readings'].filter(record).map((r) => ({ lens: r['lens'], text: r['text'], kind: typeof r['kind'] === 'string' ? r['kind'] : 'reading' }));
+  const band = record(read['band']) ? read['band'] : {};
+  const reflected = await hop('reflection', { read: true, lang, dreams, writes: script.writes, from: 0, given: 0, readings, marks: [], series: band['series'] ?? null, quoted: [] }, 'reflection');
+  return reflected !== null;
+}

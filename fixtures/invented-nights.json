@@ -108,5 +108,68 @@
         "I was on a train made of paper that sailed across a field of tall grass, and then I had another dream where a fox in a green coat sold umbrellas at the top of a lighthouse, and then I had another dream about a kitchen where every cup was full of sand."
       ]
     }
-  ]
+  ],
+  "scriptedAbout": "What the dreamer says in the whole-night script (scripts/night.ts), one set to a night, by its key: an answer to each kind of turn (the questions in the order asked, the last one again if more come) and the words written at the close. Invented, like everything here.",
+  "scripted": {
+    "two-dreams-en": {
+      "answers": {
+        "stoodOut": "The lamp turning at noon.",
+        "question": ["It felt endless, the field getting wider.", "The jar that would not close, mostly."],
+        "stance": "Curious, and a little tired.",
+        "asking": "I wonder what the jar is about.",
+        "bridge": "Maybe the new job, a lot of small things to sort."
+      },
+      "writes": ["The lighthouse stayed with me all morning."]
+    },
+    "framed-opening-en": {
+      "answers": {
+        "stoodOut": "The staircase made of water.",
+        "question": ["I was calm, carried along.", "The library felt very old and quiet."],
+        "stance": "Rested, I think.",
+        "asking": "Why would a boat be made of paper?",
+        "bridge": "Walking to work in the cold, maybe."
+      },
+      "writes": ["I keep thinking about the quiet library."]
+    },
+    "one-dream-sv": {
+      "answers": {
+        "stoodOut": "Citronträden i vagnarna.",
+        "question": ["Det luktade friskt och sött.", "Tågen var helt genomskinliga."],
+        "stance": "Nyfiken och lite sömnig.",
+        "asking": "Varför just glas?",
+        "bridge": "Kanske flytten och den nya lägenheten."
+      },
+      "writes": ["Jag tänker på citronerna hela morgonen."]
+    },
+    "named-three-dreams-sv": {
+      "answers": {
+        "stoodOut": "Trappan av glas.",
+        "question": ["Jag var inte rädd, bara förvånad.", "Nyckeln passade överallt."],
+        "stance": "Lugn men vaken.",
+        "asking": "Vad öppnar nyckeln egentligen?",
+        "bridge": "Kanske att vi fick en hund, allt är nytt."
+      },
+      "writes": ["Jag skrev ner trappan så att jag inte glömmer den."]
+    },
+    "long-dream-en": {
+      "answers": {
+        "stoodOut": "The tortoises with the lanterns.",
+        "question": ["Nobody looked up, which was strange.", "The bell was always out of reach."],
+        "stance": "Restless, honestly.",
+        "asking": "Why did the oranges keep changing colour?",
+        "bridge": "The exam on Friday, I suppose."
+      },
+      "writes": ["I woke up still reaching for the bell."]
+    },
+    "one-telling-three-dreams-en": {
+      "answers": {
+        "stoodOut": "The fox selling umbrellas.",
+        "question": ["The cups full of sand bothered me most.", "The paper train felt light and quick."],
+        "stance": "Amused, a bit unsettled.",
+        "asking": "Where was the train going?",
+        "bridge": "Nothing in particular from the week."
+      },
+      "writes": ["Three dreams in one night, and I wrote them all down."]
+    }
+  }
 }

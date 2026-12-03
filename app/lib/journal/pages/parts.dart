@@ -192,19 +192,16 @@ class DreamBubble extends StatelessWidget {
 /// How the AI Appears §2, §3): white with the surface's edge in the light
 /// theme, the bubble gradient in the dark; its tradition's [label] on a pill
 /// in the tradition gradient, white words, above its [text] in the readings'
-/// voice. Under the bubble, quietly, its AI [mark] (MP·71), in the small
-/// button type and the summary's grey, both stand-ins; none without one
-/// (the series question, D171). The space under the label is a stand-in
-/// (StandIns.gap), as is the mark's (StandIns.aiMarkGap).
+/// voice. No AI mark stands under it (the owner, D188: MP·71 is gone from
+/// under each reading; the disclosure that readings come from AI is the
+/// first launch's). The space under the label is a stand-in (StandIns.gap).
 class ReadingBubble extends StatelessWidget {
-  const ReadingBubble({super.key, required this.label, required this.text, this.mark});
+  const ReadingBubble({super.key, required this.label, required this.text});
 
   static const labelKey = Key('reading-label');
-  static const markKey = Key('reading-mark');
 
   final String label;
   final String text;
-  final String? mark;
 
   @override
   Widget build(BuildContext context) {
@@ -236,13 +233,6 @@ class ReadingBubble extends StatelessWidget {
               ),
             ),
           ),
-          if (mark case final mark?) ...[
-            const SizedBox(height: StandIns.aiMarkGap),
-            KeyedSubtree(
-              key: markKey,
-              child: Text(mark, style: TypeRoles.buttonSmall.style(p.summary)),
-            ),
-          ],
         ],
       ),
     );
