@@ -18,7 +18,7 @@ const inserts = (night: number[] = []): Inserts => ({
 });
 const ctx = (night: number[] = []) => ({
   inserts: inserts(night),
-  lensText: (file: string) => `## 3. A\n\nthe account ${file}\n\n` + `## 5. Q\n\nthe question ${file}\n\n## 6. T\n\nx\n`,
+  lensText: (file: string) => ['## 3. A', `account ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
   rulesOf: (id: string) => `[rules ${id}]`,
   seed: () => 3,
 });
@@ -57,11 +57,11 @@ const failV = JSON.stringify({ pass: false, broken: ['r'] });
 const request = (turns: Turn[] = [], s: State = state()) => ({ lang: 'en' as const, dreams, kept: [], turns, state: s });
 
 test("a lens's section 5 alone, for K", () => {
-  const doc = '## 4. V\n\nv\n\n' + '## 5. Q\n\nq here\n\n## 6. T\n';
-  assert.equal(sectionFive(doc), '## 5. Q\n\nq here');
+  const file = ['## 4. V', 'v', '## 5. Q', 'q here', '## 6. T'].join('\n\n');
+  assert.equal(sectionFive(file), ['## 5. Q', 'q here'].join('\n\n'));
 });
 
-test('score 3 buys three traditions: K, N each, checked; readings kept', async () => {
+test('score 3 buys three traditions, each read and checked', async () => {
   const rows = ['L1', 'L2', 'L3'].map((label) => ({ label, word: 'a door', purchase: true }));
   const { ask, asked } = scripted({ K: [k(rows)], N: [block('reading'), block('reading'), block('reading')], 'N-check': [pass, pass, pass], O: ['{"diverges":null}', '{"diverges":null}', '{"diverges":null}'] });
   const read = await readLive(ask, request(), ctx());
@@ -74,7 +74,7 @@ test('score 3 buys three traditions: K, N each, checked; readings kept', async (
   assert.ok(asked.filter((a) => a.id === 'K').length === 1);
 });
 
-test('untold needs are never chosen; a stance need is, once told', async () => {
+test('a tradition needing what was not told is never chosen', async () => {
   const rows = [
     { label: 'L1', word: 'a door', purchase: true, needs: ['station'] },
     { label: 'L2', word: 'a door', purchase: true, needs: ['tonight_stance'] },
@@ -85,7 +85,7 @@ test('untold needs are never chosen; a stance need is, once told', async () => {
   assert.deepEqual(read.readings.map((r) => r.lens), [2]);
 });
 
-test('anchor before spill: chosen image’s traditions first, then the next’s', async () => {
+test('anchor before spill', async () => {
   const rows = [
     { label: 'L5', word: 'a boat', purchase: true },
     { label: 'L1', word: 'a door', purchase: true },
@@ -95,7 +95,7 @@ test('anchor before spill: chosen image’s traditions first, then the next’s'
   assert.deepEqual(read.readings.map((r) => r.lens), [1, 5]);
 });
 
-test("unfound span: again once, then not offered; none passing: failure", async () => {
+test('a span not in its dream: again, then the failed reading', async () => {
   const bad = block('reading', [{ dream: 2, span: 'a door', text: 'x "a door"' }]);
   const rows = [{ label: 'L1', word: 'a door', purchase: true }];
   const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
@@ -105,7 +105,7 @@ test("unfound span: again once, then not offered; none passing: failure", async 
   assert.equal(asked.some((a) => a.id === 'N-check'), false);
 });
 
-test('a second decline gives its slot to the next with purchase', async () => {
+test('a second decline gives its slot to the next', async () => {
   const rows = ['L1', 'L2', 'L3', 'L4'].map((label) => ({ label, word: 'a door', purchase: true }));
   const two = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
   const { ask, asked } = scripted({
@@ -118,22 +118,25 @@ test('a second decline gives its slot to the next with purchase', async () => {
   assert.equal(asked.filter((a) => a.id === 'N').length, 3);
 });
 
-test("O's sentence added if N-check passes again; else block stands alone", async () => {
+test("O's sentence, kept only when N-check passes again", async () => {
   const rows = ['L1', 'L2'].map((label) => ({ label, word: 'a door', purchase: true }));
   const two = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
   const diverge = JSON.stringify({ diverges: { from: 'L2', span: 'a door', sentence: 'Where L2 reads "a door" one way.', after_paragraph: 1 } });
   const { ask } = scripted({
     K: [k(rows)],
     N: [block('reading'), block('reading')],
-    'N-check': [pass, pass, pass, failV],
+    'N-check': [pass, pass, pass],
     O: [diverge, diverge],
   });
   const read = await readLive(ask, request([t('asking', 'x')], two), ctx());
-  const texts = read.readings.map((r) => r.text);
-  assert.equal(texts.filter((x) => x.includes('Where L2')).length, 1);
+  assert.equal(read.readings.filter((r) => r.text.includes('Where L2')).length, 1);
+  // Its N-check failing again: the block stands without it.
+  const again = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass, failV], O: [diverge, diverge] });
+  const kept = await readLive(again.ask, request([t('asking', 'x')], two), ctx());
+  assert.equal(kept.readings.some((r) => r.text.includes('Where L2')), false);
 });
 
-test('arc: two dreams, a shown tradition with a night account speaks', async () => {
+test('the arc: two dreams, a tradition with a night account', async () => {
   const rows = [
     { label: 'L6', word: 'a door', purchase: true },
     { label: 'L6', word: 'a boat', purchase: true },
@@ -150,7 +153,7 @@ test('arc: two dreams, a shown tradition with a night account speaks', async () 
   assert.equal((await readLive(none.ask, request([], one), ctx())).readings.some((r) => r.kind === 'arc'), false);
 });
 
-test('Interpret Now before markers: G now; no purchase: traditions by seed', async () => {
+test('Interpret Now: G now; no purchase: traditions by seed', async () => {
   const fresh = state({ markers: null, chosen: null });
   const g = JSON.stringify({ dreams: [{ dream: 1, images: [{ word: 'a door', markers: [{ marker: 'a', evidence: 'a door in the field' }] }] }] });
   const { ask, asked } = scripted({ G: [g], 'G-check': [JSON.stringify({ fail: [] })], K: [k([])], N: [block('decline'), block('reading')], 'N-check': [pass, pass], O: [] });

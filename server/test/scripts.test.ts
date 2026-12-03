@@ -221,7 +221,7 @@ test('known-bad: checks shown failing; a missing fixture reported', async () => 
   }
 });
 
-test('known-bad: a passed bad output is hidden; Haiku’s miss is named', async () => {
+test('known-bad: one bad output passed; Haiku named', async () => {
   const { converse } = recorder();
   const log = logged();
   try {
@@ -287,7 +287,7 @@ test('a setup asks each step of its own model and effort', () => {
 
 const copy = readFileSync(COPY, 'utf8');
 
-test("cases from the checked copy: N21's kept text, N23, N25, N27-N29", () => {
+test('the cases from the checked copy, N21 to N29', () => {
   const [n21, n23, n25] = casesOf(copy);
   const q21 = quotesOf(copy, 'N21', 5);
   assert.deepEqual(n21?.dreams, [q21[0]?.replace(` ${q21[1]} `, ' ')]);

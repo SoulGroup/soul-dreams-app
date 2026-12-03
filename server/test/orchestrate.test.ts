@@ -7,6 +7,7 @@ import { type Call, ModelFailure } from '../src/models.ts';
 import {
   type Asker,
   checked,
+  filledIn,
   holdsListWord,
   objectIn,
   occursIn,
@@ -57,7 +58,7 @@ test('composed again once: a failed check, then the second passes', async () => 
   assert.equal(ran.calls.length, 4);
 });
 
-test('twice failed: fallback (null), no third try, every call counted', async () => {
+test('twice failed: the fallback, no third try', async () => {
   const { ask, asked } = scripted({ X: ['{"x":"a"}', 'not json'], 'X-check': [fail] });
   const ran = await run(ask, { id: 'X', words: 'w', parse, check, tries: 2 });
   assert.equal(ran.value, null);
@@ -65,13 +66,13 @@ test('twice failed: fallback (null), no third try, every call counted', async ()
   assert.equal(ran.calls.length, 3);
 });
 
-test('one try where the table says no retry: fallback after one', async () => {
+test('one try where the table says no retry', async () => {
   const { ask, asked } = scripted({ X: ['{"y":1}'] });
   assert.equal((await run(ask, { id: 'X', words: 'w', parse, tries: 1 })).value, null);
   assert.equal(asked.length, 1);
 });
 
-test("model failure is one failed try; build errors fail the route", async () => {
+test("a model's failure is a failed try; the build's is not", async () => {
   const { ask } = scripted({ X: [new ModelFailure(529), '{"x":"a"}'] });
   assert.equal((await run(ask, { id: 'X', words: 'w', parse, tries: 2 })).value, 'a');
   const broken = scripted({ X: [new Error('inserts')] });
@@ -83,7 +84,7 @@ test('a check alone, again after an amendment', async () => {
   assert.deepEqual((await checked(ask, check, 'a')).passed, false);
 });
 
-test('the verdict, strictly: pass, nothing broken; else fails or unreadable', () => {
+test('the verdict, read strictly', () => {
   assert.equal(passOf({ pass: true, broken: [] }), true);
   assert.equal(passOf({ pass: true, broken: ['r'] }), false);
   assert.equal(passOf({ pass: false, broken: [] }), false);
@@ -113,4 +114,9 @@ test('a seeded order: the same for one seed, all items kept', () => {
   assert.deepEqual(seeded(items, 7), seeded(items, 7));
   assert.deepEqual([...seeded(items, 7)].sort(), items);
   assert.notDeepEqual(seeded(items, 7), seeded(items, 8));
+});
+
+test('run-time fills put in; one left unfilled refused', () => {
+  assert.equal(filledIn('a {{one}} b {{two}}', { one: '1', two: '2' }), 'a 1 b 2');
+  assert.throws(() => filledIn('a {{one}} b {{two}}', { one: '1' }), /fills/);
 });

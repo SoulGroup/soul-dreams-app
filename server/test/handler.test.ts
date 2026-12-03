@@ -457,7 +457,7 @@ test('Cohort 0, Anthropic off: the stand-ins, nothing sent', async () => {
   assert.equal(COHORT0_MODELS, 'anthropic');
 });
 
-test('Anthropic on: mirror calls Opus, A composed; D and D-check beside', async () => {
+test('Cohort 0: the mirror calls Opus for A, D beside it', async () => {
   const f = anthropicFake();
   const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
   assert.equal(reply.statusCode, 200);
@@ -504,7 +504,7 @@ test('Cohort 0, Anthropic on: the correction gets B composed, alone', async () =
   assert.deepEqual(f.sent[0]?.body['system'], [{ type: 'text', text: `${PREFACE}\n\nTASK B.` }]);
 });
 
-test('Anthropic on: Swedish night gets no composed line, D never asked', async () => {
+test('Cohort 0: a Swedish night, D never asked', async () => {
   const f = anthropicFake();
   const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'sv', dreams: ['a'] });
   assert.equal(reply.statusCode, 200);

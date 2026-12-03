@@ -67,6 +67,7 @@ test('what is refused: a code, never a word of the table', () => {
     'an effort not known': table(step('A', { setup_B: setup('claude-haiku-5-5', 'none') })),
     'a budget in place of an effort': table(step('A', { setup_B: { model: 'claude-haiku-5-5', thinking_budget: 0 } })),
     'a cap of zero': table(step('A', { max_output_tokens: 0 })),
+    'a cap not whole': table(step('A', { max_output_tokens: 1.5 })),
     'a role not known': table(step('A', { role: 'x' })),
     'a file in a folder': table(step('A', { system: 'a/A.md' })),
     'an id not a step': table(step('a')),
@@ -271,7 +272,7 @@ test("the copied table: setup B is head's message 48's", () => {
   assert.deepEqual(real.filter((e) => !e.cohort0).map((e) => e.id), ['M']);
 });
 
-test('live: one Cohort 0 entry, inserts filled when built', () => {
+test('live: one Cohort 0 entry', () => {
   const steps = parseTable(
     table(step('A', { role: 'data' }), step('B', { role: 'data', cohort_0: false }), step('C', { role: 'data', inserts_at_build: ['x'] })),
   );

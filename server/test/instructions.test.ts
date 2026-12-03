@@ -78,7 +78,7 @@ test('the fingerprints file is never an instruction', () => {
 });
 
 // D182: the inserts the build makes from the checked copies, read strictly.
-test('inserts: marks and lenses, refused on doubt, never a word told', () => {
+test('the inserts: marks, lenses and budget, refused on any doubt', () => {
   const lens = { label: 'L', file: 'a-b.md', night: false };
   const budget = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }]));
   const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens), budget };

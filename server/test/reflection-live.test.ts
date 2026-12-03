@@ -27,11 +27,11 @@ const read: ReflectionRequest = {
 };
 const unread: ReflectionRequest = { lang: 'en', read: false, dreams: ['a door in the field'], writes: ['I keep walking'], from: 0, quoted: [], given: 0 };
 const pass = JSON.stringify({ pass: true, broken: [] });
-const answer = (quotes: unknown[], reflection = 'You wrote "I keep walking." ' + 'In the dream: "a door in the field".') =>
+const answer = (quotes: unknown[], reflection = ['You wrote "I keep walking."', 'In the dream: "a door in the field".'].join(' ')) =>
   JSON.stringify({ reflection, quotes, thanked: false, asked_what_app_is: false });
 const response = { text: 'I keep walking', from: 'response' };
 
-test('a reflection: quotes sited where found, checked, every call counted', async () => {
+test('a reflection: each quotation sited where it stands, checked', async () => {
   const { ask, asked } = scripted({ 'U-read': [answer([response, { text: 'a door in the field', from: 'dream' }])], 'U-check': [pass] });
   const r = await reflectLive(ask, read, ctx, 1);
   assert.deepEqual(r.reflection?.quotes, [
@@ -57,7 +57,7 @@ test('nothing connected: the empty case, nothing checked', async () => {
   assert.equal(asked.length, 1);
 });
 
-test('refused whole: unfound quote, decline, foreign start, long, question, failed check', async () => {
+test('what U may not give is refused whole', async () => {
   const cases: [ReflectionRequest, string, string[]][] = [
     [read, answer([response, { text: 'a cat', from: 'dream' }]), []],
     [read, answer([response, { text: 'a decline here', from: 'reading', label: 'L4' }], 'You wrote "I keep walking." "a decline here".'), []],

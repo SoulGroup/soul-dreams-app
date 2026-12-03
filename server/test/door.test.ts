@@ -692,7 +692,7 @@ test("the door reads its own deployment's beta key", async () => {
 
 // The orchestration (Tasks 8, 9, 11): the mirror's lines and the opening's
 // state go out only where composed; a state comes back as given or is refused.
-test("composed: mirror lines, opening state, reading kind and why-line go out", async () => {
+test('composed: lines, state, kind and why-line go out as made', async () => {
   const lines6 = { W1: '[W1]', W3: null, W4: null, MP21: null, MP22: null, W17: null };
   const state = { seed: 1, images: null, shape: null, oneImage: false, anchors: [], judged: [], stop: null, f: null, markers: null, chosen: null };
   const reading = { lens: 2, text: '[text]', kind: 'decline' as const, why: '[why]' };
