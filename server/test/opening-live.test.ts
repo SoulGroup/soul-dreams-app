@@ -100,6 +100,19 @@ test('the first call: the inventory, then what stood out', async () => {
   assert.equal(opened.usage.length, 2);
 });
 
+test('no prompt holds a kept sentence', async () => {
+  const sentence = 'an invented kept sentence';
+  const { ask, asked } = scripted({
+    C: [inv([{ word: 'a door', dream: 1 }], 'fragment')],
+    'C-check': [none],
+    E: [q('a door', 'Where was it?')],
+    'E-check': [JSON.stringify(pass)],
+  });
+  await openLive(ask, { ...night(), kept: [sentence] } as Night, undefined, ctx);
+  assert.ok(asked.length >= 4);
+  assert.equal(asked.some((a) => JSON.stringify(a).includes(sentence)), false);
+});
+
 test('C naming an image not told: again once, then unknown', async () => {
   const { ask } = scripted({ C: [inv([{ word: 'a cat', dream: 1 }]), 'no'] });
   const opened = await openLive(ask, night(), undefined, ctx);
@@ -275,4 +288,67 @@ test('G-check drops the markers it fails', async () => {
   const { ask } = scripted({ G: [two], 'G-check': [fails], I: [JSON.stringify({ held_back: true })] });
   const opened = await openLive(ask, night(atAsking), asked({ stop: 'no_yield' }), ctx);
   assert.deepEqual(opened.state.markers, [{ dream: 1, word: 'a door', marker: 'a', evidence: 'a door in the field' }]);
+});
+
+// The Opus review of the opening (D91): the state read whole, E's stop independent of its next question,
+// the bridge's rule about other images, and what G and E may name.
+test('the state: a bad judgement, marker, F or chosen is refused', () => {
+  const s: State = { ...freshState(), images: [{ word: 'door', dream: 1 }], shape: 'full' };
+  const one = { newImages: [], association: false, associationImage: null, asked: null, thanked: false };
+  const bad = [
+    { ...s, judged: [{ ...one, thanked: 'yes' }] },
+    { ...s, judged: [{ ...one, extra: 1 }] },
+    { ...s, markers: [{ dream: 1, word: 'door', marker: 'z', evidence: 'x' }] },
+    { ...s, markers: 'maybe' },
+    { ...s, f: { asked: [1], thanked: true } },
+    { ...s, f: 'judged' },
+    { ...s, chosen: { word: '', dream: 1 } },
+    { ...s, chosen: 'door' },
+  ];
+  for (const x of bad) assert.equal(stateOf(JSON.parse(JSON.stringify(x))), undefined);
+  assert.deepEqual(stateOf(JSON.parse(JSON.stringify({ ...s, judged: [one] })))?.judged, [one]);
+});
+
+test('a second dry answer stops the questions, whatever E asks next', async () => {
+  const { ask } = scripted({ E: [q('a door', 'Anything else? Or not?', judged())] });
+  const turns = [t('stoodOut', 'x'), t('question', 'no', 'Q1?'), t('question', 'no', 'Q2?')];
+  const state = asked({ anchors: ['a door', 'a door'], judged: [{ newImages: [], association: false, associationImage: null, asked: null, thanked: false }] });
+  const opened = await openLive(ask, night(turns), state, ctx);
+  assert.equal(opened.state.stop, 'no_yield');
+  assert.equal(opened.next.kind, 'stance');
+});
+
+test('the bridge: another image of the same word is no echo', async () => {
+  const twice = night(atAsking, ['a door in the field', 'a door in the hall']);
+  const two = asked({ stop: 'no_yield', images: [{ word: 'a door', dream: 1 }, { word: 'a door', dream: 2 }] });
+  const { ask } = scripted({ G: [g], 'G-check': [JSON.stringify({ fail: [] })], I: [JSON.stringify({ W5: 'What does a door touch?' })], 'I-check': [JSON.stringify({ should_hold: false, pass: true, broken: [] })] });
+  assert.equal((await openLive(ask, twice, two, ctx)).next.line, 'What does a door touch?');
+});
+
+test('the bridge: an image inside the chosen words is no echo', async () => {
+  const wide = asked({ stop: 'no_yield', images: [{ word: 'a door in the field', dream: 1 }, { word: 'a door', dream: 1 }] });
+  const marks = JSON.stringify({ dreams: [{ dream: 1, images: [{ word: 'a door in the field', markers: [{ marker: 'a', evidence: 'a door in the field' }] }] }] });
+  const { ask } = scripted({ G: [marks], 'G-check': [JSON.stringify({ fail: [] })], I: [JSON.stringify({ W5: 'What was a door in the field?' })], 'I-check': [JSON.stringify({ should_hold: false, pass: true, broken: [] })] });
+  const opened = await openLive(ask, night([t('stoodOut', 'x'), t('stance', 'x'), t('asking', 'y')]), wide, ctx);
+  assert.equal(opened.state.chosen?.word, 'a door in the field');
+  assert.equal(opened.next.line, 'What was a door in the field?');
+});
+
+test('a marker on an image the inventory lacks is dropped', async () => {
+  const ghost = JSON.stringify({
+    dreams: [{ dream: 1, images: [{ word: 'a door', markers: [{ marker: 'a', evidence: 'a door in the field' }] }, { word: 'a ghost', markers: [{ marker: 'a', evidence: 'the bell rang' }] }] }],
+  });
+  const { ask } = scripted({ G: [ghost], 'G-check': [JSON.stringify({ fail: [] })], I: [JSON.stringify({ held_back: true })] });
+  const opened = await openLive(ask, night(atAsking), asked({ stop: 'no_yield' }), ctx);
+  assert.deepEqual(opened.state.markers, [{ dream: 1, word: 'a door', marker: 'a', evidence: 'a door in the field' }]);
+});
+
+test('E anchors on an inventory or a new image only', async () => {
+  const turns = [t('stoodOut', 'the glass, mostly'), t('question', 'a ladder too', 'What was there?')];
+  const prev = judged({ new_images: [{ word: 'a ladder', dream: 1 }] });
+  const run = async (anchor: string) =>
+    openLive(scripted({ E: [q(anchor, 'Where?', prev), q(anchor, 'Where to?', prev)], 'E-check': [JSON.stringify(pass), JSON.stringify(pass)] }).ask, night(turns), asked({ anchors: ['a door'] }), ctx);
+  assert.equal((await run('a ladder')).next.kind, 'question');
+  assert.equal((await run('the bell')).next.kind, 'question');
+  assert.equal((await run('the glass')).state.stop, 'composition_failed');
 });

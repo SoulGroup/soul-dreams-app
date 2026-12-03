@@ -24,8 +24,9 @@
 #    a lens with no row or two refuses. None of its words is copied.
 # 4. `nothing`, in the same file: the words of the founder's list TECH·6
 #    (head's message 52, question 30), both languages, which mark an answer
-#    to the asking as none. TECH·6 is not filed yet, so it is empty; it
-#    fills itself when the lists file carries the section.
+#    to the asking as none. TECH·6 is not filed yet, so it is empty. It
+#    fills once the section is filed and `wordsgen.read_lists` reads it
+#    (today that reader refuses any list but TECH·1 to TECH·5).
 #
 # The marks it fills: `TECH·n English` (the founder's list, items joined
 # by ", "); `<handle> Must` and `<handle> Never` (the register's columns);
@@ -155,6 +156,8 @@ def budget_of(text):
         if not m or m.group(1) != str(len(budget) + 1):
             raise ModelError('budget-table-shape')
         budget[m.group(1)] = {'lenses': int(m.group(2)), 'length': m.group(3)}
+    if len(budget) != 5:
+        raise ModelError('budget-table-shape')
     return budget
 
 

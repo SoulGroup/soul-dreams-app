@@ -130,7 +130,7 @@ void main() {
   });
 
   test('every change of the night carries the band, close and before', () {
-    final n = whole();
+    final n = whole().withSeed(7);
     for (final m in [
       n.withEntries([const Told('[e]')]),
       n.withDreams(['[d]']),
@@ -138,6 +138,16 @@ void main() {
       n.withReadings(readings),
     ]) {
       expect((m.band, m.close, m.before), (band(), full(), before()));
+    }
+    // And the night's seed, in each change of it, the close and before too.
+    for (final m in [
+      n.withEntries([const Told('[e]')]),
+      n.withOpening(null),
+      n.withReadings(readings),
+      n.withClose(full(marks: [Mark(0, 0, 1)])),
+      n.withBefore(before()),
+    ]) {
+      expect(m.seed, 7);
     }
     expect(n.withReadings(readings, band: Band(cap: true)).band, Band(cap: true));
   });

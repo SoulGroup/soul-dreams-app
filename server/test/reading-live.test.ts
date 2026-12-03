@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Inserts, Waking } from '../src/instructions.ts';
-import { freshState, type State } from '../src/opening-live.ts';
+import { chainOrder, freshState, type State } from '../src/opening-live.ts';
 import { readLive, sectionFive } from '../src/reading-live.ts';
 import type { Turn } from '../src/turns.ts';
 import { scripted } from './orchestrate.test.ts';
@@ -159,6 +159,122 @@ test('anchor before spill', async () => {
   const { ask } = scripted({ K: [k(rows)], N: [block('reading'), block('reading', [{ dream: 2, span: 'a boat', text: 'on "a boat".' }])], 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] });
   const read = await readLive(ask, request(), ctx());
   assert.deepEqual(read.readings.map((r) => r.lens), [1, 5]);
+});
+
+// Lens Practice §3.3: the spill goes to the next image in the chain's order; the seed orders only within one image.
+test('the spill follows the chain, image by image', async () => {
+  const three = ['a door in the field', 'a boat on the sea', 'a bell in the hall'];
+  const bell = { word: 'a bell', dream: 3 };
+  const marks = [door, boat, bell].map((i) => ({ ...i, marker: 'a' as const, evidence: i.word }));
+  for (let seed = 0; seed < 8; seed++) {
+    const s = state({ images: [door, boat, bell], markers: marks });
+    const [, second, third] = [door, ...chainOrder(marks, [], [], seed).filter((i) => i.word !== door.word)];
+    const rows = [
+      { label: 'L1', word: door.word, purchase: true },
+      { label: 'L2', word: (second ?? boat).word, purchase: true },
+      { label: 'L3', word: (third ?? bell).word, purchase: true },
+      { label: 'L4', word: (third ?? bell).word, purchase: true },
+    ];
+    const n = [block('reading'), block('reading'), block('reading')];
+    const o = ['{"diverges":null}', '{"diverges":null}', '{"diverges":null}'];
+    const { ask } = scripted({ K: [k(rows)], N: n, 'N-check': [pass, pass, pass], O: o });
+    const read = await readLive(ask, { ...request([], s), dreams: three, seed }, ctx());
+    assert.deepEqual(read.readings.slice(0, 2).map((r) => r.lens), [1, 2], `seed ${seed}`);
+  }
+});
+
+// What Lens Practice §3.1 and the pass let waking material add: a purchase that stands, with every need supplied.
+test('waking purchase needs a purchase, and every need supplied', async () => {
+  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
+  const waking = { 2: 'stance' as const, 3: 'stance' as const };
+  const unsure = [
+    { label: 'L1', word: 'a door', purchase: true },
+    { label: 'L2', word: 'a door', purchase: false, needs: ['tonight_stance'] },
+    { label: 'L3', word: 'a door', purchase: true, needs: ['tonight_stance', 'station'] },
+  ];
+  const { ask } = scripted({ K: [k(unsure)], N: [block('reading')], 'N-check': [pass] });
+  const read = await readLive(ask, request([t('stance', 'x')], low), ctx([], waking));
+  assert.deepEqual(read.readings.map((r) => r.lens), [1]);
+});
+
+test("K is sent evidence only where the account holds it", async () => {
+  const odd = state({ markers: [{ ...door, marker: 'a', evidence: 'a lighthouse' }] });
+  const { ask, asked } = scripted({ K: [k([{ label: 'L1', word: 'a door', purchase: true }])], N: [block('reading')], 'N-check': [pass] });
+  await readLive(ask, request([], odd), ctx());
+  assert.equal(JSON.parse(asked.find((a) => a.id === 'K')?.words ?? '{}').candidates[0].markers[0].evidence, '');
+});
+
+test('a purchase whose evidence is not in the account is none', async () => {
+  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
+  const raw = JSON.stringify({
+    lenses: labels.map((label) => ({
+      label,
+      images: label === 'L2' ? [{ word: 'a door', purchase: true, evidence: 'a lighthouse', needs_not_told: [] }] : label === 'L1' ? [{ word: 'a door', purchase: true, evidence: 'a door', needs_not_told: [] }] : [],
+    })),
+  });
+  const { ask } = scripted({ K: [raw], N: [block('reading')], 'N-check': [pass] });
+  assert.deepEqual((await readLive(ask, request([], low), ctx())).readings.map((r) => r.lens), [1]);
+});
+
+// N's answer, checked as §4.2 asks: each failure is told to the second try by its code.
+const paragraph = (text: string, span = 'a door', dream = 1) => ({ dream, span, text });
+const whole = (over: Record<string, unknown>) => JSON.stringify({ ...JSON.parse(block('reading')), ...over });
+const why = (over: Record<string, unknown>) => ({ dream: 1, marker: 'a', span: 'a door', term: 't', text: 'on "a door", a.', ...over });
+const badBlocks: [string, string][] = [
+  ['why_span_over_ten_words', whole({ why: why({ span: 'a b c d e f g h i j k', text: 'a b c d e f g h i j k' }) })],
+  ['why_span_not_in_its_dream', whole({ why: why({ span: 'a window', text: 'on a window' }) })],
+  ['why_line_without_its_span', whole({ why: why({ text: 'nothing here' }) })],
+  ['paragraph_without_its_span', whole({ paragraphs: [paragraph('nothing here')] })],
+  ['reading_without_a_paragraph', whole({ paragraphs: [] })],
+  ['paragraphs_over_the_budget', whole({ paragraphs: [paragraph('one "a door"'), paragraph('two "a door"')] })],
+];
+test('a failed span check is told to the second try', async () => {
+  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
+  for (const [code, bad] of badBlocks) {
+    const { ask, asked } = scripted({ K: [k([{ label: 'L1', word: 'a door', purchase: true }])], N: [bad, block('reading')], 'N-check': [pass] });
+    const read = await readLive(ask, request([], low), ctx());
+    assert.deepEqual(read.readings.map((r) => r.lens), [1], code);
+    const second = asked.filter((a) => a.id === 'N')[1];
+    assert.deepEqual(JSON.parse(second?.words ?? '{}').failed_check, { code }, code);
+  }
+});
+
+test('at score 4 the chosen dream holds two paragraphs', async () => {
+  const two = whole({ paragraphs: [paragraph('one "a door"'), paragraph('two "a door"')] });
+  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
+  const at4 = scripted({ K: [k(rows)], N: [two], 'N-check': [pass] });
+  const read = await readLive(at4.ask, request([t('asking', 'the bell')]), ctx());
+  assert.equal(read.readings[0]?.text, 'one "a door"\n\ntwo "a door"');
+});
+
+test('a passing decline beside a failed reading is unreadable', async () => {
+  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
+  const rows = ['L1', 'L2'].map((label) => ({ label, word: 'a door', purchase: true }));
+  const bad = whole({ paragraphs: [] });
+  const { ask } = scripted({ K: [k(rows)], N: [bad, block('decline'), bad], 'N-check': [pass] });
+  await assert.rejects(readLive(ask, request([], low), ctx()), /reading-unreadable/);
+});
+
+test("O's sentence stands only from a shown tradition, holding its span", async () => {
+  const rows = ['L1', 'L2'].map((label) => ({ label, word: 'a door', purchase: true }));
+  const o = (from: string, sentence: string) => JSON.stringify({ diverges: { after_paragraph: 1, from, span: 'a door', sentence } });
+  for (const [from, sentence] of [['L9', 'it is "a door".'], ['L1', 'nothing here'], ['L2', 'nothing here']]) {
+    const { ask, asked } = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: [o(from!, sentence!), o(from!, sentence!)] });
+    const read = await readLive(ask, request(), ctx());
+    assert.equal(asked.filter((a) => a.id === 'N-check').length, 2, `${from} ${sentence}`);
+    assert.ok(read.readings.every((r) => r.text === 'reads "a door".'));
+  }
+});
+
+// Life Context Off is honoured (C159-I item 3): a kept sentence, On or Off, reaches no prompt.
+test('no prompt holds a kept sentence', async () => {
+  const sentence = 'an invented kept sentence';
+  const rows = ['L1', 'L2'].map((label) => ({ label, word: 'a door', purchase: true }));
+  const o = ['{"diverges":null}', '{"diverges":null}'];
+  const { ask, asked } = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: o });
+  await readLive(ask, { ...request(), kept: [sentence] }, ctx());
+  assert.ok(asked.length > 4);
+  assert.equal(asked.some((a) => JSON.stringify(a).includes(sentence)), false);
 });
 
 test('a span not in its dream: again, then the failed reading', async () => {

@@ -1010,7 +1010,7 @@ Dream? _dreamOf(Object? x, int version) {
 }
 
 // What [make] makes, or null when it refuses (an ArgumentError): a part of a
-// version-5 file that breaks its rules is damage, never thrown past.
+// version-5 or 6 file that breaks its rules is damage, never thrown past.
 T? _made<T>(T Function() make) {
   try {
     return make();
@@ -1046,7 +1046,7 @@ Series? _seriesOf(Object? x) {
   return null;
 }
 
-// A version-5 file's band: (null,) for none; null when it is not one whole
+// A version-5 or 6 file's band: (null,) for none; null when it is not one whole
 // band, or held by a night not read.
 (Band?,)? _bandOf(Object? x, bool read) {
   if (x == null) return (null,);
@@ -1105,7 +1105,7 @@ Mark? _markOf(Object? x) {
   return null;
 }
 
-// A version-5 file's close: (null,) for none; null when it is not one whole
+// A version-5 or 6 file's close: (null,) for none; null when it is not one whole
 // close, held by a night not read, or marking outside its [readings].
 (Close?,)? _closeOf(Object? x, List<Reading>? readings) {
   if (x == null) return (null,);
@@ -1136,7 +1136,7 @@ Mark? _markOf(Object? x) {
   return null;
 }
 
-// A version-5 file's before: (null,) for none; null when it is not whole.
+// A version-5 or 6 file's before: (null,) for none; null when it is not whole.
 (Before?,)? _beforeOf(Object? x) {
   if (x == null) return (null,);
   if (_exactly(x, _beforeKeys) case {'writes': final Object? w, 'reflections': final Object? r}) {
@@ -1202,7 +1202,7 @@ Turn? _turnOf(Object? x) {
   return null;
 }
 
-// A version-3 or 4 file's usage: (null,) for none; null when it is not a
+// A version-3 to 6 file's usage: (null,) for none; null when it is not a
 // list of whole calls, or held by a night neither read nor opened.
 (List<ModelUsage>?,)? _usageOf(Object? x, bool read) {
   if (x == null) return (null,);

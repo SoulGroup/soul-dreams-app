@@ -11572,5 +11572,19 @@ test's meaning or a check's strength (R14).
 7. **A wait that never ended (D185).** Task 14c's first server-row run died with its shell and the wait loop on its
    output file never returned; the run was repeated as a tracked background job (11 minutes). From then on every long
    job is tracked, with an expected duration and a limit of twice that.
+8. **The fix commit after the reviews (D91).** The Opus reviews of Tasks 7, 8 and 9, 11 and 11b, 14 and 14c found
+   defects of the kinds D91 lets the build fix; they are fixed test-first, each with a row, in one commit (server rows
+   S593 to S622, app rows A1704 to A1709, one guard mutation), beyond the plan's blocks:
+   the spill follows the chain's order of images (Lens Practice §3.3); a night kept before the seed existed draws its
+   seed once, on its first call past the mirror; the verdict's `should_hold` is read as a boolean; a budget table cut
+   short is refused (and the out-of-order test now swaps two rows, so its row is not equivalent); a marker stands only
+   on an image of a known inventory; E's anchor is an inventory image or one the answer brought; two dry answers stop
+   the questions whatever E asks next; an image inside the chosen one's words is no echo in the bridge; and the tests
+   the reviews found missing (the spans' ten failure codes, K's evidence, waking purchase's two conditions, O's
+   sentence, no kept sentence in any prompt, the engine's `once`, `checked` and fills, the state's strictness). Stale
+   comments made true. Counts: server `ℹ tests 533`, `ℹ fail 0`; app `+1346 ~9`. Left to the owner, as questions: see
+   the report (ruling 10 against the waking purchase, the second paragraph's draw, K's dream per image, the why-line's
+   image, the fallback's draw, the bridge's `{{other_images}}` fill, the opening's missing-state, late stood-out on a
+   fragment, a failed call's usage, the state's size, `previous` on a failed composition).
 
 *No matter where you are on your journey, the steps you take are equally important.*

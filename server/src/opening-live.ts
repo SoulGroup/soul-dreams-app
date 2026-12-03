@@ -426,30 +426,35 @@ async function question(ask: Asker, night: Night, state: State, ctx: OpeningCont
     earlier_turns: night.turns.map((t) => ({ kind: t.kind, line: t.line, answer: t.answer })),
     last_answer: last?.answer ?? null,
   };
-  const known = (word: string): boolean =>
-    inDreams(word, night.dreams) || qs.some((q) => occursIn(word, q.answer)) || (stood !== null && occursIn(word, stood));
+  // Where the inventory is known, an anchor is one of its images or a new one
+  // this answer brought (E's OUTPUT); where it is not, any words the dreamer said tonight.
+  const known = (word: string, brought: readonly Image[]): boolean =>
+    state.images === null
+      ? inDreams(word, night.dreams) || qs.some((q) => occursIn(word, q.answer)) || (stood !== null && occursIn(word, stood))
+      : [...state.images, ...brought].some((i) => lower(i.word) === lower(word));
+  // E's judgement of the last answer: null where there was none to judge, undefined where it is not readable.
+  const judgement = (a: Record<string, unknown>): Judged | null | undefined => {
+    const p = a['previous'];
+    if (last === null) return p === null ? null : undefined;
+    if (!isRecord(p) || keysOf(p) !== 'asked_about_dream,asked_what_app_is,association_image,new_association,new_images,thanked') return undefined;
+    const newImages = imagesOf(p['new_images']);
+    const { new_association: association, association_image: image, asked_about_dream: asked, thanked } = p;
+    if (newImages === null || !newImages.every((i) => occursIn(i.word, last.answer))) return undefined;
+    if (typeof association !== 'boolean' || typeof thanked !== 'boolean' || typeof p['asked_what_app_is'] !== 'boolean') return undefined;
+    if (image !== null && !filled(image)) return undefined;
+    if (asked !== null && (!filled(asked) || !occursIn(asked, last.answer))) return undefined;
+    return { newImages, association, associationImage: image, asked, thanked };
+  };
   const parse = (a: Record<string, unknown>): Composed | null => {
       if (keysOf(a) !== 'next,previous') return null;
+      const judged = judgement(a);
+      if (judged === undefined) return null;
       const next = a['next'];
       if (!isRecord(next) || keysOf(next) !== 'anchor,kind,question') return null;
       const { kind, anchor, question: q } = next;
       if (!(KINDS as readonly unknown[]).includes(kind) || !filled(anchor) || !filled(q)) return null;
-      if ((q.match(/\?/g) ?? []).length !== 1 || holdsListWord(q, list) || !known(anchor)) return null;
+      if ((q.match(/\?/g) ?? []).length !== 1 || holdsListWord(q, list) || !known(anchor, judged?.newImages ?? [])) return null;
       if (qs.some((t) => (t.line ?? '').trim() === q.trim())) return null;
-      let judged: Judged | null = null;
-      const p = a['previous'];
-      if (last === null) {
-        if (p !== null) return null;
-      } else {
-        if (!isRecord(p) || keysOf(p) !== 'asked_about_dream,asked_what_app_is,association_image,new_association,new_images,thanked') return null;
-        const newImages = imagesOf(p['new_images']);
-        const { new_association: association, association_image: image, asked_about_dream: asked, thanked } = p;
-        if (newImages === null || !newImages.every((i) => occursIn(i.word, last.answer))) return null;
-        if (typeof association !== 'boolean' || typeof thanked !== 'boolean' || typeof p['asked_what_app_is'] !== 'boolean') return null;
-        if (image !== null && !filled(image)) return null;
-        if (asked !== null && (!filled(asked) || !occursIn(asked, last.answer))) return null;
-        judged = { newImages, association, associationImage: image, asked, thanked };
-      }
       return { judged, kind: kind as string, anchor, question: q };
     };
   const check: Check<Composed> = {
@@ -467,10 +472,11 @@ async function question(ask: Asker, night: Night, state: State, ctx: OpeningCont
   for (let attempt = 0; attempt < 2; attempt++) {
     const e = await once(ask, 'E', JSON.stringify(words));
     usage.push(...e.calls);
+    // A second dry answer in a row ends the questions, whatever E then asks: its next is never used.
+    const heard = e.answer !== null && keysOf(e.answer) === 'next,previous' ? judgement(e.answer) : undefined;
+    if (heard && dry(heard) && state.judged.length > 0 && dry(state.judged.at(-1) as Judged)) return { judged: heard, kind: '', anchor: '', question: '' };
     const composed = e.answer === null ? null : parse(e.answer);
     if (composed === null) continue;
-    const judged = composed.judged;
-    if (judged !== null && dry(judged) && state.judged.length > 0 && dry(state.judged.at(-1) as Judged)) return composed;
     const verdict = await once(ask, check.id, check.words(composed));
     usage.push(...verdict.calls);
     if (verdict.answer !== null && check.passes(verdict.answer) === true) return composed;
@@ -537,6 +543,9 @@ export async function placeMarkers(ask: Asker, night: Night, state: State, usage
           shaped = false;
           break;
         }
+        // Where the inventory is known, a marker stands only on an image in it.
+        const there = (i: Image): boolean => i.dream === d['dream'] && lower(i.word) === lower(img['word'] as string);
+        if (state.images !== null && !state.images.some(there)) continue;
         for (const m of img['markers'] as unknown[]) {
           const marker = markerOf(isRecord(m) ? { ...m, dream: d['dream'], word: img['word'] } : null);
           // Closed: evidence that is not the dreamer's own words is not a marker
@@ -574,6 +583,8 @@ async function bridge(
     ...qs.filter((_q, i) => lower(state.anchors[i] ?? '') === lower(chosen.word)).map((q) => q.answer),
   ];
   const others = (state.images ?? []).filter((i) => !same(i, chosen)).map((i) => i.word);
+  // An image whose words the chosen one holds (the same word in another dream, or a part of its phrase) is no echo of it.
+  const echoes = others.filter((o) => !mentions(chosen.word, o));
   const list = ctx.marks['TECH·3 English'] ?? '';
   const i = await once(ask, 'I', JSON.stringify({ image: chosen.word, sentences, other_images: others }));
   usage.push(...i.calls);
@@ -585,7 +596,7 @@ async function bridge(
     line.includes(chosen.word) &&
     (line.match(/\?/g) ?? []).length === 1 &&
     !holdsListWord(line, list) &&
-    !others.some((o) => mentions(line, o));
+    !echoes.some((o) => mentions(line, o));
   if (line === null || !fits) return { line: null };
   const check = await once(ask, 'I-check', JSON.stringify({ line, image: chosen.word, sentences, rules: ctx.rulesOf('I') }));
   usage.push(...check.calls);

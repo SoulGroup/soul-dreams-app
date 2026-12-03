@@ -532,10 +532,21 @@ final class Session extends ChangeNotifier {
     return true;
   }
 
-  Future<void> _askNext() async {
+  // The night's seed where it has none: a night kept before the seed existed
+  // (a version 5 file, or a version 6 one without) resumed past its mirror.
+  // Drawn once and kept before a call is sent; never drawn again (head's
+  // message 50, item 5). False when the night could not be kept.
+  Future<bool> _seeded() async {
     final n = _night!;
-    final o = n.opening ?? Opening();
+    if (n.seed != null) return true;
+    return _keep(n.opening, n.usage, seed: _random.nextInt(maxSeed + 1));
+  }
+
+  Future<void> _askNext() async {
+    final o = _night!.opening ?? Opening();
     _to(Stage.waiting, o.turns.isEmpty ? Wait.first : Wait.next);
+    if (!await _seeded()) return;
+    final n = _night!;
     final NextAnswer answer;
     try {
       answer = await send.next(openingRequest(n, await reader.kept()));
@@ -585,8 +596,9 @@ final class Session extends ChangeNotifier {
   }
 
   Future<void> _read() async {
-    final n = _night!;
     _to(Stage.waiting, Wait.readings);
+    if (!await _seeded()) return;
+    final n = _night!;
     final NightAnswer answer;
     try {
       answer = await reader.read(n);

@@ -11,6 +11,7 @@ import {
   holdsListWord,
   objectIn,
   occursIn,
+  once,
   passOf,
   run,
   seeded,
@@ -20,10 +21,10 @@ import {
 const call = (id: string): Call => ({ step: id as Call['step'], model: 'stand-in', input: 1, output: 1, cacheRead: 0, cacheWrite: 0, cost: 0 });
 
 /** An asker answering each id from its own queue, in order; a thrown value is thrown. */
-export function scripted(answers: Record<string, (string | Error)[]>): { ask: Asker; asked: { id: string; words: string }[] } {
-  const asked: { id: string; words: string }[] = [];
-  const ask: Asker = async (id, words) => {
-    asked.push({ id, words });
+export function scripted(answers: Record<string, (string | Error)[]>): { ask: Asker; asked: { id: string; words: string; more: Parameters<Asker>[2] }[] } {
+  const asked: { id: string; words: string; more: Parameters<Asker>[2] }[] = [];
+  const ask: Asker = async (id, words, more) => {
+    asked.push({ id, words, more });
     const next = answers[id]?.shift();
     if (next === undefined) throw new Error(`unscripted ${id}`);
     if (next instanceof Error) throw next;
@@ -82,6 +83,40 @@ test("a model's failure is a failed try; the build's is not", async () => {
 test('a check alone, again after an amendment', async () => {
   const { ask } = scripted({ 'X-check': [fail] });
   assert.deepEqual((await checked(ask, check, 'a')).passed, false);
+});
+
+test('a check alone passing: passed, and its one call', async () => {
+  const { ask } = scripted({ 'X-check': [pass] });
+  const done = await checked(ask, check, 'a');
+  assert.equal(done.passed, true);
+  assert.equal(done.calls.length, 1);
+});
+
+test('once: the answer and its call; a model failure is none', async () => {
+  const { ask } = scripted({ X: ['{"x":"a"}', new ModelFailure(529)] });
+  const first = await once(ask, 'X', 'w');
+  assert.deepEqual(first.answer, { x: 'a' });
+  assert.equal(first.calls.length, 1);
+  const second = await once(ask, 'X', 'w');
+  assert.equal(second.answer, null);
+  assert.equal(second.calls.length, 0);
+});
+
+test('fills and blocks reach the asker; a retry sends them', async () => {
+  const { ask, asked } = scripted({ X: ['{"y":1}', '{"x":"a"}'], 'X-check': [pass] });
+  const more = { fills: { a: '1' }, blocks: ['b'] };
+  await run(ask, { id: 'X', words: 'w', ...more, parse, check, tries: 2 });
+  assert.deepEqual(asked.map((a) => a.id), ['X', 'X', 'X-check']);
+  assert.deepEqual(asked[0]?.more, more);
+  assert.deepEqual(asked[1]?.more, more);
+  assert.deepEqual(asked[2]?.more, {});
+  assert.equal(asked[0]?.words, asked[1]?.words);
+});
+
+test('the verdict: broken all strings, should_hold a boolean', () => {
+  assert.equal(passOf({ pass: true, broken: [1] }), null);
+  assert.equal(passOf({ pass: true }), null);
+  assert.equal(passOf({ pass: true, broken: [], should_hold: 'yes' }), null);
 });
 
 test('the verdict, read strictly', () => {

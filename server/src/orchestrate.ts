@@ -68,6 +68,7 @@ export function passOf(answer: Record<string, unknown>): boolean | null {
   const { pass, broken } = answer;
   if (typeof pass !== 'boolean' || !Array.isArray(broken) || !broken.every((b) => typeof b === 'string')) return null;
   if (Object.keys(answer).some((k) => k !== 'pass' && k !== 'broken' && k !== 'should_hold')) return null;
+  if ('should_hold' in answer && typeof answer['should_hold'] !== 'boolean') return null;
   return pass && broken.length === 0;
 }
 

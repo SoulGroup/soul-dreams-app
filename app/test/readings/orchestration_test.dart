@@ -21,7 +21,7 @@ import '../journal/zones.dart';
 import 'readings_test.dart' show FakeServer, band;
 
 const _lines = {'W1': '[w1]', 'W3': null, 'W4': '[w4]', 'MP21': '[mp21]', 'MP22': null, 'W17': null};
-const _state = {'seed': 3, 'judged': <Object?>[]};
+const _state = {'opaque': 3, 'judged': <Object?>[]};
 
 void main() {
   final beta = 'Ab0' * 16;
@@ -127,13 +127,14 @@ void main() {
   });
 
   group('a session', () {
+    late JournalStore store;
     late Journal journal;
     late List<Night> nights;
     late List<(String, Map<String, Object?>)> sent;
     late List<({Turn? next, Map<String, Object?>? state})> script;
 
     setUp(() async {
-      final store = await JournalStore.open(MemoryJournalFiles());
+      store = await JournalStore.open(MemoryJournalFiles());
       journal = Journal(store, zone: const FixedZone(1), random: Random(4));
       nights = nightsFromFixtures();
       for (final n in nights) {
@@ -142,15 +143,15 @@ void main() {
       sent = [];
       script = [
         (next: Turn(TurnKind.stoodOut), state: _state),
-        (next: Turn(TurnKind.stance), state: {..._state, 'seed': 4}),
-        (next: null, state: {..._state, 'seed': 5}),
+        (next: Turn(TurnKind.stance), state: {..._state, 'opaque': 4}),
+        (next: null, state: {..._state, 'opaque': 5}),
       ];
     });
 
-    Session session(Night n) => Session(
+    Session session(Night n, [int draw = 9]) => Session(
       journal: journal,
       id: n.id,
-      random: Random(9),
+      random: Random(draw),
       send: OpeningSend(
         mirror: (body) async {
           sent.add(('mirror', body));
@@ -193,9 +194,9 @@ void main() {
       expect(second.opening!.turns.last.line, isNull);
       expect(sent[2].$2['state'], _state);
       expect(await s.answer('[stance]'), isTrue);
-      expect(sent[3].$2['state'], {..._state, 'seed': 4});
+      expect(sent[3].$2['state'], {..._state, 'opaque': 4});
       expect(sent.last.$1, 'reading');
-      expect(sent.last.$2['state'], {..._state, 'seed': 5});
+      expect(sent.last.$2['state'], {..._state, 'opaque': 5});
       expect((await kept(n)).readings, [Reading(0, '[one]', why: '[why]')]);
       expect(lineOf((await kept(n)).opening!.turns.first, Lang.en), '[w1]');
       // The night's seed: drawn once at Start Interpretation, kept, sent as a bare number.
@@ -206,6 +207,55 @@ void main() {
           if (path != 'mirror') body['seed'],
       ], everyElement(seed));
       expect(sent.first.$2.containsKey('seed'), isFalse);
+    });
+
+    // A night kept before the seed existed, resumed (a version 5 file, or a
+    // version 6 one with no seed): the first call draws and keeps it.
+    Future<Night> resting(Opening opening) async {
+      final n = nights[0].withOpening(opening);
+      expect(n.seed, isNull);
+      await store.save(n);
+      return n;
+    }
+
+    final drawn = Random(9).nextInt(maxSeed + 1);
+
+    test('a night resumed at its mirror sends one seed, kept', () async {
+      final n = await resting(Opening(mirror: nights[0].dreams, built: nights[0].dreams, lines: OpeningLines.fromJson(_lines)));
+      final s = session(n);
+      await s.start();
+      expect(await s.looksRight(), isTrue);
+      expect(await s.answer('[stood]'), isTrue);
+      // A later session, with another source of chance, keeps the first seed.
+      final later = session(n, 10);
+      await later.start();
+      expect(await later.answer('[stance]'), isTrue);
+      expect((await kept(n)).seed, drawn);
+      expect([for (final (_, body) in sent) body['seed']], everyElement(drawn));
+      expect(sent.last.$1, 'reading');
+    });
+
+    test('a night resumed amid its turns sends one seed, kept', () async {
+      final n = await resting(Opening(turns: [Turn(TurnKind.stoodOut)], lines: OpeningLines.fromJson(_lines), state: _state));
+      final s = session(n);
+      await s.start();
+      expect(await s.answer('[stood]'), isTrue);
+      expect((await kept(n)).seed, drawn);
+      final later = session(n, 10);
+      await later.start();
+      expect(await later.answer('[stance]'), isTrue);
+      expect(await later.answer('[asked]'), isTrue);
+      expect((await kept(n)).seed, drawn);
+      expect([for (final (_, body) in sent) body['seed']], everyElement(drawn));
+      expect(sent.map((r) => r.$1), ['opening', 'opening', 'opening', 'reading']);
+    });
+
+    test('a night resumed with Interpret Now set reads with one seed', () async {
+      final n = await resting(Opening(turns: [Turn(TurnKind.stoodOut).withAnswer('[stood]')], now: true));
+      await session(n).start();
+      expect(sent.map((r) => r.$1), ['reading']);
+      expect(sent.single.$2['seed'], drawn);
+      expect((await kept(n)).seed, drawn);
     });
   });
 

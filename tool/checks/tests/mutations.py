@@ -666,6 +666,9 @@ MUTATIONS = [
      ['test_modelgen.Generate.test_no_waking_table_refuses']),
     ('modelgen.py', "LENS_PRACTICE, WAKING]", "LENS_PRACTICE]",
      ['test_modelgen.G1Model.test_the_waking_pass_missing_is_refused']),
+    # The Opus review of the engine (D91): a budget table cut short refuses.
+    ('modelgen.py', "    if len(budget) != 5:", "    if False:",
+     ['test_modelgen.Generate.test_a_budget_table_of_four_rows_refuses']),
     # Head's message 52 (question 30): the list of "none" answers, fed by TECH·6 when it is filed.
     ('modelgen.py', "{name: en + sv for", "{name: en for",
      ['test_modelgen.Generate.test_nothing_is_the_filed_list_in_both_languages']),

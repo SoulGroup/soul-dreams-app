@@ -108,7 +108,15 @@ class Generate(unittest.TestCase):
 
     def test_a_budget_table_out_of_order_refuses(self):
         files = sources()
-        files[modelgen.LENS_PRACTICE] = files[modelgen.LENS_PRACTICE].replace(b'| 2 | 2 |', b'| 3 | 2 |')
+        three, four = b'| 3 | 3 | len 3 |', b'| 4 | 3 | len 4 |'
+        files[modelgen.LENS_PRACTICE] = files[modelgen.LENS_PRACTICE].replace(three + b'\n' + four, four + b'\n' + three)
+        with self.assertRaises(modelgen.ModelError) as e:
+            made(files)
+        self.assertEqual(e.exception.code, 'budget-table-shape')
+
+    def test_a_budget_table_of_four_rows_refuses(self):
+        files = sources()
+        files[modelgen.LENS_PRACTICE] = files[modelgen.LENS_PRACTICE].replace(b'| 5 | 3 | len 5 |\n', b'').rstrip(b'\n')
         with self.assertRaises(modelgen.ModelError) as e:
             made(files)
         self.assertEqual(e.exception.code, 'budget-table-shape')

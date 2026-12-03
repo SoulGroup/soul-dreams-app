@@ -10,7 +10,8 @@
 // and purchase in the most dreams. A reading whose span fails, twice, is not
 // offered; a decline that fails, or a second decline, gives its slot to the
 // next tradition with purchase, else the slot stays empty; no reading
-// passing at all is the failed reading (C4-P·6). The press (Q) waits for
+// passing, while one failed or nothing is shown, is the failed reading
+// (C4-P·6; a night of passing declines alone is shown, C156-I ruling 8). The press (Q) waits for
 // TECH·5's additions and the series question (X) for the recurrence, so the
 // band carries neither (the plan's questions 3 and 7). Nothing is logged but
 // codes and numbers (R3).
@@ -116,10 +117,10 @@ export async function readLive(
   const usage: Call[] = [];
   const turns = request.turns ?? [];
   const dreams = request.dreams;
-  const night = { lang: request.lang, dreams, turns, seed: request.seed ?? 0 };
   // The night's seed, from the phone (head's message 50, item 5).
   const seed = request.seed;
   if (seed === undefined) throw new Error('no-seed');
+  const night = { lang: request.lang, dreams, turns, seed };
   let state = request.state ?? freshState();
   const { lenses, budget, nothing } = ctx.inserts;
   const labels = lenses.map((l) => l.label);
@@ -196,10 +197,13 @@ export async function readLive(
   const grounded = (img: Image): string[] =>
     labels.filter((label) => purchases.some((p) => p.label === label && p.word === img.word && p.purchase && p.needs.length === 0));
   const anchor = chosen === null ? [] : seeded(grounded(chosen), seed);
-  const spill = seeded(
-    chain.slice(1).flatMap(grounded).filter((l, i, all) => all.indexOf(l) === i && !anchor.includes(l)),
-    seed + 1,
-  );
+  // The spill goes to the next image in the chain's order (Lens Practice
+  // §3.3); the seed orders only the traditions within one image.
+  const spill: string[] = [];
+  chain.slice(1).forEach((img, at) => {
+    const fresh = grounded(img).filter((l) => !anchor.includes(l) && !spill.includes(l));
+    spill.push(...seeded(fresh, seed + 1 + at));
+  });
   const byWaking = (label: string): boolean => {
     const w = wakingOf(label);
     if (w === null || !given[w]) return false;
