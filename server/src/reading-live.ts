@@ -85,17 +85,19 @@ interface Purchase {
 }
 
 /** The checks N's answer may fail, by code (head's message 50, item 16): what a second composition is told. */
-export type NFailure =
-  | 'not_the_output'
-  | 'why_dream_not_in_the_night'
-  | 'why_span_over_ten_words'
-  | 'why_span_not_in_its_dream'
-  | 'why_line_without_its_span'
-  | 'paragraph_dream_not_in_the_night'
-  | 'paragraph_span_not_in_its_dream'
-  | 'paragraph_without_its_span'
-  | 'paragraphs_over_the_budget'
-  | 'reading_without_a_paragraph';
+export const N_FAILURES = [
+  'not_the_output',
+  'why_dream_not_in_the_night',
+  'why_span_over_ten_words',
+  'why_span_not_in_its_dream',
+  'why_line_without_its_span',
+  'paragraph_dream_not_in_the_night',
+  'paragraph_span_not_in_its_dream',
+  'paragraph_without_its_span',
+  'paragraphs_over_the_budget',
+  'reading_without_a_paragraph',
+] as const;
+export type NFailure = (typeof N_FAILURES)[number];
 
 interface Block {
   readonly kind: 'reading' | 'decline';
@@ -168,6 +170,7 @@ export async function readLive(
       parse: (a) => {
         if (keysOf(a) !== 'lenses' || !Array.isArray(a['lenses'])) return null;
         const out: Purchase[] = [];
+        let claimed = 0;
         for (const l of a['lenses'] as unknown[]) {
           if (!isRecord(l) || keysOf(l) !== 'images,label' || !labels.includes(l['label'] as string) || !Array.isArray(l['images'])) return null;
           for (const i of l['images'] as unknown[]) {
@@ -177,9 +180,13 @@ export async function readLive(
             if (!needs.every((n) => (NEEDS as readonly unknown[]).includes(n))) return null;
             if (!chain.some((c) => c.word === word)) return null;
             // Purchase stands only on the account's own words.
+            if (purchase) claimed++;
             out.push({ label: l['label'] as string, word, purchase: purchase && occursIn(evidence, dreams.join('\n')), needs: needs as Need[] });
           }
         }
+        // What K gave, as numbers (D191): its lenses, entries, the purchases it claimed, those that stand
+        // on the account's own words, and those standing with a need.
+        safeLog('purchaseRead', [(a['lenses'] as unknown[]).length, out.length, claimed, out.filter((p) => p.purchase).length, out.filter((p) => p.purchase && p.needs.length > 0).length]);
         return out;
       },
     });
@@ -297,13 +304,19 @@ export async function readLive(
       const answer = n.answer;
       const declining = answer?.['kind'] === 'decline';
       const made = answer === null ? 'not_the_output' : checkBlock(answer, label === second);
+      // How each try ended, as numbers (D191): the tradition's place, the attempt, then 0 passed,
+      // 1 and up the check the build refused it by, 20 N-check said no, 21 its verdict unreadable, 22 no answer.
+      const tried = (outcome: number): void => safeLog('readingTried', [labels.indexOf(label), attempt, outcome]);
       if (typeof made === 'string') {
+        tried(answer === null ? 22 : N_FAILURES.indexOf(made) + 1);
         if (declining) return { label, block: null, declineFailed: true };
         failedCheck = { code: made };
         continue;
       }
       const verdict = await once(ask, 'N-check', nCheck.words(made));
       usage.push(...verdict.calls);
+      const verdictPassed = verdict.answer === null ? null : passOf(verdict.answer);
+      tried(verdictPassed === true ? 0 : verdictPassed === null ? 21 : 20);
       if (verdict.answer !== null && passOf(verdict.answer) === true) return { label, block: made, declineFailed: false };
       if (made.kind === 'decline') return { label, block: null, declineFailed: true };
       const broken = Array.isArray(verdict.answer?.['broken']) ? (verdict.answer?.['broken'] as unknown[]) : [];
@@ -314,6 +327,7 @@ export async function readLive(
   const shown: { label: string; block: Block }[] = [];
   let failed = 0;
   let declines = 0;
+  let unfilled = 0;
   let batch = queue.splice(0, spend.lenses);
   while (batch.length > 0) {
     const done = await Promise.all(batch.map(compose));
@@ -337,8 +351,11 @@ export async function readLive(
     // A reading that failed is not offered and not replaced; a decline that
     // failed, or a second decline, gives its slot to the next tradition with
     // purchase, else the slot stays empty (head's message 51 on 29).
+    unfilled = open;
     batch = queue.splice(0, open);
   }
+  // The places at the end, as numbers: readings shown, declines shown, readings failed, places a decline left open.
+  safeLog('readingEnd', [shown.filter((x) => x.block.kind === 'reading').length, shown.filter((x) => x.block.kind === 'decline').length, failed, unfilled]);
   if (!shown.some((s) => s.block.kind === 'reading') && (failed > 0 || shown.length === 0)) throw new Error('reading-unreadable');
   // What is shown goes in its groups' order, each group's own in a seeded order
   // that means nothing (Lens Practice §7): the choice followed the chain, the

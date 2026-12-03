@@ -255,6 +255,35 @@ test('a reply that is not json is a failed route', async () => {
   assert.deepEqual([reply.status, reply.body], [502, null]);
 });
 
+test('no answer: the error named by kind and code', async () => {
+  const refused = Object.assign(new TypeError('fetch failed with words'), { cause: Object.assign(new Error('inner words'), { code: 'UND_ERR_SOCKET' }) });
+  const failing = (async () => {
+    throw refused;
+  }) as unknown as typeof fetch;
+  const reply = await makeSend('https://example.test/', 'k', failing)('reading', {});
+  assert.deepEqual([reply.status, reply.body, reply.error], [0, null, 'TypeError UND_ERR_SOCKET']);
+  const timed = (async () => {
+    throw new DOMException('too long', 'TimeoutError');
+  }) as unknown as typeof fetch;
+  assert.equal((await makeSend('https://example.test/', 'k', timed)('reading', {})).error, 'TimeoutError');
+  const bare = (async () => {
+    throw 'a string';
+  }) as unknown as typeof fetch;
+  assert.equal((await makeSend('https://example.test/', 'k', bare)('reading', {})).error, 'unknown');
+});
+
+test('a route with no answer saves its error beside the status', async () => {
+  const server = fake();
+  const send = async (route: Route, body: unknown): Promise<Reply> =>
+    route === 'reading' ? { status: 0, body: null, ms: 71000, error: 'TimeoutError' } : server.send(route, body);
+  const { d, saved } = deps(send);
+  const log = logged();
+  await runNights({ ...d, only: ['n-one'] });
+  log.restore();
+  assert.deepEqual(saved.find(([, name]) => name === 'reading')?.[2], { status: 0, ms: 71000, body: null, error: 'TimeoutError' });
+  assert.deepEqual(saved.find(([, name]) => name === 'mirror')?.[2], { status: 200, ms: 3, body: { dreams: ['alpha beta gamma delta'], usage: [call('mirror')] } });
+});
+
 test('the runner reads the key file; one folder to a night', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'night-'));
   const defines = join(dir, 'defines.json');

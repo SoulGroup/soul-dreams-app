@@ -83,8 +83,16 @@ export const LOG_EVENTS = [
   'readingPlan',
   // A try the build refused (D190): the step's place in STEPS, then 0 its answer
   // was no object, 1 its shape or rules refused it, 2 a check's verdict was
-  // unreadable, 3 a check said no. Numbers only.
+  // unreadable, 3 a check said no; kind 0 adds the text's length and its first and last
+  // character's code. Numbers only.
   'answerRefused',
+  // What K gave (D191): its lenses, entries, the purchases claimed, those that
+  // stand on the account's own words, those standing with a need; how each try
+  // of a tradition's reading ended (its place, the attempt, the outcome); and
+  // the places at the end (readings, declines, failed, declines left open).
+  'purchaseRead',
+  'readingTried',
+  'readingEnd',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

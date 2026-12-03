@@ -11649,4 +11649,19 @@ test's meaning or a check's strength (R14).
     (D184). The Mac cannot read the Cohort 0 log (R13): the owner brings its `modelFailed`, `answerRefused`,
     `markersPlaced`, `readingPlan`, `mirrorFailed` and `readingFailed` lines for the run.
 
+14. **D191 (the owner): the second whole-night run, six failures, the log's cause lines.** (a) Both mirrors failed with
+    `mirrorFailed 10000` and no `modelFailed`: step A answered, and the build threw `mirror-unreadable`; the table's row
+    for A says "invalid JSON: no split, nothing shown", so the build was wrong to fail the night. It now hands the dreams
+    back as sent with no split and logs why as numbers (`answerRefused`: 0 no object, with the text's length and its
+    first and last character's code; 1 other keys; 2 dreams unreadable); a failed call still fails the mirror. (b) Five
+    readings failed after `readingPlan`, with no `modelFailed` and no `answerRefused`: K was asked and answered (its
+    answer was read), every plan shows no purchase standing (the fourth number is 0 on all six), so the ranking held
+    only the tradition the asking offers; its N then failed, in the code D190 did not log (the build's own check of N's
+    block, N-check's verdict). New numbers: `purchaseRead` (K's lenses, entries, claimed, standing, with a need),
+    `readingTried` (tradition, attempt, outcome: 0 passed, 1 and up the check refused by place, 20 N-check no, 21 its
+    verdict unreadable, 22 no answer) and `readingEnd` (readings, declines, failed, places left open). (c) Night 2's
+    reading answered nothing at all (status 0, 71 s, no `readingFailed` in the log): the script now keeps the error's
+    kind and code in the night's file. (d) `modelFailed 26 8 -3` (D-check cut at its cap) is Model Work's. Rows S712
+    to S725.
+
 *No matter where you are on your journey, the steps you take are equally important.*

@@ -8,10 +8,11 @@
 // Context is on, the sentences it keeps (D134): never an id, a date or
 // anything of the phone (R4). Nothing here logs or keeps anything (R3).
 import type { Instruction } from './instructions.ts';
-import type { Call, Caller, Prompt } from './models.ts';
+import { type Call, type Caller, type Prompt, STEPS } from './models.ts';
 import type { Lines, State } from './opening-live.ts';
 import { isSeed, stateOf } from './opening-live.ts';
 import { type Ask, type Lang, READING_BODY_LIMIT } from './reading.ts';
+import { safeLog } from './safe-log.ts';
 import { type Kind, type Next, NEXT_KINDS, type Turn, follows, shaped, turnsOf } from './turns.ts';
 
 export { NEXT_KINDS, follows };
@@ -184,8 +185,30 @@ export async function mirrorNight(instructions: readonly Instruction[], request:
   const answer = mirroredOf(text);
   const splitsAlone = answer !== undefined && !('dreams' in answer) && 'splits' in answer;
   const dreams = splitsAlone ? [...request.dreams] : parseMirrored(text, request.dreams.length);
-  if (dreams === null) throw new Error('mirror-unreadable');
+  // The table's row for A: an answer not read gives no split and shows nothing
+  // (steps.json, A's on_failure); the dreams are the phone's own. Logged as numbers (D191).
+  if (dreams === null) {
+    refused(text);
+    return { dreams: [...request.dreams], splits: [], usage: [call] };
+  }
   return { dreams, splits: splitsOf(text, request.dreams.length), usage: [call] };
+}
+
+// Why step A's answer was not read, as numbers only: 0 not an object (with its length and its
+// first and last character's code), 1 keys other than dreams and splits (or neither), 2 dreams unreadable.
+function refused(text: string): void {
+  const place = STEPS.indexOf('mirror');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = undefined;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    safeLog('answerRefused', [place, 0, text.length, text.charCodeAt(0) || 0, text.charCodeAt(text.length - 1) || 0]);
+  } else {
+    safeLog('answerRefused', [place, 'dreams' in parsed && Object.keys(parsed).every((k) => k === 'dreams' || k === 'splits') ? 2 : 1]);
+  }
 }
 
 /** The opening's next turn, and the call that chose it. */

@@ -91,7 +91,7 @@ async function asked(ask: Asker, id: string, words: string, more: Parameters<Ask
     const { text, call } = await ask(id, words, more);
     calls.push(call);
     const answer = objectIn(text);
-    if (answer === null) safeLog('answerRefused', [placeOf(id), 0]);
+    if (answer === null) safeLog('answerRefused', [placeOf(id), 0, text.length, text.charCodeAt(0) || 0, text.charCodeAt(text.length - 1) || 0]);
     return answer;
   } catch (failure) {
     if (failure instanceof ModelFailure) {

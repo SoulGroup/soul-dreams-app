@@ -3,6 +3,8 @@
 // and the stand-ins, which add nothing and imitate nothing (C4-T item 4).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ModelFailure, STEPS } from '../src/models.ts';
+import { setSink } from '../src/safe-log.ts';
 import {
   MIRROR_LIMIT,
   NEXT_KINDS,
@@ -153,20 +155,40 @@ test("step A's answer, splits alone: the dreams are those sent", async () => {
   assert.deepEqual(none.splits, []);
 });
 
-test('neither dreams nor splits, or another key: the mirror fails', async () => {
-  const request = { lang: 'en' as const, dreams: ['a'] };
-  for (const text of ['{}', JSON.stringify({ splits: [], more: 1 }), JSON.stringify({ starts: [] }), 'splits']) {
+// Step A's table row: invalid JSON gives no split and shows nothing (steps.json, A's on_failure);
+// the dreams are those the phone sent, which A never rewrites.
+test('step A not read: no split, dreams as sent', async () => {
+  const request = { lang: 'en' as const, dreams: ['a', 'b'] };
+  const fenced = '```json\n' + JSON.stringify({ splits: [] }) + '\n```';
+  const texts = ['{}', JSON.stringify({ splits: [], more: 1 }), JSON.stringify({ starts: [] }), 'splits', fenced, '', JSON.stringify({ dreams: ['x'] })];
+  for (const text of texts) {
     const ask = async () => ({ text, call: { step: 'mirror' as const, model: 'stand-in' as const, cost: 0, ...ZERO } });
-    await assert.rejects(mirrorNight([], request, ask), /mirror-unreadable/, text);
+    const got = await mirrorNight([], request, ask);
+    assert.deepEqual(got.dreams, request.dreams, text);
+    assert.deepEqual(got.splits, [], text);
+    assert.equal(got.usage.length, 1, text);
   }
 });
 
-test('a mirror answer not of the night fails it', async () => {
-  const ask = async () => ({
-    text: JSON.stringify({ dreams: ['x', 'y'] }),
-    call: { step: 'mirror' as const, model: 'stand-in' as const, cost: 0, ...ZERO },
-  });
-  await assert.rejects(mirrorNight([], { lang: 'en', dreams: ['a'] }, ask));
+test('a model failing at step A still fails the mirror', async () => {
+  const ask = async () => {
+    throw new ModelFailure(529);
+  };
+  await assert.rejects(mirrorNight([], { lang: 'en', dreams: ['a'] }, ask), ModelFailure);
+});
+
+test('step A not read: a number logged, never its words', async () => {
+  const lines: string[] = [];
+  const restore = setSink((l) => lines.push(l));
+  const request = { lang: 'en' as const, dreams: ['a'] };
+  const answer = (text: string) => async () => ({ text, call: { step: 'mirror' as const, model: 'stand-in' as const, cost: 0, ...ZERO } });
+  await mirrorNight([], request, answer('```json\n{}\n```'));
+  await mirrorNight([], request, answer(JSON.stringify({ splits: [], more: 1 })));
+  await mirrorNight([], request, answer(JSON.stringify({ dreams: ['x', 'y'] })));
+  await mirrorNight([], request, answer(JSON.stringify({ splits: [] })));
+  restore();
+  const place = STEPS.indexOf('mirror');
+  assert.deepEqual(lines, [`answerRefused ${place} 0 14 96 96`, `answerRefused ${place} 1`, `answerRefused ${place} 2`]);
 });
 
 test('a turn: its kind, line, image and a non-blank answer', () => {

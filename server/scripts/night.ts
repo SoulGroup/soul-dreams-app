@@ -43,6 +43,8 @@ export interface Reply {
   /** The answer's JSON, or null where it was none. */
   readonly body: unknown;
   readonly ms: number;
+  /** Where no answer came (status 0): the error's kind and code, never its message. */
+  readonly error?: string;
 }
 
 export type Send = (route: Route, body: unknown) => Promise<Reply>;
@@ -100,6 +102,14 @@ export function keyFrom(text: string): string {
   return key;
 }
 
+/** A failed request's kind and code (its name, and its cause's code where it has one): never a message. */
+function errorKind(failure: unknown): string {
+  if (!(failure instanceof Error)) return 'unknown';
+  const cause = (failure as { cause?: unknown }).cause;
+  const code = typeof cause === 'object' && cause !== null ? (cause as { code?: unknown }).code : undefined;
+  return typeof code === 'string' ? `${failure.name} ${code}` : failure.name;
+}
+
 /** The server's route as the phone calls it: a POST with the key as a bearer and nothing else of the caller. */
 export function makeSend(server: string, key: string, fetchFn: typeof fetch): Send {
   return async (route, body) => {
@@ -118,8 +128,8 @@ export function makeSend(server: string, key: string, fetchFn: typeof fetch): Se
         json = null;
       }
       return { status: response.status, body: json, ms: Date.now() - started };
-    } catch {
-      return { status: 0, body: null, ms: Date.now() - started };
+    } catch (failure) {
+      return { status: 0, body: null, ms: Date.now() - started, error: errorKind(failure) };
     }
   };
 }
@@ -179,7 +189,7 @@ export async function runNights(deps: NightDeps): Promise<NightResult> {
     // One route: saved whole, its calls counted; its answer, or null when it failed.
     const hop = async (route: Route, body: Record<string, unknown>, name: string): Promise<Record<string, unknown> | null> => {
       const reply = await deps.send(route, body);
-      deps.save(night.key, name, { status: reply.status, ms: reply.ms, body: reply.body });
+      deps.save(night.key, name, { status: reply.status, ms: reply.ms, body: reply.body, ...(reply.error === undefined ? {} : { error: reply.error }) });
       steps.push({ route, name, status: reply.status, ms: reply.ms });
       for (const c of callsOf(reply.body)) {
         total.calls++;
