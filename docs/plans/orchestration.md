@@ -11675,4 +11675,52 @@ test's meaning or a check's strength (R14).
     whether a reading or a decline) and, for the reflection, the rule that refused U's answer (`answerRefused`, kind 1,
     its second number 1 to 8) or U-check's verdict (2 unreadable, 3 no). Rows S726 to S740.
 
+17. **D193 withdrawn (head's message 54, 2026-12-03).** The floor of three by seeded fill was built, tested and not
+    committed; the head's message 54 supersedes it ("do NOT build it") and it is dropped. Its patch is kept outside the
+    repository (`.scratch/for-build-chat/floor-D193-dropped.patch`). The 16 rows whose target text earlier tasks changed
+    (S155, S266, S267, S381, S389, S429, S430, S540, S553, S556, S576, S594, S611, S616, S664, S706) are repointed with
+    the amendment's rows below, not before.
+
+## Part 9 · Fourth amendment: head's message 54, the readings chosen by fit (2026-12-03)
+
+Test-first, targeted rows (D126), an Opus review of the selection and the parallel replacements (D91), every long job
+tracked (D185). No instruction file is changed (R7); the intake copies the head's.
+
+1. **Intake (done in the build, the owner runs it).** `instructions_import.py` takes `schemas.json` beside the settings
+   table, a JSON object copied as it is and fingerprinted (refusal code `bad-schemas`; it may not be the settings
+   table's name). Tests and rows in `tool/checks/tests/`. After the intake: read the new K, K-check, N, N-check,
+   `schemas.json` and `steps.json`, and the tests that name the old ones move with them.
+2. **Schemas.** The loader reads `schemas.json`; each step that names one sends it as its structured output. A script
+   sends each schema once in a test call (the owner runs it on his define file; an unsupported feature answers 400, and
+   the build adapts, never the schema: changing one breaks that step's cache).
+3. **Selection (item 2 of the message; K's `rule_after` governs).** Three readings every night and three the cap; the
+   depth score sets only the length (second paragraph at 4 and 5). K ranks by degree (strong, some, little, none); ties
+   within a degree by the night's seed, never K's order; the degrees and the order go to the night's record (numbers in
+   the log, never shown, never counted across nights). The shown order is the seed's. A need never drops a tradition:
+   it goes to N as what the reading may not assume. K-check runs over every entry above "none". A weaker fit (little,
+   none, any replacement) is one image and one paragraph, and the second paragraph only to a reading in the full shape.
+   The grounding check stays W17 in D.
+4. **Replacements, never by output.** The three first in the order are composed in parallel; for each, two spares
+   follow speculatively, three at a time, down the whole ranked order ("none" included, standing on the chain's chosen
+   image). Which three show is decided by the ranked order alone: a place goes to a replacement only when the one above
+   declines, or fails its checks after its one recomposition; a decline shows only when the order is exhausted;
+   unneeded readings are dropped unshown, never kept or compared. The exact test: T2 declines, T4 and T5 come back
+   first, shown are T1, T3, T4, never T5.
+5. **Record per night, as numbers:** the replacements tried, their cost, and the time from the bridge answer to the
+   first reading (a new `readingTimed`/`readingEnd` pair; R3).
+6. **Depth score.** An asking of "nothing" adds 0: "none" is no answer, or an answer matching TECH·6's "nothing" list as
+   a whole answer (ignoring case and final punctuation); the same test for the score and the Waking-Material Pass.
+7. **The arc.** A generated table (the checked copy, G1's kind) holds one yes or no per lens, derived from each lens
+   file's §10 at import; §10's text never enters `server/instructions/lenses/` (G10 unchanged). Question 1 below.
+8. **Lists, pending.** The head's additions to TECH·5 to TECH·9 are the owner's to write into a pending file with its
+   fingerprint, as the pending lines are (R1: I write no word on any check list). Question 2 below.
+9. **Known-bad fixtures on the real model.** A live script runs every check's known-bad fixtures on the model its
+   place names in the three-model plan; a Haiku check that misses one is moved to Sonnet by the settings table (the
+   head's, not mine). The owner runs it.
+10. **The watch.** The count of how often each tradition reads, over all dreamers, from the `readingGiven` lines by a
+    log query the owner runs; never per dreamer, never optimised (R3, R4).
+11. **Order of work:** (a) intake; (b) schemas and the loader; (c) selection, replacements and the exact test, with
+    rows; (d) depth score; (e) arc table; (f) record; (g) the scripts of 2, 9 and 10; (h) rows repointed, the full
+    guard tests, the Opus review, the commit; (i) the redeploy and the whole-night run, three readings a night.
+
 *No matter where you are on your journey, the steps you take are equally important.*
