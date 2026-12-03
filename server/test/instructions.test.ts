@@ -79,17 +79,25 @@ test('the fingerprints file is never an instruction', () => {
 
 // D182: the inserts the build makes from the checked copies, read strictly.
 test('the inserts: marks, lenses and budget, refused on any doubt', () => {
-  const lens = { label: 'L', file: 'a-b.md', night: false };
+  const lens = { label: 'L', file: 'a-b.md', night: false, waking: null };
   const budget = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }]));
-  const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens), budget };
+  const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens), budget, nothing: [] };
   assert.equal(parseInserts(JSON.stringify(good)).marks['W1 Must'], 'must one');
+  assert.deepEqual(parseInserts(JSON.stringify({ ...good, nothing: ['x', 'y'] })).nothing, ['x', 'y']);
+  const asking = { ...good, lenses: [...good.lenses.slice(1), { ...lens, waking: 'asking' }] };
+  assert.equal(parseInserts(JSON.stringify(asking)).lenses[11]?.waking, 'asking');
   const bad = [
     '{',
     JSON.stringify({ ...good, extra: 1 }),
+    JSON.stringify({ marks: good.marks, lenses: good.lenses, budget }),
+    JSON.stringify({ ...good, nothing: 'none' }),
+    JSON.stringify({ ...good, nothing: [''] }),
     JSON.stringify({ ...good, marks: { x: '' } }),
     JSON.stringify({ ...good, lenses: good.lenses.slice(1) }),
     JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, file: '../x.md' }] }),
     JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, night: 'yes' }] }),
+    JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, waking: 'station' }] }),
+    JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { label: 'L', file: 'a-b.md', night: false }] }),
     JSON.stringify({ ...good, budget: { ...budget, '5': { lenses: 4, length: 'x' } } }),
   ];
   for (const text of bad) assert.throws(() => parseInserts(text), (e: Error) => e.message === 'inserts-file', text);
@@ -97,4 +105,14 @@ test('the inserts: marks, lenses and budget, refused on any doubt', () => {
   assert.equal(real.lenses.length, 12);
   assert.deepEqual([1, 2, 3, 4, 5].map((n) => real.budget[String(n) as '1'].lenses), [1, 2, 3, 3, 3]);
   assert.deepEqual(real.lenses.filter((l) => l.night).map((l) => l.file), ['talmudic.md', 'biblical.md']);
+  // TECH·6 is not filed: no answer to the asking is none by its words yet (head's message 52).
+  assert.deepEqual(real.nothing, []);
+  // The Waking-Material Pass's table: the stance adds Talmudic's purchase, the asking Biblical's; nothing else.
+  assert.deepEqual(
+    real.lenses.filter((l) => l.waking !== null).map((l) => [l.file, l.waking]),
+    [
+      ['talmudic.md', 'stance'],
+      ['biblical.md', 'asking'],
+    ],
+  );
 });

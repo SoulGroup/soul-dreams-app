@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ModelFailure } from '../src/models.ts';
 import {
+  askingPresent,
   chainOrder,
   composeLines,
   depthScore,
@@ -254,6 +255,16 @@ test('stood out, came back, and the depth score', () => {
   assert.equal(depthScore(turns, state), 3);
   assert.equal(depthScore(turns.slice(0, 2), state), 2);
   assert.equal(depthScore([], { ...state, markers: 'failed' }), 1);
+});
+
+// Head's message 52 (question 30): an asking answer the filed list calls none is no asking for K's purchase; the score is unchanged.
+test('an asking answer on the nothing list is not an asking', () => {
+  const turns = [t('asking', 'Nothing.')];
+  assert.equal(askingPresent(turns, asked()), true);
+  assert.equal(askingPresent(turns, asked(), ['nothing', 'inga']), false);
+  assert.equal(askingPresent([t('asking', 'the bell')], asked(), ['nothing']), true);
+  assert.equal(askingPresent(turns, asked({ f: { asked: ['was it a bell'], thanked: false } }), ['nothing']), true);
+  assert.equal(depthScore(turns, asked({ markers: [] })), 2);
 });
 
 test('G-check drops the markers it fails', async () => {

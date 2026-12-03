@@ -4,20 +4,21 @@
 // here, placeholders only (R2).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Inserts } from '../src/instructions.ts';
+import type { Inserts, Waking } from '../src/instructions.ts';
 import { freshState, type State } from '../src/opening-live.ts';
 import { readLive, sectionFive } from '../src/reading-live.ts';
 import type { Turn } from '../src/turns.ts';
 import { scripted } from './orchestrate.test.ts';
 
 const labels = Array.from({ length: 12 }, (_, i) => `L${i}`);
-const inserts = (night: number[] = []): Inserts => ({
+const inserts = (night: number[] = [], waking: Record<number, Waking> = {}, nothing: string[] = []): Inserts => ({
   marks: {},
-  lenses: labels.map((label, i) => ({ label, file: `l${i}.md`, night: night.includes(i) })),
+  nothing,
+  lenses: labels.map((label, i) => ({ label, file: `l${i}.md`, night: night.includes(i), waking: waking[i] ?? null })),
   budget: Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }])) as Inserts['budget'],
 });
-const ctx = (night: number[] = []) => ({
-  inserts: inserts(night),
+const ctx = (night: number[] = [], waking: Record<number, Waking> = {}, nothing: string[] = []) => ({
+  inserts: inserts(night, waking, nothing),
   lensText: (file: string) => ['## 3. A', `account ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
   rulesOf: (id: string) => `[rules ${id}]`,
 });
@@ -80,8 +81,74 @@ test('a tradition needing what was not told is never chosen', async () => {
   ];
   const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
   const { ask } = scripted({ K: [k(rows)], N: [block('reading')], 'N-check': [pass] });
-  const read = await readLive(ask, request([t('stance', 'x')], low), ctx());
+  const read = await readLive(ask, request([t('stance', 'x')], low), ctx([], { 2: 'stance' }));
   assert.deepEqual(read.readings.map((r) => r.lens), [2]);
+});
+
+// Head's message 50, item 1: the Waking-Material Pass's table decides which
+// tradition an answer may supply, and its purchase comes after the dream's.
+test('the stance supplies only a tradition the table names for it', async () => {
+  const rows = [
+    { label: 'L1', word: 'a door', purchase: true, needs: ['tonight_stance'] },
+    { label: 'L2', word: 'a door', purchase: true, needs: ['tonight_stance'] },
+    { label: 'L4', word: 'a door', purchase: true, needs: ['session_asking'] },
+  ];
+  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
+  const { ask } = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass] });
+  const read = await readLive(ask, request([t('stance', 'x')], low), ctx([], { 1: 'asking', 2: 'stance', 4: 'stance' }));
+  assert.deepEqual(read.readings.map((r) => r.lens), [2]);
+});
+
+test('a purchase by waking material is spent after the spill', async () => {
+  const rows = [
+    { label: 'L2', word: 'a door', purchase: true, needs: ['tonight_stance'] },
+    { label: 'L5', word: 'a boat', purchase: true },
+  ];
+  const n = [block('reading', [{ dream: 2, span: 'a boat', text: 'on "a boat".' }]), block('reading')];
+  const { ask } = scripted({ K: [k(rows)], N: n, 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] });
+  const read = await readLive(ask, request([t('stance', 'x')]), ctx([], { 2: 'stance' }));
+  assert.deepEqual(read.readings.map((r) => r.lens), [5, 2]);
+  // No stance told: it supplies nothing.
+  const none = scripted({ K: [k(rows)], N: [block('reading', [{ dream: 2, span: 'a boat', text: 'on "a boat".' }])], 'N-check': [pass] });
+  assert.deepEqual((await readLive(none.ask, request(), ctx([], { 2: 'stance' }))).readings.map((r) => r.lens), [5]);
+});
+
+test('the asking alone lets its tradition read, after the dream', async () => {
+  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
+  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
+  const asked = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] });
+  const read = await readLive(asked.ask, request([t('asking', 'x')], low), ctx([], { 7: 'asking' }));
+  assert.deepEqual(read.readings.map((r) => r.lens), [1, 7]);
+  const none = scripted({ K: [k(rows)], N: [block('reading')], 'N-check': [pass] });
+  const without = await readLive(none.ask, request([], low), ctx([], { 7: 'asking' }));
+  assert.deepEqual(without.readings.map((r) => r.lens), [1]);
+});
+
+// Head's message 52 (question 30): TECH·6, once filed, makes a listed answer "none"; until then only no answer is.
+test('an asking answer the nothing list names supplies nothing', async () => {
+  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
+  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
+  const said = request([t('asking', 'Nothing.')], low);
+  const o = ['{"diverges":null}', '{"diverges":null}'];
+  const unfiled = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: o });
+  assert.deepEqual((await readLive(unfiled.ask, said, ctx([], { 7: 'asking' }))).readings.map((r) => r.lens), [1, 7]);
+  const filed = scripted({ K: [k(rows)], N: [block('reading')], 'N-check': [pass] });
+  assert.deepEqual((await readLive(filed.ask, said, ctx([], { 7: 'asking' }, ['nothing']))).readings.map((r) => r.lens), [1]);
+});
+
+test('the bridge supplies only on the image it was asked of', async () => {
+  const on = (word: string) => [
+    { label: 'L1', word: 'a door', purchase: true },
+    { label: 'L3', word, purchase: true, needs: ['day_residue'] },
+  ];
+  const bridged = [t('bridge', 'x')];
+  const o = ['{"diverges":null}', '{"diverges":null}'];
+  const chosen = scripted({ K: [k(on('a door'))], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: o });
+  assert.deepEqual((await readLive(chosen.ask, request(bridged), ctx([], { 3: 'bridge' }))).readings.map((r) => r.lens), [1, 3]);
+  const other = scripted({ K: [k(on('a boat'))], N: [block('reading')], 'N-check': [pass] });
+  assert.deepEqual((await readLive(other.ask, request(bridged), ctx([], { 3: 'bridge' }))).readings.map((r) => r.lens), [1]);
+  const unbridged = scripted({ K: [k(on('a door'))], N: [block('reading')], 'N-check': [pass] });
+  assert.deepEqual((await readLive(unbridged.ask, request(), ctx([], { 3: 'bridge' }))).readings.map((r) => r.lens), [1]);
 });
 
 test('anchor before spill', async () => {

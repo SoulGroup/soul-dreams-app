@@ -11554,5 +11554,23 @@ test's meaning or a check's strength (R14).
    file is the plan-state copy passed through the splitter (Task 14b needed no split of its own).
 4. **Task 14b's patch repaired once**: the rewrite of a test's string in item 2 had put one unprefixed line into
    its hunk for `reading-live.test.ts`; the hunk was corrected by hand (its old side gains the line, nothing else).
+5. **Task 14c** applied with no G4 refusal and no change to its block (server rows 138 of 138, app rows 363 of 363 on
+   the four changed files and the eight new ones).
+6. **Task 11b: head's message 52 (question 30), built in the block's place for the asking.** "None" is no answer, or an
+   answer the filed TECH·6 holds; TECH·6 is not filed, so only no answer is none, and the asking counts toward the
+   depth score as before. Beyond the block: `modelgen.py` writes `nothing` into `inserts.json` (the words of TECH·6 in
+   both languages, empty today, filling itself when `wordsgen.py` reads a sixth section; filing it also needs
+   `wordsgen.py`'s five-section rule widened, which is the owner's import); `Inserts` gains `nothing`, read strictly;
+   `askingPresent` takes it as an optional third argument (default empty, so the depth score never passes it) and
+   `readLive` passes it. An answer is none when it equals a listed word, case, spaces and the marks around it aside.
+   Tests: one in `opening-live.test.ts`, one in `reading-live.test.ts`, two in `test_modelgen.py`, and the strict
+   read in `instructions.test.ts`; rows S591 and S592 (server) and two guard mutations. Counts: server `ℹ tests 501`
+   (the block's 499 and the two new), server rows 571 and guard mutations 298 (the block's 569 and 296, and the new).
+   The block's S590 and one guard mutation's fragment were shortened under D184, and its S584 (which named the line
+   that now carries `nothing`) is repointed to it; S592 keeps every name used (`nothing.slice(1)`), as a row in `src/` must. The block's note for the head
+   (question 30) is answered by this; its other cases stand.
+7. **A wait that never ended (D185).** Task 14c's first server-row run died with its shell and the wait loop on its
+   output file never returned; the run was repeated as a tracked background job (11 minutes). From then on every long
+   job is tracked, with an expected duration and a limit of twice that.
 
 *No matter where you are on your journey, the steps you take are equally important.*

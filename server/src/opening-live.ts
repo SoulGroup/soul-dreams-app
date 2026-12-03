@@ -329,12 +329,25 @@ export function chainOrder(
   return out;
 }
 
-/** Whether the asking is present (The Opening, "The asking"): an asking answer, or a question the dreamer put about the dream. */
-export function askingPresent(turns: readonly Turn[], state: State): boolean {
-  if (answerOf(turns, 'asking') !== null) return true;
+/**
+ * Whether the asking is present (The Opening, "The asking"): an asking
+ * answer, or a question the dreamer put about the dream. An answer the
+ * filed list of "none" words holds is no asking (head's message 52,
+ * question 30); [nothing] is empty until that list is filed, and the depth
+ * score never passes it.
+ */
+export function askingPresent(turns: readonly Turn[], state: State, nothing: readonly string[] = []): boolean {
+  const said = answerOf(turns, 'asking');
+  if (said !== null && !isNone(said, nothing)) return true;
   if (state.judged.some((j) => j.asked !== null)) return true;
   return state.f !== null && state.f !== 'unjudged' && state.f.asked.length > 0;
 }
+
+/** Whether [answer] is one of the "none" words: the same words, case aside, bare of the marks around them. */
+const isNone = (answer: string, nothing: readonly string[]): boolean => {
+  const bare = (s: string): string => s.trim().replace(/^[\p{P}\s]+|[\p{P}\s]+$/gu, '').toLowerCase();
+  return nothing.some((w) => bare(w) === bare(answer));
+};
 
 /** The depth score (The Opening, "The depth score"): min(5, 1 + unresolved images + asking). */
 export function depthScore(turns: readonly Turn[], state: State): number {

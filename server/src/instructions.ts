@@ -47,11 +47,20 @@ export function readInstructions(dir: URL): Instruction[] {
 export const INSERTS = 'inserts/inserts.json';
 export const LENS_FOLDER = 'lenses/';
 
-/** One admitted lens, in W13's order: its label, its file (sections 3, 4, 5, 6, 11), whether it has an account of a night. */
+/** The waking answer the Waking-Material Pass's table says may add a lens's purchase (head's message 50, item 1). */
+export const WAKING = ['stance', 'asking', 'bridge'] as const;
+export type Waking = (typeof WAKING)[number];
+
+/**
+ * One admitted lens, in W13's order: its label, its file (sections 3, 4, 5,
+ * 6, 11), whether it has an account of a night, and the waking answer that
+ * may add its purchase, or null.
+ */
 export interface Lens {
   readonly label: string;
   readonly file: string;
   readonly night: boolean;
+  readonly waking: Waking | null;
 }
 
 /** What a depth score buys (Lens Practice §3.2): its lens count and its Length cell, word for word. */
@@ -60,11 +69,17 @@ export interface Budget {
   readonly length: string;
 }
 
-/** Each build-time mark's text, word for word from a checked copy; the twelve lenses; the budget by score. */
+/**
+ * Each build-time mark's text, word for word from a checked copy; the twelve
+ * lenses; the budget by score; and the words of the founder's list that mark
+ * an answer to the asking as none (TECH·6, empty until it is filed: head's
+ * message 52, question 30).
+ */
 export interface Inserts {
   readonly marks: Readonly<Record<string, string>>;
   readonly lenses: readonly Lens[];
   readonly budget: Readonly<Record<'1' | '2' | '3' | '4' | '5', Budget>>;
+  readonly nothing: readonly string[];
 }
 
 const record = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -80,8 +95,9 @@ export function parseInserts(text: string): Inserts {
   } catch {
     return bad();
   }
-  if (!record(json) || Object.keys(json).sort().join() !== 'budget,lenses,marks') return bad();
-  const { marks, lenses, budget } = json;
+  if (!record(json) || Object.keys(json).sort().join() !== 'budget,lenses,marks,nothing') return bad();
+  const { marks, lenses, budget, nothing } = json;
+  if (!Array.isArray(nothing) || !nothing.every((w) => typeof w === 'string' && w.trim() !== '')) return bad();
   if (!record(budget) || Object.keys(budget).sort().join() !== '1,2,3,4,5') return bad();
   for (const b of Object.values(budget)) {
     if (!record(b) || Object.keys(b).sort().join() !== 'length,lenses') return bad();
@@ -91,16 +107,18 @@ export function parseInserts(text: string): Inserts {
   if (!record(marks) || !Object.values(marks).every((v) => typeof v === 'string' && v.trim() !== '')) return bad();
   if (!Array.isArray(lenses) || lenses.length !== 12) return bad();
   const list = lenses.map((l: unknown): Lens => {
-    if (!record(l) || Object.keys(l).sort().join() !== 'file,label,night') return bad();
-    const { label, file, night } = l;
+    if (!record(l) || Object.keys(l).sort().join() !== 'file,label,night,waking') return bad();
+    const { label, file, night, waking } = l;
     if (typeof label !== 'string' || label.trim() === '' || typeof night !== 'boolean') return bad();
     if (typeof file !== 'string' || !/^[a-z-]+\.md$/.test(file)) return bad();
-    return Object.freeze({ label, file, night });
+    if (waking !== null && !(WAKING as readonly unknown[]).includes(waking)) return bad();
+    return Object.freeze({ label, file, night, waking: waking as Waking | null });
   });
   return Object.freeze({
     marks: Object.freeze({ ...(marks as Record<string, string>) }),
     lenses: Object.freeze(list),
     budget: Object.freeze(budget as unknown as Inserts['budget']),
+    nothing: Object.freeze([...(nothing as string[])]),
   });
 }
 

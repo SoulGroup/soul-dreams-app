@@ -3,7 +3,8 @@
 // did not reach them (Interpret Now), the budget from the depth score, K's
 // purchase on dream material, the traditions chosen (anchor before spill,
 // a seeded order inside each group; never one whose reading needs what was
-// not told), one N for each in parallel with its span checked and N-check,
+// not told; then those whose purchase exists only because of waking
+// material, as the Waking-Material Pass's table allows), one N for each in parallel with its span checked and N-check,
 // a decline at most once a night, O's divergence on a block that passed and
 // N-check again, then the arc (P, P-check) by the lens with a night account
 // and purchase in the most dreams. A reading whose span fails, twice, is not
@@ -13,7 +14,7 @@
 // TECH·5's additions and the series question (X) for the recurrence, so the
 // band carries neither (the plan's questions 3 and 7). Nothing is logged but
 // codes and numbers (R3).
-import type { Inserts } from './instructions.ts';
+import type { Inserts, Waking } from './instructions.ts';
 import type { Call } from './models.ts';
 import {
   askingPresent,
@@ -120,7 +121,7 @@ export async function readLive(
   const seed = request.seed;
   if (seed === undefined) throw new Error('no-seed');
   let state = request.state ?? freshState();
-  const { lenses, budget } = ctx.inserts;
+  const { lenses, budget, nothing } = ctx.inserts;
   const labels = lenses.map((l) => l.label);
   const band: Band = { press: null, series: null };
 
@@ -133,13 +134,20 @@ export async function readLive(
   const chain = chosen === null ? order : [chosen, ...order.filter((i) => !same(i, chosen))];
   const score = depthScore(turns, state);
   const spend = budget[String(score) as '1'];
-  const told: Readonly<Record<Need, boolean>> = {
-    station: false,
-    history: false,
-    asking_of_the_night: false,
-    day_residue: false,
-    tonight_stance: answered(turns, 'stance'),
-    session_asking: askingPresent(turns, state),
+  // Waking material, for purchase only (Lens Practice §3.1, §3.3): each
+  // answer supplies only what its question draws, and only to a tradition
+  // the Waking-Material Pass's table names for it (head's message 50, item
+  // 1); the bridge, only on the image it was asked of. Nothing else is told.
+  const draws: Readonly<Record<Waking, Need>> = { stance: 'tonight_stance', asking: 'session_asking', bridge: 'day_residue' };
+  const given: Readonly<Record<Waking, boolean>> = {
+    stance: answered(turns, 'stance'),
+    asking: askingPresent(turns, state, nothing),
+    bridge: answered(turns, 'bridge'),
+  };
+  const wakingOf = (label: string): Waking | null => lenses.find((l) => l.label === label)?.waking ?? null;
+  const supplies = (label: string, need: Need, img: Image): boolean => {
+    const w = wakingOf(label);
+    return w !== null && given[w] && draws[w] === need && (w !== 'bridge' || (chosen !== null && same(img, chosen)));
   };
   const evidenced = (m: Marker) => ({ marker: m.marker, evidence: dreams.some((d) => occursIn(m.evidence, d)) ? m.evidence : '' });
 
@@ -177,18 +185,34 @@ export async function readLive(
     purchases = ran.value;
   }
 
-  // The traditions: those with purchase on the chosen image first, then the
-  // spill's, each group in the night's seeded order; never one needing what
-  // was not told. None with purchase anywhere: drawn by the seed, each to read
-  // or decline (C156-I ruling 8).
-  const eligible = (img: Image): string[] =>
-    labels.filter((label) => purchases.some((p) => p.label === label && p.word === img.word && p.purchase && p.needs.every((n) => told[n])));
-  const anchor = chosen === null ? [] : seeded(eligible(chosen), seed);
+  // The traditions: those with purchase on the chosen image's dream material
+  // first, then the spill's, then those whose purchase exists only because
+  // of waking material (grounded on the chosen image, never with anchor:
+  // Lens Practice §3.3), each group in the night's seeded order; never one
+  // needing what was not told. The asking alone meets Biblical's clause 3,
+  // with no dream clause beside it (the pass's table; WM-4). None with
+  // purchase anywhere: drawn by the seed, each to read or decline (C156-I
+  // ruling 8).
+  const grounded = (img: Image): string[] =>
+    labels.filter((label) => purchases.some((p) => p.label === label && p.word === img.word && p.purchase && p.needs.length === 0));
+  const anchor = chosen === null ? [] : seeded(grounded(chosen), seed);
   const spill = seeded(
-    chain.slice(1).flatMap(eligible).filter((l, i, all) => all.indexOf(l) === i && !anchor.includes(l)),
+    chain.slice(1).flatMap(grounded).filter((l, i, all) => all.indexOf(l) === i && !anchor.includes(l)),
     seed + 1,
   );
-  const ranked = anchor.length + spill.length > 0 ? [...anchor, ...spill] : seeded(labels, seed);
+  const byWaking = (label: string): boolean => {
+    const w = wakingOf(label);
+    if (w === null || !given[w]) return false;
+    if (w === 'asking') return true;
+    return chain.some((img) =>
+      purchases.some((p) => p.label === label && p.word === img.word && p.purchase && p.needs.length > 0 && p.needs.every((n) => supplies(label, n, img))),
+    );
+  };
+  const waking = seeded(
+    labels.filter((l) => !anchor.includes(l) && !spill.includes(l) && byWaking(l)),
+    seed + 3,
+  );
+  const ranked = anchor.length + spill.length + waking.length > 0 ? [...anchor, ...spill, ...waking] : seeded(labels, seed);
   const queue = [...ranked];
 
   // N, its span checked by the server, then N-check, composed again once.

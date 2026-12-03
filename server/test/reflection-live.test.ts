@@ -8,7 +8,7 @@ import { reflectLive } from '../src/reflection-live.ts';
 import type { ReflectionRequest } from '../src/reflection.ts';
 import { scripted } from './orchestrate.test.ts';
 
-const lenses: Lens[] = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, file: 'x.md', night: false }));
+const lenses: Lens[] = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, file: 'x.md', night: false, waking: null }));
 const ctx = { lenses, rulesOf: (id: string) => `[rules ${id}]` };
 const read: ReflectionRequest = {
   lang: 'en',

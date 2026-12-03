@@ -11,9 +11,21 @@
 #    the step files carry that a copy can fill, its text (`marks`), and
 #    the twelve lenses in W13's order (`lenses`): each one's label, its
 #    file, and whether its section 10 opens by saying it has an account of
-#    a night (`night`, the arc's speakers, Lens Practice §9); and Lens
+#    a night (`night`, the arc's speakers, Lens Practice §9), and which
+#    waking answer may add its purchase (`waking`, below); and Lens
 #    Practice §3.2's table, the lenses and the length each depth score
 #    buys (`budget`, its Length cells word for word).
+# 3. `waking`: from the Waking-Material Pass's "The table" (head's message
+#    50, item 1), each admitted lens's row, by its file. Its last cell
+#    ("What waking material could ADD") opens with the answer: "The stance
+#    answer", "The asking answer" or "The bridge answer" give `stance`,
+#    `asking` or `bridge`, and "Nothing" gives null; any other opening, a
+#    row not of six cells, an answer on a row whose VALUE is not NAMES, or
+#    a lens with no row or two refuses. None of its words is copied.
+# 4. `nothing`, in the same file: the words of the founder's list TECH·6
+#    (head's message 52, question 30), both languages, which mark an answer
+#    to the asking as none. TECH·6 is not filed yet, so it is empty; it
+#    fills itself when the lists file carries the section.
 #
 # The marks it fills: `TECH·n English` (the founder's list, items joined
 # by ", "); `<handle> Must` and `<handle> Never` (the register's columns);
@@ -45,6 +57,11 @@ LENS_PRACTICE = 'docs/source/lens-practice.md'
 BUDGET_HEAD = '| Score | Lenses for the night | Length |'
 BUDGET_ROW = re.compile(r'^\| ([1-5]) \| ([1-3]) \| (\S.*\S) \|$')
 CLOSE = 'docs/source/the-close.md'
+WAKING = 'docs/source/lens-register-waking-material-pass.md'
+WAKING_HEADING = '## The table'
+WAKING_ROW = re.compile(r'^\| (lens-[a-z-]+\.md) \(')
+WAKING_ANSWERS = (('The stance answer', 'stance'), ('The asking answer', 'asking'), ('The bridge answer', 'bridge'),
+                  ('Nothing', None))
 INSERTS_FILE = INSERTS + 'inserts.json'
 # W13's parts, in its order (C155-I items 2 and 3), and the file of each.
 LENS_NAMES = ('jungian', 'adlerian', 'existential-phenomenological', 'artemidorus', 'islamic-tabir', 'sufi',
@@ -56,6 +73,7 @@ COPY_HEADING = '## Copy the founder must write'
 MARK = re.compile('⟨([^⟩]*)⟩')
 ITEM = re.compile(r'^(\d+)\. ')
 TECH = re.compile(r'^(TECH·[1-5]) English$')
+NOTHING = 'TECH·6'
 REGISTER_MARK = re.compile(r'^(\S+) (Must|Never)$')
 DOC_MARK = re.compile(r'^(D8|Close) item (\d+) (Must|Fails if)$')
 
@@ -72,7 +90,7 @@ def lens_source(name):
 
 def copies():
     # The checked copies only this generator reads.
-    return [OPENING, CLOSE, LENS_PRACTICE] + [lens_source(n) for n in LENS_NAMES]
+    return [OPENING, CLOSE, LENS_PRACTICE, WAKING] + [lens_source(n) for n in LENS_NAMES]
 
 
 def sources():
@@ -140,6 +158,35 @@ def budget_of(text):
     return budget
 
 
+def waking_of(text):
+    # The table's rows, from its heading to the next `## `: {file: answer}.
+    lines = text.split('\n')
+    try:
+        at = lines.index(WAKING_HEADING)
+    except ValueError:
+        raise ModelError('waking-table-missing')
+    found = {}
+    for line in lines[at + 1:]:
+        if line.startswith('## '):
+            break
+        m = WAKING_ROW.match(line)
+        if not m:
+            continue
+        cells = [c.strip() for c in line.strip().strip('|').split(' | ')]
+        if len(cells) != 6:
+            raise ModelError('waking-table-shape')
+        cell = cells[5].lstrip('*')
+        answers = [code for opening, code in WAKING_ANSWERS if cell.startswith(opening)]
+        if len(answers) != 1:
+            raise ModelError('waking-answer-unknown')
+        if answers[0] is not None and cells[1] != '**NAMES**':
+            raise ModelError('waking-table-shape')
+        if m.group(1) in found:
+            raise ModelError('waking-row-twice')
+        found[m.group(1)] = answers[0]
+    return found
+
+
 def register_rows(data):
     rows = list(csv.DictReader(io.StringIO(text_of(data, 'register-not-text'))))
     return {r['handle']: r for r in rows}
@@ -194,18 +241,24 @@ def generate(read, step_files):
     if len(labels) != len(LENS_NAMES) or any(not l.strip() for l in labels):
         raise ModelError('labels-shape')
     try:
-        lists = {name: en for name, en, _ in wordsgen.read_lists(read(LISTS))}
+        filed = wordsgen.read_lists(read(LISTS))
+        lists = {name: en for name, en, _ in filed}
+        words = {name: en + sv for name, en, sv in filed}
     except wordsgen.WordsError:
         raise ModelError('lists-shape')
     docs = {'D8': copy_items(text_of(read(OPENING), 'opening-not-text')),
             'Close': copy_items(text_of(read(CLOSE), 'close-not-text'))}
+    waking = waking_of(text_of(read(WAKING), 'waking-not-text'))
     outputs = {}
     lenses = []
     for name, label in zip(LENS_NAMES, labels):
         text = text_of(read(lens_source(name)), 'lens-not-text')
         path = LENSES + name + '.md'
         outputs[path] = lens_file(label, text)
-        lenses.append({'label': label, 'file': name + '.md', 'night': night_of(text)})
+        if 'lens-%s.md' % name not in waking:
+            raise ModelError('waking-row-missing')
+        lenses.append({'label': label, 'file': name + '.md', 'night': night_of(text),
+                       'waking': waking['lens-%s.md' % name]})
     marks = {}
     for mark in marks_in(step_files):
         tech = TECH.match(mark)
@@ -225,7 +278,8 @@ def generate(read, step_files):
                 raise ModelError('register-cell-empty')
             marks[mark] = text
     budget = budget_of(text_of(read(LENS_PRACTICE), 'lens-practice-not-text'))
-    body = json.dumps({'marks': marks, 'lenses': lenses, 'budget': budget}, ensure_ascii=False, indent=1, sort_keys=True)
+    body = json.dumps({'marks': marks, 'lenses': lenses, 'budget': budget, 'nothing': words.get(NOTHING, [])},
+                      ensure_ascii=False, indent=1, sort_keys=True)
     outputs[INSERTS_FILE] = (body + '\n').encode('utf-8')
     return outputs
 

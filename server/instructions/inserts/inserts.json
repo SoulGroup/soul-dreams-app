@@ -25,62 +25,74 @@
   {
    "file": "jungian.md",
    "label": "Jungian",
-   "night": false
+   "night": false,
+   "waking": null
   },
   {
    "file": "adlerian.md",
    "label": "Adlerian",
-   "night": false
+   "night": false,
+   "waking": null
   },
   {
    "file": "existential-phenomenological.md",
    "label": "Existential",
-   "night": false
+   "night": false,
+   "waking": null
   },
   {
    "file": "artemidorus.md",
    "label": "Artemidorus",
-   "night": false
+   "night": false,
+   "waking": null
   },
   {
    "file": "islamic-tabir.md",
    "label": "Islamic taʿbīr",
-   "night": false
+   "night": false,
+   "waking": null
   },
   {
    "file": "sufi.md",
    "label": "Sufi – Ibn ʿArabī",
-   "night": false
+   "night": false,
+   "waking": null
   },
   {
    "file": "talmudic.md",
    "label": "Talmudic",
-   "night": true
+   "night": true,
+   "waking": "stance"
   },
   {
    "file": "biblical.md",
    "label": "Biblical",
-   "night": true
+   "night": true,
+   "waking": "asking"
   },
   {
    "file": "asclepian.md",
    "label": "Asclepian",
-   "night": false
+   "night": false,
+   "waking": null
   },
   {
    "file": "tibetan-dream-yoga.md",
    "label": "Tibetan Dream Yoga",
-   "night": false
+   "night": false,
+   "waking": null
   },
   {
    "file": "advaita.md",
    "label": "Advaita Vedanta",
-   "night": false
+   "night": false,
+   "waking": null
   },
   {
    "file": "zhuangzi-liezi.md",
    "label": "Zhuangzi–Liezi",
-   "night": false
+   "night": false,
+   "waking": null
   }
  ],
  "marks": {
@@ -122,5 +134,6 @@
   "W8 Never": "Read as the app having chosen, or imply the other images were dismissed (L1).",
   "W9 Must": "Say no tradition reads the image pointed at, and name the one read instead (§7 W9).",
   "W9 Never": "Quietly read a different image (L2)."
- }
+ },
+ "nothing": []
 }

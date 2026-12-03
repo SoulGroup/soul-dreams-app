@@ -4,12 +4,14 @@
 import json
 import shutil
 import unittest
+from unittest import mock
 
 from helpers import make_tree, run
 import g1_words
 import guardlib
 import modelgen
 import test_g1_g2
+import wordsgen
 
 CSV = 'app/assets/words/places-register.csv'
 LISTS = 'app/assets/words/founder-lists-for-technology.md'
@@ -43,11 +45,23 @@ def budget_table():
     return ('# LP\n\n' + modelgen.BUDGET_HEAD + '\n|---|---|---|\n' + '\n'.join(rows) + '\n').encode('utf-8')
 
 
+ADDS = {'talmudic': ('NAMES', '**The stance answer**, a.'), 'biblical': ('NAMES', '**The asking answer — alone.** b'),
+        'sufi': ('NAMES', '**The bridge answer — c**'), 'artemidorus': ('NAMES', '**Nothing — neither.** d')}
+
+
+def waking_table():
+    row = '| lens-%s.md (0000) | **%s** ' '| k | c | `s` | %s |'
+    rows = [row % ((n,) + ADDS.get(n, ('DOES NOT', 'Nothing.'))) for n in modelgen.LENS_NAMES + ('other',)]
+    head = '| File | VALUE ' '| Kind | c | s | a |\n|---|\n'
+    after = '\n\n## The count\n\n' '| lens-x.md (1) | **NAMES** | z |\n'
+    return ('# Pass\n\n' + modelgen.WAKING_HEADING + '\n\n' + head + '\n'.join(rows) + after).encode('utf-8')
+
+
 def sources():
     labels = ' / '.join('L%d' % i for i in range(12))
     register = HEADER + 'W13,p,s,x,,m,,,,written,,%s,,\n' % labels + 'W1,p,s,x,,m,must one,never one,,written,,a,b,\n'
     files = {CSV: register.encode('utf-8'), LISTS: lists(), modelgen.OPENING: copy_section(5),
-             modelgen.CLOSE: copy_section(9), modelgen.LENS_PRACTICE: budget_table()}
+             modelgen.CLOSE: copy_section(9), modelgen.LENS_PRACTICE: budget_table(), modelgen.WAKING: waking_table()}
     for i, name in enumerate(modelgen.LENS_NAMES):
         files[modelgen.lens_source(name)] = lens(i, night=i in (6, 7))
     return files
@@ -108,6 +122,47 @@ class Generate(unittest.TestCase):
         self.assertEqual([l['file'] for l in lenses], [n + '.md' for n in modelgen.LENS_NAMES])
         self.assertEqual([i for i, l in enumerate(lenses) if l['night']], [6, 7])
 
+    def test_waking_is_the_pass_table_answer(self):
+        lenses = json.loads(made(sources())[modelgen.INSERTS_FILE])['lenses']
+        got = {l['file']: l['waking'] for l in lenses if l['waking'] is not None}
+        self.assertEqual(got, {'talmudic.md': 'stance', 'biblical.md': 'asking', 'sufi.md': 'bridge'})
+        self.assertEqual(len(lenses), 12)
+
+    def waking_refuses(self, old, new, code):
+        files = sources()
+        files[modelgen.WAKING] = files[modelgen.WAKING].replace(old, new, 1)
+        with self.assertRaises(modelgen.ModelError) as e:
+            made(files)
+        self.assertEqual(e.exception.code, code)
+
+    def test_a_waking_answer_unknown_refuses(self):
+        self.waking_refuses(b'**The stance answer**', b'**The station answer**', 'waking-answer-unknown')
+
+    def test_a_waking_answer_off_a_names_row_refuses(self):
+        self.waking_refuses(b'**NAMES** | k | c | `s` | **The asking', b'**DOES NOT** | k | c | `s` | **The asking',
+                            'waking-table-shape')
+
+    def test_a_waking_row_not_six_cells_refuses(self):
+        self.waking_refuses(b'| k | c | `s` | **The bridge', b'| k | `s` | **The bridge', 'waking-table-shape')
+
+    def test_a_lens_without_its_waking_row_refuses(self):
+        self.waking_refuses(b'| lens-advaita.md', b'| lens-advaita2.md', 'waking-row-missing')
+
+    def test_a_lens_with_two_waking_rows_refuses(self):
+        self.waking_refuses(b'| lens-other.md', b'| lens-sufi.md', 'waking-row-twice')
+
+    def test_no_waking_table_refuses(self):
+        self.waking_refuses(modelgen.WAKING_HEADING.encode('utf-8'), b'## A table', 'waking-table-missing')
+
+    def test_nothing_is_empty_until_tech_6_is_filed(self):
+        self.assertEqual(json.loads(made(sources())[modelgen.INSERTS_FILE])['nothing'], [])
+
+    def test_nothing_is_the_filed_list_in_both_languages(self):
+        real = wordsgen.read_lists
+        with mock.patch.object(wordsgen, 'read_lists', lambda data: real(data) + [('TECH·6', ['n1', 'n2'], ['s1'])]):
+            got = json.loads(made(sources())[modelgen.INSERTS_FILE])['nothing']
+        self.assertEqual(got, ['n1', 'n2', 's1'])
+
     def test_a_lens_file_holds_sections_3_4_5_6_11_alone(self):
         text = made(sources())[guardlib.LENSES + 'sufi.md'].decode('utf-8')
         heads = [l for l in text.split('\n') if l.startswith('## ')]
@@ -164,6 +219,11 @@ class G1Model(unittest.TestCase):
         files = tree()
         del files[modelgen.CLOSE]
         self.assertIn((modelgen.CLOSE, 0, 'model-source-missing'), findings(files))
+
+    def test_the_waking_pass_missing_is_refused(self):
+        files = tree()
+        del files[modelgen.WAKING]
+        self.assertIn((modelgen.WAKING, 0, 'model-source-missing'), findings(files))
 
     def test_a_step_mark_added_needs_its_insert(self):
         files = tree()
