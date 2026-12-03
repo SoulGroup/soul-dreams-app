@@ -22,6 +22,9 @@ export const LOG_EVENTS = [
   'readingGiven',
   'readingRefused',
   'readingFailed',
+  // The lens given a night's second paragraph (ruling 7): its place in the
+  // lenses, a number only.
+  'secondParagraphDrawn',
   // Every model call (head's message 34): its step and model (their places
   // in STEPS and MODELS), its input, output, cache-read and cache-written
   // tokens, and its cost in millionths of a dollar. Numbers only.

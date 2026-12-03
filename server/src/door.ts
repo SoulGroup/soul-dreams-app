@@ -182,6 +182,7 @@ async function giveReading(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
     return { statusCode: 502 };
   }
   safeLog('readingGiven', [read.readings.length]);
+  if (typeof read.second === 'number') safeLog('secondParagraphDrawn', [read.second]);
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },

@@ -17,6 +17,7 @@ import {
   type Asker,
   type Check,
   filled,
+  filledIn,
   holdsListWord,
   isRecord,
   keysOf,
@@ -160,6 +161,13 @@ export interface State {
   readonly chosen: Image | null;
 }
 
+/** The most the opening's state may hold, in characters of JSON: what the phone keeps and sends back (D186, question 9). */
+export const STATE_LIMIT = 65536;
+
+/** [state] within its bound: past it the markers are dropped, and the reading places them again. */
+const bounded = (state: State): State =>
+  JSON.stringify(state).length <= STATE_LIMIT || !Array.isArray(state.markers) ? state : { ...state, markers: null };
+
 const STATE_KEYS = ['anchors', 'chosen', 'f', 'images', 'judged', 'markers', 'oneImage', 'shape', 'stop'].join();
 const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
 const whole = (x: unknown, least: number): x is number => Number.isInteger(x) && (x as number) >= least;
@@ -194,7 +202,7 @@ const judgedOf = (x: unknown): Judged | null => {
 
 /** [x] as the opening's state, checked whole, or undefined; the phone sends it back as it was given. */
 export function stateOf(x: unknown): State | undefined {
-  if (!isRecord(x) || keysOf(x) !== STATE_KEYS) return undefined;
+  if (!isRecord(x) || keysOf(x) !== STATE_KEYS || JSON.stringify(x).length > STATE_LIMIT) return undefined;
   const { images, shape, oneImage, anchors, judged, stop, f, markers, chosen } = x;
   if (typeof oneImage !== 'boolean' || !strings(anchors)) return undefined;
   const imgs = images === null ? null : imagesOf(images);
@@ -586,7 +594,9 @@ async function bridge(
   // An image whose words the chosen one holds (the same word in another dream, or a part of its phrase) is no echo of it.
   const echoes = others.filter((o) => !mentions(chosen.word, o));
   const list = ctx.marks['TECH·3 English'] ?? '';
-  const i = await once(ask, 'I', JSON.stringify({ image: chosen.word, sentences, other_images: others }));
+  // I's file names the other images of the night: the inventory's, one to a line, as C gave them (D186).
+  const fills = { other_images: others.join('\n') };
+  const i = await once(ask, 'I', JSON.stringify({ image: chosen.word, sentences, other_images: others }), { fills });
   usage.push(...i.calls);
   const a = i.answer;
   if (a !== null && keysOf(a) === 'held_back' && a['held_back'] === true) return { held: true };
@@ -598,7 +608,7 @@ async function bridge(
     !holdsListWord(line, list) &&
     !echoes.some((o) => mentions(line, o));
   if (line === null || !fits) return { line: null };
-  const check = await once(ask, 'I-check', JSON.stringify({ line, image: chosen.word, sentences, rules: ctx.rulesOf('I') }));
+  const check = await once(ask, 'I-check', JSON.stringify({ line, image: chosen.word, sentences, rules: filledIn(ctx.rulesOf('I'), fills) }));
   usage.push(...check.calls);
   const v = check.answer;
   if (v !== null && v['should_hold'] === true) return { held: true };
@@ -629,7 +639,7 @@ export async function openLive(ask: Asker, night: Night, given: State | undefine
   let state = given ?? freshState();
   const last = night.turns.at(-1);
   const english = night.lang === 'en';
-  const done = (next: Next): OpenedLive => ({ next, usage, state });
+  const done = (next: Next): OpenedLive => ({ next, usage, state: bounded(state) });
 
   // The first call, after Looks right: the inventory, then what stood out
   // unless the night holds one image (The Opening, "Where the night holds

@@ -113,7 +113,7 @@ export async function readLive(
   ask: Asker,
   request: ReadingRequest & { readonly state?: State },
   ctx: ReadingContext,
-): Promise<{ readings: LiveReading[]; band: Band; usage: Call[] }> {
+): Promise<{ readings: LiveReading[]; band: Band; usage: Call[]; second: number | null }> {
   const usage: Call[] = [];
   const turns = request.turns ?? [];
   const dreams = request.dreams;
@@ -225,7 +225,10 @@ export async function readLive(
     images: chain.filter((i) => i.dream === dream).map((i) => ({ word: i.word, markers: markers.filter((m) => same(m, i)).map(evidenced) })),
   }));
   const chosenMarker = chosen === null ? null : (markers.find((m) => same(m, chosen)) ?? null);
-  const twoIn = score >= 4 && chosen !== null ? chosen.dream : null;
+  // The second paragraph (Lens Practice §3.2; C156-I ruling 7): one block of
+  // the anchor group, drawn by the seed whatever the display order, recorded in
+  // the result. Every anchor block holds a paragraph in the chosen image's dream.
+  const second = score >= 4 && chosen !== null && anchor.length > 0 ? (seeded(anchor, seed + 4)[0] ?? null) : null;
   const nCheck: Check<Block> = {
     id: 'N-check',
     words: (b) => JSON.stringify({ block: { kind: b.kind, why: b.whyText, paragraphs: b.paragraphs.map((p) => p.text) }, rules: ctx.rulesOf('N') }),
@@ -235,7 +238,7 @@ export async function readLive(
   // levels): the block, or the code of the check it failed, which is all a
   // second composition is told (head's message 50, item 16: the rule broken,
   // never the dreamer's words).
-  const checkBlock = (a: Record<string, unknown>): Block | NFailure => {
+  const checkBlock = (a: Record<string, unknown>, may: boolean): Block | NFailure => {
     if (keysOf(a) !== 'kind,paragraphs,why' || (a['kind'] !== 'reading' && a['kind'] !== 'decline')) return 'not_the_output';
     const why = a['why'];
     if (!isRecord(why) || keysOf(why) !== 'dream,marker,span,term,text') return 'not_the_output';
@@ -255,7 +258,7 @@ export async function readLive(
       if (!occursIn(p['span'], dreams[(d as number) - 1] ?? '')) return 'paragraph_span_not_in_its_dream';
       if (!(p['text'] as string).includes((p['span'] as string).trim())) return 'paragraph_without_its_span';
       const here = paragraphs.filter((x) => x.dream === d).length;
-      if (here >= (d === twoIn ? 2 : 1)) return 'paragraphs_over_the_budget';
+      if (here >= (may && chosen !== null && d === chosen.dream ? 2 : 1)) return 'paragraphs_over_the_budget';
       paragraphs.push({ dream: d as number, text: p['text'] as string });
     }
     if (a['kind'] === 'reading' && paragraphs.length === 0) return 'reading_without_a_paragraph';
@@ -278,7 +281,7 @@ export async function readLive(
       account: numbered(dreams),
     };
     const more = {
-      fills: { paragraph_budget: spend.length, second_paragraph_dream: String(chosen?.dream ?? 1) },
+      fills: { paragraph_budget: label === second ? spend.length : budget['1'].length, second_paragraph_dream: String(chosen?.dream ?? 1) },
       blocks: [`${lens.label}\n\n${ctx.lensText(lens.file)}`],
     };
     let failedCheck: { code: NFailure } | { broken: string[] } | null = null;
@@ -288,7 +291,7 @@ export async function readLive(
       usage.push(...n.calls);
       const answer = n.answer;
       const declining = answer?.['kind'] === 'decline';
-      const made = answer === null ? 'not_the_output' : checkBlock(answer);
+      const made = answer === null ? 'not_the_output' : checkBlock(answer, label === second);
       if (typeof made === 'string') {
         if (declining) return { label, block: null, declineFailed: true };
         failedCheck = { code: made };
@@ -332,6 +335,15 @@ export async function readLive(
     batch = queue.splice(0, open);
   }
   if (!shown.some((s) => s.block.kind === 'reading') && (failed > 0 || shown.length === 0)) throw new Error('reading-unreadable');
+  // What is shown goes in its groups' order, each group's own in a seeded order
+  // that means nothing (Lens Practice §7): the choice followed the chain, the
+  // display does not.
+  const group = (l: string): number => (anchor.includes(l) ? 0 : spill.includes(l) ? 1 : waking.includes(l) ? 2 : 3);
+  const display = [0, 1, 2, 3].flatMap((g) => {
+    const inGroup = shown.filter((x) => group(x.label) === g);
+    return g === 1 ? seeded(inGroup, seed + 1) : g === 2 ? seeded(inGroup, seed + 3) : inGroup;
+  });
+  shown.splice(0, shown.length, ...display);
 
   // O on each reading where another stands beside it: one sentence, N-check again, else the block stands without it.
   const readingsShown = shown.filter((s) => s.block.kind === 'reading');
@@ -404,5 +416,5 @@ export async function readLive(
       if (ran.value !== null) readings.push({ lens: labels.indexOf(speaker), text: ran.value.text, kind: 'arc', why: ran.value.why });
     }
   }
-  return { readings, band, usage };
+  return { readings, band, usage, second: second === null ? null : labels.indexOf(second) };
 }

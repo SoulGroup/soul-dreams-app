@@ -230,3 +230,14 @@ test('the prices as read, per million tokens, in millionths per token', () => {
     }
   }
 });
+
+// D186 (question 3): a reply that is refused or cut is billed, so its tokens go with the failure.
+test('a refusal, a cut or another stop carries its tokens', async () => {
+  const counts = { input: 120, output: 30, cacheRead: 0, cacheWrite: 0 };
+  for (const stop of ['refusal', 'max_tokens', 'tool_use']) {
+    const run = anthropicCaller(fake(200, message({ stop_reason: stop })).send, async () => KEY)(opus, prompt, false);
+    await assert.rejects(run, (e: unknown) => e instanceof ModelFailure && JSON.stringify(e.usage) === JSON.stringify(counts), stop);
+  }
+  const bare = anthropicCaller(fake(200, message({ stop_reason: 'max_tokens', usage: {} })).send, async () => KEY)(opus, prompt, false);
+  await assert.rejects(bare, (e: unknown) => e instanceof ModelFailure && e.code === -3 && e.usage === undefined);
+});

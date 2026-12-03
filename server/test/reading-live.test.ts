@@ -8,6 +8,7 @@ import type { Inserts, Waking } from '../src/instructions.ts';
 import { chainOrder, freshState, type State } from '../src/opening-live.ts';
 import { readLive, sectionFive } from '../src/reading-live.ts';
 import type { Turn } from '../src/turns.ts';
+import { type Asker, seeded } from '../src/orchestrate.ts';
 import { scripted } from './orchestrate.test.ts';
 
 const labels = Array.from({ length: 12 }, (_, i) => `L${i}`);
@@ -161,11 +162,33 @@ test('anchor before spill', async () => {
   assert.deepEqual(read.readings.map((r) => r.lens), [1, 5]);
 });
 
-// Lens Practice §3.3: the spill goes to the next image in the chain's order; the seed orders only within one image.
-test('the spill follows the chain, image by image', async () => {
+// Three places, five candidates: the anchor's two first, then one of the spill, the waking one left out.
+test('the places go to the anchor, the spill, then waking', async () => {
+  const rows = [
+    { label: 'L1', word: 'a door', purchase: true },
+    { label: 'L2', word: 'a door', purchase: true },
+    { label: 'L3', word: 'a door', purchase: true, needs: ['tonight_stance'] },
+    { label: 'L5', word: 'a boat', purchase: true },
+    { label: 'L6', word: 'a boat', purchase: true },
+  ];
+  const n = [block('reading'), block('reading'), block('reading')];
+  const o = ['{"diverges":null}', '{"diverges":null}', '{"diverges":null}'];
+  const { ask } = scripted({ K: [k(rows)], N: n, 'N-check': [pass, pass, pass], O: o });
+  const read = await readLive(ask, request([t('stance', 'x')]), ctx([], { 3: 'stance' }));
+  const lenses = read.readings.map((r) => r.lens);
+  assert.equal(lenses.length, 3);
+  assert.ok(lenses.includes(1) && lenses.includes(2), 'the anchor first');
+  assert.equal(lenses.includes(3), false, 'waking last');
+  assert.equal(lenses.includes(5) !== lenses.includes(6), true, 'one of the spill');
+});
+
+// Lens Practice §3.3 chooses the spill by the chain's order, image by image; §7 shows each group in a
+// seeded order that carries no meaning (D186, question 7).
+test('the spill is chosen by chain, shown in seeded order', async () => {
   const three = ['a door in the field', 'a boat on the sea', 'a bell in the hall'];
   const bell = { word: 'a bell', dream: 3 };
   const marks = [door, boat, bell].map((i) => ({ ...i, marker: 'a' as const, evidence: i.word }));
+  let flipped = false;
   for (let seed = 0; seed < 8; seed++) {
     const s = state({ images: [door, boat, bell], markers: marks });
     const [, second, third] = [door, ...chainOrder(marks, [], [], seed).filter((i) => i.word !== door.word)];
@@ -179,8 +202,13 @@ test('the spill follows the chain, image by image', async () => {
     const o = ['{"diverges":null}', '{"diverges":null}', '{"diverges":null}'];
     const { ask } = scripted({ K: [k(rows)], N: n, 'N-check': [pass, pass, pass], O: o });
     const read = await readLive(ask, { ...request([], s), dreams: three, seed }, ctx());
-    assert.deepEqual(read.readings.slice(0, 2).map((r) => r.lens), [1, 2], `seed ${seed}`);
+    const lenses = read.readings.map((r) => r.lens);
+    const last = seeded(['L3', 'L4'], seed + 2)[0] as string;
+    const spill = seeded(['L2', last], seed + 1).map((l) => Number(l.slice(1)));
+    assert.deepEqual(lenses, [1, ...spill], `seed ${seed}`);
+    if (lenses[1] !== 2) flipped = true;
   }
+  assert.ok(flipped, 'the display order is not the chain order');
 });
 
 // What Lens Practice §3.1 and the pass let waking material add: a purchase that stands, with every need supplied.
@@ -275,6 +303,48 @@ test('no prompt holds a kept sentence', async () => {
   await readLive(ask, { ...request(), kept: [sentence] }, ctx());
   assert.ok(asked.length > 4);
   assert.equal(asked.some((a) => JSON.stringify(a).includes(sentence)), false);
+});
+
+// Ruling 7 (C156-I): the second paragraph goes to one block of the anchor group, drawn by the seed,
+// independent of display order, recorded; the others write one paragraph (D186, question 3).
+const longer = whole({ paragraphs: [paragraph('one "a door"'), paragraph('two "a door"')] });
+const fourFold = (seed: number) => {
+  const rows = ['L1', 'L2', 'L3'].map((label) => ({ label, word: 'a door', purchase: true }));
+  const anchor = seeded(['L1', 'L2', 'L3'], seed);
+  const drawn = seeded(anchor, seed + 4)[0] as string;
+  return { rows, anchor, drawn };
+};
+test('the second paragraph goes to one block, drawn by seed', async () => {
+  const seen = new Set<string>();
+  for (let seed = 0; seed < 6; seed++) {
+    const { rows, anchor, drawn } = fourFold(seed);
+    const n = anchor.map((l) => (l === drawn ? longer : block('reading')));
+    const base = scripted({ K: [k(rows)], N: n, 'N-check': [pass, pass, pass], O: ['{"diverges":null}', '{"diverges":null}', '{"diverges":null}'] });
+    const budgets: string[] = [];
+    const ask: Asker = async (id, words, more) => {
+      if (id === 'N') budgets.push(more?.fills?.['paragraph_budget'] ?? '');
+      return base.ask(id, words, more);
+    };
+    const read = await readLive(ask, { ...request([t('asking', 'the bell')]), seed }, ctx());
+    assert.deepEqual(budgets, anchor.map((l) => (l === drawn ? ctx().inserts.budget['4'].length : ctx().inserts.budget['1'].length)), `seed ${seed}`);
+    assert.equal(read.second, Number(drawn.slice(1)), `seed ${seed}`);
+    assert.deepEqual(read.readings.filter((r) => r.text.includes('two "a door"')).map((r) => r.lens), [Number(drawn.slice(1))]);
+    seen.add(drawn);
+  }
+  assert.ok(seen.size > 1, 'the draw varies with the seed');
+});
+
+test('a block outside the draw may not hold two paragraphs', async () => {
+  const { rows, drawn } = fourFold(0);
+  const { ask } = scripted({ K: [k(rows)], N: Array.from({ length: 5 }, () => longer), 'N-check': [pass, pass, pass], O: ['{"diverges":null}'] });
+  const read = await readLive(ask, { ...request([t('asking', 'the bell')]), seed: 0 }, ctx());
+  assert.deepEqual(read.readings.map((r) => r.lens), [Number(drawn.slice(1))]);
+});
+
+test('at score 3 no block is drawn for a second paragraph', async () => {
+  const rows = ['L1', 'L2'].map((label) => ({ label, word: 'a door', purchase: true }));
+  const { ask } = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] });
+  assert.equal((await readLive(ask, request(), ctx())).second, null);
 });
 
 test('a span not in its dream: again, then the failed reading', async () => {

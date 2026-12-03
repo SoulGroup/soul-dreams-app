@@ -30,6 +30,7 @@ test('the events are these', () => {
     'readingGiven',
     'readingRefused',
     'readingFailed',
+    'secondParagraphDrawn',
     'modelUsage',
     'paintingGiven',
     'paintingRefused',

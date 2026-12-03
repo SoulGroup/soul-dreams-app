@@ -337,6 +337,14 @@ test('a reading: 200, the readings and band, the night as sent', async () => {
   assert.deepEqual(lines, ['readingGiven 3']);
 });
 
+// D186 (question 3): the lens given the second paragraph is recorded as a number, and never sent on.
+test('a reading that drew a second paragraph logs the lens place', async () => {
+  const d = deps({ readNight: async () => ({ readings: STAND_IN_READINGS, band: STAND_IN_BAND, usage: USAGE, second: 4 }) });
+  const reply = await makeDoor(d.deps)(event('POST', '/reading', `Bearer ${KEY}`, night));
+  assert.equal(JSON.parse(reply.body ?? '').second, undefined);
+  assert.deepEqual(lines, ['readingGiven 3', 'secondParagraphDrawn 4']);
+});
+
 test('a reading: a base64 body is read as its text', async () => {
   const d = deps();
   const body = Buffer.from(night, 'utf8').toString('base64');

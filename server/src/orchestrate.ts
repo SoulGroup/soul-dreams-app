@@ -80,7 +80,10 @@ async function asked(ask: Asker, id: string, words: string, more: Parameters<Ask
     calls.push(call);
     return objectIn(text);
   } catch (failure) {
-    if (failure instanceof ModelFailure) return null;
+    if (failure instanceof ModelFailure) {
+      if (failure.call !== undefined) calls.push(failure.call);
+      return null;
+    }
     throw failure;
   }
 }

@@ -141,10 +141,15 @@ export interface Answer {
  */
 export class ModelFailure extends Error {
   readonly code: number;
+  /** What a billed failure counted, where its reply carried the counts (a refusal, a cut): numbers only. */
+  readonly usage: Usage | undefined;
+  /** That usage as a counted call, put here by [callModel], so a failed try is still counted. */
+  call: Call | undefined;
 
-  constructor(code: number) {
+  constructor(code: number, usage?: Usage) {
     super('model');
     this.code = code;
+    this.usage = usage;
   }
 }
 
@@ -228,16 +233,25 @@ export async function callModel(step: Step, prompt: Prompt, deps: CallDeps): Pro
     answer = await caller(choice, prompt, deps.caching);
   } catch (failure) {
     // Its code alone, with the step's and the model's places (R3).
-    if (failure instanceof ModelFailure) safeLog('modelFailed', [STEPS.indexOf(step), MODELS.indexOf(choice.model), failure.code]);
+    if (failure instanceof ModelFailure) {
+      safeLog('modelFailed', [STEPS.indexOf(step), MODELS.indexOf(choice.model), failure.code]);
+      // A refused or cut reply is billed: its tokens are counted and logged like any call's.
+      if (failure.usage !== undefined) failure.call = counted(step, choice.model, failure.usage, price);
+    }
     throw failure;
   }
-  const { input, output, cacheRead, cacheWrite } = answer.usage;
+  return { text: answer.text, call: counted(step, choice.model, answer.usage, price) };
+}
+
+/** A call's counts and cost, logged as numbers only. */
+function counted(step: Step, model: ModelChoice['model'], usage: Usage, price: Price): Call {
+  const { input, output, cacheRead, cacheWrite } = usage;
   // A whole number of millionths: the phone keeps a call's cost as an
   // integer and refuses a usage that is not whole, which failed the first
   // real mirror (US prices give fractions: 736 in and 166 out cost 6890.4).
-  const cost = Math.round(costOf(price, answer.usage));
-  safeLog('modelUsage', [STEPS.indexOf(step), MODELS.indexOf(choice.model), input, output, cacheRead, cacheWrite, cost]);
-  return { text: answer.text, call: { step, model: choice.model, input, output, cacheRead, cacheWrite, cost } };
+  const cost = Math.round(costOf(price, usage));
+  safeLog('modelUsage', [STEPS.indexOf(step), MODELS.indexOf(model), input, output, cacheRead, cacheWrite, cost]);
+  return { step, model, input, output, cacheRead, cacheWrite, cost };
 }
 
 /**

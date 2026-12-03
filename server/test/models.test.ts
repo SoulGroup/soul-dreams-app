@@ -210,3 +210,19 @@ test('a model with no caller: the call fails, nothing logged', async () => {
   await assert.rejects(callModel('mirror', prompt, { setup: SETUP, callers: {}, caching: false, live: false }));
   assert.deepEqual(lines, []);
 });
+
+// D186 (question 3): a failed call that was billed is counted and logged like any other.
+test('a failure that carries its tokens is counted, with its cost', async () => {
+  const counts = { input: 7, output: 5, cacheRead: 1, cacheWrite: 2 };
+  const caller: Caller = async () => {
+    throw new ModelFailure(-3, counts);
+  };
+  const callers = { 'stand-in': standInCaller, 'stand-in-scenery': caller };
+  await assert.rejects(
+    callModel('scenery', prompt, { setup: SETUP, callers, caching: false, live: false }),
+    (e: unknown) =>
+      e instanceof ModelFailure &&
+      JSON.stringify(e.call) === JSON.stringify({ step: 'scenery', model: 'stand-in-scenery', input: 7, output: 5, cacheRead: 1, cacheWrite: 2, cost: 0 }),
+  );
+  assert.deepEqual(lines, ['modelFailed 4 1 -3', 'modelUsage 4 1 7 5 1 2 0']);
+});

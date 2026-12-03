@@ -20,6 +20,7 @@ import {
   returned,
   type State,
   stateOf,
+  STATE_LIMIT,
   stoodOutSet,
 } from '../src/opening-live.ts';
 import type { Turn } from '../src/turns.ts';
@@ -351,4 +352,18 @@ test('E anchors on an inventory or a new image only', async () => {
   assert.equal((await run('a ladder')).next.kind, 'question');
   assert.equal((await run('the bell')).next.kind, 'question');
   assert.equal((await run('the glass')).state.stop, 'composition_failed');
+});
+
+// D186 (question 9): the state the phone keeps is bounded, so its next request is never too long.
+test('a state past its bound is refused, or loses its markers', async () => {
+  const s: State = { ...freshState(), images: [{ word: 'door', dream: 1 }], shape: 'full' };
+  assert.equal(stateOf({ ...s, anchors: ['x'.repeat(STATE_LIMIT)] }), undefined);
+  const long = `a door ${'in the field '.repeat(6000)}`.trim();
+  const marks = JSON.stringify({ dreams: [{ dream: 1, images: [{ word: 'a door', markers: [{ marker: 'a', evidence: long }] }] }] });
+  const { ask } = scripted({ G: [marks], 'G-check': [JSON.stringify({ fail: [] })], I: [JSON.stringify({ held_back: true })] });
+  const opened = await openLive(ask, night(atAsking, [long]), asked({ stop: 'no_yield' }), ctx);
+  assert.equal(opened.state.markers, null);
+  assert.deepEqual(opened.state.chosen, { word: 'a door', dream: 1 });
+  assert.ok(JSON.stringify(opened.state).length <= STATE_LIMIT);
+  assert.equal(opened.next.kind, 'readings');
 });

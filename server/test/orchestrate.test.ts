@@ -113,6 +113,17 @@ test('fills and blocks reach the asker; a retry sends them', async () => {
   assert.equal(asked[0]?.words, asked[1]?.words);
 });
 
+test('a failed call that was billed is counted, a try lost', async () => {
+  const billed = new ModelFailure(-3);
+  billed.call = call('X');
+  const { ask } = scripted({ X: [billed, '{"x":"a"}'] });
+  const ran = await run(ask, { id: 'X', words: 'w', parse, tries: 2 });
+  assert.equal(ran.value, 'a');
+  assert.equal(ran.calls.length, 2);
+  const lone = scripted({ X: [billed] });
+  assert.equal((await once(lone.ask, 'X', 'w')).calls.length, 1);
+});
+
 test('the verdict: broken all strings, should_hold a boolean', () => {
   assert.equal(passOf({ pass: true, broken: [1] }), null);
   assert.equal(passOf({ pass: true }), null);

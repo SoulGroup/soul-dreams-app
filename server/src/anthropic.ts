@@ -13,7 +13,7 @@
 // Handling stop reasons, Pricing, Prompt caching, API and data retention.]
 import { ANTHROPIC_MESSAGES_URL } from './hosts.ts';
 import { roomFor } from './effort.ts';
-import { type Answer, type Caller, CLAUDE_NAMES, type ClaudeName, type ModelChoice, ModelFailure, type Price, type Prompt } from './models.ts';
+import { type Answer, type Caller, CLAUDE_NAMES, type ClaudeName, type ModelChoice, ModelFailure, type Price, type Prompt, type Usage } from './models.ts';
 
 /** The API version sent with every request [READ, API versions]. */
 export const ANTHROPIC_VERSION = '2026-10-21';
@@ -83,6 +83,21 @@ function count(n: unknown, required: boolean): number {
   return n;
 }
 
+/** What a reply counted, or undefined where it gives no whole counts. */
+function usageOf(message: Record<string, unknown>): Usage | undefined {
+  try {
+    const usage = record(message['usage']);
+    return {
+      input: count(usage['input_tokens'], true),
+      output: count(usage['output_tokens'], true),
+      cacheRead: count(usage['cache_read_input_tokens'], false),
+      cacheWrite: count(usage['cache_creation_input_tokens'], false),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 /** The one caller for every Claude model on Anthropic's API, given the way to send and the key. */
 export function anthropicCaller(send: AnthropicSend, key: () => Promise<string>, geo: Geo = GEO): Caller {
   return async (choice: ModelChoice, prompt: Prompt, cache: boolean): Promise<Answer> => {
@@ -109,23 +124,25 @@ export function anthropicCaller(send: AnthropicSend, key: () => Promise<string>,
       throw new ModelFailure(-1);
     }
     const message = record(json);
+    // A reply that came is billed whatever it says: its counts go with a failure after it.
+    const used = usageOf(message);
     const stop = message['stop_reason'];
-    if (stop === 'refusal') throw new ModelFailure(-2);
-    if (stop === 'max_tokens' || stop === 'model_context_window_exceeded') throw new ModelFailure(-3);
-    if (stop !== 'end_turn') throw new ModelFailure(-4);
+    if (stop === 'refusal') throw new ModelFailure(-2, used);
+    if (stop === 'max_tokens' || stop === 'model_context_window_exceeded') throw new ModelFailure(-3, used);
+    if (stop !== 'end_turn') throw new ModelFailure(-4, used);
     const content = message['content'];
-    if (!Array.isArray(content)) throw new ModelFailure(-1);
+    if (!Array.isArray(content)) throw new ModelFailure(-1, used);
     const text = content
       .map(record)
       .filter((block) => block['type'] === 'text')
       .map((block) => {
-        if (typeof block['text'] !== 'string') throw new ModelFailure(-1);
+        if (typeof block['text'] !== 'string') throw new ModelFailure(-1, used);
         return block['text'];
       })
       .join('');
-    if (text === '') throw new ModelFailure(-5);
+    if (text === '') throw new ModelFailure(-5, used);
     const usage = record(message['usage']);
-    if (usage['inference_geo'] !== geo) throw new ModelFailure(-6);
+    if (usage['inference_geo'] !== geo) throw new ModelFailure(-6, used);
     return {
       text,
       usage: {

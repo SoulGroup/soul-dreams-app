@@ -11586,5 +11586,17 @@ test's meaning or a check's strength (R14).
    the report (ruling 10 against the waking purchase, the second paragraph's draw, K's dream per image, the why-line's
    image, the fallback's draw, the bridge's `{{other_images}}` fill, the opening's missing-state, late stood-out on a
    fragment, a failed call's usage, the state's size, `previous` on a failed composition).
+9. **D186 (the owner's answers to the reviews' questions), built after the fix commit.** I's `{{other_images}}` is
+   filled from C's inventory, one image to a line in inventory order, and the same fill goes into the rules I-check is
+   given (a test with the real instruction files fails on a fill left out; before it, every English night that reached
+   the bridge answered 502). The second paragraph goes to one anchor block, drawn by the seed (`seed + 4`) whatever
+   the display order, as ruling 7 says; the other blocks are given "one paragraph per cell" (the table's own words) and
+   may not hold two; the draw is returned as the lens place and logged as a number (`secondParagraphDrawn`, a new
+   event), never sent on. The spill's display is seeded within each group (§7) while the choice follows the chain; the
+   test that pinned the chain order is rewritten. The opening's state is bounded at 65,536 characters of JSON: one we
+   would make past it loses its markers (the reading places them again), one sent back past it is refused. A refused
+   or cut reply carries its tokens (`ModelFailure.usage`), and `callModel` counts and logs them, so the try that failed
+   is in the usage. Rows S623 to S640; rows S603 and S604 repointed; test names shortened under D184. The head's
+   questions are in `.scratch/for-build-chat/orchestration-questions-2.md`.
 
 *No matter where you are on your journey, the steps you take are equally important.*
