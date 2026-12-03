@@ -184,11 +184,12 @@ test('step A not read: a number logged, never its words', async () => {
   const answer = (text: string) => async () => ({ text, call: { step: 'mirror' as const, model: 'stand-in' as const, cost: 0, ...ZERO } });
   await mirrorNight([], request, answer('```json\n{}\n```'));
   await mirrorNight([], request, answer(JSON.stringify({ splits: [], more: 1 })));
+  await mirrorNight([], request, answer('{}'));
   await mirrorNight([], request, answer(JSON.stringify({ dreams: ['x', 'y'] })));
   await mirrorNight([], request, answer(JSON.stringify({ splits: [] })));
   restore();
   const place = STEPS.indexOf('mirror');
-  assert.deepEqual(lines, [`answerRefused ${place} 0 14 96 96`, `answerRefused ${place} 1`, `answerRefused ${place} 2`]);
+  assert.deepEqual(lines, [`answerRefused ${place} 0 14 96 96`, `answerRefused ${place} 1`, `answerRefused ${place} 1`, `answerRefused ${place} 2`]);
 });
 
 test('a turn: its kind, line, image and a non-blank answer', () => {
