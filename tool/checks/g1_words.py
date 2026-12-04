@@ -10,31 +10,32 @@ import designgen
 import modelgen
 import wordsgen
 from guardlib import (CSV, DESIGN, INSERTS, INSTRUCTIONS, LENSES, FINGERPRINT, GENERATED, LISTS, MARKER, PENDING_CSV,
-                      PENDING_FINGERPRINT, SOURCES, TOKENS, WORDS_ASSETS, WORDS_LIB, Finding,
+                      PENDING_FINGERPRINT, PENDING_LISTS_CSV, PENDING_LISTS_FINGERPRINT, SOURCES, TOKENS, WORDS_ASSETS, WORDS_LIB, Finding,
                       parse_sources, sha256)
 
 CODE = 'G1'
 NAME = 'words'
-KNOWN = (CSV, LISTS, PENDING_CSV, PENDING_FINGERPRINT) + GENERATED
+KNOWN = (CSV, LISTS, PENDING_CSV, PENDING_FINGERPRINT, PENDING_LISTS_CSV, PENDING_LISTS_FINGERPRINT) + GENERATED
 WHERE = {wordsgen.REGISTER: CSV, wordsgen.LIST_FILE: LISTS, wordsgen.PENDING: PENDING_CSV}
 
 
-def pending_findings(src):
+def pending_findings(src, csv_path=PENDING_CSV, print_path=PENDING_FINGERPRINT):
     # The pending file and its fingerprint come together or not at all.
-    # The fingerprint is one shasum line naming the file.
-    has_csv, has_print = src.has(PENDING_CSV), src.has(PENDING_FINGERPRINT)
+    # The fingerprint is one shasum line naming the file. Done for the
+    # pending lines and again for the pending list words (D192).
+    has_csv, has_print = src.has(csv_path), src.has(print_path)
     if not has_csv and not has_print:
         return []
     if not has_print:
-        return [Finding(PENDING_CSV, 0, 'pending-unfingerprinted')]
+        return [Finding(csv_path, 0, 'pending-unfingerprinted')]
     if not has_csv:
-        return [Finding(PENDING_FINGERPRINT, 0, 'pending-missing')]
-    text = src.text(PENDING_FINGERPRINT) or ''
+        return [Finding(print_path, 0, 'pending-missing')]
+    text = src.text(print_path) or ''
     m = FINGERPRINT.match(text[:-1]) if text.endswith('\n') else None
-    if not m or m.group(2) != PENDING_CSV.rsplit('/', 1)[1]:
-        return [Finding(PENDING_FINGERPRINT, 1, 'fingerprint-malformed')]
-    if sha256(src.read(PENDING_CSV)) != m.group(1):
-        return [Finding(PENDING_CSV, 0, 'hash-mismatch')]
+    if not m or m.group(2) != csv_path.rsplit('/', 1)[1]:
+        return [Finding(print_path, 1, 'fingerprint-malformed')]
+    if sha256(src.read(csv_path)) != m.group(1):
+        return [Finding(csv_path, 0, 'hash-mismatch')]
     return []
 
 
@@ -67,7 +68,7 @@ def model_findings(src):
     steps = {p[len(INSTRUCTIONS):]: src.read(p) for p in src.paths
              if p.startswith(INSTRUCTIONS) and '/' not in p[len(INSTRUCTIONS):] and p.endswith('.md')}
     try:
-        outputs = modelgen.generate(src.read, steps)
+        outputs = modelgen.generate(src.read, steps, src.read(PENDING_LISTS_CSV) if src.has(PENDING_LISTS_CSV) else None)
     except modelgen.ModelError as e:
         return [Finding(modelgen.INSERTS_FILE, 0, 'model-generator-refused:' + e.code)]
     findings = [Finding(p, 0, 'model-unknown-file') for p in made if p not in outputs]
@@ -97,6 +98,7 @@ def check(src):
         elif sha256(src.read(path)) != entries[path][0]:
             findings.append(Finding(path, 0, 'hash-mismatch'))
     findings += pending_findings(src)
+    findings += pending_findings(src, PENDING_LISTS_CSV, PENDING_LISTS_FINGERPRINT)
     unknown = [Finding(p, 0, 'words-unknown-file') for p in src.paths
                if p.startswith((WORDS_ASSETS, WORDS_LIB)) and p not in KNOWN]
     if findings:

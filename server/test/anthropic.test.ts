@@ -93,6 +93,18 @@ test('the request: system blocks first, the words last, nothing else', async () 
   assert.deepEqual(answer, { text: '{"splits":[]}', usage: { input: 120, output: 30, cacheRead: 0, cacheWrite: 0 } });
 });
 
+// Head's message 54: a step's schema goes as the API's JSON-schema output, beside the effort (steps.json, "output").
+test('a schema is sent as the output format; none without one', async () => {
+  const schema = { type: 'object', properties: { fail: { type: 'array' } }, required: ['fail'], additionalProperties: false };
+  const f = fake(200, message());
+  await anthropicCaller(f.send, async () => KEY)(opus, { ...prompt, schema }, false);
+  assert.deepEqual(f.sent[0]?.body['output_config'], { effort: 'low', format: { type: 'json_schema', schema } });
+  const g = fake(200, message());
+  await anthropicCaller(g.send, async () => KEY)(opus, prompt, false);
+  assert.deepEqual(g.sent[0]?.body['output_config'], { effort: 'low' });
+  assert.equal(Object.keys(f.sent[0]?.headers ?? {}).includes('anthropic-beta'), false);
+});
+
 test('no identifier, no cache mark, no beta, no sampling field', async () => {
   const f = fake(200, message());
   await anthropicCaller(f.send, async () => KEY)(opus, prompt, false);

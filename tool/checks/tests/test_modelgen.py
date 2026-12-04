@@ -72,7 +72,24 @@ STEP = ('⟨_preface-data.md⟩ ⟨TECH·3 English⟩ ⟨W1 Must⟩ ⟨W1 Never�
 
 
 def made(files):
-    return modelgen.generate(lambda p: files[p], {'D.md': STEP})
+    return modelgen.generate(lambda p: files[p], {'D.md': STEP}, files.get(guardlib.PENDING_LISTS_CSV))
+
+
+PHEAD = 'list,group,word,language\n'
+
+
+def pending_made(body, files=None):
+    files = files if files is not None else sources()
+    files[guardlib.PENDING_LISTS_CSV] = body.encode('utf-8') if isinstance(body, str) else body
+    return json.loads(made(files)[modelgen.INSERTS_FILE])['pending']
+
+
+def pending_refused(body):
+    try:
+        pending_made(body)
+    except modelgen.ModelError as e:
+        return e.code
+    return None
 
 
 def tree():
@@ -88,6 +105,60 @@ def findings(files):
         return sorted(f.key() for f in g1_words.model_findings(guardlib.Source(root, 'walk')))
     finally:
         shutil.rmtree(root)
+
+
+class PendingLists(unittest.TestCase):
+    # Head's message 54, item 6; D192: the list words not yet filed, written by the owner in
+    # pending-lists.csv (list, group, word, language), reach the server's inserts under their
+    # list and group, in their two languages. The words in these tests are placeholders (R1).
+    def test_no_file_is_no_pending_words(self):
+        self.assertEqual(json.loads(made(sources())[modelgen.INSERTS_FILE])['pending'], {})
+
+    def test_the_header_alone_is_no_pending_words(self):
+        self.assertEqual(pending_made(PHEAD), {})
+
+    def test_rows_are_kept_by_list_and_group_and_language_in_order(self):
+        body = (PHEAD + 'TECH·5,,pw1,en\nTECH·5,,pw2,en\nTECH·5,,ps1,sv\nTECH·6,nothing,pn1,en\n'
+                'TECH·6,fillers,pf1,en\nTECH·6,fillers,pf2,sv\nTECH·6,thanks,pt1,en\nTECH·7,,p71,en\n'
+                'TECH·8,,p81,en\nTECH·9,mood,p91,en\n')
+        self.assertEqual(pending_made(body), {
+            'TECH·5': {'en': ['pw1', 'pw2'], 'sv': ['ps1']},
+            'TECH·6 fillers': {'en': ['pf1'], 'sv': ['pf2']},
+            'TECH·6 nothing': {'en': ['pn1'], 'sv': []},
+            'TECH·6 thanks': {'en': ['pt1'], 'sv': []},
+            'TECH·7': {'en': ['p71'], 'sv': []},
+            'TECH·8': {'en': ['p81'], 'sv': []},
+            'TECH·9 mood': {'en': ['p91'], 'sv': []},
+        })
+
+    def test_a_word_may_hold_a_comma_in_quotes(self):
+        self.assertEqual(pending_made(PHEAD + 'TECH·5,,"a, b",en\n'), {'TECH·5': {'en': ['a, b'], 'sv': []}})
+
+    def test_a_file_not_of_the_shape_refuses(self):
+        self.assertEqual(pending_refused(b'\xff\xfe'), 'pending-lists-not-text')
+        self.assertEqual(pending_refused(''), 'pending-lists-header')
+        self.assertEqual(pending_refused('list,word,language\n'), 'pending-lists-header')
+        self.assertEqual(pending_refused(PHEAD + 'TECH·5,,pw1\n'), 'pending-lists-row')
+        self.assertEqual(pending_refused(PHEAD + 'TECH·5,,"pw1,en\n'), 'pending-lists-csv')
+
+    def test_a_row_not_allowed_refuses(self):
+        for row, code in (('TECH·4,,pw1,en', 'pending-lists-list'), ('TECH·10,,pw1,en', 'pending-lists-list'),
+                          ('TECH·5,x,pw1,en', 'pending-lists-group'), ('TECH·6,,pw1,en', 'pending-lists-group'),
+                          ('TECH·6,other,pw1,en', 'pending-lists-group'), ('TECH·7,A b,pw1,en', 'pending-lists-group'),
+                          ('TECH·5,,pw1,fr', 'pending-lists-language'), ('TECH·5,,pw1,EN', 'pending-lists-language'),
+                          ('TECH·5,, ,en', 'pending-lists-word'), ('TECH·5,,,en', 'pending-lists-word'),
+                          ('TECH·5,,a\x07b,en', 'pending-lists-word'), ('TECH·5,, pw1,en', 'pending-lists-word'),
+                          ('TECH·5,,pw1 ,en', 'pending-lists-word')):
+            self.assertEqual(pending_refused(PHEAD + row + '\n'), code, row)
+
+    def test_a_word_twice_in_a_list_refuses_whatever_its_case(self):
+        self.assertEqual(pending_refused(PHEAD + 'TECH·5,,pw1,en\nTECH·5,,PW1,en\n'), 'pending-lists-repeat')
+        # The same word in the other language, or in another list, is another word.
+        pending_made(PHEAD + 'TECH·5,,pw1,en\nTECH·5,,pw1,sv\nTECH·7,,pw1,en\n')
+
+    def test_a_word_the_filed_list_holds_refuses_so_that_filing_retires_it(self):
+        self.assertEqual(pending_refused(PHEAD + 'TECH·5,,E5A,en\n'), 'pending-lists-filed')
+        self.assertEqual(pending_refused(PHEAD + 'TECH·5,,s5,sv\n'), 'pending-lists-filed')
 
 
 class Generate(unittest.TestCase):
@@ -171,6 +242,29 @@ class Generate(unittest.TestCase):
             got = json.loads(made(sources())[modelgen.INSERTS_FILE])['nothing']
         self.assertEqual(got, ['n1', 'n2', 's1'])
 
+    def night_of(self, opening):
+        files = sources()
+        old = files[modelgen.lens_source('sufi')]
+        files[modelgen.lens_source('sufi')] = old.replace(b'**Not established.**', opening.encode('utf-8'))
+        lenses = json.loads(made(files)[modelgen.INSERTS_FILE])['lenses']
+        return [l['night'] for l in lenses if l['file'] == 'sufi.md'][0]
+
+    # Head's message 57: the arc flag is yes only where section 10's first
+    # bold sentence begins "Yes"; every other opening the files hold is no;
+    # an opening none of them has refuses, so a new file is never guessed.
+    def test_the_arc_flag_is_yes_only_where_section_10_begins_yes(self):
+        self.assertTrue(self.night_of('**Yes — sourced.** more'))
+        for opening in ('**Not established, and probably not.**', '**Of the parts of one dream, yes; of two, no.**',
+                        '**Partly established, of a kind.**', '**Across nights, yes; within one, no.**',
+                        '**No account of the night; of the hour.**', '**Not established as to relations.**'):
+            self.assertFalse(self.night_of(opening), opening)
+
+    def test_a_section_10_with_an_unknown_opening_refuses(self):
+        for opening in ('**Perhaps.**', 'Yes, plain', '**yes**', '**Mostly yes.**'):
+            with self.assertRaises(modelgen.ModelError) as e:
+                self.night_of(opening)
+            self.assertEqual(e.exception.code, 'lens-night-unknown', opening)
+
     def test_a_lens_file_holds_sections_3_4_5_6_11_alone(self):
         text = made(sources())[guardlib.LENSES + 'sufi.md'].decode('utf-8')
         heads = [l for l in text.split('\n') if l.startswith('## ')]
@@ -207,6 +301,19 @@ class G1Model(unittest.TestCase):
 
     def test_no_copies_and_no_outputs_pass(self):
         self.assertEqual(findings({}), [])
+
+    # D192: G1 makes the inserts from the owner's pending list words too.
+    def test_pending_words_are_in_the_inserts_g1_proves(self):
+        files = tree()
+        files[guardlib.PENDING_LISTS_CSV] = (PHEAD + 'TECH·5,,pw1,en\n').encode('utf-8')
+        self.assertEqual(findings(files), [(modelgen.INSERTS_FILE, 0, 'model-generated-differs')])
+        files.update(made(files))
+        self.assertEqual(findings(files), [])
+
+    def test_a_pending_file_not_of_the_shape_is_refused(self):
+        files = tree()
+        files[guardlib.PENDING_LISTS_CSV] = b'list,word\n'
+        self.assertEqual(findings(files), [(modelgen.INSERTS_FILE, 0, 'model-generator-refused:pending-lists-header')])
 
     def test_an_output_changed_is_refused(self):
         files = tree()

@@ -5,9 +5,11 @@
 # (for example g3_literals.py).
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHECKS = os.path.dirname(HERE)
@@ -204,9 +206,9 @@ MUTATIONS = [
     # journal-screens, Task 2 (D57 Q11): the pending lines.
     ('g1_words.py', "    findings += pending_findings(src)\n", "",
      ['test_g1_g2.G1.test_pending_lines_need_their_fingerprint']),
-    ('g1_words.py', "if sha256(src.read(PENDING_CSV)) != m.group(1):", "if False:",
+    ('g1_words.py', "if sha256(src.read(csv_path)) != m.group(1):", "if False:",
      ['test_g1_g2.G1.test_pending_fingerprint_must_match']),
-    ('g0_kinds.py', ", STRINGS_SV, PENDING_FINGERPRINT, SCREEN", ", STRINGS_SV, SCREEN",
+    ('g0_kinds.py', ", STRINGS_SV, PENDING_FINGERPRINT, PENDING_LISTS_FINGERPRINT, SCREEN", ", STRINGS_SV, PENDING_LISTS_FINGERPRINT, SCREEN",
      ['test_g0.G0.test_pending_fingerprint_known_by_path_only']),
     ('wordsgen.py', "        if handle in filed:", "        if False:",
      ['test_wordsgen.Pending.test_a_filed_handle_stops']),
@@ -215,7 +217,7 @@ MUTATIONS = [
     # journal-screens, Task 3 (D58): the screenshots.
     ('g2_copies.py', "    refused += fingerprint_findings(src, SCREENS, SCREEN_PRINTS, 'screen')\n", "",
      ['test_g1_g2.G2.test_screens_unlisted_changed_or_unprinted_refuse']),
-    ('g0_kinds.py', ", PENDING_FINGERPRINT, SCREEN_PRINTS,\n                   PAINTING", ", PENDING_FINGERPRINT,\n                   PAINTING",
+    ('g0_kinds.py', ", PENDING_LISTS_FINGERPRINT, SCREEN_PRINTS,\n                   PAINTING", ", PENDING_LISTS_FINGERPRINT,\n                   PAINTING",
      ['test_g0.G0.test_screen_fingerprints_known_by_path_only']),
     # curated-set, Task 1 (D147): the night paintings.
     ('g2_copies.py', "    refused += fingerprint_findings(src, PAINTINGS, PAINTING_PRINTS, 'painting')\n", "",
@@ -639,8 +641,39 @@ MUTATIONS = [
      ['test_modelgen.G1Model.test_an_output_missing_is_refused']),
     ('modelgen.py', "SECTIONS = ('3', '4', '5', '6', '11')", "SECTIONS = ('3', '4', '5', '6', '7', '11')",
      ['test_modelgen.Generate.test_a_lens_file_holds_sections_3_4_5_6_11_alone']),
-    ('modelgen.py', "return body[0].startswith('**Yes')", "return True",
-     ['test_modelgen.Generate.test_lenses_in_w13_order_with_their_night']),
+    # Head's message 57: the arc flag from section 10's opening; D192: the pending list words.
+    ('modelgen.py', "('**Yes', True)", "('**Yes', False)",
+     ['test_modelgen.Generate.test_the_arc_flag_is_yes_only_where_section_10_begins_yes']),
+    ('modelgen.py', "('**Partly established', False)", "('**Partly established', True)",
+     ['test_modelgen.Generate.test_the_arc_flag_is_yes_only_where_section_10_begins_yes']),
+    ('modelgen.py', "    if len(found) != 1:\n        raise ModelError('lens-night-unknown')",
+     "    if len(found) > 1:\n        raise ModelError('lens-night-unknown')",
+     ['test_modelgen.Generate.test_a_section_10_with_an_unknown_opening_refuses']),
+    ('modelgen.py', "    if not rows or tuple(rows[0]) != PENDING_LISTS_HEADER:", "    if False:",
+     ['test_modelgen.PendingLists.test_a_file_not_of_the_shape_refuses']),
+    ('modelgen.py', "        if len(row) != len(PENDING_LISTS_HEADER):", "        if False:",
+     ['test_modelgen.PendingLists.test_a_file_not_of_the_shape_refuses']),
+    ('modelgen.py', "        if lst not in PENDING_LISTS:", "        if False:",
+     ['test_modelgen.PendingLists.test_a_row_not_allowed_refuses']),
+    ('modelgen.py', "        if language not in ('en', 'sv'):", "        if False:",
+     ['test_modelgen.PendingLists.test_a_row_not_allowed_refuses']),
+    ('modelgen.py', "        if word != word.strip() or word == '' or", "        if word == '' or",
+     ['test_modelgen.PendingLists.test_a_row_not_allowed_refuses']),
+    ('modelgen.py', "        if (key, language, word.casefold()) in seen:", "        if (key, language, word) in seen:",
+     ['test_modelgen.PendingLists.test_a_word_twice_in_a_list_refuses_whatever_its_case']),
+    ('modelgen.py', "if word.casefold() in [w.casefold() for w in filed",
+     "if word in [w.casefold() for w in filed",
+     ['test_modelgen.PendingLists.test_a_word_the_filed_list_holds_refuses_so_that_filing_retires_it']),
+    ('modelgen.py', "(' ' + group if group else '')", "('' + group if group else '')",
+     ['test_modelgen.PendingLists.test_rows_are_kept_by_list_and_group_and_language_in_order']),
+    ('g1_words.py', "    findings += pending_findings(src, PENDING_LISTS_CSV, PENDING_LISTS_FINGERPRINT)\n", "",
+     ['test_g1_g2.G1.test_pending_lists_need_their_fingerprint']),
+    ('g1_words.py', "PENDING_LISTS_CSV, PENDING_LISTS_FINGERPRINT) + GENERATED", "PENDING_LISTS_CSV) + GENERATED",
+     ['test_g1_g2.G1.test_pending_lists_with_their_fingerprint_pass']),
+    ('g1_words.py', "src.read(PENDING_LISTS_CSV) if src.has(PENDING_LISTS_CSV) else None)", "None)",
+     ['test_modelgen.G1Model.test_pending_words_are_in_the_inserts_g1_proves']),
+    ('g0_kinds.py', "PENDING_FINGERPRINT, PENDING_LISTS_FINGERPRINT, SCREEN_PRINTS,\n", "PENDING_FINGERPRINT, SCREEN_PRINTS,\n",
+     ['test_g0.G0.test_pending_lists_fingerprint_known_by_path_only']),
     ('modelgen.py', "            marks[mark] = must if doc.group(3) == 'Must' else fails",
      "            marks[mark] = must", ['test_modelgen.Generate.test_marks_are_copied_word_for_word']),
     ('modelgen.py', "            marks[mark] = ', '.join(lists[tech.group(1)])",
@@ -688,15 +721,46 @@ MUTATIONS = [
 ]
 
 
+# D193 (extends D185): no job relies on anyone watching it. Each run of the
+# named tests has its own limit, ROW_SECONDS; one that passes it is a
+# TIMEOUT, and everything it started is killed. The job has its own, twice
+# its expected time (JOB_SECONDS), at which it stops itself and says which
+# row it was on.
+ROW_SECONDS = 300
+JOB_SECONDS = 4500
+TIMEOUT = 'TIMEOUT'
+STOPPED = 'STOPPED'
+deadline = None
+
+
+# The tests' exit code, or TIMEOUT or STOPPED.
 def run_named(checks, tests):
     runner = os.path.join(checks, 'tests', 'run_tests.py')
-    r = subprocess.run([sys.executable, '-I', '-B', runner] + tests, capture_output=True)
-    return r.returncode
+    limit = ROW_SECONDS
+    if deadline is not None:
+        limit = min(limit, deadline - time.monotonic())
+        if limit <= 0:
+            return STOPPED
+    p = subprocess.Popen([sys.executable, '-I', '-B', runner] + tests, stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, start_new_session=True)
+    try:
+        p.communicate(timeout=max(limit, 0.1))
+        return p.returncode
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        p.communicate()
+        return STOPPED if deadline is not None and time.monotonic() >= deadline - 0.5 else TIMEOUT
 
 
 def main(only):
+    global deadline
+    deadline = time.monotonic() + JOB_SECONDS
     bad = 0
     ran = 0
+    stopped = 0
     for n, (name, old, new, tests) in enumerate(MUTATIONS, 1):
         if only and name not in only:
             continue
@@ -712,19 +776,34 @@ def main(only):
                 report('mutation %d %s: SETUP FAILED (pattern not found once)' % (n, name))
                 bad += 1
                 continue
-            if run_named(copy, tests) != 0:
+            unbroken = run_named(copy, tests)
+            if unbroken == STOPPED:
+                stopped = n
+                break
+            if unbroken != 0:
                 report('mutation %d %s: SETUP FAILED (tests fail unbroken)' % (n, name))
                 bad += 1
                 continue
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(text.replace(old, new))
-            if run_named(copy, tests) == 0:
+            broken = run_named(copy, tests)
+            if broken == STOPPED:
+                stopped = n
+                report('mutation %d %s: STOPPED' % (n, name))
+                break
+            if broken == TIMEOUT:
+                report('mutation %d %s: TIMEOUT' % (n, name))
+                bad += 1
+            elif broken == 0:
                 report('mutation %d %s: SURVIVED' % (n, name))
                 bad += 1
             else:
                 report('mutation %d %s: caught' % (n, name))
         finally:
             shutil.rmtree(tmp)
+    if stopped:
+        report('mutations: STOPPED at mutation %d (twice the expected time): %d run' % (stopped, ran - 1))
+        return 1
     if not ran:
         report('mutations: FAILED (none ran)')
         return 1

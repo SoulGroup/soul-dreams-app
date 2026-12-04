@@ -271,14 +271,19 @@ test('stood out, came back, and the depth score', () => {
   assert.equal(depthScore([], { ...state, markers: 'failed' }), 1);
 });
 
-// Head's message 52 (question 30): an asking answer the filed list calls none is no asking for K's purchase; the score is unchanged.
+// Head's message 52 (question 30): an asking answer the filed list calls none is no asking for K's purchase; the score follows it (head's message 54, item 4).
 test('an asking answer on the nothing list is not an asking', () => {
   const turns = [t('asking', 'Nothing.')];
   assert.equal(askingPresent(turns, asked()), true);
   assert.equal(askingPresent(turns, asked(), ['nothing', 'inga']), false);
   assert.equal(askingPresent([t('asking', 'the bell')], asked(), ['nothing']), true);
   assert.equal(askingPresent(turns, asked({ f: { asked: ['was it a bell'], thanked: false } }), ['nothing']), true);
-  assert.equal(depthScore(turns, asked({ markers: [] })), 2);
+  // Head's message 54, item 4: an asking of "nothing" adds 0 to the score, by the same test.
+  assert.equal(depthScore(turns, asked({ markers: [] }), ['nothing']), 1);
+  assert.equal(depthScore([t('asking', ' NOTHING!! ')], asked({ markers: [] }), ['nothing']), 1);
+  assert.equal(depthScore([t('asking', 'nothing at all')], asked({ markers: [] }), ['nothing']), 2);
+  assert.equal(depthScore([], asked({ markers: [] }), ['nothing']), 1);
+  assert.equal(depthScore(turns, asked({ markers: [] })), 2, 'until the list is filed, only no answer is none');
 });
 
 test('G-check drops the markers it fails', async () => {

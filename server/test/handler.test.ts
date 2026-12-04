@@ -497,6 +497,36 @@ test('Cohort 0, Anthropic on: a fractional cost goes out whole', async () => {
   assert.deepEqual(lines.filter((l) => !l.startsWith('modelUsage 9 ')), ['instructionsStatus 0', 'modelUsage 0 6 736 166 0 0 6890', 'mirrorGiven 1']);
 });
 
+// Head's message 54: the step's schema goes with each call its entry runs, as the API's output format.
+test("Cohort 0: the mirror carries A's schema, another step none", async () => {
+  const schema = { type: 'object', properties: { splits: { type: 'array' } }, required: ['splits'], additionalProperties: false };
+  const withSchema = () =>
+    parseTable(
+      JSON.stringify({
+        steps: [
+          { ...entry('A'), output: { mode: 'json_schema', schema: 'schemas.json#/schemas/A' } },
+          entry('B'),
+          entry('C'),
+          entry('D', 'compose', 'D-check'),
+          entry('D-check', 'check'),
+        ],
+      }),
+    );
+  const f = anthropicFake();
+  const door = wire(COHORT0_ENV, async () => {}, keys, undefined, instructionFiles, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
+    models: 'anthropic',
+    send: f.send,
+    table: withSchema,
+    inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
+    schemas: () => ({ A: schema }),
+    lens: () => '## 5. Q\n\nquestion\n',
+  });
+  assert.equal((await postAs(door, COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] })).statusCode, 200);
+  const a = sentTo(f.sent, 'A');
+  assert.deepEqual((a.body['output_config'] as Record<string, unknown>)['format'], { type: 'json_schema', schema });
+  assert.equal('format' in ((sentTo(f.sent, 'D').body['output_config'] as Record<string, unknown>) ?? {}), false);
+});
+
 test('Cohort 0, Anthropic on: the correction gets B composed, alone', async () => {
   const f = anthropicFake(200, '{"ops":[],"unapplied":""}');
   const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/correction', { lang: 'en', dreams: ['a'], utterance: 'x' });

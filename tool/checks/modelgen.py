@@ -28,6 +28,13 @@
 #    fills once the section is filed and `wordsgen.read_lists` reads it
 #    (today that reader refuses any list but TECH·1 to TECH·5).
 #
+# 5. `pending`, in the same file (head's message 54, item 6; D192): the list
+#    words the owner wrote in app/assets/words/pending-lists.csv (list,
+#    group, word, language), kept by list and group in their two languages.
+#    Absent file, none. The server uses them only under its Cohort 0 flag
+#    (instructions.ts PENDING_LISTS); a word the filed list already holds
+#    refuses, so filing retires it. None of its words is written here (R1).
+#
 # The marks it fills: `TECH·n English` (the founder's list, items joined
 # by ", "); `<handle> Must` and `<handle> Never` (the register's columns);
 # `D8 item n Must` and `D8 item n Fails if` (The Opening Draft 8, "Copy
@@ -51,7 +58,7 @@ TOP = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 import wordsgen  # noqa: E402
-from guardlib import CSV, INSERTS, INSTRUCTIONS, LENSES, LISTS, report  # noqa: E402
+from guardlib import CSV, INSERTS, INSTRUCTIONS, LENSES, LISTS, PENDING_LISTS_CSV, report  # noqa: E402
 
 OPENING = 'docs/source/the-opening.md'
 LENS_PRACTICE = 'docs/source/lens-practice.md'
@@ -75,6 +82,13 @@ MARK = re.compile('⟨([^⟩]*)⟩')
 ITEM = re.compile(r'^(\d+)\. ')
 TECH = re.compile(r'^(TECH·[1-5]) English$')
 NOTHING = 'TECH·6'
+PENDING_LISTS_HEADER = ('list', 'group', 'word', 'language')
+PENDING_LISTS = tuple('TECH·%d' % n for n in range(5, 10))
+# TECH·5 holds one group; TECH·6's three are the opening's fillers, its
+# thanks and the words that answer the asking with nothing (head's message
+# 54, item 6); TECH·7, 8 and 9 hold a blank group or a short lowercase name.
+PENDING_GROUPS = {'TECH·5': ('',), 'TECH·6': ('fillers', 'thanks', 'nothing')}
+GROUP = re.compile(r'^[a-z][a-z0-9-]{0,23}$')
 REGISTER_MARK = re.compile(r'^(\S+) (Must|Never)$')
 DOC_MARK = re.compile(r'^(D8|Close) item (\d+) (Must|Fails if)$')
 
@@ -134,13 +148,25 @@ def lens_file(label, text):
     return ('# %s\n\n' % label + '\n'.join(parts)).encode('utf-8')
 
 
+# Section 10's known openings (head's message 57): the arc's flag is yes only
+# where the first bold sentence begins "Yes"; every other opening the files
+# hold is no. An opening none of these begins refuses, so a new file is
+# never guessed.
+NIGHT_OPENINGS = (('**Yes', True), ('**Not established', False), ('**Of the parts of one dream, yes', False),
+                  ('**Partly established', False), ('**Across nights, yes', False),
+                  ('**No account of the night', False))
+
+
 def night_of(text):
     # Section 10 opens by saying, in bold, whether the tradition has an
-    # account of a night; only an opening "**Yes" is one (Lens Practice §9).
+    # account of a night (Lens Practice §9).
     body = [l for l in sections_of(text).get(NIGHT, [])[1:] if l.strip()]
     if not body:
         raise ModelError('lens-section-missing')
-    return body[0].startswith('**Yes')
+    found = [flag for opening, flag in NIGHT_OPENINGS if body[0].startswith(opening)]
+    if len(found) != 1:
+        raise ModelError('lens-night-unknown')
+    return found[0]
 
 
 def budget_of(text):
@@ -190,6 +216,48 @@ def waking_of(text):
     return found
 
 
+def read_pending_lists(data, filed):
+    # The owner's pending-lists.csv (head's message 54, item 6; D192): header
+    # list,group,word,language; one word to a row. None is no file. [filed]
+    # is {list: {'en': [...], 'sv': [...]}} as the founder's lists hold them:
+    # a pending word the filed list holds is refused, so filing retires it.
+    # Returns {key: {'en': [...], 'sv': [...]}}, key = list, or list and
+    # group; rows in file order within each.
+    if data is None:
+        return {}
+    text = text_of(data, 'pending-lists-not-text')
+    reader = csv.reader(io.StringIO(text, newline=''), strict=True)
+    try:
+        rows = list(reader)
+    except csv.Error:
+        raise ModelError('pending-lists-csv')
+    if not rows or tuple(rows[0]) != PENDING_LISTS_HEADER:
+        raise ModelError('pending-lists-header')
+    out = {}
+    seen = set()
+    for row in rows[1:]:
+        if len(row) != len(PENDING_LISTS_HEADER):
+            raise ModelError('pending-lists-row')
+        lst, group, word, language = row
+        if lst not in PENDING_LISTS:
+            raise ModelError('pending-lists-list')
+        allowed = PENDING_GROUPS.get(lst)
+        if (group not in allowed) if allowed is not None else (group != '' and not GROUP.match(group)):
+            raise ModelError('pending-lists-group')
+        if language not in ('en', 'sv'):
+            raise ModelError('pending-lists-language')
+        if word != word.strip() or word == '' or any(ord(c) < 32 or ord(c) == 127 for c in word):
+            raise ModelError('pending-lists-word')
+        key = lst + (' ' + group if group else '')
+        if (key, language, word.casefold()) in seen:
+            raise ModelError('pending-lists-repeat')
+        if word.casefold() in [w.casefold() for w in filed.get(lst, {}).get(language, [])]:
+            raise ModelError('pending-lists-filed')
+        seen.add((key, language, word.casefold()))
+        out.setdefault(key, {'en': [], 'sv': []})[language].append(word)
+    return out
+
+
 def register_rows(data):
     rows = list(csv.DictReader(io.StringIO(text_of(data, 'register-not-text'))))
     return {r['handle']: r for r in rows}
@@ -236,9 +304,10 @@ def marks_in(step_files):
     return sorted(found)
 
 
-def generate(read, step_files):
+def generate(read, step_files, pending_lists=None):
     # [read] gives a source's bytes by its path; [step_files] are the
-    # instruction files by name. Returns {path: bytes}.
+    # instruction files by name; [pending_lists] is the owner's
+    # pending-lists.csv, or None. Returns {path: bytes}.
     register = register_rows(read(CSV))
     labels = (register.get(LABELS) or {}).get('english', '').split(' / ')
     if len(labels) != len(LENS_NAMES) or any(not l.strip() for l in labels):
@@ -281,8 +350,9 @@ def generate(read, step_files):
                 raise ModelError('register-cell-empty')
             marks[mark] = text
     budget = budget_of(text_of(read(LENS_PRACTICE), 'lens-practice-not-text'))
-    body = json.dumps({'marks': marks, 'lenses': lenses, 'budget': budget, 'nothing': words.get(NOTHING, [])},
-                      ensure_ascii=False, indent=1, sort_keys=True)
+    pending = read_pending_lists(pending_lists, {name: {'en': en, 'sv': sv} for name, en, sv in filed})
+    body = json.dumps({'marks': marks, 'lenses': lenses, 'budget': budget, 'nothing': words.get(NOTHING, []),
+                       'pending': pending}, ensure_ascii=False, indent=1, sort_keys=True)
     outputs[INSERTS_FILE] = (body + '\n').encode('utf-8')
     return outputs
 
@@ -303,7 +373,8 @@ def main(argv):
             return f.read()
 
     try:
-        outputs = generate(read, step_files_in(TOP))
+        outputs = generate(read, step_files_in(TOP), read(PENDING_LISTS_CSV) if os.path.isfile(
+            os.path.join(TOP, PENDING_LISTS_CSV)) else None)
     except (ModelError, OSError) as e:
         report('modelgen: refused ' + getattr(e, 'code', 'missing'))
         return 1

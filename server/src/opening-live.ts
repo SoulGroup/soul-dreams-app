@@ -359,9 +359,9 @@ const isNone = (answer: string, nothing: readonly string[]): boolean => {
 };
 
 /** The depth score (The Opening, "The depth score"): min(5, 1 + unresolved images + asking). */
-export function depthScore(turns: readonly Turn[], state: State): number {
+export function depthScore(turns: readonly Turn[], state: State, nothing: readonly string[] = []): number {
   const images = state.markers === null || state.markers === 'failed' ? 0 : unresolved(state.markers).length;
-  return Math.min(5, 1 + images + (askingPresent(turns, state) ? 1 : 0));
+  return Math.min(5, 1 + images + (askingPresent(turns, state, nothing) ? 1 : 0));
 }
 
 // ---------------------------------------------------------------- the steps

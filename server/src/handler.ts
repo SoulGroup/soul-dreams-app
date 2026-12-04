@@ -47,6 +47,7 @@ import {
   type ModelName,
   MODELS_LIVE,
   PROMPT_CACHING,
+  type Prompt,
   SETUP,
   type Step,
   standInCaller,
@@ -64,6 +65,7 @@ import { randomInt } from 'node:crypto';
 import { safeLog } from './safe-log.ts';
 import { requestTemporaryKey } from './soniox.ts';
 import { LETTERS, checkLetters, instructionsFor } from './steps.ts';
+import { readSchemas, type Schemas } from './schemas.ts';
 import { liveEntry, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
 
 /** What the Cohort 0 server needs besides the rest (D179, D180): the one setting, Anthropic's way of sending, the table, the inserts (D182). */
@@ -72,6 +74,8 @@ export interface Cohort0Wiring {
   readonly send: AnthropicSend;
   readonly table: () => readonly TableStep[];
   readonly inserts: () => Inserts;
+  /** The structured-output schemas by step (head's message 54); none where the wiring gives none. */
+  readonly schemas?: () => Schemas;
   /** A lens file's text, by its name in the lens folder. */
   readonly lens: (file: string) => string;
 }
@@ -99,6 +103,7 @@ export function wire(
     send: anthropicFetch,
     table: () => readTable(INSTRUCTIONS),
     inserts: () => readInserts(INSTRUCTIONS),
+    schemas: () => readSchemas(INSTRUCTIONS),
     lens: (file) => readLens(INSTRUCTIONS, file),
   },
 ) {
@@ -141,8 +146,15 @@ export function wire(
       if (found === undefined) throw new Error('no-file');
       return found.text;
     };
+    // The step's schema from schemas.json goes with every call its entry runs (head's message 54).
+    let schemas: Schemas | undefined;
+    const withSchema = (step: Step, prompt: Prompt): Prompt => {
+      const name = liveEntry(step, tableOf())?.schema ?? null;
+      const schema = name === null ? undefined : (schemas ??= cohort0.schemas?.() ?? {})[name];
+      return schema === undefined ? prompt : { ...prompt, schema };
+    };
     const asking: Ask = (step, prompt) =>
-      callModel(step, prompt, {
+      callModel(step, withSchema(step, prompt), {
         setup: setupsFrom(tableOf())[ACTIVE],
         callers: liveCallers,
         caching: PROMPT_CACHING,
@@ -151,6 +163,7 @@ export function wire(
         instructed: takesInstructions,
       });
     const marks = (): Readonly<Record<string, string>> => cohort0.inserts().marks;
+
     // Each entry of the table by its id (the orchestration, Task 7): its
     // system prompt from the copies, its run-time fills, a lens's sections
     // after it; A is the mirror's step and B the correction's.
@@ -189,7 +202,13 @@ export function wire(
       // The close's reflection, composed (Task 10); its readings in a fresh seeded order per call.
       reflect: (request) => reflectLive(asker, request, { lenses: cohort0.inserts().lenses, rulesOf: system }, randomInt(2 ** 32)),
       // The readings' chain, composed (Task 11).
-      read: (request) => readLive(asker, request, { inserts: cohort0.inserts(), lensText: cohort0.lens, rulesOf: system }),
+      read: (request) =>
+        readLive(asker, request, {
+          inserts: cohort0.inserts(),
+          lensText: cohort0.lens,
+          rulesOf: system,
+          speculation: tableOf().find((e) => e.id === 'N')?.speculation ?? [],
+        }),
     };
   };
   const standIns = {

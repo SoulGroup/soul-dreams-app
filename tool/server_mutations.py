@@ -3,14 +3,19 @@
 # First the unbroken server, copied, must pass its type check and tests.
 # Then each row breaks one thing in a copy of server/ in the temporary
 # folder (node_modules linked, never the repository), runs the type
-# check or the tests there, and the named test must fail. check_all.sh
+# check or the tests there, and the named test must fail. Options: --rows
+# (row codes, comma-separated, or a file of them) and --jobs N. check_all.sh
 # does not call it. It reports row codes and test names only, through
 # the checks' own writer. Exit 0 when every row is caught, 1 otherwise.
+import concurrent.futures
+import math
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 TOOL = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(TOOL, 'checks'))
@@ -450,9 +455,10 @@ ROWS = [
     ('S154', 'src/door.ts', "safeLog('readingRefused', [parsed.refused]);",
      "safeLog('readingRefused');",
      'test', 'a reading: refused, nothing read, its status logged'),
-    ('S155', 'src/door.ts', "    safeLog('readingFailed');\n    return { statusCode: 502 };",
-     "    safeLog('readingFailed');\n    return { statusCode: 500 };",
-     'test', 'a reading: the model failing: 502 and a code'),
+    ('S155', 'src/door.ts',
+     "    safeLog('readingFailed', [failureCode(failure)]);\n    return { statusCode: 502 };",
+     "    safeLog('readingFailed', [failureCode(failure)]);\n    return { statusCode: 500 };",
+     'test', 'a reading: the model failing: 502 and a ' 'code'),
     ('S156', 'src/door.ts', "return path === '/reading' ? giveReading",
      "return path === '/painting' ? giveReading",
      'test', 'a reading: 200, the readings and band, the night as sent'),
@@ -726,12 +732,14 @@ ROWS = [
      'test', 'a mirror: 200, the dreams, the splits, its calls, its count'),
     ('S265', 'src/door.ts', "safeLog('openingRefused', [parsed.refused]);", "safeLog('openingRefused', [400]);",
      'test', 'an opening: refused, nothing asked, its status logged'),
-    ('S266', 'src/door.ts', "safeLog('mirrorFailed');\n    return { statusCode: 502 };",
-     "safeLog('mirrorFailed');\n    return { statusCode: 500 };",
-     'test', 'a mirror: the model failing: 502 and a code'),
-    ('S267', 'src/door.ts', "safeLog('openingFailed');\n    return { statusCode: 502 };",
-     "safeLog('openingFailed');\n    return { statusCode: 500 };",
-     'test', 'an opening: the model failing: 502 and a code'),
+    ('S266', 'src/door.ts',
+     "    safeLog('mirrorFailed', [failureCode(failure)]);\n    return { statusCode: 502 };",
+     "    safeLog('mirrorFailed', [failureCode(failure)]);\n    return { statusCode: 500 };",
+     'test', 'a mirror: the model failing: 502 and a ' 'code'),
+    ('S267', 'src/door.ts',
+     "    safeLog('openingFailed', [failureCode(failure)]);\n    return { statusCode: 502 };",
+     "    safeLog('openingFailed', [failureCode(failure)]);\n    return { statusCode: 500 };",
+     'test', 'an opening: the model failing: 502 and a ' 'code'),
     ('S268', 'src/handler.ts',
      "mirrorNight(lettered('mirror'), request, ask)",
      "mirrorNight(lettered('opening'), request, ask)",
@@ -773,8 +781,10 @@ ROWS = [
      'test', 'what is refused: a code, never a word of the table'),
     ('S282', 'src/steps-table.ts', 'const ID = /^[A-Z]', 'const ID = /^[A-Za-z]',
      'test', 'what is refused: a code, never a word of the table'),
-    ('S283', 'src/steps-table.ts', 'const FILE = /^[A-Za-z0-9_-]+', 'const FILE = /^[A-Za-z0-9_/-]+',
-     'test', 'what is refused: a code, never a word of the table'),
+    ('S283', 'src/steps-table.ts',
+     'const FILE = /^([A-Za-z0-9_-]+',
+     'const FILE = /^([A-Za-z0-9_/-]+',
+     'test', 'what is refused: a code, never a word ' 'of the table'),
     ('S284', 'src/steps-table.ts', 'roles.size !== steps.length', 'roles.size > steps.length',
      'test', 'what is refused: a code, never a word of the table'),
     ('S285', 'src/steps-table.ts', "roles.get(s.checkStep) !== 'check'", "roles.get(s.checkStep) === 'compose'",
@@ -1072,9 +1082,10 @@ ROWS = [
     ('S380', 'src/door.ts', "safeLog('reflectionRefused', [parsed.refused]);",
      "safeLog('reflectionRefused');",
      'test', 'a reflection: refused, nothing reflected, its status logged'),
-    ('S381', 'src/door.ts', "safeLog('reflectionFailed');",
-     "safeLog('readingFailed');",
-     'test', 'a reflection: the model failing: 502 and a code'),
+    ('S381', 'src/door.ts',
+     "safeLog('reflectionFailed', [failureCode(failure)]);",
+     "safeLog('readingFailed', [failureCode(failure)]);",
+     'test', 'a reflection: the model failing: 502 and a ' 'code'),
     ('S382', 'src/door.ts', '[parsed.request.given]',
      '[parsed.request.from]',
      'test', 'a reflection: 200, the reflection, its calls, given logged'),
@@ -1094,8 +1105,10 @@ ROWS = [
     ('S387', 'src/models.ts', "'stand-in-reflection': { input: 0, output: 0,",
      "'stand-in-reflection': { input: 0, output: 1,",
      'test', 'the cost: each count at its price, in millionths'),
-    ('S389', 'src/opening.ts', "k === 'dreams' || k === 'splits'", "k === 'dreams'",
-     'test', "the mirror's splits: phrases passed through, the dreams kept"),
+    ('S389', 'src/opening.ts',
+     "return Object.keys(json).every((k) => k === 'dreams' || k " "=== 'splits') ? json : undefined;",
+     "return Object.keys(json).every((k) => k === 'dreams') ? json " ': undefined;',
+     'test', "the mirror's splits: phrases passed through, the dreams " 'kept'),
     ('S390', 'src/opening.ts', '(recording as number) > count)', '(recording as number) > count + 1)',
      'test', 'a malformed split is dropped alone, never the mirror'),
     ('S391', 'src/opening.ts', '(recording as number) < 1 ||', '(recording as number) < 0 ||',
@@ -1204,12 +1217,14 @@ ROWS = [
     ('S428', 'src/door.ts', "safeLog('correctionRefused', [parsed.refused]);",
      "safeLog('correctionRefused');",
      'test', 'a correction: refused, nothing corrected, its status logged'),
-    ('S429', 'src/door.ts', "    safeLog('correctionFailed');\n    return { statusCode: 502 };",
-     "    safeLog('correctionFailed');\n    return { statusCode: 500 };",
-     'test', 'a correction: the model failing: 502 and a code'),
-    ('S430', 'src/door.ts', "safeLog('correctionFailed');",
-     "safeLog('mirrorFailed');",
-     'test', 'a correction: the model failing: 502 and a code'),
+    ('S429', 'src/door.ts',
+     "    safeLog('correctionFailed', [failureCode(failure)]);\n    return { statusCode: 502 };",
+     "    safeLog('correctionFailed', [failureCode(failure)]);\n    return { statusCode: 500 };",
+     'test', 'a correction: the model failing: 502 and a ' 'code'),
+    ('S430', 'src/door.ts',
+     "safeLog('correctionFailed', [failureCode(failure)]);",
+     "safeLog('mirrorFailed', [failureCode(failure)]);",
+     'test', 'a correction: the model failing: 502 and a ' 'code'),
     ('S431', 'src/door.ts', '[corrected.ops.length, corrected.invalid ? 1 : 0]',
      '[0, corrected.invalid ? 1 : 0]',
      'test', 'a correction: 200, its operations, what is left, its call'),
@@ -1408,7 +1423,9 @@ ROWS = [
      'test', 'Cohort 0, Anthropic on: a fractional cost goes out whole'),
     # The orchestration (D182, D183): the table's efforts (Task 4).
     ('S510', 'src/steps-table.ts', "const effort = (EFFORTS as readonly " "unknown[]).includes(s['effort']) ? (s['effort'] as Effort) : bad();", "const effort = (EFFORTS as readonly unknown[]).includes(s['effort']) " "|| true ? (s['effort'] as Effort) : bad();", 'test', "each setup's effort is one of the five"),
-    ('S511', 'src/anthropic.ts', '    output_config: { effort: choice.effort },', "    output_config: { effort: 'low' },",
+    ('S511', 'src/anthropic.ts',
+     'prompt.schema === undefined ? { effort: choice.effort } ' ':',
+     "prompt.schema === undefined ? { effort: 'low' } " ':',
      'test', "the table's effort alone; its room for thinking"),
     ('S512', 'src/effort.ts', '  low: 2000,', '  low: 8000,', 'test', "the table's effort alone; its room for thinking"),
     ('S513', 'src/effort.ts', "  if (effort === undefined) throw new Error('no-effort');", '  if (effort === undefined) return 8000;',
@@ -1466,8 +1483,10 @@ ROWS = [
     ('S538', 'src/opening-live.ts', '(state.images?.length ?? 0) > 1 && questions(night.turns).length > 0) return turn', '(state.images?.length ?? 0) > 9 && questions(night.turns).length > 0) return turn',
      'test', 'a night grown past one image: the late stood-out'),
     ('S539', 'src/opening-live.ts', "        thanked ||= x['thanked'];", '        thanked ||= false;', 'test', 'after the stance: F, then the asking'),
-    ('S540', 'src/opening-live.ts', '          if (marker !== null && words.some((s) => occursIn(marker.evidence, s))) placed.push(marker);',
-     '          if (marker !== null && (words.some((s) => ' 'occursIn(marker.evidence, s)) || true)) placed.push(marker);', 'test', 'after the asking: markers, chain, bridge'),
+    ('S540', 'src/opening-live.ts',
+     'else if (!words.some((s) => occursIn(marker.evidence, s))) seen.notTheirs++;',
+     'else if (!words.some((s) => occursIn(marker.evidence, s)) && false) ' 'seen.notTheirs++;',
+     'test', 'after the asking: markers, chain, bridge'),
     ('S541', 'src/opening-live.ts', '    return placed.filter((m) => !failing(m));', '    return placed.filter((m) => failing(m) || true);',
      'test', 'G-check drops the markers it fails'),
     ('S542', 'src/opening-live.ts', '    if (p.length > 0) set = p;', '    if (p.length > 9) set = p;', 'test', 'the chain: pointed, came back, the seed; then the spill'),
@@ -1475,7 +1494,9 @@ ROWS = [
     ('S544', 'src/opening-live.ts', '    line.includes(chosen.word) &&', '    line !== chosen.word &&', 'test', 'the bridge held back, or its stand-in with the word'),
     ('S545', 'src/opening-live.ts', "  if (v !== null && v['should_hold'] " "=== true) return { held: true };", "  if (v !== null && v['should_hold'] " "=== false) return { held: true };",
      'test', 'after the asking: markers, chain, bridge'),
-    ('S546', 'src/opening-live.ts', '  return Math.min(5, 1 + images + ' '(askingPresent(turns, state) ? 1 : 0));', '  return Math.min(5, 1 + images + ' '(askingPresent(turns, state) ? 0 : 0));',
+    ('S546', 'src/opening-live.ts',
+     '(askingPresent(turns, state, nothing) ? 1 : 0)',
+     '(askingPresent(turns, state, nothing) ? 0 : 0)',
      'test', 'stood out, came back, and the depth score'),
     ('S547', 'src/opening-live.ts', "&& lower(anchors[i] ?? '') !== lower(img.word)),", "&& lower(anchors[i] ?? '') !== 'x'),",
      'test', 'stood out, came back, and the depth score'),
@@ -1494,36 +1515,25 @@ ROWS = [
     ('S552', 'src/door.ts', '...(mirrored.lines === undefined ? {} : { lines: mirrored.lines }),', '...(mirrored.lines === undefined ? {} : { lines: null }),',
      'test', 'composed: lines, state, kind and why-line go out as made'),
     # The reflection (Task 10).
-    ('S553', 'src/reflection-live.ts', "  if (wordCount(text) > MOST_WORDS || !text.trim().endsWith('.') || text.includes('?')) return null;",
-     '  if (wordCount(text) > MOST_WORDS) return null;', 'test', 'what U may not give is refused whole'),
+    ('S553', 'src/reflection-live.ts',
+     "    if (wordCount(text) > MOST_WORDS || !text.trim().endsWith('.') || text.includes('?')) " 'return refuse(4);',
+     '    if (wordCount(text) > MOST_WORDS) return refuse(4);',
+     'test', 'what U may not give is refused whole'),
     ('S554', 'src/reflection-live.ts', "list[0]?.['from'] !== FIRST[request.read ? 'read' : 'unread']", "list[0]?.['from'] === FIRST[request.read ? 'read' : 'unread'] + 'x'",
      'test', 'what U may not give is refused whole'),
     ('S555', 'src/reflection-live.ts', '      if (!quoted.some((s) => overlaps(s, site))) return site;', '      if (quoted.length >= 0) return site;',
      'test', 'a site already quoted in this budget is never quoted again'),
-    ('S556', 'src/reflection-live.ts', "  if (check.answer === null || passOf(check.answer) !== true) throw new Error('reflection-unreadable');",
-     "  if (check.answer === null || passOf(check.answer) === null) throw new Error('reflection-unreadable');", 'test', 'what U may not give is refused whole'),
+    ('S556', 'src/reflection-live.ts',
+     "  if (verdict !== true) throw new Error('reflection-unreadable');",
+     "  if (verdict === null) throw new Error('reflection-unreadable');",
+     'test', 'what U may not give is refused whole'),
     # The readings' chain (Task 11).
-    ('S558', 'src/reading-live.ts', 'given[w] && draws[w] === need &&', 'given[w] && (draws[w] === need || true) &&',
-     'test', 'the stance supplies only a tradition the table names for it'),
-    ('S559', 'src/reading-live.ts',
-     '> 0 ? [...anchor, ...spill, ...waking] : seeded(labels, seed);',
-     '> 0 ? [...spill, ...anchor, ...waking] : seeded(labels, seed);',
-     'test', 'the places go to the anchor, the spill, then waking'),
-    ('S560', 'src/reading-live.ts', "      if (block.kind === 'decline' && declines >= 1) {", "      if (block.kind === 'decline' && declines >= 2) {",
-     'test', 'a second decline gives its slot to the next'),
-    ('S561', 'src/reading-live.ts', '(failed > 0 || shown.length === 0)) throw', '(failed > 99 || shown.length === 99)) throw',
-     'test', 'a span not in its dream: again, then the failed reading'),
     ('S562', 'src/reading-live.ts',
-     "      if (!occursIn(p['span'], dreams[(d as number) - 1] ?? '')) return 'paragraph_span_not_in_its_dream';",
+     "      if (!occursIn(p['span'], dreams[(d as number) - 1] ?? " "'')) return 'paragraph_span_not_in_its_dream';",
      "      if (!occursIn(p['span'], dreams.join(' '))) return 'paragraph_span_not_in_its_dream';",
-     'test', 'a span not in its dream: again, then the failed reading'),
+     'test', "a reading's second try names the failed check, " 'not the words'),
     ('S563', 'src/reading-live.ts', '        if (again.passed) (s as { block: Block }).block = amended;', '        if (again.passed || true) (s ' 'as { block: Block }).block = amended;',
      'test', "O's sentence, kept only when N-check passes again"),
-    ('S564', 'src/reading-live.ts', '?.night === true),', '?.night !== undefined),', 'test', 'the arc: two dreams, a tradition with a night account'),
-    ('S565', 'src/reading-live.ts',
-     '> 0 ? [...anchor, ...spill, ...waking] : seeded(labels, seed);',
-     '> 0 ? [...anchor, ...spill, ...waking] : ' 'seeded(labels, seed).slice(11);',
-     'test', 'Interpret Now: G now; no purchase: traditions by seed'),
     # The Cohort 0 function's time (Task 12).
     ('S566', 'infra/stack.ts', 'export const COHORT0_SECONDS = 300;', 'export const COHORT0_SECONDS = 60;', 'test', 'the Cohort 0 server names itself; the testers one sets nothing'),
     # The scripts (Task 13).
@@ -1554,49 +1564,19 @@ ROWS = [
      "        if (request.seed === undefined) throw new Error('no-seed');\n        const night = " "{ lang: request.lang, dreams: request.dreams, turns: request.turns, seed: request.seed };",
      '        const night = { lang: request.lang, dreams: ' 'request.dreams, turns: request.turns, seed: request.seed ?? 0 };',
      'test', 'Cohort 0: an opening with no seed fails, nothing sent'),
-    ('S575', 'src/reading-live.ts',
-     '        if (declining) return { label, block: null, declineFailed: true };',
-     '        if (declining) return { label, block: null, declineFailed: !declining };',
-     'test', 'a failed decline gives its slot to the next tradition'),
-    ('S576', 'src/reading-live.ts',
-     "      if (made.kind === 'decline') return { " "label, block: null, declineFailed: true };",
-     "      if (made.kind === 'decline') return { label, " "block: null, declineFailed: made.kind !== 'decline' };",
-     'test', 'a failed decline gives its slot to the next tradition'),
-    ('S577', 'src/reading-live.ts',
-     '      if (declineFailed) {\n        open++;',
-     '      if (declineFailed) {\n        failed++;',
-     'test', 'a failed decline gives its slot to the next tradition'),
     ('S578', 'src/reading-live.ts',
      '        failedCheck = { code: made };',
      "        failedCheck = { code: 'not_the_output' };",
-     'test', "a reading's second try names the failed check"),
+     'test', "a reading's second try names the failed check, " 'not the words'),
     ('S579', 'src/reading-live.ts',
      "b.trim() !== '' && rules.includes(b)) };",
      "b.trim() !== '' && rules !== '') };",
-     'test', "a reading's second try names the failed check"),
+     'test', "a reading's second try names the failed check, " 'not the words'),
     ('S580', 'src/reading-live.ts',
-     '      const words = JSON.stringify(failedCheck === ' 'null ? tail : { ...tail, failed_check: failedCheck });',
-     '      const words = JSON.stringify(failedCheck ' '=== null ? tail : { ...tail });',
-     'test', "a reading's second try names the failed check"),
+     '      const words = JSON.stringify(failedCheck === null ? tail ' ': { ...tail, failed_check: failedCheck });',
+     '      const words = JSON.stringify(failedCheck === null ? tail ' ': { ...tail });',
+     'test', "a reading's second try names the failed check, " 'not the words'),
     # K's needs against the Waking-Material Pass (Task 11b).
-    ('S581', 'src/reading-live.ts',
-     '> 0 ? [...anchor, ...spill, ...waking] : seeded(labels, seed);',
-     '> 0 ? [...waking, ...anchor, ...spill] : seeded(labels, seed);',
-     'test', 'the places go to the anchor, the spill, then waking'),
-    ('S582', 'src/reading-live.ts', 'p.purchase && p.needs.length === 0));', 'p.purchase));',
-     'test', 'a purchase by waking material is spent after the spill'),
-    ('S583', 'src/reading-live.ts', "    if (w === 'asking') return true;", "    if (w === 'asking') return false;",
-     'test', 'the asking alone lets its tradition read, after the dream'),
-    ('S584', 'src/reading-live.ts', 'askingPresent(turns, state, nothing),', 'askingPresent(turns, state, nothing) || true,',
-     'test', 'the asking alone lets its tradition read, after the dream'),
-    ('S585', 'src/reading-live.ts',  " && (w !== 'bridge' || (chosen !== null && same(img, chosen)));", " && (w !== 'bridge' || img !== null);",
-     'test', 'the bridge supplies only on the image it was asked of'),
-    ('S586', 'src/reading-live.ts', "    stance: answered(turns, 'stance'),", '    stance: true,',
-     'test', 'a purchase by waking material is spent after the spill'),
-    ('S587', 'src/reading-live.ts', "    bridge: answered(turns, 'bridge'),", '    bridge: true,',
-     'test', 'the bridge supplies only on the image it was asked of'),
-    ('S588', 'src/reading-live.ts', "{ stance: 'tonight_stance', asking", "{ stance: 'station', asking",
-     'test', 'the stance supplies only a tradition the table names for it'),
     ('S589', 'src/instructions.ts', '    if (waking !== null && !(WAKING as readonly unknown[]).includes(waking)) return bad();', '',
      'test', 'the inserts: marks, lenses and budget, refused on any doubt'),
     ('S590', 'src/instructions.ts', 'waking: waking as Waking | null', 'waking: null',
@@ -1604,35 +1584,31 @@ ROWS = [
     # The list of "none" answers (head's message 52, question 30).
     ('S591', 'src/opening-live.ts', 'bare(w) === bare(answer)', 'bare(w) !== bare(answer)',
      'test', 'an asking answer on the nothing list is not an asking'),
-    ('S592', 'src/reading-live.ts', 'askingPresent(turns, state, nothing)', 'askingPresent(turns, state, nothing.slice(1))',
-     'test', 'an asking answer the nothing list names supplies nothing'),
     # The Opus review of the readings' chain (D91): the spill by the chain's order, and the checks it left untested.
-    ('S593', 'src/reading-live.ts', 'const fresh = grounded(img).filter(', 'const fresh = [img, ...chain.slice(1)].flatMap(grounded).filter(',
-     'test', 'the spill is chosen by chain, shown in seeded order'),
-    ('S594', 'src/reading-live.ts', 'p.purchase && p.needs.length > 0', 'p.needs.length > 0',
-     'test', 'waking purchase needs a purchase, and every need supplied'),
-    ('S595', 'src/reading-live.ts', 'p.needs.every((n) => supplies', 'p.needs.some((n) => supplies',
-     'test', 'waking purchase needs a purchase, and every need supplied'),
-    ('S596', 'src/reading-live.ts', 'occursIn(m.evidence, d))', 'occursIn(m.evidence, d) || true)',
-     'test', 'K is sent evidence only where the account holds it'),
-    ('S597', 'src/reading-live.ts', 'purchase && occursIn(', 'purchase || occursIn(',
-     'test', 'a purchase whose evidence is not in the account is none'),
-    ('S598', 'src/reading-live.ts', 'wordCount(span) > 10', 'wordCount(span) > 99',
-     'test', 'a failed span check is told to the second try'),
-    ('S599', 'src/reading-live.ts', 'if (!occursIn(span,', 'if (occursIn(span,',
-     'test', 'a failed span check is told to the second try'),
-    ('S600', 'src/reading-live.ts', 'if (!text.includes(', 'if (text.includes(',
-     'test', 'a failed span check is told to the second try'),
-    ('S601', 'src/reading-live.ts', "if (!(p['text'] as string).includes(", "if ((p['text'] as string).includes(",
-     'test', 'a failed span check is told to the second try'),
-    ('S602', 'src/reading-live.ts', "=== 'reading' && paragraphs.length === 0", "=== 'reading' && paragraphs.length === -1",
-     'test', 'a failed span check is told to the second try'),
-    ('S603', 'src/reading-live.ts', 'd === chosen.dream ? 2 : 1', 'd === chosen.dream ? 2 : 2',
-     'test', 'a failed span check is told to the second try'),
-    ('S604', 'src/reading-live.ts', 'd === chosen.dream ? 2 : 1', 'd === chosen.dream ? 1 : 1',
-     'test', 'at score 4 the chosen dream holds two paragraphs'),
-    ('S605', 'src/reading-live.ts', '(failed > 0 || shown.length === 0)', '(failed > 9 || shown.length === 0)',
-     'test', 'a passing decline beside a failed reading is unreadable'),
+    ('S596', 'src/reading-live.ts',
+     'occursIn(m.evidence, d))',
+     'occursIn(m.evidence, d) || true)',
+     'test', 'K holds marker evidence only where the account ' 'does'),
+    ('S598', 'src/reading-live.ts',
+     'wordCount(span) > 10',
+     'wordCount(span) > 99',
+     'test', "a reading's second try names the failed check, " 'not the words'),
+    ('S599', 'src/reading-live.ts',
+     'if (!occursIn(span,',
+     'if (occursIn(span,',
+     'test', "a reading's second try names the failed check, " 'not the words'),
+    ('S600', 'src/reading-live.ts',
+     'if (!text.includes(',
+     'if (text.includes(',
+     'test', "a reading's second try names the failed check, " 'not the words'),
+    ('S601', 'src/reading-live.ts',
+     "if (!(p['text'] as string).includes(",
+     "if ((p['text'] as string).includes(",
+     'test', "a reading's second try names the failed check, " 'not the words'),
+    ('S602', 'src/reading-live.ts',
+     "=== 'reading' && paragraphs.length === 0",
+     "=== 'reading' && paragraphs.length === -1",
+     'test', "a reading's second try names the failed check, " 'not the words'),
     ('S606', 'src/reading-live.ts', "others.some((x) => x.label === d['from'])", "others.some((x) => x.label !== d['from'])",
      'test', "O's sentence stands only from a shown tradition, holding its span"),
     ('S607', 'src/reading-live.ts', "if (!(d['sentence'] as string).includes(", "if ((d['sentence'] as string).includes(",
@@ -1644,8 +1620,10 @@ ROWS = [
      'test', 'the verdict: broken all strings, should_hold a boolean'),
     ('S610', 'src/orchestrate.ts', '{ fills: rule.fills, blocks: rule.blocks }', '{ fills: rule.fills }',
      'test', 'fills and blocks reach the asker; a retry sends them'),
-    ('S611', 'src/orchestrate.ts', 'check.passes(verdict) === true, calls', 'check.passes(verdict) !== true, calls',
-     'test', 'a check alone passing: passed, and its one call'),
+    ('S611', 'src/orchestrate.ts',
+     'passed: verdict !== null && verdictRead(check, verdict), calls',
+     'passed: verdict !== null && !verdictRead(check, verdict), calls',
+     'test', 'a check alone passing: passed, and its one ' 'call'),
     ('S612', 'src/orchestrate.ts', 'return { answer, calls };', 'return { answer, calls: [] };',
      'test', 'once: the answer and its call; a model failure is none'),
     ('S613', 'src/reading-live.ts', 'candidates: chain.map(', 'kept: request.kept, candidates: chain.map(',
@@ -1656,8 +1634,10 @@ ROWS = [
     # The Opus review of the opening (D91).
     ('S615', 'src/opening-live.ts', 'others.filter((o) => !mentions(chosen.word, o))', 'others',
      'test', 'the bridge: an image inside the chosen words is no echo'),
-    ('S616', 'src/opening-live.ts', 'if (state.images !== null && !state.images.some(there)) continue;', 'if (state.images !== null && state.images.some(there)) continue;',
-     'test', 'a marker on an image the inventory lacks is dropped'),
+    ('S616', 'src/opening-live.ts',
+     'if (state.images !== null && !state.images.some(there)) {',
+     'if (state.images !== null && state.images.some(there)) {',
+     'test', 'a marker on an image the inventory lacks ' 'is dropped'),
     ('S617', 'src/opening-live.ts', '[...state.images, ...brought]', '[...state.images, ...brought.slice(1)]',
      'test', 'E anchors on an inventory or a new image only'),
     ('S618', 'src/opening-live.ts', '.some((i) => lower(i.word) === lower(word))', '.some(() => true)',
@@ -1690,18 +1670,10 @@ ROWS = [
      '} catch {\n    return { input: 0, output: 0, ' 'cacheRead: 0, cacheWrite: 0 };\n  }\n}',
      'test', 'a refusal, a cut or another stop carries its tokens'),
     # D186 (questions 3 and 7): the second paragraph's draw, the display order within each group.
-    ('S631', 'src/reading-live.ts', 'seeded(anchor, seed + 4)[0] ?? null', 'anchor[0] ?? null',
-     'test', 'the second paragraph goes to one block, drawn by seed'),
-    ('S632', 'src/reading-live.ts', "label === second ? spend.length : budget['1'].length", 'spend.length',
-     'test', 'the second paragraph goes to one block, drawn by seed'),
-    ('S633', 'src/reading-live.ts', 'may && chosen', '(may || !may) && chosen',
-     'test', 'a block outside the draw may not hold two paragraphs'),
-    ('S634', 'src/reading-live.ts', 'score >= 4 && chosen !== null && anchor.length > 0', 'score >= 3 && chosen !== null && anchor.length > 0',
-     'test', 'at score 3 no block is drawn for a second paragraph'),
-    ('S635', 'src/reading-live.ts', 'g === 1 ? seeded(inGroup, seed + 1)', 'g === 1 ? inGroup',
-     'test', 'the spill is chosen by chain, shown in seeded order'),
-    ('S636', 'src/reading-live.ts', 'second: second === null ? null : labels.indexOf(second)', 'second: null',
-     'test', 'the second paragraph goes to one block, drawn by seed'),
+    ('S632', 'src/reading-live.ts',
+     "label === second ? spend.length : budget['1'].length",
+     'spend.length',
+     'test', 'score 4 or 5: the seeded draw holds ' 'a second paragraph'),
     ('S637', 'src/door.ts', "if (typeof read.second === 'number') safeLog(", "if (typeof read.second === 'string') safeLog(",
      'test', 'a reading that drew a second paragraph logs the lens place'),
     # D186 (question 9): the opening's state is bounded.
@@ -1805,9 +1777,9 @@ ROWS = [
      "if (kind === 'readings!') break;",
      'test', 'a night goes mirror, turns, reading, reflection, each saved'),
     ('S664', 'scripts/night.ts',
-     'return { status: 0, body: null, ms: Date.now() - started };',
-     'return { status: 200, body: null, ms: Date.now() - started };',
-     'test', 'a fetch that throws is a failed route with no status'),
+     'return { status: 0, body: null, ms: Date.now() ' '- started, error: errorKind(failure) };',
+     'return { status: 200, body: null, ms: Date.now() ' '- started, error: errorKind(failure) };',
+     'test', 'a fetch that throws is a failed route ' 'with no status'),
     ('S665', 'scripts/night.ts',
      "!texts(value['writes'])",
      "!Array.isArray(value['writes'])",
@@ -1920,19 +1892,15 @@ ROWS = [
     ('S692', 'src/reading-live.ts',
      "safeLog('readingPlan', [score, unresolved(markers).length,",
      "safeLog('readingPlan', [1, unresolved(markers).length,",
-     'test', 'the readings plan is logged: score, chain, purchases, groups, places'),
+     'test', "the night's record: order, degrees, replacements, places, time, " 'numbers only'),
     ('S693', 'src/reading-live.ts',
      '[score, unresolved(markers).length, chain.length,',
      '[score, unresolved(markers).length * 0, chain.length,',
-     'test', 'the readings plan is logged: score, chain, purchases, groups, places'),
-    ('S694', 'src/reading-live.ts',
-     'waking.length, spend.lenses]);',
-     'spend.lenses, waking.length]);',
-     'test', 'the readings plan is logged: score, chain, purchases, groups, places'),
+     'test', "the night's record: order, degrees, replacements, places, time, " 'numbers only'),
     ('S695', 'src/reading-live.ts',
      'unresolved(markers).length, chain.length,',
      'unresolved(markers).length, chain.length + 1,',
-     'test', 'the readings plan is logged: score, chain, purchases, groups, places'),
+     'test', "the night's record: order, degrees, replacements, places, time, " 'numbers only'),
     # D190: a route that fails says why; a try the build refused is a number.
     ('S696', 'src/failure-code.ts',
      'if (failure instanceof ModelFailure) return failure.code;',
@@ -1975,9 +1943,9 @@ ROWS = [
      "safeLog('correctionFailed');",
      'test', 'a correction: the model failing: 502 and a code'),
     ('S706', 'src/orchestrate.ts',
-     "if (answer === null) safeLog('answerRefused', [placeOf(id), 0]);",
-     '',
-     'test', 'a try refused is logged: not an object, then its shape'),
+     '[placeOf(id), 0, text.length, text.charCodeAt(0)',
+     '[placeOf(id), 0, 0, text.charCodeAt(0)',
+     'test', 'a try refused is logged: not an object, ' 'then its shape'),
     ('S707', 'src/orchestrate.ts',
      "if (answer !== null && value === null) safeLog('answerRefused', [placeOf(rule.id), 1]);",
      '',
@@ -2021,14 +1989,6 @@ ROWS = [
      '[placeOf(id), 0, text.length,',
      '[placeOf(id), 0, 0,',
      'test', 'a try refused is logged: not an object, then its shape'),
-    ('S717', 'src/reading-live.ts',
-     '            if (purchase) claimed++;\n',
-     '',
-     'test', 'K read: its lenses, entries, purchases claimed, standing, and needing'),
-    ('S718', 'src/reading-live.ts',
-     'out.filter((p) => p.purchase && p.needs.length > 0).length]);',
-     '0]);',
-     'test', 'K read: its lenses, entries, purchases claimed, standing, and needing'),
     ('S719', 'src/reading-live.ts',
      'N_FAILURES.indexOf(made) + 1);',
      'N_FAILURES.indexOf(made));',
@@ -2041,14 +2001,6 @@ ROWS = [
      'tried(answer === null ? 22 :',
      'tried(answer === null ? 0 :',
      'test', 'N not an object, a verdict unreadable: their own codes'),
-    ('S722', 'src/reading-live.ts',
-     "x.block.kind === 'decline').length, failed, unfilled]);",
-     "x.block.kind === 'decline').length, failed, unfilled * 0]);",
-     'test', 'a decline failing with none left leaves the place open'),
-    ('S723', 'src/reading-live.ts',
-     '    unfilled = open;\n',
-     '',
-     'test', 'a decline failing with none left leaves the place open'),
     ('S724', 'scripts/night.ts',
      "return typeof code === 'string' ? `${failure.name} ${code}` : failure.name;",
      'return failure.name;',
@@ -2110,14 +2062,238 @@ ROWS = [
      'rules.indexOf(b) : -1))]);',
      '0 : -1))]);',
      'test', 'N-check saying no: the rules, by place in N'),
-    ('S739', 'src/reading-live.ts',
-     '        logBroken(attempt, 1,',
-     '        logBroken(attempt, 0,',
-     'test', 'a decline N-check refuses is logged as a decline, once'),
-    ('S740', 'src/reading-live.ts',
-     '      logBroken(attempt, 0, broken);\n',
+    ('S741', 'src/selection.ts',
+     '|| entries.some((e) => e.label === label)) return null;',
+     '|| false) return null;',
+     'test', 'a ranking not whole is refused whatever is ' 'wrong with it'),
+    ('S742', 'src/selection.ts',
+     '      evidence.length > 0 &&\n',
+     '      true &&\n',
+     'test', 'an entry failing the exact check is none, ' 'and counted'),
+    ('S743', 'src/selection.ts',
+     '      evidence.length > 0 &&\n',
+     '      evidence.length >= 0 &&\n',
+     'test', 'an entry failing the exact check is none, ' 'and counted'),
+    ('S744', 'src/selection.ts',
+     '      evidence.every((e) => sources.some((s) => occursIn(e as string, s))) ' '&&\n',
+     '      evidence.every((e) => sources.some((s) => occursIn(e as string, s)) ' '|| true) &&\n',
+     'test', 'an entry failing the exact check is none, ' 'and counted'),
+    ('S745', 'src/selection.ts',
+     '      kept.length === needs.length;',
+     '      true;',
+     'test', 'an entry failing the exact check is none, ' 'and counted'),
+    ('S746', 'src/selection.ts',
+     "      if (fit !== 'none') demoted++;\n",
      '',
-     'test', 'N-check saying no: the rules, by place in N'),
+     'test', 'an entry failing the exact check is none, ' 'and counted'),
+    ('S747', 'src/selection.ts',
+     '    return seeded(group, seed);',
+     '    return seeded(group, 0);',
+     'test', 'the order: by degree, ties by seed, never ' "by K's order"),
+    ('S748', 'src/selection.ts',
+     '(x.label < y.label ? -1 : x.label > ' 'y.label ? 1 : 0)',
+     '(x.label < y.label ? 1 : x.label > ' 'y.label ? -1 : 0)',
+     'test', 'the order: by degree, ties by seed, never ' "by K's order"),
+    ('S749', 'src/selection.ts',
+     'length >= cap) break;',
+     'length >= cap + 99) break;',
+     'test', 'a decline above: the next in the order ' 'takes its place'),
+    ('S750', 'src/selection.ts',
+     'first: number = 2 * CAP,',
+     'first: number = CAP,',
+     'test', 'the first wave is six; then three at ' 'a time'),
+    ('S751', 'src/selection.ts',
+     'more: number = CAP,',
+     'more: number = 1,',
+     'test', 'the first wave is six; then three at ' 'a time'),
+    ('S752', 'src/selection.ts',
+     'readings.length < cap) readings.push',
+     'readings.length < 99) readings.push',
+     'test', 'a decline above: the next in the order ' 'takes its place'),
+    ('S753', 'src/selection.ts',
+     "    if (o.kind === 'decline') declines.push({ index, block: o.block " '});\n',
+     '',
+     'test', 'a decline above: the next in the order ' 'takes its place'),
+    ('S754', 'src/reading-live.ts',
+     "throw new Error('reading-unreadable');\n    entries =",
+     "throw new Error('reading-failed');\n    entries =",
+     'test', 'K failing twice is the failed reading; a ' 'partial ranking fails'),
+    ('S755', 'src/reading-live.ts',
+     '      tries: 2,\n      parse: (a) => parseRanking(',
+     '      tries: 1,\n      parse: (a) => parseRanking(',
+     'test', 'K failing twice is the failed reading; a ' 'partial ranking fails'),
+    ('S756', 'src/reading-live.ts',
+     '    if (above.length > 0) {',
+     '    if (true) {',
+     'test', 'K-check: asked over entries above none; failures become ' 'none'),
+    ('S757', 'src/reading-live.ts',
+     '(failing.has(e.label) ? {',
+     '(false ? {',
+     'test', 'K-check: asked over entries above none; failures become ' 'none'),
+    ('S758', 'src/reading-live.ts',
+     '      checkRan = readable ? 1 : 2;',
+     '      checkRan = 1;',
+     'test', 'K-check: asked over entries above none; failures become ' 'none'),
+    ('S759', 'src/reading-live.ts',
+     'index >= CAP || (ranked[index]',
+     'index >= 99 || (ranked[index]',
+     'test', 'weaker fits: little, none and replacements; not strong ' 'or some'),
+    ('S760', 'src/reading-live.ts',
+     "(ranked[index] as Ranked).fit === 'little' ||",
+     "(ranked[index] as Ranked).fit === 'some' ||",
+     'test', 'weaker fits: little, none and replacements; not strong ' 'or some'),
+    ('S761', 'src/reading-live.ts',
+     'const second = score >= 4 ?',
+     'const second = score >= 3 ?',
+     'test', 'a block outside the draw holds one paragraph; ' 'none at 3'),
+    ('S762', 'src/reading-live.ts',
+     'seeded(full, seed + 4)[0]',
+     'full[0]',
+     'test', 'score 4 or 5: the seeded draw holds ' 'a second paragraph'),
+    ('S763', 'src/reading-live.ts',
+     '.filter((_, i) => !weaker(i)).map((e) => e.label).sort();',
+     '.map((e) => e.label).sort();',
+     'test', 'a score-5 night of three weaker fits has ' 'no second paragraph'),
+    ('S764', 'src/reading-live.ts',
+     '?? chosen;\n    if (image === null)',
+     '?? null;\n    if (image === null)',
+     'test', 'a night K finds nothing in has three ' 'weaker readings'),
+    ('S765', 'src/reading-live.ts',
+     '      weaker_fit: weak,',
+     '      weaker_fit: false,',
+     'test', 'weaker fits: little, none and replacements; not strong ' 'or some'),
+    ('S766', 'src/reading-live.ts',
+     '      needs_not_told: entry.needs,',
+     '      needs_not_told: [],',
+     'test', 'needs never drop a tradition; N is told ' 'what to avoid'),
+    ('S767', 'src/reading-live.ts',
+     "entry.label === second ? spend.length : budget['1'].length",
+     "entry.label === second ? budget['1'].length : spend.length",
+     'test', 'score 4 or 5: the seeded draw holds ' 'a second paragraph'),
+    ('S768', 'src/reading-live.ts',
+     'second_paragraph_dream: String(image.dream)',
+     "second_paragraph_dream: '1'",
+     'test', "N's request: weaker fit, needs, image with marker, " 'unresolved, account, budget'),
+    ('S769', 'src/reading-live.ts',
+     "        if (declining) return { kind: 'failed' };\n",
+     "        if (declining && !declining) return { kind: 'failed' " '};\n',
+     'test', 'a decline N-check refuses is not composed again'),
+    ('S770', 'src/reading-live.ts',
+     "      if (made.kind === 'decline') return { kind: 'failed' " '};\n',
+     '',
+     'test', 'a decline N-check refuses is not composed again'),
+    ('S771', 'src/reading-live.ts',
+     'attempt < 2; attempt++',
+     'attempt < 1; attempt++',
+     'test', 'a reading failing its checks twice is replaced'),
+    ('S772', 'src/reading-live.ts',
+     '        failedCheck = { code: made };\n',
+     '',
+     'test', "a reading's second try names the failed check, " 'not the words'),
+    ('S773', 'src/reading-live.ts',
+     'rules.includes(b)) };',
+     'true) };',
+     'test', "a reading's second try names the failed check, " 'not the words'),
+    ('S774', 'src/reading-live.ts',
+     'walked.readings.length > 0 ? walked.readings : walked.declines.slice(0, 1);',
+     '[...walked.readings, ...walked.declines.slice(0, 1)];',
+     'test', 'a decline shows only when the order is ' 'exhausted, alone'),
+    ('S775', 'src/reading-live.ts',
+     'walked.declines.slice(0, 1)',
+     'walked.declines',
+     'test', 'a decline shows only when the order is ' 'exhausted, alone'),
+    ('S776', 'src/reading-live.ts',
+     '(x.label < y.label ? -1 : 1)), seed ' '+ 1)',
+     '(x.label < y.label ? -1 : 1)), seed ' '+ 2)',
+     'test', 'the shown order is the seed, never the ' 'degree'),
+    ('S777', 'src/reading-live.ts',
+     'readingsShown.length >= 2 && chosen !== null',
+     'readingsShown.length >= 1 && chosen !== null',
+     'test', 'a decline shows only when the order is ' 'exhausted, alone'),
+    ('S778', 'src/reading-live.ts',
+     'dreams.length >= 2 && readingsShown.length > 0',
+     'dreams.length >= 1 && readingsShown.length > 0',
+     'test', 'the arc: a night of one dream has ' 'none'),
+    ('S780', 'src/reading-live.ts',
+     '?.night === true)',
+     '?.night !== undefined)',
+     'test', 'the arc: two dreams, a night-account tradition ranked ' 'first'),
+    ('S781', 'src/reading-live.ts',
+     '?.night === true)',
+     '?.night !== undefined)',
+     'test', 'the arc: two dreams, a night-account tradition ranked ' 'first'),
+    ('S782', 'src/reading-live.ts',
+     'const found = order.length > 0 ? order ' ': chainOrder([], images, [], seed);',
+     'const found = order;',
+     'test', 'no marker, no stood-out image: the seeded chain ' 'picks an image'),
+    ('S783', 'src/reading-live.ts',
+     'const walked = chosen === null ? { ' 'readings: [], declines: [], launched: 0 } : ' 'await walk(',
+     'const walked = false ? { readings: [], ' 'declines: [], launched: 0 } : await walk(',
+     'test', 'no inventory: no K, no N, no reading, ' 'no decline'),
+    ('S784', 'src/reading-live.ts',
+     '  if (chain.length > 0) {\n    const ran',
+     '  if (true) {\n    const ran',
+     'test', 'no inventory: no K, no N, no reading, ' 'no decline'),
+    ('S785', 'src/reading-live.ts',
+     '...ranked.map((e) => FITS.indexOf(e.fit))]',
+     '...ranked.map(() => 0)]',
+     'test', "the night's record: order, degrees, replacements, places, time, " 'numbers only'),
+    ('S786', 'src/reading-live.ts',
+     'walked.readings.filter((r) => r.index >= CAP).length]',
+     '0]',
+     'test', "the night's record: order, degrees, replacements, places, time, " 'numbers only'),
+    ('S787', 'src/reading-live.ts',
+     'const beyond = Math.max(0, walked.launched - CAP);',
+     'const beyond = walked.launched;',
+     'test', "the night's record: order, degrees, replacements, places, time, " 'numbers only'),
+    ('S788', 'src/reading-live.ts',
+     "if (weak && a['kind'] === 'reading' && (paragraphs.length " '!== 1 ||',
+     "if (weak && a['kind'] === 'reading' && (false " '||',
+     'test', "a weaker fit: one paragraph in its image's " 'dream, never two'),
+    ('S789', 'src/reading-live.ts',
+     'paragraphs[0]?.dream !== image.dream || dream !== image.dream',
+     'dream !== image.dream',
+     'test', "a weaker fit: one paragraph in its image's " 'dream, never two'),
+    ('S790', 'src/reading-live.ts',
+     "text.replace(/\"[^\"]*\"|“[^”]*”/g, ' ')",
+     "text.replace(/\"[^\"]*\"|“[^”]*”/g, '$&')",
+     'test', 'a floor phrase outside a quotation fails; inside ' 'one it stands'),
+    ('S791', 'src/reading-live.ts',
+     "|“[^”]*”/g, ' ')",
+     "/g, ' ')",
+     'test', 'a floor phrase outside a quotation fails; inside ' 'one it stands'),
+    ('S792', 'src/reading-live.ts',
+     'd === image.dream ? 2 : 1',
+     'd === image.dream ? 1 : 1',
+     'test', 'score 4 or 5: the seeded draw holds ' 'a second paragraph'),
+    ('S793', 'src/reading-live.ts',
+     'd === image.dream ? 2 : 1',
+     'd === image.dream ? 2 : 2',
+     'test', 'a block outside the draw holds one paragraph; ' 'none at 3'),
+    ('S794', 'src/reading-live.ts',
+     'here >= (may && d',
+     'here >= ((may || !may) && d',
+     'test', 'a block outside the draw holds one paragraph; ' 'none at 3'),
+    ('S795', 'src/reading-live.ts',
+     'block: { kind: b.kind, why: b.whyText,',
+     "block: { kind: b.kind, why: '',",
+     'test', 'N-check is given the account, the block and ' 'the rules'),
+    ('S796', 'src/reading-live.ts',
+     '        stood_out: pointed.map((i) => i.word),',
+     '        stood_out: [],',
+     'test', 'K is asked once; its words hold nothing ' 'of other turns'),
+    ('S797', 'src/reading-live.ts',
+     "blocks: [lenses.map((l) => `${l.label}\\n\\n${sectionFive(ctx.lensText(l.file))}`).join('\\n\\n')],",
+     "blocks: [lenses.map((l) => `${l.label}\\n\\n${ctx.lensText(l.file)}`).join('\\n\\n')],",
+     'test', 'K is asked once; its words hold nothing ' 'of other turns'),
+    ('S798', 'src/opening-live.ts',
+     'nothing.some((w) => bare(w) === bare(answer))',
+     'nothing.some((w) => bare(w) === bare(answer) && false)',
+     'test', 'an asking answer on the nothing list is ' 'not an asking'),
+    ('S799', 'src/reading-live.ts',
+     'second: secondShown ? labels.indexOf(second) : null',
+     'second: (secondShown || second !== null) && second ' '!== null ? labels.indexOf(second) : null',
+     'test', 'the drawn tradition declining: nobody holds the second ' 'paragraph'),
 ]
 
 
@@ -2152,18 +2328,61 @@ def drop_copy(copy):
     shutil.rmtree(os.path.dirname(copy), ignore_errors=True)
 
 
-def unbroken_passes():
+# D193 (extends D185): no job relies on anyone watching it. Every row has its
+# own limit, three times the unbroken server's test time and never under
+# ROW_FLOOR seconds; a row that passes it is a "timeout", counted apart from
+# caught and missed, and its whole process group is killed. The job has its
+# own, twice its expected time (never under JOB_FLOOR seconds), at which it
+# stops itself and says which rows it was on.
+ROW_FLOOR = 60
+JOB_FLOOR = 120
+UNBROKEN_SECONDS = 900
+
+
+def row_limit(normal):
+    return max(ROW_FLOOR, int(math.ceil(3 * normal)))
+
+
+def run_limited(cmd, cwd, limit):
+    # (return code, output), or (None, '') when [limit] seconds pass: the
+    # command and everything it started are killed.
+    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         start_new_session=True)
+    try:
+        out, _ = p.communicate(timeout=max(limit, 0.1))
+        return p.returncode, out
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        p.communicate()
+        return None, ''
+
+
+def unbroken():
+    # Seconds the unbroken server's tests took, or None when it fails.
     copy = copy_server()
     try:
+        took = 0.0
         for cmd in (['npm', 'run', 'check'], ['npm', 'test']):
-            if subprocess.run(cmd, cwd=copy, capture_output=True).returncode != 0:
-                return False
-        return True
+            began = time.monotonic()
+            code, _ = run_limited(cmd, copy, UNBROKEN_SECONDS)
+            if code != 0:
+                return None
+            took = time.monotonic() - began
+        return took
     finally:
         drop_copy(copy)
 
 
-def run_row(code, path, old, new, what, name):
+def unbroken_passes():
+    return unbroken() is not None
+
+
+def run_row(code, path, old, new, what, name, limit=None, deadline=None):
+    # 'caught', 'missed', 'timeout' (the row's limit), 'stopped' (the job's
+    # deadline came first) or 'not-applied'.
     copy = copy_server()
     try:
         target = os.path.join(copy, path)
@@ -2174,28 +2393,75 @@ def run_row(code, path, old, new, what, name):
         with open(target, 'w', encoding='utf-8') as f:
             f.write(text.replace(old, new))
         cmd = ['npm', 'run', 'check'] if what == 'check' else ['npm', 'test']
-        r = subprocess.run(cmd, cwd=copy, capture_output=True, text=True)
-        caught = r.returncode != 0 and name in failed_names(r.stdout + r.stderr)
+        allowed = row_limit(0.0) if limit is None else limit
+        if deadline is not None:
+            allowed = min(allowed, deadline - time.monotonic())
+        returned, output = run_limited(cmd, copy, allowed)
+        if returned is None:
+            return 'stopped' if deadline is not None and time.monotonic() >= deadline - 0.5 else 'timeout'
+        caught = returned != 0 and name in failed_names(output)
         return 'caught' if caught else 'missed'
     finally:
         drop_copy(copy)
 
 
-def main():
+def chosen(argv):
+    # (rows, jobs), or None for a usage the runner refuses.
+    rows, jobs, args = ROWS, 1, list(argv)
+    while args:
+        a = args.pop(0)
+        if a == '--rows' and args:
+            given = args.pop(0)
+            ids = open(given).read().split() if os.path.isfile(given) else given.split(',')
+            if any(i not in {r[0] for r in ROWS} for i in ids):
+                report('server mutations: refused usage (a row that does not exist)')
+                return None
+            rows = [r for r in ROWS if r[0] in ids]
+        elif a == '--jobs' and args and args[0].isdigit() and int(args[0]) > 0:
+            jobs = int(args.pop(0))
+        else:
+            report('server mutations: refused usage')
+            return None
+    return rows, jobs
+
+
+def main(argv=()):
     if not os.path.isdir(os.path.join(SERVER, 'node_modules')):
         report('server mutations: no server/node_modules (the owner installs them)')
         return 2
-    if not unbroken_passes():
+    picked = chosen(argv)
+    if picked is None:
+        return 2
+    rows, jobs = picked
+    normal = unbroken()
+    if normal is None:
         report('server mutations: FAILED (the unbroken server fails)')
         return 1
-    caught = 0
-    for row in ROWS:
-        result = run_row(*row)
-        caught += result == 'caught'
-        report('%s %s: %s' % (row[0], result, row[5]))
-    report('server mutations: %d run, %d caught' % (len(ROWS), caught))
-    return 0 if caught == len(ROWS) else 1
+    limit = row_limit(normal)
+    deadline = time.monotonic() + max(JOB_FLOOR, 2 * math.ceil(len(rows) / jobs) * normal)
+
+    def work(row):
+        if time.monotonic() >= deadline:
+            return 'not-run'
+        return run_row(*row, limit=limit, deadline=deadline)
+
+    counts = {}
+    stopped = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        for row, result in zip(rows, pool.map(work, rows)):
+            counts[result] = counts.get(result, 0) + 1
+            if result == 'stopped':
+                stopped.append(row[0])
+            report('%s %s: %s' % (row[0], result.replace('-', ' '), row[5]))
+    run = sum(n for k, n in counts.items() if k not in ('stopped', 'not-run'))
+    caught, timeout = counts.get('caught', 0), counts.get('timeout', 0)
+    if stopped or counts.get('not-run'):
+        report('server mutations: STOPPED on %s (twice the expected time): ' '%d run, %d caught, %d timeout, %d not run'
+               % (', '.join(stopped), run, caught, timeout, counts.get('not-run', 0)))
+        return 1
+    report('server mutations: %d run, %d caught%s' % (run, caught, ', %d timeout' % timeout if timeout else ''))
+    return 0 if caught == len(rows) else 1
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

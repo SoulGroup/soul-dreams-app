@@ -8,6 +8,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 from helpers import CHECKS
@@ -156,6 +157,12 @@ LOGGING_FVM = '\n'.join([
     '  if [ -n "${SLOW_A:-}" ] && grep -q new lib/a.dart; then',
     '    sleep 0.5',
     '  fi',
+    '  if [ -n "${HANG:-}" ]; then',
+    '    sleep 300 &',
+    '    echo $! > "$PIDFILE"',
+    '    wait',
+    '  fi',
+    '  if [ -n "${SLOW:-}" ]; then sleep 3; fi',
     '  [ -n "${TOLERANT:-}" ] && exit 0',
     '  exit 1',
     'fi',
@@ -335,6 +342,48 @@ class Parallel(unittest.TestCase):
         app_mutations.run = broken_run
         with self.assertRaises(OSError):
             self.main('--jobs', '2')
+        self.assertEqual(os.listdir(self.tmp), [])
+
+    # D193: every test run has its own limit and the job its own, in both
+    # ways; a run that passes its limit is a TIMEOUT, counted apart, and
+    # everything it started is killed.
+    def limits(self, **values):
+        for name, value in values.items():
+            self.addCleanup(setattr, app_mutations, name, getattr(app_mutations, name))
+            setattr(app_mutations, name, value)
+
+    def test_a_row_that_hangs_is_a_timeout_in_both_ways_and_its_processes_die(self):
+        for argv in (('--jobs', '2'), ('--serial',)):
+            pidfile = os.path.join(self.top, 'pid')
+            os.environ['PIDFILE'] = pidfile
+            os.environ['HANG'] = '1'
+            self.limits(ROW_SECONDS=1)
+            code, lines = self.main(*argv)
+            os.environ.pop('HANG')
+            self.assertEqual(lines[:3], ['X1: TIMEOUT', 'X2: TIMEOUT', 'X3: TIMEOUT'], argv)
+            self.assertEqual(lines[-1], 'app mutations: 3 run, 0 caught, 3 timeout', argv)
+            self.assertEqual(code, 1)
+            with open(pidfile, encoding='utf-8') as f:
+                pid = int(f.read())
+            for _ in range(30):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail('a hung row left a process running')
+            self.assertEqual(os.listdir(self.tmp), [])
+
+    def test_the_job_stops_itself_at_twice_its_expected_time(self):
+        os.environ['SLOW'] = '1'
+        self.limits(ROW_SECONDS=30, JOB_FLOOR=1, EXPECTED_TEST_SECONDS=0)
+        began = time.monotonic()
+        code, lines = self.main('--serial')
+        self.assertLess(time.monotonic() - began, 3)
+        self.assertEqual(lines[0], 'X1: STOPPED')
+        self.assertEqual(lines[-1], 'app mutations: STOPPED on X1, X2, X3 (twice the expected time): ' '0 run, 0 caught, 0 timeout')
+        self.assertEqual(code, 1)
         self.assertEqual(os.listdir(self.tmp), [])
 
     def test_bad_jobs_or_serial_arguments_run_nothing_and_fail(self):

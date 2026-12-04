@@ -46,7 +46,7 @@ export function requestOf(choice: ModelChoice, prompt: Prompt, geo: Geo): Record
     max_tokens: choice.maxOutputTokens + room,
     system: prompt.fixed.map((text) => ({ type: 'text', text })),
     messages: [{ role: 'user', content: prompt.words }],
-    output_config: { effort: choice.effort },
+    output_config: prompt.schema === undefined ? { effort: choice.effort } : { effort: choice.effort, format: { type: 'json_schema', schema: prompt.schema } },
     inference_geo: geo,
   };
 }

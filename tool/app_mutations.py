@@ -15,13 +15,16 @@
 # happens. check_all.sh does not call it. It reports row codes only,
 # through the checks' own writer. Exit 0 when every row is caught, 1
 # otherwise.
+import math
 import os
 import queue
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 TOOL = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(TOOL, 'checks'))
@@ -6652,10 +6655,40 @@ ROWS = [
 ]
 
 
+# D193 (extends D185): no job relies on anyone watching it. Each `flutter
+# test` has its own limit, ROW_SECONDS; one that passes it is a TIMEOUT,
+# counted apart, and everything it started is killed. The job has its own,
+# twice its expected time (each row runs its test twice, EXPECTED_TEST_SECONDS
+# each, jobs at a time; never under JOB_FLOOR), at which it stops itself:
+# what has not finished is STOPPED, and the job says which rows.
+ROW_SECONDS = 240
+EXPECTED_TEST_SECONDS = 40
+JOB_FLOOR = 300
+TIMEOUT = 'TIMEOUT'
+STOPPED = 'STOPPED'
+deadline = None
+
+
+# The test's exit code, or TIMEOUT or STOPPED.
 def run(test, name, app=None):
-    r = subprocess.run(['fvm', 'flutter', 'test', '--no-pub', test, '--plain-name', name],
-                       cwd=app or APP, capture_output=True)
-    return r.returncode
+    limit = ROW_SECONDS
+    if deadline is not None:
+        limit = min(limit, deadline - time.monotonic())
+        if limit <= 0:
+            return STOPPED
+    p = subprocess.Popen(['fvm', 'flutter', 'test', '--no-pub', test, '--plain-name', name],
+                         cwd=app or APP, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         start_new_session=True)
+    try:
+        p.communicate(timeout=max(limit, 0.1))
+        return p.returncode
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        p.communicate()
+        return STOPPED if deadline is not None and time.monotonic() >= deadline - 0.5 else TIMEOUT
 
 
 PATTERN = 'SETUP FAILED (pattern not found once)'
@@ -6671,7 +6704,8 @@ def run_broken(app, path, old, new, test, name):
     try:
         with open(full, 'wb') as f:
             f.write(original.decode('utf-8').replace(old, new).encode('utf-8'))
-        return run(test, name, app) != 0
+        code = run(test, name, app)
+        return code if isinstance(code, str) else code != 0
     finally:
         with open(full, 'wb') as f:
             f.write(original)
@@ -6686,9 +6720,13 @@ def found_once(app, path, old):
 def run_row(code, path, old, new, test, name):
     if not found_once(APP, path, old):
         return PATTERN
-    if run(test, name) != 0:
+    code = run(test, name)
+    if isinstance(code, str):
+        return code
+    if code != 0:
         return UNBROKEN
-    return 'caught' if run_broken(APP, path, old, new, test, name) else 'SURVIVED'
+    broken = run_broken(APP, path, old, new, test, name)
+    return broken if isinstance(broken, str) else 'caught' if broken else 'SURVIVED'
 
 
 # Not copied: Flutter's caches (each copy makes its own) and the
@@ -6766,16 +6804,17 @@ def run_parallel(rows, jobs):
     try:
         copies = [copy_app(root, k) for k in range(min(jobs, len(ready)))]
         pairs = sorted({(rows[i][4], rows[i][5]) for i in ready})
-        passing = pool(copies, pairs, lambda app, pair: run(pair[0], pair[1], app) == 0)
+        passing = pool(copies, pairs, lambda app, pair: run(pair[0], pair[1], app))
         passes = dict(zip(pairs, passing))
-        breaking = [i for i in ready if passes[(rows[i][4], rows[i][5])]]
+        breaking = [i for i in ready if passes[(rows[i][4], rows[i][5])] == 0]
         caught = pool(copies, breaking, lambda app, i: run_broken(app, *rows[i][1:]))
     finally:
         shutil.rmtree(root, ignore_errors=True)
     for i in ready:
-        results[i] = UNBROKEN
+        code = passes[(rows[i][4], rows[i][5])]
+        results[i] = code if isinstance(code, str) else UNBROKEN
     for i, c in zip(breaking, caught):
-        results[i] = 'caught' if c else 'SURVIVED'
+        results[i] = c if isinstance(c, str) else 'caught' if c else 'SURVIVED'
     return results
 
 
@@ -6832,6 +6871,8 @@ def main(argv=()):
         report('app mutations: bad arguments')
         return 2
     rows, serial, jobs = chosen
+    global deadline
+    deadline = time.monotonic() + max(JOB_FLOOR, 2 * 2 * math.ceil(len(rows) / jobs) * EXPECTED_TEST_SECONDS)
     if serial:
         results = []
         for row in rows:
@@ -6841,8 +6882,13 @@ def main(argv=()):
         results = run_parallel(rows, jobs)
         for row, result in zip(rows, results):
             report('%s: %s' % (row[0], result))
-    caught = results.count('caught')
-    report('app mutations: %d run, %d caught' % (len(rows), caught))
+    caught, timeout = results.count('caught'), results.count(TIMEOUT)
+    stopped = [row[0] for row, result in zip(rows, results) if result == STOPPED]
+    if stopped:
+        report('app mutations: STOPPED on %s (twice the expected time): ' '%d run, %d caught, %d timeout'
+               % (', '.join(stopped), len(rows) - len(stopped), caught, timeout))
+        return 1
+    report('app mutations: %d run, %d caught%s' % (len(rows), caught, ', %d timeout' % timeout if timeout else ''))
     return 0 if caught == len(rows) else 1
 
 

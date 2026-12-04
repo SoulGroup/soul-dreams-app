@@ -2,15 +2,15 @@
 // markers became, and the readings' plan. Placeholder words (R2, R3).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Inserts } from '../src/instructions.ts';
 import { ModelFailure, STEPS } from '../src/models.ts';
 import { objectIn, passOf, run } from '../src/orchestrate.ts';
-import { freshState, placeMarkers, type State } from '../src/opening-live.ts';
+import { freshState, placeMarkers } from '../src/opening-live.ts';
 import { readLive } from '../src/reading-live.ts';
 import { reflectLive } from '../src/reflection-live.ts';
 import type { ReflectionRequest } from '../src/reflection.ts';
 import { setSink } from '../src/safe-log.ts';
 import { scripted } from './orchestrate.test.ts';
+import { block, ctx, inserts, night as asNight, no, pass, rank, request, state, type Row } from './readings-fake.ts';
 
 const dreams = ['a door in the field', 'a boat on the sea'];
 const door = { word: 'a door', dream: 1 };
@@ -46,61 +46,24 @@ test('a G answer not shaped is counted, once for each try', async () => {
   assert.deepEqual(log.lines, ['markersPlaced 0 0 0 0 0 0 0 0', 'markersPlaced 1 0 0 0 0 0 0 0']);
 });
 
-const labels = Array.from({ length: 12 }, (_, i) => `L${i}`);
-const inserts: Inserts = {
-  marks: {},
-  nothing: [],
-  lenses: labels.map((label, i) => ({ label, file: `l${i}.md`, night: false, waking: null })),
-  budget: Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }])) as Inserts['budget'],
-};
-const ctx = {
-  inserts,
-  lensText: (file: string) => ['## 3. A', `account ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
-  rulesOf: (id: string) => `[rules ${id}]`,
-};
-const pass = JSON.stringify({ pass: true, broken: [] });
-const block = (kind: 'reading' | 'decline') =>
-  JSON.stringify({ kind, why: { dream: 1, marker: 'a', span: 'a door', term: 't', text: 'on "a door", a.' }, paragraphs: [{ dream: 1, span: 'a door', text: 'reads "a door".' }] });
-const k = (rows: { label: string; word: string }[]) =>
-  JSON.stringify({
-    lenses: labels.map((label) => ({
-      label,
-      images: rows.filter((r) => r.label === label).map((r) => ({ word: r.word, purchase: true, evidence: r.word, needs_not_told: [] })),
-    })),
-  });
+const rows1: Row[] = [{ label: 'L1', fit: 'strong' }];
 
-test('the readings plan is logged: score, chain, purchases, groups, places', async () => {
-  const state: State = {
-    ...freshState(),
-    images: [door, boat],
-    shape: 'full',
-    markers: [
-      { ...door, marker: 'a', evidence: 'a door in the field' },
-      { ...boat, marker: 'b', evidence: 'a boat on the sea' },
-    ],
-    chosen: door,
-  };
-  const { ask } = scripted({
-    K: [k([{ label: 'L1', word: 'a door' }, { label: 'L2', word: 'a boat' }])],
-    N: [block('reading'), block('reading')],
-    'N-check': [pass, pass],
-    O: ['{"diverges":null}', '{"diverges":null}'],
-  });
+test('the readings plan is logged as numbers: score, chain, second, weaker', async () => {
+  const { ask } = asNight({ K: [rank([{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }])] });
   const log = logged();
-  await readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state, seed: 3 }, ctx);
+  await readLive(ask, request(), ctx());
   log.restore();
-  assert.ok(log.lines.includes('readingPlan 3 2 2 2 1 1 0 3'), log.lines.join('|'));
+  assert.ok(log.lines.includes('readingPlan 3 2 2 -1 1'), log.lines.join('|'));
 });
 
-test('no marker, no chain: no K, one place drawn', async () => {
-  const state: State = { ...freshState(), images: [door, boat], shape: 'full', markers: [] };
-  const { ask, asked } = scripted({ N: [block('decline')], 'N-check': [pass] });
+test('no inventory: no K, no place composed, the plan still logged', async () => {
+  const bare = state({ markers: [], chosen: null, images: [] });
+  const { ask, asked } = asNight({});
   const log = logged();
-  await readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state, seed: 3 }, ctx);
+  await readLive(ask, request([], bare), ctx());
   log.restore();
-  assert.ok(log.lines.includes('readingPlan 1 0 0 0 0 0 0 1'), log.lines.join('|'));
-  assert.equal(asked.some((a) => a.id === 'K'), false);
-  assert.equal(asked.filter((a) => a.id === 'N').length, 1);
+  assert.ok(log.lines.includes('readingPlan 1 0 0 -1 3'), log.lines.join('|'));
+  assert.equal(asked.length, 0);
 });
 
 // An answer the build refused, or a check that said no, is a number too (D190):
@@ -152,91 +115,74 @@ test('a check answering no object is refused', async () => {
   assert.equal(objectIn('no'), null);
 });
 
-// What K gave and what stood, and how each place's N went, as numbers (D191).
-const withMarkers = (): State => ({
-  ...freshState(),
-  images: [door, boat],
-  shape: 'full',
-  markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }],
-  chosen: door,
-});
-const kWith = (word: string, purchase: boolean, evidence: string, needs: string[] = []) =>
-  JSON.stringify({
-    lenses: labels.map((label) => ({
-      label,
-      images: label === 'L1' ? [{ word, purchase, evidence, needs_not_told: needs }] : [],
-    })),
-  });
-// Each readingTried line's attempt and outcome (its first number, the tradition's place, left out).
-const many = (text: string): string[] => Array.from({ length: 12 }, () => text);
-const tried = (lines: string[]) => lines.filter((l) => l.startsWith('readingTried')).map((l) => l.split(' ').slice(2).join(' '));
+// What K ranked and what stood, and how each place's N went, as numbers (D191, head's message 54).
+// Each readingTried line of one tradition: its attempt and outcome (the place of the tradition and its place in the order left out).
+const tried = (lines: string[], place = 1) =>
+  lines.filter((l) => l.startsWith(`readingTried ${place} `)).map((l) => l.split(' ').slice(2, 4).join(' '));
 
-test('K read: its lenses, entries, purchases claimed, standing, and needing', async () => {
+test('K ranked: degrees, entries turned to none, whether K-check ran', async () => {
   const log = logged();
-  const run1 = scripted({ K: [kWith('a door', true, 'a door in the field', ['station'])], N: many(block('reading')), 'N-check': many(pass), O: many('{"diverges":null}') });
-  await readLive(run1.ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx);
-  const run2 = scripted({ K: [kWith('a door', true, 'words the account lacks')], N: many(block('reading')), 'N-check': many(pass), O: many('{"diverges":null}') });
-  await readLive(run2.ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx);
+  const a = asNight({ K: [rank([{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'some' }, { label: 'L3', fit: 'little' }])] });
+  await readLive(a.ask, request(), ctx());
+  const lost = asNight({ K: [rank([{ label: 'L1', fit: 'strong', evidence: ['words the account lacks'] }])] });
+  await readLive(lost.ask, request(), ctx());
+  const failed = asNight({ K: [rank(rows1)], 'K-check': [JSON.stringify({ fail: [{ label: 'L1', why: 'x' }] })] });
+  await readLive(failed.ask, request(), ctx());
   log.restore();
-  const read = log.lines.filter((l) => l.startsWith('purchaseRead'));
-  assert.deepEqual(read, ['purchaseRead 12 1 1 1 1', 'purchaseRead 12 1 1 0 0']);
+  assert.deepEqual(log.lines.filter((l) => l.startsWith('rankingRead')), ['rankingRead 1 1 1 9 0 0 1', 'rankingRead 0 0 0 12 1 0 0', 'rankingRead 0 0 0 12 0 1 1']);
 });
 
 test('a place tried: each attempt and how it ended', async () => {
   const log = logged();
-  const { ask } = scripted({
-    K: [kWith('a door', true, 'a door in the field')],
-    N: [block('reading'), block('reading')],
-    'N-check': [JSON.stringify({ pass: false, broken: ['r'] }), pass],
-  });
-  await readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx);
+  const { ask } = asNight({ K: [rank(rows1)], 'N-check': { L1: [no, pass] } });
+  await readLive(ask, request(), ctx());
   log.restore();
   assert.deepEqual(tried(log.lines), ['0 20', '1 0']);
+  // Its place in the order, too: the strong one is first.
+  assert.ok(log.lines.includes('readingTried 1 1 0 0'), log.lines.join('|'));
 });
 
 test('a block the build refuses: the check it failed, by place', async () => {
   const log = logged();
   const wrong = JSON.stringify({ kind: 'reading' });
-  const { ask } = scripted({ K: [kWith('a door', true, 'a door in the field')], N: [wrong, block('reading')], 'N-check': [pass] });
-  await readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx);
+  const { ask } = asNight({ K: [rank(rows1)], N: { L1: [wrong, block('L1')] } });
+  await readLive(ask, request(), ctx());
   log.restore();
   assert.deepEqual(tried(log.lines), ['0 1', '1 0']);
 });
 
 test('N not an object, a verdict unreadable: their own codes', async () => {
   const log = logged();
-  const { ask } = scripted({
-    K: [kWith('a door', true, 'a door in the field')],
-    N: ['not json', block('reading'), block('reading')],
-    'N-check': ['no', pass],
-  });
-  await readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx).catch(() => undefined);
+  const { ask } = asNight({ K: [rank(rows1)], N: { L1: ['not json', block('L1')] }, 'N-check': { L1: ['no'] } });
+  await readLive(ask, request(), ctx());
   log.restore();
   assert.deepEqual(tried(log.lines), ['0 22', '1 21']);
 });
 
-test('the places at the end: reads, declines, failed, and declines unfilled', async () => {
+test('the places at the end: reads, declines, composed, beyond the three', async () => {
   const ok = logged();
-  const a = scripted({ K: [kWith('a door', true, 'a door in the field')], N: [block('reading')], 'N-check': [pass] });
-  await readLive(a.ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx);
+  const a = asNight({ K: [rank(rows1)] });
+  await readLive(a.ask, request(), ctx());
   ok.restore();
-  assert.ok(ok.lines.some((l) => /^readingEnd 1 0 0 0$/.test(l)), ok.lines.join('|'));
+  assert.ok(ok.lines.includes('readingEnd 3 0 6 3'), ok.lines.join('|'));
   const bad = logged();
   const refused = JSON.stringify({ kind: 'reading' });
-  const b = scripted({ K: [kWith('a door', true, 'a door in the field')], N: [refused, refused], 'N-check': [] });
-  await assert.rejects(readLive(b.ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx), /reading-unreadable/);
+  const everyone = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`L${i}`, [refused, refused]]));
+  const b = asNight({ K: [rank(rows1)], N: everyone });
+  const read = await readLive(b.ask, request(), ctx());
   bad.restore();
-  assert.ok(bad.lines.some((l) => /^readingEnd 0 0 1 0$/.test(l)), bad.lines.join('|'));
+  assert.deepEqual(read.readings, []);
+  assert.ok(bad.lines.includes('readingEnd 0 0 12 9'), bad.lines.join('|'));
 });
 
-test('a decline failing with none left leaves the place open', async () => {
+test('every tradition declining: all twelve composed, one decline shows', async () => {
   const log = logged();
-  // The decline's why-line names a dream the night does not have: the build refuses it, and nothing replaces it.
-  const lost = JSON.stringify({ kind: 'decline', why: { dream: 9, marker: 'a', span: 'a door', term: 't', text: 'on "a door", a.' }, paragraphs: [] });
-  const { ask } = scripted({ K: [kWith('a door', true, 'a door in the field')], N: [lost] });
-  await assert.rejects(readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx), /reading-unreadable/);
+  const everyone = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`L${i}`, [block(`L${i}`, 'decline')]]));
+  const { ask } = asNight({ K: [rank([])], N: everyone });
+  const read = await readLive(ask, request(), ctx());
   log.restore();
-  assert.ok(log.lines.includes('readingEnd 0 0 0 1'), log.lines.join('|'));
+  assert.equal(read.readings.length, 1);
+  assert.ok(log.lines.includes('readingEnd 0 1 12 9'), log.lines.join('|'));
 });
 
 // The reflection's refusals and N-check's broken rules, as numbers (D192).
@@ -256,7 +202,7 @@ const reflected = (quotes: unknown[], text = 'You wrote "I keep walking." ' + 'I
   JSON.stringify({ reflection: text, quotes, thanked: false, asked_what_app_is: false });
 const response = { text: 'I keep walking', from: 'response' };
 const dreamQuote = { text: 'a door in the field', from: 'dream' };
-const rctx = { lenses: inserts.lenses, rulesOf: (id: string) => `[rules ${id}]` };
+const rctx = { lenses: inserts().lenses, rulesOf: (id: string) => `[rules ${id}]` };
 const reasonOf = async (u: string): Promise<string[]> => {
   const { ask } = scripted({ 'U-read': [u], 'U-check': [pass] });
   const log = logged();
@@ -293,19 +239,19 @@ test('a reflection whose check says no: the check logged', async () => {
 
 test('N-check saying no: the rules, by place in N', async () => {
   const log = logged();
-  const no = JSON.stringify({ pass: false, broken: ['[rules N]', 'a rule not in N', 'rules'] });
-  const { ask } = scripted({ K: [kWith('a door', true, 'a door in the field')], N: [block('reading'), block('reading')], 'N-check': [no, pass] });
-  await readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx);
+  const broken = JSON.stringify({ pass: false, broken: ['[rules N]', 'a rule not in N', 'rules'] });
+  const { ask } = asNight({ K: [rank(rows1)], 'N-check': { L1: [broken, pass] } });
+  await readLive(ask, request(), ctx());
   log.restore();
-  const broken = log.lines.filter((l) => l.startsWith('readingBroken')).map((l) => l.split(' ').slice(2).join(' '));
-  assert.deepEqual(broken, ['0 0 3 0 -1 1']);
+  const lines = log.lines.filter((l) => l.startsWith('readingBroken 1 ')).map((l) => l.split(' ').slice(2).join(' '));
+  assert.deepEqual(lines, ['0 0 3 0 -1 1']);
 });
 
 test('a decline N-check refuses is logged as a decline, once', async () => {
   const log = logged();
-  const no = JSON.stringify({ pass: false, broken: ['[rules N]'] });
-  const { ask } = scripted({ K: [kWith('a door', true, 'a door in the field')], N: [block('decline')], 'N-check': [no] });
-  await readLive(ask, { lang: 'en', dreams, kept: [], turns: [], state: withMarkers(), seed: 3 }, ctx).catch(() => undefined);
+  const refused = JSON.stringify({ pass: false, broken: ['[rules N]'] });
+  const { ask } = asNight({ K: [rank(rows1)], N: { L1: [block('L1', 'decline')] }, 'N-check': { L1: [refused] } });
+  await readLive(ask, request(), ctx());
   log.restore();
-  assert.deepEqual(log.lines.filter((l) => l.startsWith('readingBroken')).map((l) => l.split(' ').slice(2).join(' ')), ['0 1 1 0']);
+  assert.deepEqual(log.lines.filter((l) => l.startsWith('readingBroken 1 ')).map((l) => l.split(' ').slice(2).join(' ')), ['0 1 1 0']);
 });

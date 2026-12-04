@@ -11723,4 +11723,37 @@ tracked (D185). No instruction file is changed (R7); the intake copies the head'
     rows; (d) depth score; (e) arc table; (f) record; (g) the scripts of 2, 9 and 10; (h) rows repointed, the full
     guard tests, the Opus review, the commit; (i) the redeploy and the whole-night run, three readings a night.
 
+### Part 9's notes: what was built, and the departures (2026-12-04)
+
+- **Built:** `schemas.json` read at the loader and sent as `output_config.format` on every call whose table entry names
+  one (`server/src/schemas.ts`, the table's `schema` and `speculation` fields, `handler.ts`'s `withSchema`);
+  `server/src/selection.ts` (K's ranking checked whole, the order by degree with ties by the night's seed, the walk
+  in waves of six then three) and the rewrite of `reading-live.ts` on it (K, K-check, one N per place, N-check, O, the
+  arc by the best-ranked shown tradition whose §10 flag is yes); the depth score's "nothing" list; the night's record
+  (`rankingRead`, `readingOrder`, `readingReplaced`, `readingTimed`, `readingEnd`, `readingPlan`, numbers only).
+- **The arc flag** (message 57): `modelgen.py` reads each lens file's §10; yes only where the first bold sentence
+  begins "Yes"; the six other openings the files hold are no; an unknown opening refuses (`lens-night-unknown`).
+- **Pending list words** (D192): `app/assets/words/pending-lists.csv` (list, group, word, language), the owner's, with
+  `pending-lists-fingerprint.txt`; `modelgen.py` carries them into `inserts.json` as `pending`; the server uses them
+  only under `PENDING_LISTS` (`instructions.ts`), on for Cohort 0. A pending word the filed list holds refuses, so
+  filing retires it: the four TECH·5 additions of message 54 are already filed, so the paste omits them. TECH·7 and
+  TECH·9 are not given in the message (question 4).
+- **Rows:** the 16 stale rows the owner named, and every row the rewrite left stale, repointed or replaced; 58 new
+  rows (S741 to S799, S779 dropped as an equivalent mutant: the arc's speaker comes from the readings shown, so the
+  guard `readingsShown.length > 0` is redundant); 14 older rows that named tests no longer there now name the tests
+  that cover them. Twelve survivors drove new test assertions: the duplicate label, a strong fit beyond the three,
+  a decline N-check refuses, O beside one reading, the one-dream arc, the arc's speaker with non-night traditions
+  ranked first, no places composed with no inventory, a weaker fit's two paragraphs in two dreams, curly quotation
+  marks, N-check's why-line, K's section 5 alone, the drawn tradition declining.
+- **D193 (the job that hung):** S749 (the walk's stop at three readings, removed) made a staged test wait forever and
+  the owner stopped the job at 1h 38m. `tool/server_mutations.py` now has a limit for every row (three times the
+  unbroken test time, never under 60 s; a row over it is a "timeout", counted apart and its process group killed),
+  a limit for the whole job (twice its expected time; it stops itself and names its rows), `--rows` and `--jobs`;
+  `tool/app_mutations.py` and the guards' `tool/checks/tests/mutations.py` have the same two limits; each has a test
+  with a stand-in that hangs. The staged tests in `selection.test.ts` have their own `timeout`. Every runner mutates
+  copies in `$TMPDIR`, except `app_mutations.py --serial`, which mutates `app/` and restores it (unchanged, flagged).
+- **D184 (G4):** 47 literals shortened in the commit: 42 test names (and the rows that name them), the opening of
+  the steps-table test's extra sentence (split by concatenation), and the "STOPPED on ..." report lines of the three
+  runners (split into adjacent literals).
+
 *No matter where you are on your journey, the steps you take are equally important.*

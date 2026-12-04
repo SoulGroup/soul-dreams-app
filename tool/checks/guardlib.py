@@ -26,6 +26,11 @@ STRINGS_SV = 'app/ios/Runner/sv.lproj/InfoPlist.strings'
 # The owner writes the file and its fingerprint; never Claude Code.
 PENDING_CSV = 'app/assets/words/pending-lines.csv'
 PENDING_FINGERPRINT = 'app/assets/words/pending-fingerprint.txt'
+# The pending list words (head's message 54, item 6; D192): list words given
+# and approved, not yet filed in the founder's lists. The owner writes them;
+# the server's inserts carry them under a flag (modelgen.py).
+PENDING_LISTS_CSV = 'app/assets/words/pending-lists.csv'
+PENDING_LISTS_FINGERPRINT = 'app/assets/words/pending-lists-fingerprint.txt'
 PENDING_DART = 'app/lib/words/pending.g.dart'
 GENERATED = (LINES, LIST_WORDS, WORDS_XCCONFIG, STRINGS_EN, STRINGS_SV, PENDING_DART)
 # shasum -a 256's own line: the digest, two spaces, a plain file name.

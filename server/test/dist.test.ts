@@ -39,6 +39,8 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
     'reflection-live.js',
     'reflection.js',
     'safe-log.js',
+    'schemas.js',
+    'selection.js',
     'soniox.js',
     'steps-table.js',
     'steps.js',

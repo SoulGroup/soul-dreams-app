@@ -80,7 +80,25 @@ export interface Inserts {
   readonly lenses: readonly Lens[];
   readonly budget: Readonly<Record<'1' | '2' | '3' | '4' | '5', Budget>>;
   readonly nothing: readonly string[];
+  /**
+   * The list words the owner filed in pending-lists.csv until Product files them (head's message 54, item 6;
+   * D192), by list and group ("TECH·5", "TECH·6 nothing"), each in its two languages. They take effect only
+   * under [PENDING_LISTS], through [withPending].
+   */
+  readonly pending: Readonly<Record<string, PendingWords>>;
 }
+
+/** One pending list's words, by language. */
+export interface PendingWords {
+  readonly en: readonly string[];
+  readonly sv: readonly string[];
+}
+
+/**
+ * The Cohort 0 flag for the pending list words (D192, the owner): on, on his word. Off, the filed words alone
+ * stand and the pending ones are carried, unused.
+ */
+export const PENDING_LISTS = true;
 
 const record = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
@@ -95,8 +113,9 @@ export function parseInserts(text: string): Inserts {
   } catch {
     return bad();
   }
-  if (!record(json) || Object.keys(json).sort().join() !== 'budget,lenses,marks,nothing') return bad();
-  const { marks, lenses, budget, nothing } = json;
+  if (!record(json) || Object.keys(json).sort().join() !== 'budget,lenses,marks,nothing,pending') return bad();
+  const { marks, lenses, budget, nothing, pending } = json;
+  const kept = pendingOf(pending);
   if (!Array.isArray(nothing) || !nothing.every((w) => typeof w === 'string' && w.trim() !== '')) return bad();
   if (!record(budget) || Object.keys(budget).sort().join() !== '1,2,3,4,5') return bad();
   for (const b of Object.values(budget)) {
@@ -119,12 +138,49 @@ export function parseInserts(text: string): Inserts {
     lenses: Object.freeze(list),
     budget: Object.freeze(budget as unknown as Inserts['budget']),
     nothing: Object.freeze([...(nothing as string[])]),
+    pending: kept,
   });
 }
 
-/** The inserts in [dir]. */
-export function readInserts(dir: URL): Inserts {
-  return parseInserts(readFileSync(new URL(INSERTS, dir), 'utf8'));
+const words = (x: unknown): x is string[] => Array.isArray(x) && x.every((w) => typeof w === 'string' && w.trim() !== '');
+
+/** The pending words as the file gives them, each list holding exactly its two languages; else refused. */
+function pendingOf(x: unknown): Inserts['pending'] {
+  if (!record(x)) throw new Error('inserts-file');
+  const out: Record<string, PendingWords> = {};
+  for (const [list, value] of Object.entries(x)) {
+    if (!record(value) || Object.keys(value).sort().join() !== 'en,sv' || !words(value['en']) || !words(value['sv'])) {
+      throw new Error('inserts-file');
+    }
+    out[list] = Object.freeze({ en: Object.freeze([...value['en']]), sv: Object.freeze([...value['sv']]) });
+  }
+  return Object.freeze(out);
+}
+
+const TECH_MARK = /^(TECH·[1-5]) English$/;
+const NOTHING_LIST = 'TECH·6 nothing';
+
+/**
+ * [inserts] with the pending list words in use when [on]: each filed list's English mark takes its pending
+ * words after the filed ones (only a mark a step carries), and the words that mark an answer none take the
+ * pending "nothing" words of both languages. Off, [inserts] as it is.
+ */
+export function withPending(inserts: Inserts, on: boolean): Inserts {
+  if (!on) return inserts;
+  const marks: Record<string, string> = { ...inserts.marks };
+  for (const mark of Object.keys(marks)) {
+    const m = TECH_MARK.exec(mark);
+    const added = m === null ? undefined : inserts.pending[m[1] as string]?.en;
+    if (added !== undefined && added.length > 0) marks[mark] = [marks[mark], ...added].join(', ');
+  }
+  const none = inserts.pending[NOTHING_LIST];
+  const nothing = none === undefined ? inserts.nothing : [...inserts.nothing, ...none.en, ...none.sv];
+  return Object.freeze({ ...inserts, marks: Object.freeze(marks), nothing: Object.freeze(nothing) });
+}
+
+/** The inserts in [dir], the pending list words in use when [pendingLists] (the Cohort 0 flag). */
+export function readInserts(dir: URL, pendingLists: boolean = PENDING_LISTS): Inserts {
+  return withPending(parseInserts(readFileSync(new URL(INSERTS, dir), 'utf8')), pendingLists);
 }
 
 /** One lens's file in [dir], word for word. */

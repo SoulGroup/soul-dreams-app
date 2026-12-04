@@ -9,11 +9,13 @@ import { test } from 'node:test';
 import {
   FINGERPRINTS,
   INSTRUCTIONS_STATUSES,
+  PENDING_LISTS,
   PLACEHOLDER,
   instructionsStatus,
   parseInserts,
   readInserts,
   readInstructions,
+  withPending,
 } from '../src/instructions.ts';
 
 const folder = (files: Record<string, string>): URL => {
@@ -81,7 +83,7 @@ test('the fingerprints file is never an instruction', () => {
 test('the inserts: marks, lenses and budget, refused on any doubt', () => {
   const lens = { label: 'L', file: 'a-b.md', night: false, waking: null };
   const budget = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }]));
-  const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens), budget, nothing: [] };
+  const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens), budget, nothing: [], pending: {} };
   assert.equal(parseInserts(JSON.stringify(good)).marks['W1 Must'], 'must one');
   assert.deepEqual(parseInserts(JSON.stringify({ ...good, nothing: ['x', 'y'] })).nothing, ['x', 'y']);
   const asking = { ...good, lenses: [...good.lenses.slice(1), { ...lens, waking: 'asking' }] };
@@ -90,6 +92,11 @@ test('the inserts: marks, lenses and budget, refused on any doubt', () => {
     '{',
     JSON.stringify({ ...good, extra: 1 }),
     JSON.stringify({ marks: good.marks, lenses: good.lenses, budget }),
+    JSON.stringify({ ...good, pending: [] }),
+    JSON.stringify({ ...good, pending: { 'TECH·6 nothing': ['x'] } }),
+    JSON.stringify({ ...good, pending: { 'TECH·6 nothing': { en: ['x'] } } }),
+    JSON.stringify({ ...good, pending: { 'TECH·6 nothing': { en: [''], sv: [] } } }),
+    JSON.stringify({ ...good, pending: { 'TECH·6 nothing': { en: [], sv: [1] } } }),
     JSON.stringify({ ...good, nothing: 'none' }),
     JSON.stringify({ ...good, nothing: [''] }),
     JSON.stringify({ ...good, marks: { x: '' } }),
@@ -115,4 +122,53 @@ test('the inserts: marks, lenses and budget, refused on any doubt', () => {
       ['biblical.md', 'asking'],
     ],
   );
+});
+
+// Head's message 54, item 6, and the owner's D192: the pending list words, filed by the owner in
+// pending-lists.csv until Product files them, ride in the inserts beside the filed words and take
+// effect only under the Cohort 0 flag.
+const pendingInserts = () => {
+  const lens = { label: 'L', file: 'a-b.md', night: false, waking: null };
+  const budget = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }]));
+  return parseInserts(
+    JSON.stringify({
+      marks: { 'TECH·5 English': 'filed one, filed two', 'TECH·3 English': 'three', 'W1 Must': 'must' },
+      lenses: Array.from({ length: 12 }, () => lens),
+      budget,
+      nothing: ['filed none'],
+      pending: {
+        'TECH·5': { en: ['add one', 'add two'], sv: ['sv one'] },
+        'TECH·6 nothing': { en: ['pn one'], sv: ['pn sv'] },
+        'TECH·6 fillers': { en: ['pf one'], sv: [] },
+      },
+    }),
+  );
+};
+
+test('pending list words join the filed ones under the flag', () => {
+  const got = withPending(pendingInserts(), true);
+  assert.equal(got.marks['TECH·5 English'], 'filed one, filed two, add one, add two');
+  assert.deepEqual(got.nothing, ['filed none', 'pn one', 'pn sv']);
+  // Nothing else moves.
+  assert.equal(got.marks['TECH·3 English'], 'three');
+  assert.equal(got.marks['W1 Must'], 'must');
+  assert.deepEqual(got.pending, pendingInserts().pending);
+});
+
+test('without the flag the pending list words are not used', () => {
+  assert.deepEqual(withPending(pendingInserts(), false), pendingInserts());
+});
+
+test('a mark no step carries is not made by pending words', () => {
+  const base = pendingInserts();
+  const noMark = { ...base, marks: { 'W1 Must': 'must' } };
+  assert.deepEqual(withPending(noMark, true).marks, { 'W1 Must': 'must' });
+  assert.deepEqual(withPending({ ...base, pending: {} }, true), { ...base, pending: {} });
+});
+
+test('the flag is on for Cohort 0; the reader follows it', () => {
+  assert.equal(PENDING_LISTS, true);
+  const dir = new URL('../instructions/', import.meta.url);
+  assert.deepEqual(readInserts(dir), readInserts(dir, PENDING_LISTS));
+  assert.deepEqual(readInserts(dir, false).pending, readInserts(dir, true).pending);
 });

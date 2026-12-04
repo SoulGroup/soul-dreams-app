@@ -54,9 +54,42 @@ test('a step with its check step, both setups and its cap', () => {
     maxOutputTokens: 200,
     cohort0: true,
     inserts: 0,
+    schema: null,
+    speculation: [],
   });
   assert.equal(steps[1]?.checkStep, null);
   assert.deepEqual(CLAUDE_MODELS, ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
+});
+
+// Head's message 54: N's `system` carries a note after its file (what was folded into it), and each step
+// names its structured-output schema in schemas.json.
+test('a system file may carry a note; steps name schemas', () => {
+  const steps = parseTable(
+    table(
+      step('N', { system: 'N.md (with a block, N-extra.md, folded in before THE END)', output: { mode: 'json_schema', schema: 'schemas.json#/schemas/N' } }),
+      step('M'),
+    ),
+  );
+  assert.equal(steps[0]?.system, 'N.md');
+  assert.equal(steps[0]?.schema, 'N');
+  assert.equal(steps[1]?.schema, null);
+});
+
+// Head's message 54: N's table entry names, in its exact_check_additions, the phrases that may not stand outside a quotation.
+test('phrases outside a quotation come from the entry', () => {
+  const extra = 'outside quotations, none of: alpha one, beta two, ' + 'gamma (a floor beneath the model check); ' + 'a weaker fit: one paragraph';
+  assert.deepEqual(parseTable(table(step('N', { exact_check_additions: extra })))[0]?.speculation, ['alpha one', 'beta two', 'gamma']);
+  assert.deepEqual(parseTable(table(step('N', { exact_check_additions: 'a weaker fit: one paragraph' })))[0]?.speculation, []);
+  assert.deepEqual(parseTable(table(step('N')))[0]?.speculation, []);
+  assert.throws(() => parseTable(table(step('N', { exact_check_additions: 1 }))), /steps-table/);
+});
+
+test("the copied table: N's floor holds its phrases, whole", () => {
+  const real = readTable(new URL('../instructions/', import.meta.url));
+  const floor = real.find((e) => e.id === 'N')?.speculation ?? [];
+  assert.equal(floor.length, 12);
+  assert.ok(floor.every((p) => p.trim() === p && p !== '' && p === p.toLowerCase()));
+  assert.deepEqual(real.filter((e) => e.id !== 'N').flatMap((e) => e.speculation), []);
 });
 
 test('what is refused: a code, never a word of the table', () => {
@@ -70,6 +103,11 @@ test('what is refused: a code, never a word of the table', () => {
     'a cap not whole': table(step('A', { max_output_tokens: 1.5 })),
     'a role not known': table(step('A', { role: 'x' })),
     'a file in a folder': table(step('A', { system: 'a/A.md' })),
+    'a note not in brackets': table(step('A', { system: 'A.md and more' })),
+    'a note with no file': table(step('A', { system: '(A.md)' })),
+    'a schema in another place': table(step('A', { output: { mode: 'json_schema', schema: 'other.json#/schemas/A' } })),
+    'a schema mode not known': table(step('A', { output: { mode: 'text', schema: 'schemas.json#/schemas/A' } })),
+    'a schema named another': table(step('A', { output: { mode: 'json_schema', schema: 'schemas.json#/schemas/' } })),
     'an id not a step': table(step('a')),
     'two of an id': table(step('A'), step('A')),
     'a check step not there': table(step('A', { check_step: 'Z-check' })),
@@ -268,7 +306,7 @@ test("the copied table: setup B is head's message 48's", () => {
   for (const e of real.filter((e) => e.role !== 'check' && !['A', 'B', 'C', 'F', 'W', 'X'].includes(e.id))) {
     assert.equal(e.setups.B.model, 'claude-sonnet-5-5', e.id);
   }
-  assert.equal(real.length, 31);
+  assert.equal(real.length, 32);
   assert.deepEqual(real.filter((e) => !e.cohort0).map((e) => e.id), ['M']);
 });
 

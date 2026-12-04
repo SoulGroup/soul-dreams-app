@@ -1,458 +1,553 @@
-// The readings composed at run time (the plan's Task 11): the budget, K's
-// purchase, the traditions chosen, N with its span and N-check, the one
-// decline, O and N-check again, the arc. No model: every answer is recorded
-// here, placeholders only (R2).
+// The readings composed at run time (the plan's Part 9; head's message 54): K's ranking of all twelve
+// traditions by fit, the order by degree with ties by the night's seed, three readings every night, one N for
+// each of the first three and speculatively the next three, a place a decline leaves taken by the next down
+// the order and never by which came back first, N and N-check, O, the arc. No model: every answer is recorded
+// here, placeholders only (R2). The asker answers by tradition, so what is asked in parallel cannot change
+// what a test sees.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Inserts, Waking } from '../src/instructions.ts';
-import { chainOrder, freshState, type State } from '../src/opening-live.ts';
+import { chainOrder } from '../src/opening-live.ts';
 import { readLive, sectionFive } from '../src/reading-live.ts';
+import { seeded } from '../src/orchestrate.ts';
+import type { State } from '../src/opening-live.ts';
 import type { Turn } from '../src/turns.ts';
-import { type Asker, seeded } from '../src/orchestrate.ts';
-import { scripted } from './orchestrate.test.ts';
+import { block, boat, ctx, door, dreams, labels, logged, night, num, one, pass, no, rank, request, state, t, tag, type Para, type Row } from './readings-fake.ts';
 
-const labels = Array.from({ length: 12 }, (_, i) => `L${i}`);
-const inserts = (night: number[] = [], waking: Record<number, Waking> = {}, nothing: string[] = []): Inserts => ({
-  marks: {},
-  nothing,
-  lenses: labels.map((label, i) => ({ label, file: `l${i}.md`, night: night.includes(i), waking: waking[i] ?? null })),
-  budget: Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }])) as Inserts['budget'],
-});
-const ctx = (night: number[] = [], waking: Record<number, Waking> = {}, nothing: string[] = []) => ({
-  inserts: inserts(night, waking, nothing),
-  lensText: (file: string) => ['## 3. A', `account ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
-  rulesOf: (id: string) => `[rules ${id}]`,
-});
-const dreams = ['a door in the field', 'a boat on the sea'];
-const door = { word: 'a door', dream: 1 };
-const boat = { word: 'a boat', dream: 2 };
-const state = (over: Partial<State> = {}): State => ({
-  ...freshState(),
-  images: [door, boat],
-  shape: 'full',
-  markers: [
-    { ...door, marker: 'a', evidence: 'a door in the field' },
-    { ...boat, marker: 'b', evidence: 'a boat on the sea' },
-  ],
-  chosen: door,
-  ...over,
-});
-const t = (kind: Turn['kind'], answer: string): Turn => ({ kind, line: null, image: null, answer });
-const k = (rows: { label: string; word: string; purchase: boolean; needs?: string[] }[]) =>
-  JSON.stringify({
-    lenses: labels.map((label) => ({
-      label,
-      images: rows
-        .filter((r) => r.label === label)
-        .map((r) => ({ word: r.word, purchase: r.purchase, evidence: r.purchase ? r.word : '', needs_not_told: r.needs ?? [] })),
-    })),
-  });
-const block = (kind: 'reading' | 'decline', paragraphs = [{ dream: 1, span: 'a door', text: 'reads "a door".' }]) =>
-  JSON.stringify({
-    kind,
-    why: { dream: 1, marker: 'a', span: 'a door', term: 't', text: 'on "a door", a.' },
-    paragraphs,
-  });
-const pass = JSON.stringify({ pass: true, broken: [] });
-const failV = JSON.stringify({ pass: false, broken: ['r'] });
-const request = (turns: Turn[] = [], s: State = state()) => ({ lang: 'en' as const, dreams, kept: [], turns, state: s, seed: 3 });
+/** The order K's ranking gives: by degree, ties by the seed from the labels sorted. */
+const orderOf = (groups: string[][], seed = 3): string[] => groups.flatMap((g) => seeded([...g].sort(), seed));
+const lensesOf = (read: { readings: { lens: number; kind: string }[] }): number[] => read.readings.filter((r) => r.kind !== 'arc').map((r) => r.lens);
+const shownOrder = (labelsShown: string[], seed = 3): number[] => seeded([...labelsShown].sort(), seed + 1).map(num);
+const REST = labels.filter((l) => !['L1', 'L2', 'L3', 'L4'].includes(l));
 
 test("a lens's section 5 alone, for K", () => {
   const file = ['## 4. V', 'v', '## 5. Q', 'q here', '## 6. T'].join('\n\n');
   assert.equal(sectionFive(file), ['## 5. Q', 'q here'].join('\n\n'));
 });
 
-test('score 3 buys three traditions, each read and checked', async () => {
-  const rows = ['L1', 'L2', 'L3'].map((label) => ({ label, word: 'a door', purchase: true }));
-  const { ask, asked } = scripted({ K: [k(rows)], N: [block('reading'), block('reading'), block('reading')], 'N-check': [pass, pass, pass], O: ['{"diverges":null}', '{"diverges":null}', '{"diverges":null}'] });
-  const read = await readLive(ask, request(), ctx());
-  assert.deepEqual(read.readings.map((r) => r.kind), ['reading', 'reading', 'reading']);
-  assert.deepEqual(new Set(read.readings.map((r) => r.lens)), new Set([1, 2, 3]));
-  assert.deepEqual(read.readings[0], { lens: read.readings[0]?.lens, text: 'reads "a door".', kind: 'reading', why: 'on "a door", a.' });
-  assert.deepEqual(read.band, { press: null, series: null });
-  const n = asked.find((a) => a.id === 'N');
-  assert.equal(JSON.parse(n?.words ?? '{}').chosen.word, 'a door');
-  assert.ok(asked.filter((a) => a.id === 'K').length === 1);
-});
+// ---- K: what it is asked and what it is not
 
-test('a tradition needing what was not told is never chosen', async () => {
-  const rows = [
-    { label: 'L1', word: 'a door', purchase: true, needs: ['station'] },
-    { label: 'L2', word: 'a door', purchase: true, needs: ['tonight_stance'] },
-  ];
-  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const { ask } = scripted({ K: [k(rows)], N: [block('reading')], 'N-check': [pass] });
-  const read = await readLive(ask, request([t('stance', 'x')], low), ctx([], { 2: 'stance' }));
-  assert.deepEqual(read.readings.map((r) => r.lens), [2]);
-});
-
-// Head's message 50, item 1: the Waking-Material Pass's table decides which
-// tradition an answer may supply, and its purchase comes after the dream's.
-test('the stance supplies only a tradition the table names for it', async () => {
-  const rows = [
-    { label: 'L1', word: 'a door', purchase: true, needs: ['tonight_stance'] },
-    { label: 'L2', word: 'a door', purchase: true, needs: ['tonight_stance'] },
-    { label: 'L4', word: 'a door', purchase: true, needs: ['session_asking'] },
-  ];
-  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const { ask } = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass] });
-  const read = await readLive(ask, request([t('stance', 'x')], low), ctx([], { 1: 'asking', 2: 'stance', 4: 'stance' }));
-  assert.deepEqual(read.readings.map((r) => r.lens), [2]);
-});
-
-test('a purchase by waking material is spent after the spill', async () => {
-  const rows = [
-    { label: 'L2', word: 'a door', purchase: true, needs: ['tonight_stance'] },
-    { label: 'L5', word: 'a boat', purchase: true },
-  ];
-  const n = [block('reading', [{ dream: 2, span: 'a boat', text: 'on "a boat".' }]), block('reading')];
-  const { ask } = scripted({ K: [k(rows)], N: n, 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] });
-  const read = await readLive(ask, request([t('stance', 'x')]), ctx([], { 2: 'stance' }));
-  assert.deepEqual(read.readings.map((r) => r.lens), [5, 2]);
-  // No stance told: it supplies nothing.
-  const none = scripted({ K: [k(rows)], N: [block('reading', [{ dream: 2, span: 'a boat', text: 'on "a boat".' }])], 'N-check': [pass] });
-  assert.deepEqual((await readLive(none.ask, request(), ctx([], { 2: 'stance' }))).readings.map((r) => r.lens), [5]);
-});
-
-test('the asking alone lets its tradition read, after the dream', async () => {
-  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
-  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const asked = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] });
-  const read = await readLive(asked.ask, request([t('asking', 'x')], low), ctx([], { 7: 'asking' }));
-  assert.deepEqual(read.readings.map((r) => r.lens), [1, 7]);
-  const none = scripted({ K: [k(rows)], N: [block('reading')], 'N-check': [pass] });
-  const without = await readLive(none.ask, request([], low), ctx([], { 7: 'asking' }));
-  assert.deepEqual(without.readings.map((r) => r.lens), [1]);
-});
-
-// Head's message 52 (question 30): TECH·6, once filed, makes a listed answer "none"; until then only no answer is.
-test('an asking answer the nothing list names supplies nothing', async () => {
-  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
-  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const said = request([t('asking', 'Nothing.')], low);
-  const o = ['{"diverges":null}', '{"diverges":null}'];
-  const unfiled = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: o });
-  assert.deepEqual((await readLive(unfiled.ask, said, ctx([], { 7: 'asking' }))).readings.map((r) => r.lens), [1, 7]);
-  const filed = scripted({ K: [k(rows)], N: [block('reading')], 'N-check': [pass] });
-  assert.deepEqual((await readLive(filed.ask, said, ctx([], { 7: 'asking' }, ['nothing']))).readings.map((r) => r.lens), [1]);
-});
-
-test('the bridge supplies only on the image it was asked of', async () => {
-  const on = (word: string) => [
-    { label: 'L1', word: 'a door', purchase: true },
-    { label: 'L3', word, purchase: true, needs: ['day_residue'] },
-  ];
-  const bridged = [t('bridge', 'x')];
-  const o = ['{"diverges":null}', '{"diverges":null}'];
-  const chosen = scripted({ K: [k(on('a door'))], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: o });
-  assert.deepEqual((await readLive(chosen.ask, request(bridged), ctx([], { 3: 'bridge' }))).readings.map((r) => r.lens), [1, 3]);
-  const other = scripted({ K: [k(on('a boat'))], N: [block('reading')], 'N-check': [pass] });
-  assert.deepEqual((await readLive(other.ask, request(bridged), ctx([], { 3: 'bridge' }))).readings.map((r) => r.lens), [1]);
-  const unbridged = scripted({ K: [k(on('a door'))], N: [block('reading')], 'N-check': [pass] });
-  assert.deepEqual((await readLive(unbridged.ask, request(), ctx([], { 3: 'bridge' }))).readings.map((r) => r.lens), [1]);
-});
-
-test('anchor before spill', async () => {
-  const rows = [
-    { label: 'L5', word: 'a boat', purchase: true },
-    { label: 'L1', word: 'a door', purchase: true },
-  ];
-  const { ask } = scripted({ K: [k(rows)], N: [block('reading'), block('reading', [{ dream: 2, span: 'a boat', text: 'on "a boat".' }])], 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] });
-  const read = await readLive(ask, request(), ctx());
-  assert.deepEqual(read.readings.map((r) => r.lens), [1, 5]);
-});
-
-// Three places, five candidates: the anchor's two first, then one of the spill, the waking one left out.
-test('the places go to the anchor, the spill, then waking', async () => {
-  const rows = [
-    { label: 'L1', word: 'a door', purchase: true },
-    { label: 'L2', word: 'a door', purchase: true },
-    { label: 'L3', word: 'a door', purchase: true, needs: ['tonight_stance'] },
-    { label: 'L5', word: 'a boat', purchase: true },
-    { label: 'L6', word: 'a boat', purchase: true },
-  ];
-  const n = [block('reading'), block('reading'), block('reading')];
-  const o = ['{"diverges":null}', '{"diverges":null}', '{"diverges":null}'];
-  const { ask } = scripted({ K: [k(rows)], N: n, 'N-check': [pass, pass, pass], O: o });
-  const read = await readLive(ask, request([t('stance', 'x')]), ctx([], { 3: 'stance' }));
-  const lenses = read.readings.map((r) => r.lens);
-  assert.equal(lenses.length, 3);
-  assert.ok(lenses.includes(1) && lenses.includes(2), 'the anchor first');
-  assert.equal(lenses.includes(3), false, 'waking last');
-  assert.equal(lenses.includes(5) !== lenses.includes(6), true, 'one of the spill');
-});
-
-// Lens Practice §3.3 chooses the spill by the chain's order, image by image; §7 shows each group in a
-// seeded order that carries no meaning (D186, question 7).
-test('the spill is chosen by chain, shown in seeded order', async () => {
-  const three = ['a door in the field', 'a boat on the sea', 'a bell in the hall'];
-  const bell = { word: 'a bell', dream: 3 };
-  const marks = [door, boat, bell].map((i) => ({ ...i, marker: 'a' as const, evidence: i.word }));
-  let flipped = false;
-  for (let seed = 0; seed < 8; seed++) {
-    const s = state({ images: [door, boat, bell], markers: marks });
-    const [, second, third] = [door, ...chainOrder(marks, [], [], seed).filter((i) => i.word !== door.word)];
-    const rows = [
-      { label: 'L1', word: door.word, purchase: true },
-      { label: 'L2', word: (second ?? boat).word, purchase: true },
-      { label: 'L3', word: (third ?? bell).word, purchase: true },
-      { label: 'L4', word: (third ?? bell).word, purchase: true },
-    ];
-    const n = [block('reading'), block('reading'), block('reading')];
-    const o = ['{"diverges":null}', '{"diverges":null}', '{"diverges":null}'];
-    const { ask } = scripted({ K: [k(rows)], N: n, 'N-check': [pass, pass, pass], O: o });
-    const read = await readLive(ask, { ...request([], s), dreams: three, seed }, ctx());
-    const lenses = read.readings.map((r) => r.lens);
-    const last = seeded(['L3', 'L4'], seed + 2)[0] as string;
-    const spill = seeded(['L2', last], seed + 1).map((l) => Number(l.slice(1)));
-    assert.deepEqual(lenses, [1, ...spill], `seed ${seed}`);
-    if (lenses[1] !== 2) flipped = true;
+test('K is asked once; its words hold nothing of other turns', async () => {
+  const turns = [t('stoodOut', 'a door mostly'), t('question', 'it was open'), t('stance', 'an invented stance'), t('asking', 'an invented asking'), t('bridge', 'an invented bridge')];
+  const { ask, asked } = night({ K: [rank([])] });
+  await readLive(ask, request(turns), ctx());
+  assert.equal(asked.filter((a) => a.id === 'K').length, 1);
+  const k = asked.find((a) => a.id === 'K');
+  const words = JSON.parse(k?.words ?? '{}');
+  assert.deepEqual(Object.keys(words), ['candidates', 'stood_out', 'account', 'answers']);
+  assert.deepEqual(words.stood_out, ['a door']);
+  assert.deepEqual(words.answers, ['it was open']);
+  assert.deepEqual(words.account, [{ dream: 1, text: dreams[0] }, { dream: 2, text: dreams[1] }]);
+  assert.equal(words.candidates[0].word, 'a door');
+  for (const never of ['an invented stance', 'an invented asking', 'an invented bridge', 'a door mostly']) {
+    assert.equal(k?.words.includes(never), false, never);
   }
-  assert.ok(flipped, 'the display order is not the chain order');
+  assert.equal(k?.more?.blocks?.[0]?.includes('question l11.md'), true);
+  // Section 5 alone: not the lens file's other sections.
+  assert.equal(k?.more?.blocks?.[0]?.includes('account l11.md'), false);
 });
 
-// What Lens Practice §3.1 and the pass let waking material add: a purchase that stands, with every need supplied.
-test('waking purchase needs a purchase, and every need supplied', async () => {
-  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const waking = { 2: 'stance' as const, 3: 'stance' as const };
-  const unsure = [
-    { label: 'L1', word: 'a door', purchase: true },
-    { label: 'L2', word: 'a door', purchase: false, needs: ['tonight_stance'] },
-    { label: 'L3', word: 'a door', purchase: true, needs: ['tonight_stance', 'station'] },
-  ];
-  const { ask } = scripted({ K: [k(unsure)], N: [block('reading')], 'N-check': [pass] });
-  const read = await readLive(ask, request([t('stance', 'x')], low), ctx([], waking));
-  assert.deepEqual(read.readings.map((r) => r.lens), [1]);
+test('K holds marker evidence only where the account does', async () => {
+  const marked = state({ markers: [{ ...door, marker: 'a', evidence: 'a lighthouse' }, { ...boat, marker: 'b', evidence: 'a boat on the sea' }] });
+  const { ask, asked } = night({ K: [rank([])] });
+  await readLive(ask, request([], marked), ctx());
+  const words = JSON.parse(asked.find((a) => a.id === 'K')?.words ?? '{}');
+  const evidence = Object.fromEntries(words.candidates.map((c: { word: string; markers: { evidence: string }[] }) => [c.word, c.markers[0]?.evidence]));
+  assert.deepEqual(evidence, { 'a door': '', 'a boat': 'a boat on the sea' });
 });
 
-test("K is sent evidence only where the account holds it", async () => {
-  const odd = state({ markers: [{ ...door, marker: 'a', evidence: 'a lighthouse' }] });
-  const { ask, asked } = scripted({ K: [k([{ label: 'L1', word: 'a door', purchase: true }])], N: [block('reading')], 'N-check': [pass] });
-  await readLive(ask, request([], odd), ctx());
-  assert.equal(JSON.parse(asked.find((a) => a.id === 'K')?.words ?? '{}').candidates[0].markers[0].evidence, '');
+test('K failing twice is the failed reading; a partial ranking fails', async () => {
+  const { ask, asked } = night({ K: ['x', JSON.stringify({ ranking: [] })] });
+  await assert.rejects(readLive(ask, request(), ctx()), /reading-unreadable/);
+  assert.equal(asked.filter((a) => a.id === 'K').length, 2);
+  assert.equal(asked.some((a) => a.id === 'N'), false);
 });
 
-test('a purchase whose evidence is not in the account is none', async () => {
-  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const raw = JSON.stringify({
-    lenses: labels.map((label) => ({
-      label,
-      images: label === 'L2' ? [{ word: 'a door', purchase: true, evidence: 'a lighthouse', needs_not_told: [] }] : label === 'L1' ? [{ word: 'a door', purchase: true, evidence: 'a door', needs_not_told: [] }] : [],
-    })),
+test('an entry whose evidence is not the dreamer\'s words is none', async () => {
+  const rows: Row[] = [{ label: 'L1', fit: 'strong', evidence: ['a lighthouse'] }, { label: 'L2', fit: 'strong' }];
+  const { ask, asked } = night({ K: [rank(rows)] });
+  await readLive(ask, request(), ctx());
+  // L2 is the only entry above none; L1 sits among the nones.
+  const check = JSON.parse(asked.find((a) => a.id === 'K-check')?.words ?? '{}');
+  assert.deepEqual(check.entries.map((e: { label: string }) => e.label), ['L2']);
+});
+
+// ---- the order, the three, the length
+
+test('three readings: strong first, then some, ties by the seed', async () => {
+  const rows: Row[] = [{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }, { label: 'L3', fit: 'some' }, { label: 'L4', fit: 'little' }];
+  for (const seed of [0, 1, 3, 5]) {
+    const { ask, ns } = night({ K: [rank(rows)] });
+    const read = await readLive(ask, request([], state(), seed), ctx());
+    const expect = orderOf([['L1', 'L2'], ['L3'], ['L4'], REST], seed);
+    assert.deepEqual([...lensesOf(read)].sort(), expect.slice(0, 3).map(num).sort(), `seed ${seed}`);
+    assert.equal(lensesOf(read).length, 3);
+    // Three offered, three more composed speculatively; no seventh.
+    assert.deepEqual(ns().map((a) => a.label).sort(), expect.slice(0, 6).sort(), `seed ${seed}`);
+  }
+});
+
+test('a night K finds nothing in has three weaker readings', async () => {
+  const { ask, ns } = night({ K: [rank([])] });
+  const read = await readLive(ask, request(), ctx());
+  assert.equal(lensesOf(read).length, 3);
+  const tails = ns().map((a) => JSON.parse(a.words));
+  assert.ok(tails.every((w) => w.weaker_fit === true));
+  assert.ok(tails.every((w) => w.image.word === 'a door'));
+  assert.equal(ns().length, 6);
+});
+
+test('the depth score sets only the length, never the count', async () => {
+  const rows: Row[] = [{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }, { label: 'L3', fit: 'strong' }];
+  for (const [turns, s] of [[[], one], [[t('asking', 'the bell')], state()]] as [Turn[], State][]) {
+    const { ask } = night({ K: [rank(rows)] });
+    assert.equal(lensesOf(await readLive(ask, request(turns, s), ctx())).length, 3);
+  }
+});
+
+test('weaker fits: little, none and replacements; not strong or some', async () => {
+  const rows: Row[] = [{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'some' }, { label: 'L3', fit: 'little' }];
+  const { ask, ns } = night({ K: [rank(rows)] });
+  await readLive(ask, request(), ctx());
+  const weaker = Object.fromEntries(ns().map((a) => [a.label, JSON.parse(a.words).weaker_fit]));
+  assert.deepEqual([weaker['L1'], weaker['L2'], weaker['L3']], [false, false, true]);
+  // Everything composed beyond the three is a replacement, weaker whatever its degree.
+  const beyond = orderOf([['L1'], ['L2'], ['L3'], labels.filter((l) => !['L1', 'L2', 'L3'].includes(l))]).slice(3, 6);
+  assert.ok(beyond.every((l) => weaker[l] === true));
+  // A strong fit beyond the three is a replacement too, and weaker for it.
+  const five = ['L1', 'L2', 'L3', 'L4', 'L5'];
+  const many = night({ K: [rank(five.map((label) => ({ label, fit: 'strong' as const })))] });
+  await readLive(many.ask, request(), ctx());
+  const names = orderOf([five, labels.filter((l) => !five.includes(l))]);
+  const flags = Object.fromEntries(many.ns().map((a) => [a.label, JSON.parse(a.words).weaker_fit]));
+  assert.deepEqual(names.slice(0, 5).map((l) => flags[l]), [false, false, false, true, true]);
+});
+
+test('needs never drop a tradition; N is told what to avoid', async () => {
+  const rows: Row[] = [{ label: 'L1', fit: 'strong', needs: ['station', 'history'] }, { label: 'L2', fit: 'strong' }, { label: 'L3', fit: 'strong' }];
+  const { ask, ns } = night({ K: [rank(rows)] });
+  const read = await readLive(ask, request(), ctx());
+  assert.deepEqual(lensesOf(read).sort(), [1, 2, 3]);
+  assert.deepEqual(JSON.parse(ns().find((a) => a.label === 'L1')?.words ?? '{}').needs_not_told, ['station', 'history']);
+  assert.deepEqual(JSON.parse(ns().find((a) => a.label === 'L2')?.words ?? '{}').needs_not_told, []);
+});
+
+test("N's request: weaker fit, needs, image with marker, unresolved, account, budget", async () => {
+  const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong', image: 'a boat', evidence: ['a boat on the sea'] }])] });
+  await readLive(ask, request(), ctx());
+  const first = ns().find((a) => a.label === 'L1');
+  const words = JSON.parse(first?.words ?? '{}');
+  assert.deepEqual(Object.keys(words), ['weaker_fit', 'needs_not_told', 'image', 'unresolved', 'account']);
+  assert.deepEqual(words.image, { word: 'a boat', dream: 2, marker: 'b', evidence: 'a boat on the sea' });
+  assert.deepEqual(first?.more?.fills, { paragraph_budget: 'len 1', second_paragraph_dream: '2' });
+  assert.equal(first?.more?.blocks?.[0]?.startsWith('L1\n\n'), true);
+});
+
+// ---- replacements: by the order alone
+
+// Head's message 54, rule 10's exact test: T2 declines, T4 and T5 come back first; shown are T1, T3, T4, never T5.
+test('a decline above: the next in the order takes its place', async () => {
+  const names = orderOf([['L1', 'L2', 'L3', 'L4', 'L5', 'L6'], labels.filter((l) => !['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].includes(l))]);
+  const rows: Row[] = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].map((label) => ({ label, fit: 'strong' as const }));
+  const [t1, t2, t3, t4, t5] = names as [string, string, string, string, string];
+  const { ask } = night({
+    K: [rank(rows)],
+    N: { [t2]: [block(t2, 'decline')] },
+    delay: { [t1]: 40, [t2]: 30, [t3]: 20, [t4]: 1, [t5]: 0 },
   });
-  const { ask } = scripted({ K: [raw], N: [block('reading')], 'N-check': [pass] });
-  assert.deepEqual((await readLive(ask, request([], low), ctx())).readings.map((r) => r.lens), [1]);
+  const read = await readLive(ask, request(), ctx());
+  assert.deepEqual(lensesOf(read).sort(), [t1, t3, t4].map(num).sort());
+  assert.equal(lensesOf(read).includes(num(t5)), false);
+  assert.ok(read.readings.every((r) => r.kind === 'reading'));
 });
 
-// N's answer, checked as §4.2 asks: each failure is told to the second try by its code.
-const paragraph = (text: string, span = 'a door', dream = 1) => ({ dream, span, text });
-const whole = (over: Record<string, unknown>) => JSON.stringify({ ...JSON.parse(block('reading')), ...over });
-const why = (over: Record<string, unknown>) => ({ dream: 1, marker: 'a', span: 'a door', term: 't', text: 'on "a door", a.', ...over });
-const badBlocks: [string, string][] = [
-  ['why_span_over_ten_words', whole({ why: why({ span: 'a b c d e f g h i j k', text: 'a b c d e f g h i j k' }) })],
-  ['why_span_not_in_its_dream', whole({ why: why({ span: 'a window', text: 'on a window' }) })],
-  ['why_line_without_its_span', whole({ why: why({ text: 'nothing here' }) })],
-  ['paragraph_without_its_span', whole({ paragraphs: [paragraph('nothing here')] })],
-  ['reading_without_a_paragraph', whole({ paragraphs: [] })],
-  ['paragraphs_over_the_budget', whole({ paragraphs: [paragraph('one "a door"'), paragraph('two "a door"')] })],
-];
-test('a failed span check is told to the second try', async () => {
-  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  for (const [code, bad] of badBlocks) {
-    const { ask, asked } = scripted({ K: [k([{ label: 'L1', word: 'a door', purchase: true }])], N: [bad, block('reading')], 'N-check': [pass] });
-    const read = await readLive(ask, request([], low), ctx());
-    assert.deepEqual(read.readings.map((r) => r.lens), [1], code);
-    const second = asked.filter((a) => a.id === 'N')[1];
-    assert.deepEqual(JSON.parse(second?.words ?? '{}').failed_check, { code }, code);
-  }
-});
-
-test('at score 4 the chosen dream holds two paragraphs', async () => {
-  const two = whole({ paragraphs: [paragraph('one "a door"'), paragraph('two "a door"')] });
-  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
-  const at4 = scripted({ K: [k(rows)], N: [two], 'N-check': [pass] });
-  const read = await readLive(at4.ask, request([t('asking', 'the bell')]), ctx());
-  assert.equal(read.readings[0]?.text, 'one "a door"\n\ntwo "a door"');
-});
-
-test('a passing decline beside a failed reading is unreadable', async () => {
-  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const rows = ['L1', 'L2'].map((label) => ({ label, word: 'a door', purchase: true }));
-  const bad = whole({ paragraphs: [] });
-  const { ask } = scripted({ K: [k(rows)], N: [bad, block('decline'), bad], 'N-check': [pass] });
-  await assert.rejects(readLive(ask, request([], low), ctx()), /reading-unreadable/);
-});
-
-test("O's sentence stands only from a shown tradition, holding its span", async () => {
-  const rows = ['L1', 'L2'].map((label) => ({ label, word: 'a door', purchase: true }));
-  const o = (from: string, sentence: string) => JSON.stringify({ diverges: { after_paragraph: 1, from, span: 'a door', sentence } });
-  for (const [from, sentence] of [['L9', 'it is "a door".'], ['L1', 'nothing here'], ['L2', 'nothing here']]) {
-    const { ask, asked } = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: [o(from!, sentence!), o(from!, sentence!)] });
+test('the same, whatever order the answers come back in', async () => {
+  const names = orderOf([['L1', 'L2', 'L3', 'L4', 'L5', 'L6'], labels.filter((l) => !['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].includes(l))]);
+  const rows: Row[] = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].map((label) => ({ label, fit: 'strong' as const }));
+  const shown = new Set<string>();
+  for (const delays of [[0, 10, 20, 30, 40, 50], [50, 40, 30, 20, 10, 0], [20, 0, 40, 10, 30, 5]]) {
+    const { ask } = night({
+      K: [rank(rows)],
+      N: { [names[1] as string]: [block(names[1] as string, 'decline')] },
+      delay: Object.fromEntries(names.slice(0, 6).map((n, i) => [n, delays[i] ?? 0])),
+    });
     const read = await readLive(ask, request(), ctx());
-    assert.equal(asked.filter((a) => a.id === 'N-check').length, 2, `${from} ${sentence}`);
-    assert.ok(read.readings.every((r) => r.text === 'reads "a door".'));
+    shown.add(lensesOf(read).sort().join());
+  }
+  assert.equal(shown.size, 1, 'one result however the answers came');
+});
+
+test('a reading failing its checks twice is replaced', async () => {
+  const names = orderOf([['L1', 'L2', 'L3', 'L4', 'L5', 'L6'], labels.filter((l) => !['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].includes(l))]);
+  const rows: Row[] = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].map((label) => ({ label, fit: 'strong' as const }));
+  const bad = JSON.stringify({ kind: 'reading' });
+  const lost = names[0] as string;
+  const { ask, ns } = night({ K: [rank(rows)], N: { [lost]: [bad, bad] } });
+  const read = await readLive(ask, request(), ctx());
+  assert.deepEqual(lensesOf(read).sort(), names.slice(1, 4).map(num).sort());
+  assert.equal(ns().filter((a) => a.label === lost).length, 2);
+});
+
+test('the walk goes on down the whole order, none included', async () => {
+  // Every tradition above the three declines but one low in the order: it is reached, as a weaker fit.
+  const rows: Row[] = [{ label: 'L1', fit: 'strong' }];
+  const order = orderOf([['L1'], labels.filter((l) => l !== 'L1')]);
+  const reads = order[10] as string;
+  const decl = Object.fromEntries(order.filter((l) => l !== reads && l !== 'L1').map((l) => [l, [block(l, 'decline')]]));
+  const { ask, ns } = night({ K: [rank(rows)], N: decl });
+  const read = await readLive(ask, request(), ctx());
+  assert.deepEqual(lensesOf(read).sort(), ['L1', reads].map(num).sort());
+  assert.equal(ns().length, 12, 'every place composed once');
+  assert.ok(JSON.parse(ns().find((a) => a.label === reads)?.words ?? '{}').weaker_fit);
+});
+
+test('a decline shows only when the order is exhausted, alone', async () => {
+  const everyone = Object.fromEntries(labels.map((l) => [l, [block(l, 'decline')]]));
+  const order = orderOf([labels]);
+  const { ask, ns } = night({ K: [rank([])], N: everyone });
+  const read = await readLive(ask, request(), ctx());
+  assert.equal(ns().length, 12);
+  assert.deepEqual(read.readings.map((r) => [r.lens, r.kind]), [[num(order[0] as string), 'decline']]);
+  // Never a filler: with a reading standing, no decline shows.
+  const mixed = night({ K: [rank([])], N: Object.fromEntries(labels.filter((l) => l !== order[0]).map((l) => [l, [block(l, 'decline')]])) });
+  const one = await readLive(mixed.ask, request(), ctx());
+  assert.deepEqual(one.readings.map((r) => [r.lens, r.kind]), [[num(order[0] as string), 'reading']]);
+  // One reading alone has nothing beside it: O is not asked.
+  assert.equal(mixed.asked.some((a) => a.id === 'O'), false);
+});
+
+test('a decline N-check refuses is not composed again', async () => {
+  const names = orderOf([['L1', 'L2', 'L3', 'L4'], labels.filter((l) => !['L1', 'L2', 'L3', 'L4'].includes(l))]);
+  const rows: Row[] = ['L1', 'L2', 'L3', 'L4'].map((label) => ({ label, fit: 'strong' as const }));
+  const first = names[0] as string;
+  const { ask, ns } = night({ K: [rank(rows)], N: { [first]: [block(first, 'decline')] }, 'N-check': { [first]: [no] } });
+  const read = await readLive(ask, request(), ctx());
+  assert.equal(ns().filter((a) => a.label === first).length, 1);
+  assert.deepEqual(lensesOf(read).sort(), names.slice(1, 4).map(num).sort());
+  // A decline that fails its spans is not composed again either.
+  const lost = block(first, 'decline', undefined, { span: 'a lighthouse' });
+  const spans = night({ K: [rank(rows)], N: { [first]: [lost] } });
+  const again = await readLive(spans.ask, request(), ctx());
+  assert.equal(spans.ns().filter((a) => a.label === first).length, 1);
+  assert.deepEqual(lensesOf(again).sort(), names.slice(1, 4).map(num).sort());
+});
+
+test('the drawn tradition declining: nobody holds the second paragraph', async () => {
+  const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'strong' as const }));
+  const drawn = seeded(['L1', 'L2', 'L3'], 3 + 4)[0] as string;
+  const { ask } = night({ K: [rank(rows)], N: { [drawn]: [block(drawn, 'decline')] } });
+  const read = await readLive(ask, request([t('asking', 'the bell')]), ctx());
+  assert.equal(lensesOf(read).includes(num(drawn)), false);
+  assert.equal(lensesOf(read).length, 3);
+  assert.equal(read.second, null);
+});
+
+test('every tradition failing is a night with no reading', async () => {
+  const bad = JSON.stringify({ kind: 'reading' });
+  const all = Object.fromEntries(labels.map((l) => [l, [bad, bad]]));
+  const { ask } = night({ K: [rank([])], N: all });
+  const read = await readLive(ask, request(), ctx());
+  assert.deepEqual(read.readings, []);
+  assert.equal(read.second, null);
+});
+
+// ---- the chosen image where none was chosen (head's message 57)
+
+test('no marker, no stood-out image: the seeded chain picks an image', async () => {
+  const bare = state({ markers: [], chosen: null });
+  const seen = new Set<string>();
+  for (let seed = 0; seed < 10; seed++) {
+    const { ask, asked } = night({ K: [rank([])] });
+    await readLive(ask, request([], bare, seed), ctx());
+    const words = JSON.parse(asked.find((a) => a.id === 'K')?.words ?? '{}');
+    const expect = chainOrder([], [door, boat], [], seed).map((i) => i.word);
+    assert.deepEqual(words.candidates.map((c: { word: string }) => c.word), expect, `seed ${seed}`);
+    assert.deepEqual(words.candidates.map((c: { markers: unknown[] }) => c.markers), [[], []]);
+    seen.add(expect[0] as string);
+  }
+  assert.equal(seen.size, 2, 'the seed decides which image');
+});
+
+test('a none stands on that chosen image, one paragraph', async () => {
+  const bare = state({ markers: [], chosen: null });
+  const { ask, ns } = night({ K: [rank([])] });
+  await readLive(ask, request([], bare, 4), ctx());
+  const want = chainOrder([], [door, boat], [], 4)[0]?.word;
+  assert.ok(ns().every((a) => JSON.parse(a.words).image.word === want));
+});
+
+test('no inventory: no K, no N, no reading, no decline', async () => {
+  for (const none of [state({ markers: [], chosen: null, images: [] }), state({ markers: [], chosen: null, images: null as unknown as State['images'] })]) {
+    const { ask, asked } = night({});
+    const log = logged();
+    const read = await readLive(ask, request([], none), ctx());
+    log.restore();
+    assert.equal(log.lines.find((l) => l.startsWith('readingEnd ')), 'readingEnd 0 0 0 0', 'no place composed');
+    assert.deepEqual(read.readings, []);
+    assert.equal(read.second, null);
+    assert.equal(asked.length, 0);
   }
 });
 
-// Life Context Off is honoured (C159-I item 3): a kept sentence, On or Off, reaches no prompt.
-test('no prompt holds a kept sentence', async () => {
-  const sentence = 'an invented kept sentence';
-  const rows = ['L1', 'L2'].map((label) => ({ label, word: 'a door', purchase: true }));
-  const o = ['{"diverges":null}', '{"diverges":null}'];
-  const { ask, asked } = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: o });
-  await readLive(ask, { ...request(), kept: [sentence] }, ctx());
-  assert.ok(asked.length > 4);
-  assert.equal(asked.some((a) => JSON.stringify(a).includes(sentence)), false);
-});
+// ---- the second paragraph and the length
 
-// Ruling 7 (C156-I): the second paragraph goes to one block of the anchor group, drawn by the seed,
-// independent of display order, recorded; the others write one paragraph (D186, question 3).
-const longer = whole({ paragraphs: [paragraph('one "a door"'), paragraph('two "a door"')] });
-const fourFold = (seed: number) => {
-  const rows = ['L1', 'L2', 'L3'].map((label) => ({ label, word: 'a door', purchase: true }));
-  const anchor = seeded(['L1', 'L2', 'L3'], seed);
-  const drawn = seeded(anchor, seed + 4)[0] as string;
-  return { rows, anchor, drawn };
-};
-test('the second paragraph goes to one block, drawn by seed', async () => {
+const long = (label: string) => block(label, 'reading', [{ dream: 1, span: 'a door', text: `one "a door" ${tag(label)}.` }, { dream: 1, span: 'a door', text: `two "a door" ${tag(label)}.` }]);
+
+test('score 4 or 5: the seeded draw holds a second paragraph', async () => {
+  const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'strong' as const }));
   const seen = new Set<string>();
-  for (let seed = 0; seed < 6; seed++) {
-    const { rows, anchor, drawn } = fourFold(seed);
-    const n = anchor.map((l) => (l === drawn ? longer : block('reading')));
-    const base = scripted({ K: [k(rows)], N: n, 'N-check': [pass, pass, pass], O: ['{"diverges":null}', '{"diverges":null}', '{"diverges":null}'] });
-    const budgets: string[] = [];
-    const ask: Asker = async (id, words, more) => {
-      if (id === 'N') budgets.push(more?.fills?.['paragraph_budget'] ?? '');
-      return base.ask(id, words, more);
-    };
-    const read = await readLive(ask, { ...request([t('asking', 'the bell')]), seed }, ctx());
-    assert.deepEqual(budgets, anchor.map((l) => (l === drawn ? ctx().inserts.budget['4'].length : ctx().inserts.budget['1'].length)), `seed ${seed}`);
-    assert.equal(read.second, Number(drawn.slice(1)), `seed ${seed}`);
-    assert.deepEqual(read.readings.filter((r) => r.text.includes('two "a door"')).map((r) => r.lens), [Number(drawn.slice(1))]);
+  for (let seed = 0; seed < 8; seed++) {
+    const drawn = seeded(['L1', 'L2', 'L3'], seed + 4)[0] as string;
+    const { ask, ns } = night({ K: [rank(rows)], N: { [drawn]: [long(drawn)] } });
+    const read = await readLive(ask, request([t('asking', 'the bell')], state(), seed), ctx());
+    assert.equal(read.second, num(drawn), `seed ${seed}`);
+    assert.deepEqual(ns().filter((a) => a.label !== null && a.more?.fills?.['paragraph_budget'] === 'len 4').map((a) => a.label), [drawn]);
+    assert.deepEqual(read.readings.filter((r) => r.text.includes('two "a door"')).map((r) => r.lens), [num(drawn)]);
     seen.add(drawn);
   }
   assert.ok(seen.size > 1, 'the draw varies with the seed');
 });
 
-test('a block outside the draw may not hold two paragraphs', async () => {
-  const { rows, drawn } = fourFold(0);
-  const { ask } = scripted({ K: [k(rows)], N: Array.from({ length: 5 }, () => longer), 'N-check': [pass, pass, pass], O: ['{"diverges":null}'] });
-  const read = await readLive(ask, { ...request([t('asking', 'the bell')]), seed: 0 }, ctx());
-  assert.deepEqual(read.readings.map((r) => r.lens), [Number(drawn.slice(1))]);
+test('a block outside the draw holds one paragraph; none at 3', async () => {
+  const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'strong' as const }));
+  const drawn = seeded(['L1', 'L2', 'L3'], 0 + 4)[0] as string;
+  const others = ['L1', 'L2', 'L3'].filter((l) => l !== drawn);
+  const { ask, ns } = night({ K: [rank(rows)], N: { [others[0] as string]: [long(others[0] as string), block(others[0] as string)] } });
+  const read = await readLive(ask, request([t('asking', 'the bell')], state(), 0), ctx());
+  assert.equal(ns().filter((a) => a.label === others[0]).length, 2, 'refused, then composed again');
+  assert.equal(read.readings.some((r) => r.text.includes('two "a door"')), false);
+  const three = night({ K: [rank(rows)] });
+  assert.equal((await readLive(three.ask, request(), ctx())).second, null);
 });
 
-test('at score 3 no block is drawn for a second paragraph', async () => {
-  const rows = ['L1', 'L2'].map((label) => ({ label, word: 'a door', purchase: true }));
-  const { ask } = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] });
-  assert.equal((await readLive(ask, request(), ctx())).second, null);
+// Head's message 54, the second exact test: a score-5 night whose three shown readings are all weaker has no second paragraph.
+test('a score-5 night of three weaker fits has no second paragraph', async () => {
+  const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'little' as const }));
+  const { ask, ns } = night({ K: [rank(rows)] });
+  const read = await readLive(ask, request([t('asking', 'the bell')]), ctx());
+  assert.equal(read.second, null);
+  assert.equal(ns().some((a) => a.more?.fills?.['paragraph_budget'] === 'len 4'), false);
+  assert.equal(lensesOf(read).length, 3);
 });
 
-test('a span not in its dream: again, then the failed reading', async () => {
-  const bad = block('reading', [{ dream: 2, span: 'a door', text: 'x "a door"' }]);
-  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
-  const low = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const { ask, asked } = scripted({ K: [k(rows)], N: [bad, bad] });
-  await assert.rejects(readLive(ask, request([], low), ctx()), /reading-unreadable/);
-  assert.equal(asked.filter((a) => a.id === 'N').length, 2);
-  assert.equal(asked.some((a) => a.id === 'N-check'), false);
+test("a weaker fit: one paragraph in its image's dream, never two", async () => {
+  const names = orderOf([['L1', 'L2', 'L3'], labels.filter((l) => !['L1', 'L2', 'L3'].includes(l))]);
+  const rows: Row[] = [{ label: 'L1', fit: 'little' }, { label: 'L2', fit: 'little' }, { label: 'L3', fit: 'little' }];
+  const first = names[0] as string;
+  const elsewhere = block(first, 'reading', [{ dream: 2, span: 'a boat', text: `x "a boat" ${tag(first)}.` }]);
+  const { ask, ns } = night({ K: [rank(rows)], N: { [first]: [elsewhere, elsewhere] } });
+  const read = await readLive(ask, request(), ctx());
+  assert.equal(ns().filter((a) => a.label === first).length, 2);
+  assert.equal(lensesOf(read).includes(num(first)), false, 'failed twice: replaced');
+  assert.deepEqual(JSON.parse(ns().filter((a) => a.label === first)[1]?.words ?? '{}').failed_check, { code: 'weaker_fit_not_one_paragraph' });
+  assert.equal(lensesOf(read).length, 3);
+  // Two paragraphs in two dreams are not one paragraph.
+  const both = block(first, 'reading', [{ dream: 1, span: 'a door', text: `x "a door" ${tag(first)}.` }, { dream: 2, span: 'a boat', text: `y "a boat" ${tag(first)}.` }]);
+  const split = night({ K: [rank(rows)], N: { [first]: [both, block(first)] } });
+  await readLive(split.ask, request(), ctx());
+  assert.deepEqual(JSON.parse(split.ns().filter((a) => a.label === first)[1]?.words ?? '{}').failed_check, { code: 'weaker_fit_not_one_paragraph' });
+  // Two paragraphs in the image's dream are over the budget, which is one.
+  const twice = night({ K: [rank(rows)], N: { [first]: [long(first), block(first)] } });
+  const fine = await readLive(twice.ask, request(), ctx());
+  assert.deepEqual(JSON.parse(twice.ns().filter((a) => a.label === first)[1]?.words ?? '{}').failed_check, { code: 'paragraphs_over_the_budget' });
+  assert.ok(lensesOf(fine).includes(num(first)));
 });
 
-test('a second decline gives its slot to the next', async () => {
-  const rows = ['L1', 'L2', 'L3', 'L4'].map((label) => ({ label, word: 'a door', purchase: true }));
-  const two = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const { ask, asked } = scripted({
-    K: [k(rows)],
-    N: [block('decline'), block('decline'), block('reading')],
-    'N-check': [pass, pass, pass],
-  });
-  const read = await readLive(ask, request([], two), ctx());
-  assert.deepEqual(read.readings.map((r) => r.kind).sort(), ['decline', 'reading']);
-  assert.equal(asked.filter((a) => a.id === 'N').length, 3);
+// ---- the speculation floor
+
+test('a floor phrase outside a quotation fails; inside one it stands', async () => {
+  const phrase = 'you seem';
+  const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'strong' as const }));
+  const said = block('L1', 'reading', [{ dream: 1, span: 'a door', text: 'reads "a door" and You Seem steady [L1].' }]);
+  const quoted = block('L2', 'reading', [{ dream: 1, span: 'a door', text: 'reads "a door", "you seem" being the span [L2].' }]);
+  const curly = block('L3', 'reading', [{ dream: 1, span: 'a door', text: 'reads “a door”, “you seem” being the span [L3].' }]);
+  const { ask, ns } = night({ K: [rank(rows)], N: { L1: [said, block('L1')], L2: [quoted], L3: [curly] } });
+  const read = await readLive(ask, request(), ctx([], [], [phrase]));
+  assert.deepEqual(JSON.parse(ns().filter((a) => a.label === 'L1')[1]?.words ?? '{}').failed_check, { code: 'speculation_outside_a_quotation' });
+  assert.deepEqual(lensesOf(read).sort(), [1, 2, 3]);
+  assert.equal(ns().filter((a) => a.label === 'L3').length, 1, 'a quotation in curly marks stands');
+  // The why-line too.
+  const why = night({ K: [rank(rows)], N: { L1: [block('L1', 'reading', undefined, { text: 'on "a door", maybe you [L1].' }), block('L1')] } });
+  await readLive(why.ask, request(), ctx([], [], ['maybe you']));
+  assert.deepEqual(JSON.parse(why.ns().filter((a) => a.label === 'L1')[1]?.words ?? '{}').failed_check, { code: 'speculation_outside_a_quotation' });
+});
+
+// ---- the checks
+
+test('N-check is given the account, the block and the rules', async () => {
+  const { ask, asked } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])] });
+  await readLive(ask, request(), ctx());
+  const words = JSON.parse(asked.find((a) => a.id === 'N-check')?.words ?? '{}');
+  assert.deepEqual(Object.keys(words), ['account', 'block', 'rules']);
+  assert.deepEqual(words.account, [{ dream: 1, text: dreams[0] }, { dream: 2, text: dreams[1] }]);
+  assert.equal(words.rules, '[rules N]');
+  const one = JSON.parse(asked.find((a) => a.id === 'N-check' && a.label === 'L1')?.words ?? '{}');
+  assert.deepEqual(one.block, { kind: 'reading', why: 'on "a door", a [L1].', paragraphs: ['reads "a door" [L1].'] });
+});
+
+test('K-check: asked over entries above none; failures become none', async () => {
+  const rows: Row[] = [{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'some' }, { label: 'L3', fit: 'little' }];
+  const a = night({ K: [rank(rows)], 'K-check': [JSON.stringify({ fail: [{ label: 'L2', why: 'invented' }] })] });
+  const asked = await readLive(a.ask, request(), ctx());
+  const check = JSON.parse(a.asked.find((x) => x.id === 'K-check')?.words ?? '{}');
+  assert.deepEqual(Object.keys(check), ['account', 'answers', 'entries']);
+  assert.deepEqual(check.entries.map((e: { label: string; fit: string; image: string }) => [e.label, e.fit, e.image]), [['L1', 'strong', 'a door'], ['L2', 'some', 'a door'], ['L3', 'little', 'a door']]);
+  assert.deepEqual(Object.keys(check.entries[0]), ['label', 'question', 'image', 'fit', 'evidence']);
+  assert.equal(check.entries[0].question.startsWith('## 5. Q'), true);
+  // L2 is none now: it sits after L3 (little), among the nones.
+  const order = orderOf([['L1'], ['L3'], labels.filter((l) => l !== 'L1' && l !== 'L3')]);
+  assert.deepEqual([...lensesOf(asked)].sort(), order.slice(0, 3).map(num).sort());
+  // Unreadable: nothing dropped.
+  const log = logged();
+  const b = night({ K: [rank(rows)], 'K-check': ['not json'] });
+  const kept = await readLive(b.ask, request(), ctx());
+  log.restore();
+  assert.deepEqual([...lensesOf(kept)].sort(), orderOf([['L1'], ['L2'], ['L3'], labels.filter((l) => !['L1', 'L2', 'L3'].includes(l))]).slice(0, 3).map(num).sort());
+  assert.ok(log.lines.some((l) => l.startsWith('rankingRead 1 1 1 9 0 0 2')), log.lines.join('|'));
+  // All none: not asked.
+  const c = night({ K: [rank([])] });
+  await readLive(c.ask, request(), ctx());
+  assert.equal(c.asked.some((x) => x.id === 'K-check'), false);
+});
+
+// ---- the shown order, O, the arc
+
+test('the shown order is the seed, never the degree', async () => {
+  const rows: Row[] = [{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'some' }, { label: 'L3', fit: 'little' }];
+  const firsts = new Set<number>();
+  for (let seed = 0; seed < 8; seed++) {
+    const { ask } = night({ K: [rank(rows)] });
+    const read = await readLive(ask, request([], state(), seed), ctx());
+    const group = lensesOf(read);
+    assert.deepEqual(group, shownOrder(orderOf([['L1'], ['L2'], ['L3'], labels.filter((l) => !['L1', 'L2', 'L3'].includes(l))], seed).slice(0, 3), seed), `seed ${seed}`);
+    firsts.add(group[0] as number);
+  }
+  assert.ok(firsts.size > 1, 'it moves with the seed');
+});
+
+test("O's sentence stands only from a shown tradition, holding its span", async () => {
+  const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'strong' as const }));
+  const o = (from: string, sentence: string) => JSON.stringify({ diverges: { after_paragraph: 1, from, span: 'a door', sentence } });
+  for (const [from, sentence] of [['L9', 'it is "a door".'], ['L1', 'nothing here'], ['L2', 'nothing here']]) {
+    const { ask, labelsOf } = night({ K: [rank(rows)], O: [o(from!, sentence!), o(from!, sentence!), o(from!, sentence!)] });
+    const read = await readLive(ask, request(), ctx());
+    // Six composed (three and the three after them), each checked once; no amended block is checked again.
+    assert.equal(labelsOf('N-check').length, 6, `${from} ${sentence}`);
+    assert.ok(read.readings.every((r) => /^reads "a door" \[L\d+\]\.$/.test(r.text)));
+  }
 });
 
 test("O's sentence, kept only when N-check passes again", async () => {
-  const rows = ['L1', 'L2'].map((label) => ({ label, word: 'a door', purchase: true }));
-  const two = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const diverge = JSON.stringify({ diverges: { from: 'L2', span: 'a door', sentence: 'Where L2 reads "a door" one way.', after_paragraph: 1 } });
-  const { ask } = scripted({
-    K: [k(rows)],
-    N: [block('reading'), block('reading')],
-    'N-check': [pass, pass, pass],
-    O: [diverge, diverge],
-  });
-  const read = await readLive(ask, request([t('asking', 'x')], two), ctx());
-  assert.equal(read.readings.filter((r) => r.text.includes('Where L2')).length, 1);
-  // Its N-check failing again: the block stands without it.
-  const again = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [pass, pass, failV], O: [diverge, diverge] });
-  const kept = await readLive(again.ask, request([t('asking', 'x')], two), ctx());
-  assert.equal(kept.readings.some((r) => r.text.includes('Where L2')), false);
+  const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'strong' as const }));
+  const diverge = (from: string) => JSON.stringify({ diverges: { from, span: 'a door', sentence: `Where ${from} reads "a door" one way.`, after_paragraph: 1 } });
+  const first = night({ K: [rank(rows)], O: [diverge('L2'), diverge('L1'), diverge('L1')] });
+  const read = await readLive(first.ask, request([], state(), 3), ctx());
+  assert.ok(read.readings.some((r) => r.text.includes('Where L')));
+  // A passing check on the amended block is a second N-check for that block; saying no drops the sentence.
+  const again = night({ K: [rank(rows)], O: [diverge('L2'), diverge('L1'), diverge('L1')], 'N-check': { L1: [pass, no], L2: [pass, no], L3: [pass, no] } });
+  const kept = await readLive(again.ask, request([], state(), 3), ctx());
+  assert.equal(kept.readings.some((r) => r.text.includes('Where L')), false);
 });
 
-test('the arc: two dreams, a tradition with a night account', async () => {
-  const rows = [
-    { label: 'L6', word: 'a door', purchase: true },
-    { label: 'L6', word: 'a boat', purchase: true },
-  ];
-  const one = state();
+test('the arc: two dreams, a night-account tradition ranked first', async () => {
+  const rows: Row[] = [{ label: 'L6', fit: 'some' }, { label: 'L7', fit: 'strong' }, { label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }];
   const arc = JSON.stringify({
     why: { spans: [{ dream: 1, span: 'a door' }, { dream: 2, span: 'a boat' }], text: 'on "a door" and "a boat".' },
     text: 'the two sit side by side.',
   });
-  const { ask } = scripted({ K: [k(rows)], N: [block('reading')], 'N-check': [pass], P: [arc], 'P-check': [pass] });
-  const read = await readLive(ask, request([], one), ctx([6]));
-  assert.deepEqual(read.readings.at(-1), { lens: 6, text: 'the two sit side by side.', kind: 'arc', why: 'on "a door" and "a boat".' });
-  const none = scripted({ K: [k(rows)], N: [block('reading')], 'N-check': [pass] });
-  assert.equal((await readLive(none.ask, request([], one), ctx())).readings.some((r) => r.kind === 'arc'), false);
+  // L7 is strong, L6 only some, and L1 and L2 have no account of a night: whatever the seed, the arc is L7's.
+  for (let seed = 0; seed < 8; seed++) {
+    const { ask } = night({ K: [rank(rows)], P: [arc], 'P-check': [pass] });
+    const read = await readLive(ask, request([], state(), seed), ctx([6, 7]));
+    const last = read.readings.at(-1);
+    assert.equal(last?.kind, 'arc', `seed ${seed}`);
+    assert.equal(last?.lens, 7, `seed ${seed}`);
+  }
+  const none = night({ K: [rank(rows)] });
+  assert.equal((await readLive(none.ask, request(), ctx())).readings.some((r) => r.kind === 'arc'), false);
 });
 
-test('Interpret Now: G now; no purchase: traditions by seed', async () => {
+test('the arc: a night of one dream has none', async () => {
+  const rows: Row[] = [{ label: 'L6', fit: 'strong' }, { label: 'L7', fit: 'strong' }, { label: 'L1', fit: 'strong' }];
+  const { ask, asked } = night({ K: [rank(rows)] });
+  const read = await readLive(ask, { ...request([], one), dreams: [dreams[0] as string] }, ctx([6, 7]));
+  assert.equal(read.readings.some((r) => r.kind === 'arc'), false);
+  assert.equal(asked.some((a) => a.id === 'P'), false);
+});
+
+test('no arc on a night whose only reading is a decline', async () => {
+  const everyone = Object.fromEntries(labels.map((l) => [l, [block(l, 'decline')]]));
+  const { ask } = night({ K: [rank([])], N: everyone, P: [] });
+  const read = await readLive(ask, request(), ctx(labels.map(num)));
+  assert.equal(read.readings.some((r) => r.kind === 'arc'), false);
+});
+
+// Life Context Off is honoured (C159-I item 3): a kept sentence, On or Off, reaches no prompt.
+test('no prompt holds a kept sentence', async () => {
+  const sentence = 'an invented kept sentence';
+  const { ask, asked } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])] });
+  await readLive(ask, { ...request(), kept: [sentence] }, ctx());
+  assert.ok(asked.length > 4);
+  assert.equal(asked.some((a) => JSON.stringify(a).includes(sentence)), false);
+});
+
+test('Interpret Now: G now, then the ranking', async () => {
   const fresh = state({ markers: null, chosen: null });
   const g = JSON.stringify({ dreams: [{ dream: 1, images: [{ word: 'a door', markers: [{ marker: 'a', evidence: 'a door in the field' }] }] }] });
-  const { ask, asked } = scripted({ G: [g], 'G-check': [JSON.stringify({ fail: [] })], K: [k([])], N: [block('decline'), block('reading')], 'N-check': [pass, pass], O: [] });
+  const { ask, asked } = night({ G: [g], 'G-check': [JSON.stringify({ fail: [] })], K: [rank([{ label: 'L1', fit: 'strong' }])] });
   const read = await readLive(ask, request([], fresh), ctx());
   assert.equal(asked[0]?.id, 'G');
-  assert.equal(read.readings.length, 2);
-});
-
-test('K failing twice is the failed reading', async () => {
-  const { ask } = scripted({ K: ['x', 'y'] });
-  await assert.rejects(readLive(ask, request(), ctx()), /reading-unreadable/);
+  assert.equal(lensesOf(read).length, 3);
 });
 
 test("the night's seed comes from the phone; none is refused", async () => {
-  const { ask, asked } = scripted({});
+  const { ask, asked } = night({});
   await assert.rejects(readLive(ask, { ...request(), seed: undefined }, ctx()), /no-seed/);
   assert.equal(asked.length, 0);
 });
 
-// Head's message 51 on 29: a decline that fails is replaced, never retried.
-test('a failed decline gives its slot to the next tradition', async () => {
-  // Score 2 buys two traditions; three have purchase, so the third takes a failed decline's slot.
-  const rows = ['L1', 'L2', 'L3'].map((label) => ({ label, word: 'a door', purchase: true }));
-  const one = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const badSpan = block('decline', [{ dream: 2, span: 'a door', text: 'x "a door"' }]);
-  for (const answers of [
-    { K: [k(rows)], N: [block('decline'), block('reading'), block('reading')], 'N-check': [failV, pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] },
-    { K: [k(rows)], N: [badSpan, block('reading'), block('reading')], 'N-check': [pass, pass], O: ['{"diverges":null}', '{"diverges":null}'] },
-  ]) {
-    const { ask, asked } = scripted(answers);
-    const read = await readLive(ask, request([], one), ctx());
-    assert.deepEqual(read.readings.map((r) => r.kind), ['reading', 'reading']);
-    assert.equal(asked.filter((a) => a.id === 'N').length, 3);
+// ---- N's second try
+
+const BAD: [string, Para[] | undefined, Record<string, unknown>][] = [
+  ['paragraph_span_not_in_its_dream', [{ dream: 2, span: 'a door', text: 'x "a door"' }], {}],
+  ['paragraph_dream_not_in_the_night', [{ dream: 3, span: 'a door', text: 'x "a door"' }], {}],
+  ['paragraph_without_its_span', [{ dream: 1, span: 'a door', text: 'no span here' }], {}],
+  ['reading_without_a_paragraph', [], {}],
+  ['why_dream_not_in_the_night', undefined, { dream: 3 }],
+  ['why_span_over_ten_words', undefined, { span: 'a door in the field and then some more of it' }],
+  ['why_span_not_in_its_dream', undefined, { span: 'a lighthouse' }],
+  ['why_line_without_its_span', undefined, { text: 'a line without it [L1].' }],
+];
+
+test("a reading's second try names the failed check, not the words", async () => {
+  for (const [code, paragraphs, why] of BAD) {
+    const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', 'reading', paragraphs, why), block('L1')] } });
+    const read = await readLive(ask, request(), ctx());
+    assert.ok(lensesOf(read).includes(1), code);
+    const tries = ns().filter((a) => a.label === 'L1').map((a) => JSON.parse(a.words).failed_check);
+    assert.deepEqual(tries, [undefined, { code }], code);
   }
+  const broken = JSON.stringify({ pass: false, broken: ['[rules N]', 'a door in the field'] });
+  const check = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], 'N-check': { L1: [broken, pass] } });
+  await readLive(check.ask, request(), ctx());
+  assert.deepEqual(JSON.parse(check.ns().filter((a) => a.label === 'L1')[1]?.words ?? '{}').failed_check, { broken: ['[rules N]'] });
 });
 
-// Head's message 50, item 16: a reading composed again is told the check it failed, never a dreamer's word.
-test("a reading's second try names the failed check", async () => {
-  const rows = [{ label: 'L1', word: 'a door', purchase: true }];
-  const one = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-  const bad = block('reading', [{ dream: 2, span: 'a door', text: 'x "a door"' }]);
-  const span = scripted({ K: [k(rows)], N: [bad, block('reading')], 'N-check': [pass] });
-  await readLive(span.ask, request([], one), ctx());
-  const tries = span.asked.filter((a) => a.id === 'N').map((a) => JSON.parse(a.words).failed_check);
-  assert.deepEqual(tries, [undefined, { code: 'paragraph_span_not_in_its_dream' }]);
-  const broken = JSON.stringify({ pass: false, broken: ['[rules N]', 'a door in the field'] });
-  const check = scripted({ K: [k(rows)], N: [block('reading'), block('reading')], 'N-check': [broken, pass] });
-  await readLive(check.ask, request([], one), ctx());
-  assert.deepEqual(JSON.parse(check.asked.filter((a) => a.id === 'N')[1]?.words ?? '{}').failed_check, { broken: ['[rules N]'] });
+// ---- the record
+
+test("the night's record: order, degrees, replacements, places, time, numbers only", async () => {
+  const rows: Row[] = [{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'some' }];
+  const order = orderOf([['L1'], ['L2'], labels.filter((l) => l !== 'L1' && l !== 'L2')]);
+  const log = logged();
+  const { ask } = night({ K: [rank(rows)], N: { [order[1] as string]: [block(order[1] as string, 'decline')] } });
+  await readLive(ask, request(), ctx());
+  log.restore();
+  const line = (name: string) => log.lines.find((l) => l.startsWith(`${name} `)) ?? '';
+  assert.equal(line('rankingRead'), 'rankingRead 1 1 0 10 0 0 1');
+  assert.equal(line('readingOrder'), `readingOrder ${[...order.map(num), 0, 1, ...Array(10).fill(3)].join(' ')}`);
+  // Six composed, three beyond the three offered, each call costing 7: N and N-check twice over, minus the decline's.
+  assert.match(line('readingReplaced'), /^readingReplaced 3 \d+ 1$/);
+  assert.equal(line('readingEnd'), 'readingEnd 3 0 6 3');
+  assert.match(line('readingTimed'), /^readingTimed \d+$/);
+  assert.equal(line('readingPlan'), 'readingPlan 3 2 2 -1 1');
+  assert.ok(log.lines.every((l) => /^[A-Za-z]+( -?\d+)*$/.test(l)), 'event codes and numbers only');
 });

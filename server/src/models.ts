@@ -27,6 +27,8 @@ export const LETTER_STEPS = [
   'W', 'X',
   'U-read', 'U-unread',
   'C-check', 'D-check', 'E-check', 'G-check', 'I-check', 'L-check', 'N-check', 'P-check', 'Q-check', 'U-check', 'X-check',
+  // Added last, so no logged place moves (head's message 54).
+  'K-check',
 ] as const;
 
 /**
@@ -120,6 +122,8 @@ export const PROMPT_CACHING = false;
 export interface Prompt {
   readonly fixed: readonly string[];
   readonly words: string;
+  /** The step's JSON schema (schemas.json, head's message 54), sent as the structured output where the caller supports it. */
+  readonly schema?: Readonly<Record<string, unknown>>;
 }
 
 export interface Usage {

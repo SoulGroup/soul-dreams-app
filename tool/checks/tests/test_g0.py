@@ -21,6 +21,13 @@ class G0(GuardTest):
         self.refused({'app/assets/words/other.txt': 'x\n'}, 'unknown-kind')
         self.refused({'app/assets/words/pending-fingerprint.txt': b'\xff\xfe'}, 'unknown-kind')
 
+    # D192: the pending list words' fingerprint, by exact path only.
+    def test_pending_lists_fingerprint_known_by_path_only(self):
+        self.passed({'app/assets/words/pending-lists-fingerprint.txt': 'x\n',
+                     'app/assets/words/pending-lists.csv': 'x\n'})
+        self.refused({'app/assets/words/pending-lists-fingerprint.txt': b'\xff\xfe'}, 'unknown-kind')
+        self.refused({'app/assets/words/pending-lists-other.txt': 'x\n'}, 'unknown-kind')
+
     # D58: the screenshots' fingerprints, by exact path; a screenshot is binary.
     def test_screen_fingerprints_known_by_path_only(self):
         self.passed({'docs/reference/screens/fingerprints.txt': 'x\n',

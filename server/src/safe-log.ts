@@ -78,7 +78,7 @@ export const LOG_EVENTS = [
   // Why a reading has the traditions it has (D188): what G's markers became
   // (attempt, shaped, images, offered, placed, dropped for the inventory, the
   // shape, the evidence) and the readings' plan (depth score, unresolved
-  // images, chain, purchases, anchor, spill, waking, places). Numbers only.
+  // images, chain, the second paragraph's tradition or -1, weaker fits among the three). Numbers only.
   'markersPlaced',
   'readingPlan',
   // A try the build refused (D190): the step's place in STEPS, then 0 its answer
@@ -86,13 +86,21 @@ export const LOG_EVENTS = [
   // unreadable, 3 a check said no; kind 0 adds the text's length and its first and last
   // character's code. Numbers only.
   'answerRefused',
-  // What K gave (D191): its lenses, entries, the purchases claimed, those that
-  // stand on the account's own words, those standing with a need; how each try
-  // of a tradition's reading ended (its place, the attempt, the outcome); and
-  // the places at the end (readings, declines, failed, declines left open).
-  'purchaseRead',
+  // What K ranked (head's message 54): the entries at each degree (strong,
+  // some, little, none), those the exact check and then K-check turned to none,
+  // and whether K-check was asked (0 no, 1 read, 2 unreadable); the night's
+  // order and degrees (each tradition's place in the order, then its degree);
+  // how each try of a tradition's reading ended (its place, the attempt, the
+  // outcome, its place in the order); the replacements tried (places composed
+  // beyond the three, their cost, how many show); the places at the end
+  // (readings, declines, composed, beyond the three); and the milliseconds
+  // from the request to the first reading shown. Numbers only.
+  'rankingRead',
+  'readingOrder',
   'readingTried',
+  'readingReplaced',
   'readingEnd',
+  'readingTimed',
   // The rules N-check named when it said no (D192): the tradition's place, the
   // attempt, 0 a reading or 1 a decline, how many, then each one's place in N's
   // rules (-1 where it is not there). And a refusal by the rule, in answerRefused's

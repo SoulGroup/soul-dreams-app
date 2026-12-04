@@ -34,12 +34,19 @@ export interface TableStep {
   readonly setups: Readonly<{ A: StepSetting; B: StepSetting }>;
   readonly maxOutputTokens: number;
   readonly cohort0: boolean;
+  /** The name of the step's structured-output schema in schemas.json (head's message 54), or null where it has none. */
+  readonly schema: string | null;
+  /** The phrases the reading may not hold outside a quotation (exact_check_additions), lower case; none where the entry names none. */
+  readonly speculation: readonly string[];
   /** How many build-time inserts the step's system prompt takes (the founder's lists, the register's Must/Never): none are built yet. */
   readonly inserts: number;
 }
 
 const ID = /^[A-Z](-[a-z]+)?$/;
-const FILE = /^[A-Za-z0-9_-]+\.md$/;
+/** A step's file: its name, and where the head's table adds a note after it, the note in brackets (N's). */
+const FILE = /^([A-Za-z0-9_-]+\.md)(?: \(.*\))?$/;
+const SPECULATION = /outside quotations, none of: (.+?) \(a floor/;
+const SCHEMA = /^schemas\.json#\/schemas\/([A-Za-z0-9-]+)$/;
 
 function bad(): never {
   throw new Error('steps-table');
@@ -71,12 +78,22 @@ export function parseTable(text: string): readonly TableStep[] {
     const s = record(v);
     const id = typeof s['id'] === 'string' && ID.test(s['id']) ? s['id'] : bad();
     const role = (ROLES as readonly unknown[]).includes(s['role']) ? (s['role'] as Role) : bad();
-    const system = typeof s['system'] === 'string' && FILE.test(s['system']) ? s['system'] : bad();
+    const system = typeof s['system'] === 'string' ? (FILE.exec(s['system'])?.[1] ?? bad()) : bad();
     const check = s['check_step'];
     const checkStep = check === null ? null : typeof check === 'string' ? check : bad();
     if (typeof s['cohort_0'] !== 'boolean') return bad();
     const inserts = s['inserts_at_build'] ?? [];
     if (!Array.isArray(inserts) || inserts.some((i) => typeof i !== 'string' || i === '')) return bad();
+    const output = s['output'];
+    let schema: string | null = null;
+    if (output !== undefined) {
+      const o = record(output);
+      if (o['mode'] !== 'json_schema' || typeof o['schema'] !== 'string') return bad();
+      schema = SCHEMA.exec(o['schema'])?.[1] ?? bad();
+    }
+    const extra = s['exact_check_additions'];
+    if (extra !== undefined && typeof extra !== 'string') return bad();
+    const speculation = extra === undefined ? [] : (SPECULATION.exec(extra)?.[1]?.split(', ').map((p) => p.trim().toLowerCase()) ?? []);
     return {
       id,
       role,
@@ -85,6 +102,8 @@ export function parseTable(text: string): readonly TableStep[] {
       setups: { A: settingOf(s['setup_A']), B: settingOf(s['setup_B']) },
       maxOutputTokens: whole(s['max_output_tokens'], 1),
       cohort0: s['cohort_0'],
+      schema,
+      speculation,
       inserts: inserts.length,
     };
   });

@@ -9,7 +9,7 @@ import test_designgen as invented_design
 import test_wordsgen as invented
 import wordsgen
 from guardlib import (DESIGN, GENERATED, LINES, PENDING_CSV, PENDING_DART, PENDING_FINGERPRINT,
-                      TOKENS, WORDS_XCCONFIG)
+                      PENDING_LISTS_CSV, PENDING_LISTS_FINGERPRINT, TOKENS, WORDS_XCCONFIG)
 
 MARKER = 'tool/checks/awaiting-import'
 SOURCES = 'docs/source/SOURCES'
@@ -168,6 +168,34 @@ class G1(GuardTest):
         body = invented.pending(invented.pending_row('MP' + invented.DOT + '55'))
         files = self.pending_tree(body, made=False)
         self.assertEqual(self.refused(files), [(PENDING_CSV, 2, 'generator-refused:pending-filed')])
+
+
+    # D192: the pending list words, their fingerprint, and the server's inserts made from them.
+    def lists_tree(self, body=b'list,group,word,language\n', fingerprint=None):
+        files = armed()
+        files[PENDING_LISTS_CSV] = body
+        files[PENDING_LISTS_FINGERPRINT] = (fingerprint if fingerprint is not None else
+                                            hashlib.sha256(body).hexdigest() + '  pending-lists.csv\n')
+        return files
+
+    def test_pending_lists_with_their_fingerprint_pass(self):
+        self.passed(self.lists_tree())
+
+    def test_pending_lists_need_their_fingerprint(self):
+        files = self.lists_tree()
+        del files[PENDING_LISTS_FINGERPRINT]
+        self.assertEqual(self.refused(files), [(PENDING_LISTS_CSV, 0, 'pending-unfingerprinted')])
+        files = self.lists_tree()
+        del files[PENDING_LISTS_CSV]
+        self.assertEqual(self.refused(files), [(PENDING_LISTS_FINGERPRINT, 0, 'pending-missing')])
+
+    def test_pending_lists_fingerprint_must_match(self):
+        files = self.lists_tree()
+        files[PENDING_LISTS_CSV] = files[PENDING_LISTS_CSV] + b'TECH\xc2\xb75,,w,en\n'
+        self.assertEqual(self.refused(files), [(PENDING_LISTS_CSV, 0, 'hash-mismatch')])
+        for bad in ('', 'x\n', '0' * 64 + '  pending-lines.csv\n', '0' * 64 + '  pending-lists.csv'):
+            self.assertEqual(self.refused(self.lists_tree(fingerprint=bad)),
+                             [(PENDING_LISTS_FINGERPRINT, 1, 'fingerprint-malformed')])
 
 
 class G2(GuardTest):

@@ -55,9 +55,12 @@ test('the events are these', () => {
     'markersPlaced',
     'readingPlan',
     'answerRefused',
-    'purchaseRead',
+    'rankingRead',
+    'readingOrder',
     'readingTried',
+    'readingReplaced',
     'readingEnd',
+    'readingTimed',
     'readingBroken',
   ]);
 });
