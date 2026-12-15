@@ -4,8 +4,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Lens } from '../src/instructions.ts';
+import { ModelFailure } from '../src/models.ts';
 import { reflectLive } from '../src/reflection-live.ts';
 import type { ReflectionRequest } from '../src/reflection.ts';
+import { setSink } from '../src/safe-log.ts';
 import { scripted } from './orchestrate.test.ts';
 
 const lenses: Lens[] = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, file: 'x.md', night: false, waking: null }));
@@ -62,8 +64,8 @@ test('every answer carries all five keys, as the schema makes it', async () => {
   const stray = JSON.stringify({ nothing_connected: true, reflection: null, quotes: [response], thanked: false, asked_what_app_is: false });
   const notFlag = JSON.stringify({ nothing_connected: 'yes', reflection: null, quotes: [], thanked: false, asked_what_app_is: false });
   for (const u of [half, stray, notFlag, JSON.stringify({ reflection: 'x.', quotes: [response], thanked: false, asked_what_app_is: false })]) {
-    const { ask: again } = scripted({ 'U-read': [u] });
-    await assert.rejects(reflectLive(again, read, ctx, 1), /reflection-unreadable/, u);
+    const { ask: again } = scripted({ 'U-read': [u, u] });
+    assert.equal((await reflectLive(again, read, ctx, 1)).reflection, null, u);
   }
 });
 
@@ -81,7 +83,7 @@ test('nothing connected: the empty case, nothing checked', async () => {
   assert.equal(asked.length, 1);
 });
 
-test('what U may not give is refused whole', async () => {
+test('what U may not give is left out, whole', async () => {
   const cases: [ReflectionRequest, string, string[]][] = [
     [read, answer([response, { text: 'a cat', from: 'dream' }]), []],
     [read, answer([response, { text: 'a decline here', from: 'reading', label: 'L4' }], 'You wrote "I keep walking." "a decline here".'), []],
@@ -91,13 +93,67 @@ test('what U may not give is refused whole', async () => {
     [unread, answer([{ text: 'I keep walking', from: 'written_before_read' }], 'You wrote "I keep walking".'), [JSON.stringify({ pass: false, broken: ['r'] })]],
   ];
   for (const [request, u, check] of cases) {
-    const { ask } = scripted({ [request.read ? 'U-read' : 'U-unread']: [u], 'U-check': check });
-    await assert.rejects(reflectLive(ask, request, ctx, 1), /reflection-unreadable/, u);
+    const { ask } = scripted({ [request.read ? 'U-read' : 'U-unread']: [u, u], 'U-check': [...check, ...check] });
+    assert.equal((await reflectLive(ask, request, ctx, 1)).reflection, null, u);
   }
 });
 
 test('a site already quoted in this budget is never quoted again', async () => {
   const again = { ...read, quoted: [{ source: { list: 'writes' as const, index: 0 }, start: 0, end: 6 }] };
-  const { ask } = scripted({ 'U-read': [answer([response])] });
-  await assert.rejects(reflectLive(ask, again, ctx, 1), /reflection-unreadable/);
+  const { ask } = scripted({ 'U-read': [answer([response]), answer([response])] });
+  assert.equal((await reflectLive(ask, again, ctx, 1)).reflection, null);
+});
+
+// D196 (owner): a paragraph that fails a rule is composed again once; failing again, the reflection alone is left out
+// and the rest of the close stands. The close never fails the night.
+const noStop = answer([response], 'You wrote "I keep walking"');
+const good = answer([response, { text: 'a door in the field', from: 'dream' }]);
+const refused = JSON.stringify({ pass: false, broken: ['r'] });
+const heard = async <T>(work: () => Promise<T>): Promise<{ done: T; lines: string[] }> => {
+  const lines: string[] = [];
+  const restore = setSink((l) => lines.push(l));
+  try {
+    return { done: await work(), lines };
+  } finally {
+    restore();
+  }
+};
+
+test('a refused paragraph is composed again once', async () => {
+  const { ask, asked } = scripted({ 'U-read': [noStop, good], 'U-check': [pass] });
+  const { done, lines } = await heard(() => reflectLive(ask, read, ctx, 1));
+  assert.equal(done.reflection?.quotes.length, 2);
+  assert.deepEqual(asked.map((a) => a.id), ['U-read', 'U-read', 'U-check']);
+  assert.equal(asked[0]?.words, asked[1]?.words);
+  assert.equal(done.usage.length, 3);
+  assert.equal(lines.filter((l) => l.startsWith('reflectionLeftOut')).length, 0);
+});
+
+test('a check that says no composes again once too', async () => {
+  const { ask, asked } = scripted({ 'U-read': [good, good], 'U-check': [refused, pass] });
+  const { done } = await heard(() => reflectLive(ask, read, ctx, 1));
+  assert.equal(done.reflection?.quotes.length, 2);
+  assert.deepEqual(asked.map((a) => a.id), ['U-read', 'U-check', 'U-read', 'U-check']);
+});
+
+test('refused twice: left out, counted, logged', async () => {
+  const { ask, asked } = scripted({ 'U-read': [noStop, noStop] });
+  const { done, lines } = await heard(() => reflectLive(ask, read, ctx, 1));
+  assert.equal(done.reflection, null);
+  assert.equal(asked.length, 2);
+  assert.equal(done.usage.length, 2);
+  assert.equal(lines.filter((l) => l.startsWith('answerRefused')).length, 2);
+  assert.equal(lines.at(-1), 'reflectionLeftOut 2');
+  const checked = scripted({ 'U-read': [good, good], 'U-check': [refused, refused] });
+  const again = await heard(() => reflectLive(checked.ask, read, ctx, 1));
+  assert.equal(again.done.reflection, null);
+  assert.equal(again.done.usage.length, 4);
+  assert.equal(again.lines.at(-1), 'reflectionLeftOut 2');
+});
+
+test('a model failing twice leaves it out', async () => {
+  const down = scripted({ 'U-read': [new ModelFailure(529), new ModelFailure(529)] });
+  assert.equal((await reflectLive(down.ask, read, ctx, 1)).reflection, null);
+  const broken = scripted({ 'U-read': [new Error('build')] });
+  await assert.rejects(reflectLive(broken.ask, read, ctx, 1), /build/);
 });

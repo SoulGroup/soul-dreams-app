@@ -194,11 +194,14 @@ const response = { text: 'I keep walking', from: 'response' };
 const dreamQuote = { text: 'a door in the field', from: 'dream' };
 const rctx = { lenses: inserts().lenses, rulesOf: (id: string) => `[rules ${id}]` };
 const reasonOf = async (u: string): Promise<string[]> => {
-  const { ask } = scripted({ 'U-read': [u], 'U-check': [pass] });
+  // Composed again once (D196): the same refusal twice.
+  const { ask } = scripted({ 'U-read': [u, u], 'U-check': [pass, pass] });
   const log = logged();
-  await reflectLive(ask, handOver, rctx, 1).catch(() => undefined);
+  await reflectLive(ask, handOver, rctx, 1);
   log.restore();
-  return log.lines.filter((l) => l.startsWith('answerRefused'));
+  const lines = log.lines.filter((l) => l.startsWith('answerRefused'));
+  assert.equal(lines.length, 2);
+  return [lines[0] as string];
 };
 
 test('a reflection refused says by which rule', async () => {
@@ -207,11 +210,12 @@ test('a reflection refused says by which rule', async () => {
   assert.deepEqual(await reasonOf(flags), [`answerRefused ${u} 1 1`]);
   assert.deepEqual(await reasonOf(JSON.stringify({ thanked: false, asked_what_app_is: false, more: 1 })), [`answerRefused ${u} 1 2`]);
   assert.deepEqual(await reasonOf(reflected([])), [`answerRefused ${u} 1 3`]);
-  // The three ways a paragraph's words fail, each with the words counted and the last character's code.
+  // The three ways a paragraph's words fail, each with the words counted and the codes of its last two characters
+  // (a full stop inside a closing quotation mark ends 46 34 the other way round).
   const long = `You wrote "I keep walking" ${'word '.repeat(120)}.`;
-  assert.deepEqual(await reasonOf(reflected([response], long)), [`answerRefused ${u} 1 4 126 46`]);
-  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking"')), [`answerRefused ${u} 1 9 5 34`]);
-  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking". Why?.')), [`answerRefused ${u} 1 10 6 46`]);
+  assert.deepEqual(await reasonOf(reflected([response], long)), [`answerRefused ${u} 1 4 126 46 32`]);
+  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking"')), [`answerRefused ${u} 1 9 5 34 103`]);
+  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking". Why?.')), [`answerRefused ${u} 1 10 6 46 63`]);
   assert.deepEqual(await reasonOf(reflected([dreamQuote, response])), [`answerRefused ${u} 1 5`]);
   assert.deepEqual(await reasonOf(reflected([response, { text: 'a cat', from: 'dream' }])), [`answerRefused ${u} 1 6`]);
   assert.deepEqual(await reasonOf(reflected([response, dreamQuote], 'You wrote "I keep walking." And more.')), [`answerRefused ${u} 1 7`]);
@@ -219,16 +223,18 @@ test('a reflection refused says by which rule', async () => {
 });
 
 test('a reflection whose check says no: the check logged', async () => {
-  const { ask } = scripted({ 'U-read': [reflected([response, dreamQuote])], 'U-check': [JSON.stringify({ pass: false, broken: ['r'] })] });
+  const no3 = JSON.stringify({ pass: false, broken: ['r'] });
+  const { ask } = scripted({ 'U-read': [reflected([response, dreamQuote]), reflected([response, dreamQuote])], 'U-check': [no3, no3] });
   const log = logged();
-  await assert.rejects(reflectLive(ask, handOver, rctx, 1), /reflection-unreadable/);
+  assert.equal((await reflectLive(ask, handOver, rctx, 1)).reflection, null);
   log.restore();
-  assert.deepEqual(log.lines, [`answerRefused ${place('U-check')} 3`]);
-  const unread = scripted({ 'U-read': [reflected([response, dreamQuote])], 'U-check': ['{"pass":"maybe","broken":[]}'] });
+  assert.deepEqual(log.lines, [`answerRefused ${place('U-check')} 3`, `answerRefused ${place('U-check')} 3`, 'reflectionLeftOut 2']);
+  const maybe = '{"pass":"maybe","broken":[]}';
+  const unread = scripted({ 'U-read': [reflected([response, dreamQuote]), reflected([response, dreamQuote])], 'U-check': [maybe, maybe] });
   const again = logged();
-  await assert.rejects(reflectLive(unread.ask, handOver, rctx, 1), /reflection-unreadable/);
+  assert.equal((await reflectLive(unread.ask, handOver, rctx, 1)).reflection, null);
   again.restore();
-  assert.deepEqual(again.lines, [`answerRefused ${place('U-check')} 2`]);
+  assert.deepEqual(again.lines, [`answerRefused ${place('U-check')} 2`, `answerRefused ${place('U-check')} 2`, 'reflectionLeftOut 2']);
 });
 
 // The Dev diagnosis (head's message 58 item 3): what failed a try, by the check, only where an observer is set.

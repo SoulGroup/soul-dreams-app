@@ -176,6 +176,19 @@ test('a failed route stops its night; the next goes on', async () => {
   assert.equal(summary.done, false);
 });
 
+// The diagnosis files each route's server lines when the route is saved: the route's own lines come first.
+test("a route's own lines are logged before it is saved", async () => {
+  const server = fake({ reflection: () => ({ status: 502, body: null, ms: 1 }) });
+  const lines: string[] = [];
+  const restore = setSink((l) => lines.push(l));
+  const at: Record<string, string[]> = {};
+  const { d } = deps(server.send, { save: (_night, name) => void (at[name] = [...lines]) });
+  await runNights({ ...d, only: ['n-one'] });
+  restore();
+  assert.ok(at['reading']?.some((l) => l.startsWith('scriptStep ')));
+  assert.ok(at['reflection']?.includes('routeFailed 3 0 502'), String(at['reflection']));
+});
+
 test('an opening that never reaches the readings stops at twelve turns', async () => {
   const server = fake({ opening: () => ({ status: 200, body: { next: { kind: 'question', line: 'q', image: null }, usage: [] }, ms: 1 }) });
   const log = logged();

@@ -189,7 +189,6 @@ export async function runNights(deps: NightDeps): Promise<NightResult> {
     // One route: saved whole, its calls counted; its answer, or null when it failed.
     const hop = async (route: Route, body: Record<string, unknown>, name: string): Promise<Record<string, unknown> | null> => {
       const reply = await deps.send(route, body);
-      deps.save(night.key, name, { status: reply.status, ms: reply.ms, body: reply.body, ...(reply.error === undefined ? {} : { error: reply.error }) });
       steps.push({ route, name, status: reply.status, ms: reply.ms });
       for (const c of callsOf(reply.body)) {
         total.calls++;
@@ -202,11 +201,11 @@ export async function runNights(deps: NightDeps): Promise<NightResult> {
         const expected = deps.expected(c.step as Step);
         if (expected !== undefined && expected !== c.model) wrong.push({ step: c.step, model: c.model, expected });
       }
-      if (reply.status !== 200 || !record(reply.body)) {
-        safeLog('routeFailed', [ROUTES.indexOf(route), index, reply.status]);
-        return null;
-      }
-      return reply.body;
+      const whole = reply.status === 200 && record(reply.body);
+      if (!whole) safeLog('routeFailed', [ROUTES.indexOf(route), index, reply.status]);
+      // Saved after the route's own log lines, so a folder of lines holds the route that made them.
+      deps.save(night.key, name, { status: reply.status, ms: reply.ms, body: reply.body, ...(reply.error === undefined ? {} : { error: reply.error }) });
+      return whole ? (reply.body as Record<string, unknown>) : null;
     };
     const done = await oneNight(night, script, seed, hop);
     mismatched += wrong.length;

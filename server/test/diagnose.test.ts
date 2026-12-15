@@ -101,3 +101,26 @@ test('the diagnosis reaches the model for a night', async () => {
   assert.ok(sent > 0, 'the model was reached');
   assert.equal(lines.some((l) => l === 'mirrorFailed 9999'), false, lines.join('|'));
 });
+
+// A diagnosis that stopped printed only "exit 1": its own lines went into the night's files and none to the screen.
+test('the diagnosis says why it stops', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'diagnose-'));
+  const defines = join(dir, 'defines.json');
+  writeFileSync(defines, JSON.stringify({ BETA_KEY: 'A'.repeat(48) }));
+  const lines: string[] = [];
+  const restore = setSink((line) => lines.push(line));
+  const reply = { status: 200, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{}' }], usage: { input_tokens: 1, output_tokens: 1 } }) };
+  let code: number;
+  try {
+    code = await main(['diagnose', '--live', '--defines', defines, '--out', join(dir, 'out'), '--nights', 'two-dreams-en'], {
+      anthropicSend: async () => reply as never,
+      readKey: async () => 'invented-key',
+    });
+  } finally {
+    restore();
+  }
+  assert.equal(code, 1);
+  assert.ok(lines.some((l) => /^routeFailed \d+ \d+ 502$/.test(l)), lines.join('|'));
+  assert.ok(lines.includes('scriptEnd 1 1'), lines.join('|'));
+  assert.equal(lines.some((l) => l.startsWith('scriptStep') || l.startsWith('modelUsage')), false, 'the night files hold the rest');
+});

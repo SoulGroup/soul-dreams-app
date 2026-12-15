@@ -11832,3 +11832,18 @@ Head's messages 58 and 59; K's `rule_after` in the second filing governs (instru
   where the deployed bundle keeps them; the runner now gives it the repository's folder. A test runs the runner with a
   fake Anthropic. The runner saves each route's log lines (codes and numbers) beside the counts.
 - Rows S830 to S834 are new, A1254 repointed; all caught.
+
+### Part 9, D196 and the fda94f4 run (2026-12-15)
+
+- **The run of fda94f4** (setup B, six nights): four of six closes failed. Three were rule 9 (the paragraph's last
+  character was code 34, a quotation mark; 54, 61 and 65 words), one was U-check saying no. Nights show one to three
+  readings (one night three); N ran 8 to 12 times a night, the ceiling reached on five of six.
+- **D196 (a)**: the app asks for the reflection on a night with no reading (built in fda94f4).
+- **D196 (b)**: `reflectLive` composes U twice, each try with its check: a paragraph refused by a rule or by U-check is
+  composed again once from the same words; failing again, the reflection is `null` and `reflectionLeftOut 2` is
+  logged. A model failing both tries is the same. A fault of the build still throws (502). The app shows W22 for a
+  `null` reflection and counts it as given (question 25 of orchestration-questions-3). Rows S835 to S841.
+- **Rule 9's log** carries the codes of the last two characters (the stop inside the mark is told from none): numbers.
+- **diagnose.ts** ran and wrote its files; it printed nothing because every server line, `scriptEnd` and `routeFailed`
+  among them, went into the night's files. It says a failed route, a failed model and the end of the run on the screen
+  now (S842, S844); a route is saved after its own lines (S843), so `close-log.json` holds the close's lines.

@@ -57,6 +57,8 @@ export const LOG_EVENTS = [
   'reflectionGiven',
   'reflectionRefused',
   'reflectionFailed',
+  // The reflection left out after two tries failed a rule or its check (D196): the tries made. The close goes on.
+  'reflectionLeftOut',
   // The correction at the mirror (step B; head's message 42): given (with
   // its count of operations and 1 when the answer failed whole, else 0);
   // refused (with its status, 400 or 413); the model failing. Never a word.
@@ -115,11 +117,12 @@ const toConsole: Sink = (line) => {
 };
 let sink: Sink = toConsole;
 
-/** For tests: where lines go. Returns a function that restores it. */
+/** Where lines go, for tests and the diagnosis. Returns a function that puts back where they went before. */
 export function setSink(next: Sink): () => void {
+  const before = sink;
   sink = next;
   return () => {
-    sink = toConsole;
+    sink = before;
   };
 }
 

@@ -2330,6 +2330,56 @@ ROWS = [
      '() => readInstructions(INSTRUCTIONS),',
      'undefined,',
      'test', 'the diagnosis reaches the model for a night'),
+    ('S835', 'src/reflection-live.ts',
+     'const TRIES = 2;',
+     'const TRIES = 1;',
+     'test', 'a refused paragraph is composed again once'),
+    ('S836', 'src/reflection-live.ts',
+     'const TRIES = 2;',
+     'const TRIES = 3;',
+     'test', 'refused twice: left out, counted, logged'),
+    ('S837', 'src/reflection-live.ts',
+     'if (verdict === true) return { reflection: { text: made.text, ' 'quotes: made.quotes }, usage };',
+     'if (verdict !== null) return { reflection: { text: made.text, ' 'quotes: made.quotes }, usage };',
+     'test', 'a check that says no composes again once too'),
+    ('S838', 'src/reflection-live.ts',
+     "safeLog('reflectionLeftOut', [TRIES]);",
+     "safeLog('reflectionLeftOut', [0]);",
+     'test', 'refused twice: left out, counted, logged'),
+    ('S839', 'src/reflection-live.ts',
+     '      if (u.answer !== null) refusal(id, 1, ...why);\n      continue;',
+     "      if (u.answer !== null) refusal(id, 1, ...why);\n      throw new Error('reflection-unreadable');",
+     'test', 'a refused paragraph is composed again once'),
+    ('S840', 'src/reflection-live.ts',
+     "safeLog('reflectionLeftOut', [TRIES]);\n  return { reflection: null, usage };",
+     "safeLog('reflectionLeftOut', [TRIES]);\n  return { reflection: null, usage: [] };",
+     'test', 'refused twice: left out, counted, logged'),
+    ('S841', 'src/reflection-live.ts',
+     "safeLog('reflectionLeftOut', [TRIES]);\n  return { reflection: null, usage };",
+     "safeLog('reflectionLeftOut', [TRIES]);\n  throw new Error('reflection-unreadable');",
+     'test', 'a model failing twice leaves it out'),
+    ('S842', 'scripts/run.ts',
+     'if (SAID.test(line)) said.push(line);',
+     'if (!SAID.test(line)) said.push(line);',
+     'test', 'the diagnosis says why it stops'),
+    ('S843', 'scripts/night.ts',
+     "      const whole = reply.status === 200 && record(reply.body);\n"
+     "      if (!whole) safeLog('routeFailed', [ROUTES.indexOf(route), index, reply.status]);\n"
+     "      // Saved after the route's own log lines, "
+     "so a folder of lines holds the route that made them.\n"
+     "      deps.save(night.key, name, { status: reply.status, ms: reply.ms, "
+     "body: reply.body, ...(reply.error === undefined "
+     "? {} : { error: reply.error }) });",
+     "      const whole = reply.status === 200 && record(reply.body);\n"
+     "      deps.save(night.key, name, { status: reply.status, ms: reply.ms, "
+     "body: reply.body, ...(reply.error === undefined "
+     "? {} : { error: reply.error }) });\n"
+     "      if (!whole) safeLog('routeFailed', [ROUTES.indexOf(route), index, reply.status]);",
+     'test', "a route's own lines are logged before it is saved"),
+    ('S844', 'src/safe-log.ts',
+     'sink = before;',
+     'sink = before === undefined ? before : toConsole;',
+     'test', 'the diagnosis says why it stops'),
 ]
 
 

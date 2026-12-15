@@ -9,10 +9,12 @@
 // so is the paragraph. "Nothing connected" is the empty case (W22). The
 // table's own fallback, the closed-set stand-in, needs the register's
 // phrases, which are not filed (the plan's question 20): until then a
-// reflection that fails fails its hand-over, and the phone shows nothing.
+// paragraph that fails is composed again once (D196), and failing again is
+// left out, the rest of the close standing.
 // Nothing is logged but codes and numbers (R3).
 import type { Lens } from './instructions.ts';
 import type { Call } from './models.ts';
+import { safeLog } from './safe-log.ts';
 import { type Asker, filled, isRecord, keysOf, once, passOf, refusal, wordCount } from './orchestrate.ts';
 import { type Reflected, type ReflectionRequest, type Site, type SourceList, shuffled } from './reflection.ts';
 
@@ -30,6 +32,8 @@ const FIRST = { read: 'response', unread: 'written_before_read' };
 /** At most this many quotations and words in a reflection (U's file; The Close). */
 export const MOST_QUOTES = 5;
 export const MOST_WORDS = 120;
+/** The tries a reflection has: composed again once (D196). */
+const TRIES = 2;
 
 /** What the reflection needs besides the asker: the lenses' labels, U's built prompt (U-check's rules). */
 export interface ReflectionContext {
@@ -40,7 +44,7 @@ export interface ReflectionContext {
 const overlaps = (a: Site, b: Site): boolean =>
   a.source.list === b.source.list && a.source.index === b.source.index && a.start < b.end && b.start < a.end;
 
-/** The reflection for one hand-over, or null (nothing connected); a failed one throws ('reflection-unreadable'). */
+/** The reflection for one hand-over, or null (nothing connected, or left out after two tries). */
 export async function reflectLive(
   ask: Asker,
   request: ReflectionRequest,
@@ -100,8 +104,8 @@ export async function reflectLive(
   // Why a parse refused, by the rule (D192): 1 the flags, 2 the shape, 3 the paragraph or the count of quotes,
   // 4 more than 120 words, 5 the first quotation's source, 6 a quotation not found where it should be, 7 a
   // quotation not in the paragraph, 8 two quotations on the same words, 9 the paragraph not ending on a full stop,
-  // 10 a question mark in it. For 4, 9 and 10 the words counted and the last character's code go with it: numbers
-  // only, never a word (R3).
+  // 10 a question mark in it. For 4, 9 and 10 the words counted and the codes of the last two characters go with it:
+  // numbers only, never a word (R3).
   let why: number[] = [0];
   const refuse = (reason: number, ...more: number[]): null => {
     why = [reason, ...more];
@@ -116,7 +120,8 @@ export async function reflectLive(
     const list = a['quotes'];
     if (a['nothing_connected']) return text === null && Array.isArray(list) && list.length === 0 ? 'none' : refuse(2);
     if (!filled(text) || !Array.isArray(list) || list.length === 0 || list.length > MOST_QUOTES) return refuse(3);
-    const counted = [wordCount(text), text.trim().charCodeAt(text.trim().length - 1)];
+    const kept = text.trim();
+    const counted = [wordCount(text), kept.charCodeAt(kept.length - 1), kept.charCodeAt(kept.length - 2) || 0];
     if (counted[0]! > MOST_WORDS) return refuse(4, ...counted);
     if (!text.trim().endsWith('.')) return refuse(9, ...counted);
     if (text.includes('?')) return refuse(10, ...counted);
@@ -133,19 +138,25 @@ export async function reflectLive(
     return { text, quotes: sites, quotations: list.map((q) => ({ text: q['text'] as string, from: q['from'] as string })) };
   };
   const usage: Call[] = [];
-  const u = await once(ask, id, JSON.stringify(words));
-  usage.push(...u.calls);
-  const made = u.answer === null ? null : parse(u.answer);
-  if (made === null) {
-    if (u.answer !== null) refusal(id, 1, ...why);
-    throw new Error('reflection-unreadable');
+  // D196 (owner): a paragraph that fails a rule, or its check, is composed again once, from the same words; failing
+  // again, the reflection alone is left out and the rest of the close stands. The close never fails the night.
+  for (let attempt = 0; attempt < TRIES; attempt++) {
+    why = [0];
+    const u = await once(ask, id, JSON.stringify(words));
+    usage.push(...u.calls);
+    const made = u.answer === null ? null : parse(u.answer);
+    if (made === null) {
+      if (u.answer !== null) refusal(id, 1, ...why);
+      continue;
+    }
+    if (made === 'none') return { reflection: null, usage };
+    const quotations = made.quotations.map((q) => ({ text: q.text, source: q.from }));
+    const check = await once(ask, 'U-check', JSON.stringify({ paragraph: made.text, quotations, rules: ctx.rulesOf(id) }));
+    usage.push(...check.calls);
+    const verdict = check.answer === null ? null : passOf(check.answer);
+    if (check.answer !== null && verdict !== true) refusal('U-check', verdict === null ? 2 : 3);
+    if (verdict === true) return { reflection: { text: made.text, quotes: made.quotes }, usage };
   }
-  if (made === 'none') return { reflection: null, usage };
-  const quotations = made.quotations.map((q) => ({ text: q.text, source: q.from }));
-  const check = await once(ask, 'U-check', JSON.stringify({ paragraph: made.text, quotations, rules: ctx.rulesOf(id) }));
-  usage.push(...check.calls);
-  const verdict = check.answer === null ? null : passOf(check.answer);
-  if (check.answer !== null && verdict !== true) refusal('U-check', verdict === null ? 2 : 3);
-  if (verdict !== true) throw new Error('reflection-unreadable');
-  return { reflection: { text: made.text, quotes: made.quotes }, usage };
+  safeLog('reflectionLeftOut', [TRIES]);
+  return { reflection: null, usage };
 }

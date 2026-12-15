@@ -33,7 +33,7 @@ import { ANTHROPIC_KEY_PARAMETER, COHORT0_BETA_KEY_PARAMETER, DEPLOYMENT_VARIABL
 import { instructionsStatus, readInserts, readInstructions, readLens } from '../src/instructions.ts';
 import { wire } from '../src/handler.ts';
 import { readingObserver } from '../src/reading-live.ts';
-import { setSink } from '../src/safe-log.ts';
+import { type LogEvent, safeLog, setSink } from '../src/safe-log.ts';
 import { readSchemas } from '../src/schemas.ts';
 import { readTable, setupsFrom } from '../src/steps-table.ts';
 import { runCases } from './cases.ts';
@@ -185,6 +185,9 @@ async function night(argv: readonly string[], reach?: Reach): Promise<number> {
   return result.failed === 0 && result.mismatched === 0 ? 0 : 1;
 }
 
+/** The server's lines a diagnosis says on the screen: a route that failed, a model that failed, the run's end. */
+const SAID = /^(routeFailed|scriptEnd|mirrorFailed|modelFailed)( |$)/;
+
 /**
  * The Dev diagnosis (head's message 58 item 3): each invented night through the server's code in this process, the
  * reading's rejections counted by check and by N-check's clause (diagnosis.json beside each night's saves), with
@@ -224,7 +227,13 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
   readingObserver.current = (event) => tally.hear(event);
   // The server's own log lines (codes and numbers only, R3), kept per route beside the counts.
   const lines: string[] = [];
-  const restoreLog = setSink((line) => void lines.push(line));
+  // Kept for the night's files; the lines that say a route or the run failed are also said on the screen at the end
+  // (a diagnosis that stopped once printed only its exit code: its own lines had all gone into the files).
+  const said: string[] = [];
+  const restoreLog = setSink((line) => {
+    lines.push(line);
+    if (SAID.test(line)) said.push(line);
+  });
   const setup = setupsFrom(table)['B'];
   try {
     const result = await runNights({
@@ -246,5 +255,9 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
   } finally {
     readingObserver.current = null;
     restoreLog();
+    for (const line of said) {
+      const [code, ...numbers] = line.split(' ');
+      safeLog(code as LogEvent, numbers.map(Number));
+    }
   }
 }
