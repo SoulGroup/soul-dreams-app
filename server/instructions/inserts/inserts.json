@@ -136,5 +136,48 @@
   "W9 Never": "Quietly read a different image (L2)."
  },
  "nothing": [],
- "pending": {}
+ "pending": {
+  "TECH·6 fillers": {
+   "en": [
+    "um",
+    "uh",
+    "er",
+    "erm",
+    "hmm"
+   ],
+   "sv": []
+  },
+  "TECH·6 nothing": {
+   "en": [
+    "nothing",
+    "no",
+    "nothing really",
+    "nothing in particular",
+    "none"
+   ],
+   "sv": []
+  },
+  "TECH·6 thanks": {
+   "en": [
+    "thank you",
+    "thanks"
+   ],
+   "sv": []
+  },
+  "TECH·8": {
+   "en": [
+    "once",
+    "twice",
+    "times",
+    "every",
+    "often",
+    "always",
+    "repeatedly",
+    "keep",
+    "keeps",
+    "kept"
+   ],
+   "sv": []
+  }
+ }
 }

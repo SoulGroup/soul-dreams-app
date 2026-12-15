@@ -112,8 +112,11 @@ test('the inserts: marks, lenses and budget, refused on any doubt', () => {
   assert.equal(real.lenses.length, 12);
   assert.deepEqual([1, 2, 3, 4, 5].map((n) => real.budget[String(n) as '1'].lenses), [1, 2, 3, 3, 3]);
   assert.deepEqual(real.lenses.filter((l) => l.night).map((l) => l.file), ['talmudic.md', 'biblical.md']);
-  // TECH·6 is not filed: no answer to the asking is none by its words yet (head's message 52).
-  assert.deepEqual(real.nothing, []);
+  // TECH·6 is not filed: the filed list is empty, and the pending words, from the owner's file, stand under the flag.
+  const kept = real.pending['TECH·6 nothing'];
+  const own = withPending(parseInserts(JSON.stringify({ ...good, nothing: [], pending: { 'TECH·6 nothing': { en: ['x'], sv: ['y'] } } })), true);
+  assert.deepEqual(own.nothing, ['x', 'y']);
+  assert.deepEqual(readInserts(new URL('../instructions/', import.meta.url), true).nothing, [...(kept?.en ?? []), ...(kept?.sv ?? [])]);
   // The Waking-Material Pass's table: the stance adds Talmudic's purchase, the asking Biblical's; nothing else.
   assert.deepEqual(
     real.lenses.filter((l) => l.waking !== null).map((l) => [l.file, l.waking]),
