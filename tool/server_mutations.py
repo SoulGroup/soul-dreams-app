@@ -2088,7 +2088,7 @@ ROWS = [
      'test', 'an entry failing the exact check is none, ' 'and counted'),
     ('S747', 'src/selection.ts',
      '    return seeded(group, seed);',
-     '    return seeded(group, 0);',
+     '    return seeded(group, seed + 1);',
      'test', 'the order: by degree, ties by seed, never ' "by K's order"),
     ('S748', 'src/selection.ts',
      '(x.label < y.label ? -1 : x.label > ' 'y.label ? 1 : 0)',
@@ -2304,7 +2304,7 @@ ROWS = [
      'test', 'a thrown error beyond the three is a failed place'),
     ('S802', 'src/reading-live.ts',
      "safeLog('readingTimed', [Date.now() - started]);",
-     "safeLog('readingTimed', [0]);",
+     "safeLog('readingTimed', [(Date.now() - started) * 0]);",
      'test', 'the time logged includes O and the arc'),
 ]
 
