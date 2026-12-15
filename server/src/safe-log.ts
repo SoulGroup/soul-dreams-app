@@ -106,6 +106,8 @@ export const LOG_EVENTS = [
   // rules (-1 where it is not there). And a refusal by the rule, in answerRefused's
   // kind 1 for the reflection: its second number the rule. Numbers only.
   'readingBroken',
+  // The schema test call (scripts/schemas-call.ts): the schema's place, the failure code (0 none). Numbers only.
+  'schemaCalled',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

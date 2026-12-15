@@ -14,6 +14,7 @@
 //   node scripts/run.ts three-models --live --via anthropic --out <folder>
 //   node scripts/run.ts setup --setup A --live --via anthropic --out <folder>
 //   node scripts/run.ts cases --live --via anthropic --out <folder>
+//   node scripts/run.ts schemas --live --via anthropic --out <folder> [--setup A|B]
 //   node scripts/run.ts three-models --live --config <file>
 //   node scripts/run.ts known-bad --live --config <file> [--fixtures <folder>]
 //   node scripts/run.ts known-bad --live --via anthropic --out <folder> [--fixtures <folder>]
@@ -29,12 +30,14 @@ import { bedrockCaller, type Converse } from '../src/bedrock.ts';
 import type { Caller, ClaudeName, Price } from '../src/models.ts';
 import { ANTHROPIC_KEY_PARAMETER } from '../src/parameter-names.ts';
 import { readInserts } from '../src/instructions.ts';
+import { readSchemas } from '../src/schemas.ts';
 import { readTable, setupsFrom } from '../src/steps-table.ts';
 import { runCases } from './cases.ts';
 import { type KnownBad, knownBad } from './known-bad.ts';
 import { fixturesFrom } from './known-bad-fixtures.ts';
 import { knownBadTables } from './known-bad-table.ts';
 import { keyFrom, makeSend, type NightFixture, runNights, scriptedOf } from './night.ts';
+import { callSchemas } from './schemas-call.ts';
 import { type Night, type Pick, threeModels } from './three-models.ts';
 
 const INSTRUCTIONS = new URL('../instructions/', import.meta.url);
@@ -105,6 +108,13 @@ export async function main(argv: readonly string[], reach?: Reach): Promise<numb
     const pick: Pick = what === 'three-models' ? 'three' : flag(argv, '--setup') === 'B' ? 'B' : flag(argv, '--setup') === 'A' ? 'A' : bad();
     await threeModels({ ...common, nights: readNights(), pick });
     return 0;
+  }
+  if (what === 'schemas') {
+    const which = argv.includes('--setup') ? flag(argv, '--setup') : 'B';
+    if (which !== 'A' && which !== 'B') bad();
+    const report = await callSchemas({ caller, table: common.table, schemas: readSchemas(INSTRUCTIONS), which });
+    common.save('schemas-report', report);
+    return report.refused.length === 0 && report.unknown.length === 0 && report.missing.length === 0 ? 0 : 1;
   }
   if (what === 'cases') {
     const result = await runCases(common);

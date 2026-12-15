@@ -11757,3 +11757,16 @@ tracked (D185). No instruction file is changed (R7); the intake copies the head'
   runners (split into adjacent literals).
 
 *No matter where you are on your journey, the steps you take are equally important.*
+
+### Part 9, after the Opus review (2026-12-15)
+
+- A place beyond the three offered whose own error is not the model's (a key, a missing file) is a failed place, not the
+  night's; an error in one of the three ends the night as before (rows S800, S801). `readingTimed` is logged just before
+  the return, so O and the arc are inside it (row S802). Rows S747 and S802 were repointed so the named tests run.
+- The 61 new rows ran under their own limits: 61 caught after the two repoints, none timed out.
+- `scripts/schemas-call.ts` and `node scripts/run.ts schemas --live --via anthropic --out <folder> [--setup A|B]`: each
+  schema in `schemas.json` sent once on the first Cohort 0 step that names it, to the model that step's setting names, with a
+  placeholder prompt (R7). A 400 is "refused", a reply (even cut) "accepted", anything else "unknown"; `schemas-report.json`
+  holds names and codes only. New log event `schemaCalled` (numbers).
+- Open for the head, questions 14 to 16 in the scratch questions file: an empty reading set (server builds it, the app
+  refuses it as a failure), the worst-case time against the 300 s Lambda limit, an image word repeated across dreams.
