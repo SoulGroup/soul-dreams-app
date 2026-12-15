@@ -19,6 +19,7 @@
 //   node scripts/run.ts known-bad --live --config <file> [--fixtures <folder>]
 //   node scripts/run.ts known-bad --live --via anthropic --out <folder> [--fixtures <folder>]
 //   node scripts/run.ts night --live --server <url> --defines <file> --out <folder> [--setup A|B] [--nights k1,k2] [--seed N]
+//   node scripts/run.ts diagnose --live --defines <file> --out <folder> [--checks A|B] [--nights k1,k2] [--seed N]
 // night drives the deployed server's routes for each invented night (night.ts);
 // the key is the define file's BETA_KEY, and nothing is sent to Anthropic by it.
 // A known-bad fixture is <folder>/<check id>.json: {"inputs": [<the check's tail>, ...]}; the run
@@ -28,11 +29,14 @@ import { join } from 'node:path';
 import { anthropicCaller, type AnthropicSend, anthropicPrices, fetchSend, GEO } from '../src/anthropic.ts';
 import { bedrockCaller, type Converse } from '../src/bedrock.ts';
 import type { Caller, ClaudeName, Price } from '../src/models.ts';
-import { ANTHROPIC_KEY_PARAMETER } from '../src/parameter-names.ts';
-import { readInserts } from '../src/instructions.ts';
+import { ANTHROPIC_KEY_PARAMETER, COHORT0_BETA_KEY_PARAMETER, DEPLOYMENT_VARIABLE } from '../src/parameter-names.ts';
+import { readInserts, readLens } from '../src/instructions.ts';
+import { wire } from '../src/handler.ts';
+import { readingObserver } from '../src/reading-live.ts';
 import { readSchemas } from '../src/schemas.ts';
 import { readTable, setupsFrom } from '../src/steps-table.ts';
 import { runCases } from './cases.ts';
+import { clausesOf, localFetch, mixedTable, Tally } from './diagnose.ts';
 import { type KnownBad, knownBad } from './known-bad.ts';
 import { fixturesFrom } from './known-bad-fixtures.ts';
 import { knownBadTables } from './known-bad-table.ts';
@@ -41,6 +45,8 @@ import { callSchemas } from './schemas-call.ts';
 import { type Night, type Pick, threeModels } from './three-models.ts';
 
 const INSTRUCTIONS = new URL('../instructions/', import.meta.url);
+/** The diagnosis reaches its door in this process, not over a network: a base for the routes' paths, no host. */
+const LOCAL_DOOR = 'local:///';
 const SDK = '@aws-sdk/client-bedrock-runtime';
 
 /** The invented nights (R2), from the one file that holds them, in its order. */
@@ -74,6 +80,7 @@ export async function main(argv: readonly string[], reach?: Reach): Promise<numb
   const [what] = argv;
   if (!argv.includes('--live')) throw new Error('not-live');
   if (what === 'night') return night(argv, reach);
+  if (what === 'diagnose') return diagnose(argv, reach);
   let caller: Caller;
   let prices: Readonly<Partial<Record<ClaudeName, Price>>>;
   let out: string;
@@ -175,4 +182,62 @@ async function night(argv: readonly string[], reach?: Reach): Promise<number> {
     ...(argv.includes('--nights') ? { only: flag(argv, '--nights').split(',') } : {}),
   });
   return result.failed === 0 && result.mismatched === 0 ? 0 : 1;
+}
+
+/**
+ * The Dev diagnosis (head's message 58 item 3): each invented night through the server's code in this process, the
+ * reading's rejections counted by check and by N-check's clause (diagnosis.json beside each night's saves), with
+ * --checks A the check steps on setup A's models. Counts only; the key is only a bearer.
+ */
+async function diagnose(argv: readonly string[], reach?: Reach): Promise<number> {
+  const out = flag(argv, '--out');
+  const checks = argv.includes('--checks') ? flag(argv, '--checks') : 'B';
+  if (checks !== 'A' && checks !== 'B') throw new Error('no-setup');
+  const r = reach ?? (await realReach());
+  const key = keyFrom(readFileSync(flag(argv, '--defines'), 'utf8'));
+  const raw = JSON.parse(readFileSync(new URL('../../fixtures/invented-nights.json', import.meta.url), 'utf8')) as { nights: NightFixture[]; scripted: unknown };
+  const table = mixedTable(readTable(INSTRUCTIONS), checks);
+  const seed = argv.includes('--seed') ? Number(flag(argv, '--seed')) : 1;
+  if (!Number.isInteger(seed) || seed < 0 || seed >= 2 ** 32) throw new Error('no-seed');
+  const door = wire(
+    { [DEPLOYMENT_VARIABLE]: 'cohort0' },
+    async () => undefined,
+    async (name) => (name === COHORT0_BETA_KEY_PARAMETER ? key : r.readKey(name)),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {
+      models: 'anthropic',
+      send: r.anthropicSend,
+      table: () => table,
+      inserts: () => readInserts(INSTRUCTIONS),
+      schemas: () => readSchemas(INSTRUCTIONS),
+      lens: (file) => readLens(INSTRUCTIONS, file),
+    },
+  );
+  const tally = new Tally(clausesOf(readFileSync(new URL('N-check.md', INSTRUCTIONS), 'utf8')));
+  readingObserver.current = (event) => tally.hear(event);
+  const setup = setupsFrom(table)['B'];
+  try {
+    const result = await runNights({
+      send: makeSend(LOCAL_DOOR, key, localFetch(door)),
+      nights: raw.nights,
+      scripted: scriptedOf(raw.scripted),
+      setup: 'B',
+      expected: (step) => setup[step]?.model,
+      seed,
+      save: (name, file, value) => {
+        mkdirSync(join(out, name), { recursive: true });
+        writeFileSync(join(out, name, `${file}.json`), JSON.stringify(value, null, 1));
+        if (file === 'reading') writeFileSync(join(out, name, 'diagnosis.json'), JSON.stringify({ checks, ...tally.flush() }, null, 1));
+      },
+      ...(argv.includes('--nights') ? { only: flag(argv, '--nights').split(',') } : {}),
+    });
+    return result.failed === 0 && result.mismatched === 0 ? 0 : 1;
+  } finally {
+    readingObserver.current = null;
+  }
 }

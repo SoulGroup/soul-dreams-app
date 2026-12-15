@@ -659,6 +659,23 @@ void main() {
     expect(find.byKey(NightPage.readingKey(0), skipOffstage: false), findsNothing);
   });
 
+  // D195 (head's message 59 item 3): no decline ever shows; a night whose readings are all declines is a night
+  // with no reading, and the readings that stand show with nothing marking the others.
+  testWidgets('a decline is never shown; the jump stays', (tester) async {
+    await open(tester, read: (_) => true, readings: [Reading(0, '[one]'), Reading(4, '[no]', kind: ReadingKind.decline)]);
+    expect(find.byKey(NightPage.jumpKey(Jump.readings)), findsOneWidget);
+    expect(find.byKey(NightPage.readingKey(0), skipOffstage: false), findsOneWidget);
+    expect(find.byKey(NightPage.readingKey(1), skipOffstage: false), findsNothing);
+    expect(find.text('[no]', skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('declines only: no readings place and no jump', (tester) async {
+    await open(tester, read: (_) => true, readings: [Reading(4, '[no]', kind: ReadingKind.decline)]);
+    expect(find.byKey(NightPage.jumpKey(Jump.readings)), findsNothing);
+    expect(find.byKey(NightPage.readingsKey, skipOffstage: false), findsNothing);
+    expect(find.text('[no]', skipOffstage: false), findsNothing);
+  });
+
   // D110: a read night shows its painting, and the four jump buttons in
   // order, centred under the header, each heard as a button.
   testWidgets('a read night: its painting, then four jump buttons', (tester) async {

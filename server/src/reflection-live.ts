@@ -107,10 +107,12 @@ export async function reflectLive(
   };
   const parse = (a: Record<string, unknown>): Made | null => {
     if (typeof a['thanked'] !== 'boolean' || typeof a['asked_what_app_is'] !== 'boolean') return refuse(1);
-    if (a['nothing_connected'] === true && keysOf(a) === 'asked_what_app_is,nothing_connected,thanked') return 'none';
-    if (keysOf(a) !== 'asked_what_app_is,quotes,reflection,thanked') return refuse(2);
+    // The schema makes every answer hold all five keys (schemas.json, U-read and U-unread): nothing_connected is
+    // always there, and with it true the reflection is null and the quotations empty, else it is not the answer.
+    if (typeof a['nothing_connected'] !== 'boolean' || keysOf(a) !== 'asked_what_app_is,nothing_connected,quotes,reflection,thanked') return refuse(2);
     const text = a['reflection'];
     const list = a['quotes'];
+    if (a['nothing_connected']) return text === null && Array.isArray(list) && list.length === 0 ? 'none' : refuse(2);
     if (!filled(text) || !Array.isArray(list) || list.length === 0 || list.length > MOST_QUOTES) return refuse(3);
     if (wordCount(text) > MOST_WORDS || !text.trim().endsWith('.') || text.includes('?')) return refuse(4);
     if (!list.every(isRecord)) return refuse(3);

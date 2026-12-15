@@ -1,0 +1,73 @@
+// The Dev diagnosis (head's message 58 item 3): which of N-check's clauses each rejected reading broke, and
+// whether the exact check or the model check refused it, as counts. Invented placeholders only (R2); a fake door.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { clauseOf, clausesOf, localFetch, mixedTable, Tally } from '../scripts/diagnose.ts';
+import { readTable } from '../src/steps-table.ts';
+
+const text = [
+  'You check. Answer whether it:',
+  ' asks the dreamer anything, with or without a mark;',
+  ' speaks in hypotheticals; praises the dream.',
+  ' It also fails if it states its own fit;',
+  ' or says more than one paragraph.',
+  ' It also fails if it apologises.\n\nOUTPUT. {}',
+].join('');
+
+test('the clauses of N-check, in the order the file lists them', () => {
+  assert.deepEqual(clausesOf(text), [
+    'asks the dreamer anything, with or without a mark',
+    'speaks in hypotheticals',
+    'praises the dream',
+    'states its own fit',
+    'or says more than one paragraph',
+    'apologises',
+  ]);
+  assert.deepEqual(clausesOf('nothing here'), []);
+});
+
+test('a named rule is found by its words, else none', () => {
+  const clauses = clausesOf(text);
+  assert.equal(clauseOf(clauses, 'speaks in hypotheticals'), 1);
+  assert.equal(clauseOf(clauses, 'It speaks in hypotheticals or rests on what was not told'), 1);
+  assert.equal(clauseOf(clauses, 'praises the dream'), 2);
+  assert.equal(clauseOf(clauses, 'a rule that is not there'), -1);
+  assert.equal(clauseOf(clauses, ''), -1);
+});
+
+test('the tally holds counts, never a rule or a word', () => {
+  const t = new Tally(clausesOf(text));
+  t.hear({ check: 'exact', broken: ['paragraph_without_its_span'] });
+  t.hear({ check: 'exact', broken: ['paragraph_without_its_span'] });
+  t.hear({ check: 'N-check', broken: ['praises the dream', 'a rule that is not there'] });
+  t.hear({ check: 'N-check', broken: [] });
+  const out = t.flush();
+  assert.deepEqual(out, { exact: 2, exactBy: { paragraph_without_its_span: 2 }, nCheck: 2, nCheckBy: { '2': 1, none: 1, unnamed: 1 } });
+  assert.deepEqual(t.flush(), { exact: 0, exactBy: {}, nCheck: 0, nCheckBy: {} }, 'flushed: it starts again');
+  assert.match(JSON.stringify(out), /^[\u0000-\u007f]*$/);
+});
+
+test('the door is reached by a fetch of its own', async () => {
+  const seen: unknown[] = [];
+  const door = async (event: { rawPath: string; headers: Record<string, string>; body?: string; requestContext: { http: { method: string } } }) => {
+    seen.push([event.rawPath, event.headers['authorization'], event.body, event.requestContext.http.method]);
+    return { statusCode: 200, body: '{"ok":1}' };
+  };
+  const reply = await localFetch(door)('https://door.invalid/reading', { method: 'POST', headers: { authorization: 'Bearer k' }, body: '{"a":1}' });
+  assert.deepEqual(seen, [['/reading', 'Bearer k', '{"a":1}', 'POST']]);
+  assert.equal(reply.status, 200);
+  assert.equal(await reply.text(), '{"ok":1}');
+});
+
+test("setup A's checks on B's composers: only checks change", () => {
+  const real = readTable(new URL('../instructions/', import.meta.url));
+  const mixed = mixedTable(real, 'A');
+  assert.equal(mixed.length, real.length);
+  for (const [i, e] of real.entries()) {
+    const m = mixed[i]!;
+    assert.deepEqual(m.setups.A, e.setups.A);
+    assert.deepEqual(m.setups.B, e.role === 'check' ? e.setups.A : e.setups.B, e.id);
+  }
+  assert.ok(real.some((e) => e.role === 'check' && JSON.stringify(e.setups.A) !== JSON.stringify(e.setups.B)), 'the two setups differ for a check');
+  assert.deepEqual(mixedTable(real, 'B'), real);
+});

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { ModelFailure, STEPS } from '../src/models.ts';
 import { objectIn, passOf, run } from '../src/orchestrate.ts';
 import { freshState, placeMarkers } from '../src/opening-live.ts';
-import { readLive } from '../src/reading-live.ts';
+import { readingObserver, readLive } from '../src/reading-live.ts';
 import { reflectLive } from '../src/reflection-live.ts';
 import type { ReflectionRequest } from '../src/reflection.ts';
 import { setSink } from '../src/safe-log.ts';
@@ -137,7 +137,7 @@ test('a place tried: each attempt and how it ended', async () => {
   const { ask } = asNight({ K: [rank(rows1)], 'N-check': { L1: [no, pass] } });
   await readLive(ask, request(), ctx());
   log.restore();
-  assert.deepEqual(tried(log.lines), ['0 20', '1 0']);
+  assert.deepEqual(tried(log.lines), ['0 2', '1 0']);
   // Its place in the order, too: the strong one is first.
   assert.ok(log.lines.includes('readingTried 1 1 0 0'), log.lines.join('|'));
 });
@@ -156,15 +156,15 @@ test('N not an object, a verdict unreadable: their own codes', async () => {
   const { ask } = asNight({ K: [rank(rows1)], N: { L1: ['not json', block('L1')] }, 'N-check': { L1: ['no'] } });
   await readLive(ask, request(), ctx());
   log.restore();
-  assert.deepEqual(tried(log.lines), ['0 22', '1 21']);
+  assert.deepEqual(tried(log.lines), ['0 1', '1 2']);
 });
 
-test('the places at the end: reads, declines, composed, beyond the three', async () => {
+test('the places at the end: shown, composed, replacements, ceiling, calls', async () => {
   const ok = logged();
   const a = asNight({ K: [rank(rows1)] });
   await readLive(a.ask, request(), ctx());
   ok.restore();
-  assert.ok(ok.lines.includes('readingEnd 3 0 6 3'), ok.lines.join('|'));
+  assert.ok(ok.lines.includes('readingEnd 3 3 0 0 3'), ok.lines.join('|'));
   const bad = logged();
   const refused = JSON.stringify({ kind: 'reading' });
   const everyone = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`L${i}`, [refused, refused]]));
@@ -172,17 +172,7 @@ test('the places at the end: reads, declines, composed, beyond the three', async
   const read = await readLive(b.ask, request(), ctx());
   bad.restore();
   assert.deepEqual(read.readings, []);
-  assert.ok(bad.lines.includes('readingEnd 0 0 12 9'), bad.lines.join('|'));
-});
-
-test('every tradition declining: all twelve composed, one decline shows', async () => {
-  const log = logged();
-  const everyone = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`L${i}`, [block(`L${i}`, 'decline')]]));
-  const { ask } = asNight({ K: [rank([])], N: everyone });
-  const read = await readLive(ask, request(), ctx());
-  log.restore();
-  assert.equal(read.readings.length, 1);
-  assert.ok(log.lines.includes('readingEnd 0 1 12 9'), log.lines.join('|'));
+  assert.ok(bad.lines.includes('readingEnd 0 6 3 1 12'), bad.lines.join('|'));
 });
 
 // The reflection's refusals and N-check's broken rules, as numbers (D192).
@@ -199,7 +189,7 @@ const handOver: ReflectionRequest = {
   given: 0,
 };
 const reflected = (quotes: unknown[], text = 'You wrote "I keep walking." ' + 'In the dream: "a door in the field".') =>
-  JSON.stringify({ reflection: text, quotes, thanked: false, asked_what_app_is: false });
+  JSON.stringify({ nothing_connected: false, reflection: text, quotes, thanked: false, asked_what_app_is: false });
 const response = { text: 'I keep walking', from: 'response' };
 const dreamQuote = { text: 'a door in the field', from: 'dream' };
 const rctx = { lenses: inserts().lenses, rulesOf: (id: string) => `[rules ${id}]` };
@@ -213,7 +203,7 @@ const reasonOf = async (u: string): Promise<string[]> => {
 
 test('a reflection refused says by which rule', async () => {
   const u = place('U-read');
-  const flags = JSON.stringify({ reflection: 'x.', quotes: [response], thanked: 'yes', asked_what_app_is: false });
+  const flags = JSON.stringify({ nothing_connected: false, reflection: 'x.', quotes: [response], thanked: 'yes', asked_what_app_is: false });
   assert.deepEqual(await reasonOf(flags), [`answerRefused ${u} 1 1`]);
   assert.deepEqual(await reasonOf(JSON.stringify({ thanked: false, asked_what_app_is: false, more: 1 })), [`answerRefused ${u} 1 2`]);
   assert.deepEqual(await reasonOf(reflected([])), [`answerRefused ${u} 1 3`]);
@@ -237,21 +227,24 @@ test('a reflection whose check says no: the check logged', async () => {
   assert.deepEqual(again.lines, [`answerRefused ${place('U-check')} 2`]);
 });
 
-test('N-check saying no: the rules, by place in N', async () => {
+// The Dev diagnosis (head's message 58 item 3): what failed a try, by the check, only where an observer is set.
+test('the diagnosis hears each failed try', async () => {
+  assert.equal(readingObserver.current, null);
+  const seen: string[] = [];
+  readingObserver.current = (e) => seen.push(`${e.check}:${e.broken.length}`);
+  try {
+    const broken = JSON.stringify({ pass: false, broken: ['[rules N]', 'a rule not in N'] });
+    const wrong = JSON.stringify({ kind: 'reading' });
+    const { ask } = asNight({ K: [rank(rows1)], N: { L1: [wrong, block('L1')] }, 'N-check': { L1: [broken, pass] } });
+    await readLive(ask, request(), ctx());
+  } finally {
+    readingObserver.current = null;
+  }
+  assert.deepEqual(seen, ['exact:1', 'N-check:2']);
+  // Without an observer nothing of the rules reaches the log.
   const log = logged();
-  const broken = JSON.stringify({ pass: false, broken: ['[rules N]', 'a rule not in N', 'rules'] });
-  const { ask } = asNight({ K: [rank(rows1)], 'N-check': { L1: [broken, pass] } });
+  const { ask } = asNight({ K: [rank(rows1)], 'N-check': { L1: [JSON.stringify({ pass: false, broken: ['[rules N]'] }), pass] } });
   await readLive(ask, request(), ctx());
   log.restore();
-  const lines = log.lines.filter((l) => l.startsWith('readingBroken 1 ')).map((l) => l.split(' ').slice(2).join(' '));
-  assert.deepEqual(lines, ['0 0 3 0 -1 1']);
-});
-
-test('a decline N-check refuses is logged as a decline, once', async () => {
-  const log = logged();
-  const refused = JSON.stringify({ pass: false, broken: ['[rules N]'] });
-  const { ask } = asNight({ K: [rank(rows1)], N: { L1: [block('L1', 'decline')] }, 'N-check': { L1: [refused] } });
-  await readLive(ask, request(), ctx());
-  log.restore();
-  assert.deepEqual(log.lines.filter((l) => l.startsWith('readingBroken 1 ')).map((l) => l.split(' ').slice(2).join(' ')), ['0 1 1 0']);
+  assert.equal(log.lines.some((l) => l.startsWith('readingBroken')), false);
 });

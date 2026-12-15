@@ -61,7 +61,6 @@ test('the events are these', () => {
     'readingReplaced',
     'readingEnd',
     'readingTimed',
-    'readingBroken',
     'schemaCalled',
   ]);
 });

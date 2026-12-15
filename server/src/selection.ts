@@ -1,10 +1,10 @@
-// The readings chosen by fit (head's message 54; steps.json, K's rule_after): K ranks all twelve traditions
-// by how much of its own question the night gives each (strong, some, little, none); the exact check keeps
-// only what the dreamer's words support; the order is by degree with ties by the night's seed; and the walk
-// down that order composes the first three and, speculatively, those after them, so that a tradition that
-// declines or fails is replaced by the next one down. Which readings show is decided by the order alone,
-// never by which came back first, which was longer or which was more striking (rule 10). Nothing is logged
-// here, and no word of a night leaves it (R3).
+// The readings chosen by fit (steps.json, K's rule_after; D195): K ranks all twelve traditions by how much of
+// its own question the night gives each (strong, some, little, none); the exact check keeps only what the
+// dreamer's words support; the order is by degree with ties by the night's seed; and the walk down that order
+// composes the first three and nothing else, a place lost being replaced by the next one down, composed only
+// then, up to a ceiling of six places. Which readings show is decided by the order alone, never by which came
+// back first, which was longer or which was more striking. Nothing is logged here, and no word of a night
+// leaves it (R3).
 import { isRecord, keysOf, occursIn, seeded } from './orchestrate.ts';
 
 /** What a tradition's reading may need that the night did not hold, by kind (K's file; Lens Practice §3.1). */
@@ -19,19 +19,24 @@ export type Fit = (typeof FITS)[number];
 export const CAP = 3;
 
 /**
- * The founder's rule (D195), behind a switch until Model Work's new N and N-check instructions arrive: the three
- * best fits of K's ranking only, a decline is a failed place and never shown, and a place lost (failing N-check
- * after its one recomposition) is replaced by the next of the ranking, one at a time, with no speculative waves.
- * Off, the readings are chosen as the fourth amendment built them (waves of six and three, a last-resort decline).
+ * The most traditions composed in a night, each with its one recomposition (K's rule_after (5), D195): at most
+ * twelve N calls. Three are composed at first, in parallel; a place lost is replaced by the next of the order,
+ * composed only then.
  */
-export const THREE_ONLY = false;
+export const CEILING = 6;
 
 /** One tradition as K judged it and the exact check left it. */
+/** An image as K names it and as the chain holds it: the dreamer's word and the dream it is in. */
+export interface ImageRef {
+  readonly word: string;
+  readonly dream: number;
+}
+
 export interface Ranked {
   readonly label: string;
   readonly fit: Fit;
-  /** The image the tradition stands in front of, one of the candidates; null for none. */
-  readonly image: string | null;
+  /** The image the tradition stands in front of, one of the candidates, by its word and its dream; null for none. */
+  readonly image: ImageRef | null;
   /** The dreamer's words quoted as showing it, each in the account or an answer; empty for none. */
   readonly evidence: readonly string[];
   /** What its reading may not assume (they never drop a tradition). */
@@ -50,7 +55,7 @@ const isFit = (x: unknown): x is Fit => (FITS as readonly unknown[]).includes(x)
 export function parseRanking(
   a: Record<string, unknown>,
   labels: readonly string[],
-  candidates: readonly string[],
+  candidates: readonly ImageRef[],
   sources: readonly string[],
 ): { entries: Ranked[]; demoted: number } | null {
   if (keysOf(a) !== 'ranking' || !Array.isArray(a['ranking']) || a['ranking'].length !== labels.length) return null;
@@ -60,13 +65,19 @@ export function parseRanking(
     if (!isRecord(row) || keysOf(row) !== 'evidence,fit,image,label,needs_not_told') return null;
     const { label, fit, image, evidence, needs_not_told: needs } = row;
     if (typeof label !== 'string' || !labels.includes(label) || entries.some((e) => e.label === label)) return null;
-    if (!isFit(fit) || !(image === null || typeof image === 'string')) return null;
+    if (!isFit(fit)) return null;
+    // An image is its word and its dream together (K's schema); anything else is not the answer.
+    let ref: ImageRef | null = null;
+    if (image !== null) {
+      if (!(isRecord(image) && keysOf(image) === 'dream,word' && typeof image['word'] === 'string' && Number.isInteger(image['dream']))) return null;
+      ref = { word: image['word'], dream: image['dream'] as number };
+    }
     if (!Array.isArray(evidence) || !evidence.every((e) => typeof e === 'string')) return null;
     if (!Array.isArray(needs)) return null;
     const kept = needs.filter(isNeed);
     const whole =
-      image !== null &&
-      candidates.includes(image) &&
+      ref !== null &&
+      candidates.some((c) => c.word === ref.word && c.dream === ref.dream) &&
       evidence.length > 0 &&
       evidence.every((e) => sources.some((s) => occursIn(e as string, s))) &&
       kept.length === needs.length;
@@ -74,7 +85,7 @@ export function parseRanking(
       if (fit !== 'none') demoted++;
       entries.push({ label, fit: 'none', image: null, evidence: [], needs: kept });
     } else {
-      entries.push({ label, fit, image, evidence: evidence as string[], needs: kept });
+      entries.push({ label, fit, image: ref, evidence: evidence as string[], needs: kept });
     }
   }
   return { entries, demoted };
@@ -92,47 +103,58 @@ export function orderByFit(entries: readonly Ranked[], seed: number): Ranked[] {
   });
 }
 
-/** What composing one tradition came to: a reading, a decline that passed its check, or nothing that stands. */
-export type Outcome<B> = { readonly kind: 'reading'; readonly block: B } | { readonly kind: 'decline'; readonly block: B } | { readonly kind: 'failed' };
+/** What composing one tradition came to: a reading that passed its checks, or nothing that stands (D195: no declines). */
+export type Outcome<B> = { readonly kind: 'reading'; readonly block: B } | { readonly kind: 'failed' };
 
-/** What the walk found: the readings of the first [CAP] places that read, the declines that passed, and how many places were composed. */
+/** What the walk found: the readings that passed, in the order, how many places were composed, and whether the ceiling was reached. */
 export interface Walked<B> {
   readonly readings: { readonly index: number; readonly block: B }[];
-  readonly declines: { readonly index: number; readonly block: B }[];
   readonly launched: number;
+  /** Fewer than [cap] places passed when the last the ceiling allows had failed ('ceiling reached'). */
+  readonly ceiling: boolean;
 }
 
 /**
- * Walks the order of [count] places (rule 5, rule 10). The first wave composes the places the night offers and
- * as many after them, speculatively, to shorten the wait; each wave after that, [more] at a time, while fewer
- * than [cap] places above have read. A place takes a reading only when every place above it has been composed
- * and has not read, so the readings shown are the first [cap] of the order that read, whichever came back
- * first; what was composed and is not needed is dropped, never kept or compared.
+ * Walks the order of [count] places (K's rule_after (3) to (5), D195). The first [cap] are composed at once and
+ * nothing else; whenever a place is lost (its one recomposition failed too) the next of the order is composed,
+ * only then, while fewer than [cap] places have passed or are in the making; at most [ceiling] places in all.
+ * What passed is shown, the first [cap] of the order that passed, whichever came back first.
  */
 export async function walk<B>(
   count: number,
   compose: (index: number) => Promise<Outcome<B>>,
   cap: number = CAP,
-  first: number = 2 * CAP,
-  more: number = CAP,
+  ceiling: number = CEILING,
 ): Promise<Walked<B>> {
-  const outcomes: Outcome<B>[] = [];
+  const limit = Math.min(count, ceiling);
+  const outcomes = new Map<number, Outcome<B>>();
   let launched = 0;
-  let wave = first;
-  while (launched < count) {
-    const from = launched;
-    const to = Math.min(count, from + wave);
-    launched = to;
-    wave = more;
-    const done = await Promise.all(Array.from({ length: to - from }, (_, i) => compose(from + i)));
-    outcomes.push(...done);
-    if (outcomes.filter((o) => o.kind === 'reading').length >= cap) break;
-  }
-  const readings: Walked<B>['readings'][number][] = [];
-  const declines: Walked<B>['declines'][number][] = [];
-  outcomes.forEach((o, index) => {
-    if (o.kind === 'reading' && readings.length < cap) readings.push({ index, block: o.block });
-    if (o.kind === 'decline') declines.push({ index, block: o.block });
+  let passed = 0;
+  let making = 0;
+  let ended = false;
+  await new Promise<void>((resolve, reject) => {
+    const topUp = (): void => {
+      // A walk that has failed composes nothing more: the night has ended (Opus review, D91).
+      while (!ended && launched < limit && passed + making < cap) {
+        const index = launched++;
+        making++;
+        compose(index).then((outcome) => {
+          making--;
+          outcomes.set(index, outcome);
+          if (outcome.kind === 'reading') passed++;
+          topUp();
+        }, (error: unknown) => {
+          ended = true;
+          reject(error);
+        });
+      }
+      if (making === 0) resolve();
+    };
+    topUp();
   });
-  return { readings, declines, launched };
+  const readings = [...outcomes.entries()]
+    .sort((x, y) => x[0] - y[0])
+    .flatMap(([index, o]) => (o.kind === 'reading' ? [{ index, block: o.block }] : []))
+    .slice(0, cap);
+  return { readings, launched, ceiling: readings.length < cap && launched >= ceiling };
 }

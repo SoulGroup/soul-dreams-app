@@ -28,7 +28,8 @@ const read: ReflectionRequest = {
 const unread: ReflectionRequest = { lang: 'en', read: false, dreams: ['a door in the field'], writes: ['I keep walking'], from: 0, quoted: [], given: 0 };
 const pass = JSON.stringify({ pass: true, broken: [] });
 const answer = (quotes: unknown[], reflection = ['You wrote "I keep walking."', 'In the dream: "a door in the field".'].join(' ')) =>
-  JSON.stringify({ reflection, quotes, thanked: false, asked_what_app_is: false });
+  // The contract's own shape (schemas.json): all five keys always, a reading's quotes carrying label and sentence_id.
+  JSON.stringify({ nothing_connected: false, reflection, quotes, thanked: false, asked_what_app_is: false });
 const response = { text: 'I keep walking', from: 'response' };
 
 test('a reflection: each quotation sited where it stands, checked', async () => {
@@ -51,8 +52,23 @@ test("a reading quoted by its tradition's label", async () => {
   assert.deepEqual((await reflectLive(ask, read, ctx, 1)).reflection?.quotes[1], { source: { list: 'readings', index: 0 }, start: 9, end: 20 });
 });
 
+test('every answer carries all five keys, as the schema makes it', async () => {
+  const quote = (text: string, from: string) => ({ text, from, label: null, sentence_id: null });
+  const { ask } = scripted({ 'U-read': [answer([quote('I keep walking', 'response'), quote('a door in the field', 'dream')])], 'U-check': [pass] });
+  const r = await reflectLive(ask, read, ctx, 1);
+  assert.equal(r.reflection?.quotes.length, 2);
+  // Nothing connected holds a reflection or a quotation: refused, never half taken.
+  const half = JSON.stringify({ nothing_connected: true, reflection: 'x.', quotes: [], thanked: false, asked_what_app_is: false });
+  const stray = JSON.stringify({ nothing_connected: true, reflection: null, quotes: [response], thanked: false, asked_what_app_is: false });
+  const notFlag = JSON.stringify({ nothing_connected: 'yes', reflection: null, quotes: [], thanked: false, asked_what_app_is: false });
+  for (const u of [half, stray, notFlag, JSON.stringify({ reflection: 'x.', quotes: [response], thanked: false, asked_what_app_is: false })]) {
+    const { ask: again } = scripted({ 'U-read': [u] });
+    await assert.rejects(reflectLive(again, read, ctx, 1), /reflection-unreadable/, u);
+  }
+});
+
 test('nothing connected: the empty case, nothing checked', async () => {
-  const { ask, asked } = scripted({ 'U-unread': [JSON.stringify({ nothing_connected: true, thanked: false, asked_what_app_is: false })] });
+  const { ask, asked } = scripted({ 'U-unread': [JSON.stringify({ nothing_connected: true, reflection: null, quotes: [], thanked: false, asked_what_app_is: false })] });
   assert.equal((await reflectLive(ask, unread, ctx, 1)).reflection, null);
   assert.equal(asked.length, 1);
 });

@@ -524,8 +524,8 @@ class _NightPageState extends State<NightPage> {
         children: [
           jump(Jump.dreams, [p.sectionTop, p.sectionBottom], _dreamsLabel),
           jump(Jump.questions, StandIns.jumpQuestions, _questions),
-          // A night read with no reading has no readings' place to jump to (D194).
-          if (_night?.readings?.isEmpty != true) jump(Jump.readings, [tradition.colour!, tradition.colourEnd!], _readingsLabel),
+          // A night read with no reading to show has no readings' place to jump to (D194, D195).
+          if (_night?.readings?.any((r) => r.kind != ReadingKind.decline) != false) jump(Jump.readings, [tradition.colour!, tradition.colourEnd!], _readingsLabel),
           jump(Jump.reflection, [tag.colour!, tag.colourEnd!], _reflection),
         ],
       ),
@@ -746,7 +746,9 @@ class _NightPageState extends State<NightPage> {
   // Under the dreams: a read night's opening, each turn's line and answer
   // (D164 item 2), then its readings (MP·20, "The Readings", each reading).
   List<Widget> _readings(Night n, Palette p, EdgeInsets side) {
-    if (n.readings case final readings?) {
+    if (n.readings case final kept?) {
+      // No decline ever shows (D195): one a stored night holds is left out, and nothing marks its place.
+      final readings = kept.where((r) => r.kind != ReadingKind.decline).toList();
       final turns = [
         for (final (i, t) in (n.opening?.turns ?? const <Turn>[]).indexed) ...[
           const SizedBox(height: Spacing.turnApp),

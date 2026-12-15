@@ -79,6 +79,9 @@ test('a system file may carry a note; steps name schemas', () => {
 test('phrases outside a quotation come from the entry', () => {
   const extra = 'outside quotations, none of: alpha one, beta two, ' + 'gamma (a floor beneath the model check); ' + 'a weaker fit: one paragraph';
   assert.deepEqual(parseTable(table(step('N', { exact_check_additions: extra })))[0]?.speculation, ['alpha one', 'beta two', 'gamma']);
+  // Draft 2's second filing names the floor in brackets after "the phrase floor" (D195).
+  const bracketed = 'a weaker fit: one paragraph; outside quotations none of ' + 'the phrase floor (alpha one, beta two, gamma)';
+  assert.deepEqual(parseTable(table(step('N', { exact_check_additions: bracketed })))[0]?.speculation, ['alpha one', 'beta two', 'gamma']);
   assert.deepEqual(parseTable(table(step('N', { exact_check_additions: 'a weaker fit: one paragraph' })))[0]?.speculation, []);
   assert.deepEqual(parseTable(table(step('N')))[0]?.speculation, []);
   assert.throws(() => parseTable(table(step('N', { exact_check_additions: 1 }))), /steps-table/);

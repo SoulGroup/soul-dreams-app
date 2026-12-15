@@ -46,6 +46,8 @@ const ID = /^[A-Z](-[a-z]+)?$/;
 /** A step's file: its name, and where the head's table adds a note after it, the note in brackets (N's). */
 const FILE = /^([A-Za-z0-9_-]+\.md)(?: \(.*\))?$/;
 const SPECULATION = /outside quotations, none of: (.+?) \(a floor/;
+/** The same floor as the second filing words it: in brackets after "the phrase floor". */
+const SPECULATION_BRACKETED = /outside quotations,? none of the phrase floor \((.+?)\)/;
 const SCHEMA = /^schemas\.json#\/schemas\/([A-Za-z0-9-]+)$/;
 
 function bad(): never {
@@ -93,7 +95,7 @@ export function parseTable(text: string): readonly TableStep[] {
     }
     const extra = s['exact_check_additions'];
     if (extra !== undefined && typeof extra !== 'string') return bad();
-    const speculation = extra === undefined ? [] : (SPECULATION.exec(extra)?.[1]?.split(', ').map((p) => p.trim().toLowerCase()) ?? []);
+    const speculation = extra === undefined ? [] : ((SPECULATION.exec(extra) ?? SPECULATION_BRACKETED.exec(extra))?.[1]?.split(', ').map((p) => p.trim().toLowerCase()) ?? []);
     return {
       id,
       role,

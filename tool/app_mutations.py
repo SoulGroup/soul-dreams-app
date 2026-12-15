@@ -6669,6 +6669,14 @@ ROWS = [
      '      if (readings.isEmpty) return turns;',
      '      if (readings.isEmpty) return const <Widget>[];',
      'test/journal/pages/night_page_test.dart', 'no readings after Interpret Now: read, the close comes'),
+    ('A1721', 'lib/journal/pages/night_page.dart',
+     'kept.where((r) => r.kind != ReadingKind.decline).toList();',
+     'kept.toList();',
+     'test/journal/pages/night_page_test.dart', 'a decline is never shown; the jump stays'),
+    ('A1722', 'lib/journal/pages/night_page.dart',
+     '_night?.readings?.any((r) => r.kind != ReadingKind.decline) != false',
+     '_night?.readings?.isEmpty != true',
+     'test/journal/pages/night_page_test.dart', 'declines only: no readings place and no jump'),
 ]
 
 

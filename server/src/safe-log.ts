@@ -91,21 +91,18 @@ export const LOG_EVENTS = [
   // and whether K-check was asked (0 no, 1 read, 2 unreadable); the night's
   // order and degrees (each tradition's place in the order, then its degree);
   // how each try of a tradition's reading ended (its place, the attempt, the
-  // outcome, its place in the order); the replacements tried (places composed
-  // beyond the three, their cost, how many show); the places at the end
-  // (readings, declines, composed, beyond the three); and the milliseconds
-  // from the request to the first reading shown. Numbers only.
+  // outcome, its place in the order: 0 passed, 1 the build's own check refused
+  // it, 2 N-check refused it, 3 an error not the model's in a replacement, never
+  // the rule); the replacements tried (places composed beyond the three, their
+  // cost, how many show); the night's end (readings shown, places composed, the
+  // replacements among them, 1 where the ceiling was reached, the N calls used);
+  // and the milliseconds from the request to the readings ready to show. Numbers only.
   'rankingRead',
   'readingOrder',
   'readingTried',
   'readingReplaced',
   'readingEnd',
   'readingTimed',
-  // The rules N-check named when it said no (D192): the tradition's place, the
-  // attempt, 0 a reading or 1 a decline, how many, then each one's place in N's
-  // rules (-1 where it is not there). And a refusal by the rule, in answerRefused's
-  // kind 1 for the reflection: its second number the rule. Numbers only.
-  'readingBroken',
   // The schema test call (scripts/schemas-call.ts): the schema's place, the failure code (0 none). Numbers only.
   'schemaCalled',
 ] as const;

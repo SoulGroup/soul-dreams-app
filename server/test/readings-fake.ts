@@ -40,7 +40,7 @@ export const one = state({ markers: [{ ...door, marker: 'a', evidence: 'a door i
 export const t = (kind: Turn['kind'], answer: string): Turn => ({ kind, line: null, image: null, answer });
 export const request = (turns: Turn[] = [], s: State = state(), seed = 3) => ({ lang: 'en' as const, dreams, kept: [], turns, state: s, seed });
 
-export type Row = { label: string; fit: 'strong' | 'some' | 'little' | 'none'; image?: string; evidence?: string[]; needs?: string[] };
+export type Row = { label: string; fit: 'strong' | 'some' | 'little' | 'none'; image?: { word: string; dream: number }; evidence?: string[]; needs?: string[] };
 /** K's answer: the rows given, every other tradition none. */
 export const rank = (rows: Row[]): string =>
   JSON.stringify({
@@ -48,15 +48,14 @@ export const rank = (rows: Row[]): string =>
       const r = rows.find((x) => x.label === label);
       return r === undefined || r.fit === 'none'
         ? { label, fit: 'none', image: null, evidence: [], needs_not_told: r?.needs ?? [] }
-        : { label, fit: r.fit, image: r.image ?? 'a door', evidence: r.evidence ?? ['a door in the field'], needs_not_told: r.needs ?? [] };
+        : { label, fit: r.fit, image: r.image ?? { word: 'a door', dream: 1 }, evidence: r.evidence ?? ['a door in the field'], needs_not_told: r.needs ?? [] };
     }),
   });
 export const tag = (label: string) => `[${label}]`;
 export type Para = { dream: number; span: string; text: string };
 /** A block whose words carry their tradition's tag, so a check can be answered by tradition. */
-export const block = (label: string, kind: 'reading' | 'decline' = 'reading', paragraphs?: Para[], why: Record<string, unknown> = {}) =>
+export const block = (label: string, paragraphs?: Para[], why: Record<string, unknown> = {}) =>
   JSON.stringify({
-    kind,
     why: { dream: 1, marker: 'a', span: 'a door', term: 't', text: `on "a door", a ${tag(label)}.`, ...why },
     paragraphs: paragraphs ?? [{ dream: 1, span: 'a door', text: `reads "a door" ${tag(label)}.` }],
   });

@@ -11785,3 +11785,36 @@ Head's message 42 item 3, confirmed by the owner. App side only; the server alre
 - Tests: the answer parser, the night's round trip, the page with no readings, and the whole flow through Interpret
   Now. Rows A1717 to A1720 are new; A842, A852, A853, A872, A873 and A1691 are repointed; all 17 rows on these lines
   are caught.
+
+### Part 9, D195: three readings, no declines, no switch (2026-12-15)
+
+Head's messages 58 and 59; K's `rule_after` in the second filing governs (instructions imported at 95d20d3).
+- `server/src/selection.ts`: `CAP = 3`, `CEILING = 6`. `walk` composes the top three at once and nothing else; a place
+  lost (its one recomposition failed too) is replaced by the next of the order, composed only then; at most six places
+  (twelve N calls); what shows is the first three of the order that passed, never by which came back first. A walk that
+  has failed launches nothing more (Opus review). K names each image as `{word, dream}`; `parseRanking` matches both.
+  The THREE_ONLY switch and the waves, the declines and the "decline as last resort" are gone.
+- `server/src/reading-live.ts`: N has no `kind`; `checkBlock` takes the block as `{paragraphs, why}` and holds the
+  marker rule (a marker the image carries, null only where it carries none). A night where none passed shows no reading,
+  no arc, no second paragraph; the close comes as on a night with no image. The log per night: `readingTried` (place,
+  attempt, 0 passed / 1 the build's own check / 2 N-check / 3 an error beyond the three, place in the order, never the
+  rule), `readingReplaced`, `readingEnd [shown, composed, replacements, ceiling 0|1, N calls]`, `readingTimed`.
+  `readingBroken` is removed. `readingObserver` (null in a deployed server) hands the Dev diagnosis each rejection.
+- `server/src/steps-table.ts`: N's floor is read in the second filing's wording ("the phrase floor (…)") as well.
+- `server/src/reflection-live.ts` (**the close, 502 on all six nights**): `schemas.json` makes every U answer hold all five
+  keys (`nothing_connected`, `reflection`, `quotes`, `thanked`, `asked_what_app_is`); the build refused anything but four
+  keys (and the none case with exactly three), so every real answer was refused (`answerRefused 23 1 2`, then
+  `reflectionFailed 10003`). It now takes the five-key shape: `nothing_connected` true with a null reflection and empty
+  quotes is none; anything half-way is refused. It was not the token cap.
+- `app/lib/journal/pages/night_page.dart`: a decline a stored night holds is never shown, and the readings' jump button
+  shows only while at least one reading shows.
+- `server/scripts/diagnose.ts` and `run.ts diagnose` (the owner runs it, Dev only, invented nights): each night through
+  the real server code in this process, counting the rejections by check (exact, with the code; N-check, by the clause
+  of N-check's list it named) in `diagnosis.json`; `--checks A` puts the check steps on setup A's models.
+- Rows: S810 to S829 are new (the walk, the record, the marker, the five-key reply, the floor, the diagnosis helpers);
+  25 rows on the old waves, declines and switch are removed; A1721 and A1722 are new. All are caught.
+- Questions raised (orchestration-questions-3, 17 to 22): N-check's named rules never match N's text; the second
+  paragraph's draw (among the three offered, before composition) against "among shown readings"; one malformed K entry
+  sinks the ranking where rule (1) says treat it as none; Q and X (press, series question) are not built; the Readings
+  time is from the request, not the bridge answer; "why.span inside the named image's words" is not checked beyond the
+  existing spans.
