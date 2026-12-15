@@ -59,6 +59,8 @@ export const LOG_EVENTS = [
   'reflectionFailed',
   // The reflection left out after two tries failed a rule or its check (D196): the tries made. The close goes on.
   'reflectionLeftOut',
+  // A build-side override of the filed table (provisional.ts, D197) changed an entry: the step's place. Once a table load.
+  'tableOverride',
   // The correction at the mirror (step B; head's message 42): given (with
   // its count of operations and 1 when the answer failed whole, else 0);
   // refused (with its status, 400 or 413); the model failing. Never a word.

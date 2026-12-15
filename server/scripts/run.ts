@@ -33,6 +33,7 @@ import { ANTHROPIC_KEY_PARAMETER, COHORT0_BETA_KEY_PARAMETER, DEPLOYMENT_VARIABL
 import { instructionsStatus, readInserts, readInstructions, readLens } from '../src/instructions.ts';
 import { wire } from '../src/handler.ts';
 import { readingObserver } from '../src/reading-live.ts';
+import { provisional } from '../src/provisional.ts';
 import { type LogEvent, safeLog, setSink } from '../src/safe-log.ts';
 import { readSchemas } from '../src/schemas.ts';
 import { readTable, setupsFrom } from '../src/steps-table.ts';
@@ -166,7 +167,7 @@ async function night(argv: readonly string[], reach?: Reach): Promise<number> {
   const which = argv.includes('--setup') ? flag(argv, '--setup') : 'B';
   if (which !== 'A' && which !== 'B') throw new Error('no-setup');
   const raw = JSON.parse(readFileSync(new URL('../../fixtures/invented-nights.json', import.meta.url), 'utf8')) as { nights: NightFixture[]; scripted: unknown };
-  const setup = setupsFrom(readTable(INSTRUCTIONS))[which];
+  const setup = setupsFrom(provisional(readTable(INSTRUCTIONS)))[which];
   const seed = argv.includes('--seed') ? Number(flag(argv, '--seed')) : 1;
   if (!Number.isInteger(seed) || seed < 0 || seed >= 2 ** 32) throw new Error('no-seed');
   const result = await runNights({

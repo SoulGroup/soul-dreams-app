@@ -781,7 +781,7 @@ void main() {
           mirror: (body) async => (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null, lines: null),
           next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
         ),
-        reflectNight: (_) async => (text: '[r]', quotes: const <Quote>[], usage: null),
+        reflectNight: (_) async => (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false),
       ),
     );
     await tester.tap(find.byKey(JournalPage.newDreamKey));

@@ -66,6 +66,7 @@ import { safeLog } from './safe-log.ts';
 import { requestTemporaryKey } from './soniox.ts';
 import { LETTERS, checkLetters, instructionsFor } from './steps.ts';
 import { readSchemas, type Schemas } from './schemas.ts';
+import { provisional } from './provisional.ts';
 import { liveEntry, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
 
 /** What the Cohort 0 server needs besides the rest (D179, D180): the one setting, Anthropic's way of sending, the table, the inserts (D182). */
@@ -73,6 +74,8 @@ export interface Cohort0Wiring {
   readonly models: Cohort0Models;
   readonly send: AnthropicSend;
   readonly table: () => readonly TableStep[];
+  /** The entries of the table that take setup A's setting in setup B, provisionally (provisional.ts); those of PROVISIONAL where none. */
+  readonly overrides?: readonly string[];
   readonly inserts: () => Inserts;
   /** The structured-output schemas by step (head's message 54); none where the wiring gives none. */
   readonly schemas?: () => Schemas;
@@ -130,7 +133,7 @@ export function wire(
   const deployment = deploymentOf(env);
   const anthropic = deployment === 'cohort0' && cohort0.models === 'anthropic';
   let table: readonly TableStep[] | undefined;
-  const tableOf = (): readonly TableStep[] => (table ??= cohort0.table());
+  const tableOf = (): readonly TableStep[] => (table ??= provisional(cohort0.table(), cohort0.overrides));
   const live = (): {
     asking: Ask;
     of: (step: Step) => readonly Instruction[];

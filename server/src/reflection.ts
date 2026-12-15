@@ -283,6 +283,8 @@ export function parseReflected(text: string, request: ReflectionRequest, order: 
 /** A hand-over's reflection or the empty case, and the call that made it. */
 export interface Reflected {
   readonly reflection: Reflection | null;
+  /** True where the reflection was composed and failed twice and is left out (D197): the phone shows nothing and counts none. */
+  readonly leftOut?: boolean;
   readonly usage: readonly Call[];
 }
 

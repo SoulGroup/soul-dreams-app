@@ -11847,3 +11847,18 @@ Head's messages 58 and 59; K's `rule_after` in the second filing governs (instru
 - **diagnose.ts** ran and wrote its files; it printed nothing because every server line, `scriptEnd` and `routeFailed`
   among them, went into the night's files. It says a failed route, a failed model and the end of the run on the screen
   now (S842, S844); a route is saved after its own lines (S843), so `close-log.json` holds the close's lines.
+
+### Part 9, D197 (2026-12-15)
+
+- **N-check on Opus** (owner, head's message 58 item 3): `server/src/provisional.ts` gives the table's `N-check` its setup
+  A's model and effort in setup B, applied where the table is loaded (`handler.ts`, the night script and the
+  diagnosis, so all three agree); `PROVISIONAL` lists the entries, `tableOverride <place>` is logged when an entry
+  changes. steps.json is Model Work's copy and is not edited; the override is dropped when its table says the same.
+- **Q26**: `endsOnFullStop` (reflection-live.ts): the last full stop may be followed only by closing quotation marks
+  (`" ' ’ ” » ›`) or brackets (`) ] }`). The only rule in the server or the app that reads a last character.
+- **Q25**: `/reflection` answers `{reflection, left_out, usage}`; `left_out` is true only when U failed twice (D196).
+  The app takes the three keys whole (a missing or non-boolean `left_out`, or a paragraph with it true, is -1); a left
+  out reflection is not kept, shows nothing (no W22) and spends none of the three; the next hand-over carries the
+  writes as after a failure. No app log line (the server logs `reflectionLeftOut`).
+- Rows S845 to S857, A1723 to A1727.
+

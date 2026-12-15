@@ -43,11 +43,15 @@ final class FakeReflect {
   /// When true, the empty case.
   bool empty = false;
 
+  /// When true, a reflection left out: no paragraph, told from the empty case (D197).
+  bool leftOut = false;
+
   Future<ReflectAnswer> call(Map<String, Object?> body) async {
     bodies.add(jsonDecode(jsonEncode(body)) as Map<String, Object?>);
     if (gate case final g?) await g.future;
     if (fail case final f?) throw f;
-    return (text: empty ? null : '[f${bodies.length}]', quotes: empty ? const <Quote>[] : quotes, usage: null);
+    if (leftOut) return (text: null, quotes: const <Quote>[], usage: null, leftOut: true);
+    return (text: empty ? null : '[f${bodies.length}]', quotes: empty ? const <Quote>[] : quotes, usage: null, leftOut: false);
   }
 }
 
@@ -168,10 +172,12 @@ void main() {
     test('POST /reflection: the beta key and the request alone', () async {
       server.reply = jsonEncode({
         'reflection': {'text': '[f]', 'quotes': [site('writes', 0, 0, 3), site('readings', 0, 1, 4)]},
+        'left_out': false,
         'usage': [reflectionCall],
       });
       final answer = await postReflection(server.url, beta, body);
       expect(answer.text, '[f]');
+      expect(answer.leftOut, isFalse);
       expect(answer.quotes, [Quote(SourceList.writes, 0, 0, 3), Quote(SourceList.readings, 0, 1, 4)]);
       expect(answer.usage, [ModelUsage.fromJson(reflectionCall)]);
       final r = server.requests.single;
@@ -182,28 +188,41 @@ void main() {
     });
 
     test('the empty case: no paragraph, no quotes', () async {
-      server.reply = jsonEncode({'reflection': null, 'usage': []});
+      server.reply = jsonEncode({'reflection': null, 'left_out': false, 'usage': []});
       final answer = await postReflection(server.url, beta, body);
       expect(answer.text, isNull);
       expect(answer.quotes, isEmpty);
+      expect(answer.leftOut, isFalse);
+    });
+
+    test('a reflection left out: no paragraph, and not the empty case', () async {
+      server.reply = jsonEncode({'reflection': null, 'left_out': true, 'usage': []});
+      final answer = await postReflection(server.url, beta, body);
+      expect(answer.text, isNull);
+      expect(answer.quotes, isEmpty);
+      expect(answer.leftOut, isTrue);
     });
 
     test('an answer not of the shape: -1; not 200: its status', () async {
       for (final reply in [
-        {'reflection': null},
-        {'reflection': null, 'usage': [], 'extra': 1},
-        {'reflection': null, 'usage': [{...reflectionCall, 'cost': -1}]},
-        {'reflection': {'text': ' ', 'quotes': []}, 'usage': []},
-        {'reflection': {'text': '[f]'}, 'usage': []},
-        {'reflection': {'text': '[f]', 'quotes': [], 'closedSet': false}, 'usage': []},
-        {'reflection': {'text': '[f]', 'quotes': [site('marks', 0, 0, 1)]}, 'usage': []},
-        {'reflection': {'text': '[f]', 'quotes': [site('writes', 1, 0, 1)]}, 'usage': []},
-        {'reflection': {'text': '[f]', 'quotes': [site('writes', 0, 0, 4)]}, 'usage': []},
-        {'reflection': {'text': '[f]', 'quotes': [site('dreams', 0, 2, 2)]}, 'usage': []},
-        {'reflection': {'text': '[f]', 'quotes': [site('dreams', 0, -1, 2)]}, 'usage': []},
-        {'reflection': {'text': '[f]', 'quotes': [{...site('dreams', 0, 0, 2), 'x': 1}]}, 'usage': []},
-        {'reflection': {'text': '[f]', 'quotes': [{'source': {'list': 'dreams'}, 'start': 0, 'end': 1}]}, 'usage': []},
+        {'reflection': null, 'left_out': false},
+        {'left_out': false, 'reflection': null, 'usage': [], 'extra': 1},
+        {'reflection': null, 'usage': []},
+        {'reflection': null, 'left_out': 'yes', 'usage': []},
+        {'reflection': {'text': '[f]', 'quotes': []}, 'left_out': true, 'usage': []},
+        {'left_out': false, 'reflection': null, 'usage': [{...reflectionCall, 'cost': -1}]},
+        {'left_out': false, 'reflection': {'text': ' ', 'quotes': []}, 'usage': []},
+        {'left_out': false, 'reflection': {'text': '[f]'}, 'usage': []},
+        {'left_out': false, 'reflection': {'text': '[f]', 'quotes': [], 'closedSet': false}, 'usage': []},
+        {'left_out': false, 'reflection': {'text': '[f]', 'quotes': [site('marks', 0, 0, 1)]}, 'usage': []},
+        {'left_out': false, 'reflection': {'text': '[f]', 'quotes': [site('writes', 1, 0, 1)]}, 'usage': []},
+        {'left_out': false, 'reflection': {'text': '[f]', 'quotes': [site('writes', 0, 0, 4)]}, 'usage': []},
+        {'left_out': false, 'reflection': {'text': '[f]', 'quotes': [site('dreams', 0, 2, 2)]}, 'usage': []},
+        {'left_out': false, 'reflection': {'text': '[f]', 'quotes': [site('dreams', 0, -1, 2)]}, 'usage': []},
+        {'left_out': false, 'reflection': {'text': '[f]', 'quotes': [{...site('dreams', 0, 0, 2), 'x': 1}]}, 'usage': []},
+        {'left_out': false, 'reflection': {'text': '[f]', 'quotes': [{'source': {'list': 'dreams'}, 'start': 0, 'end': 1}]}, 'usage': []},
         {
+          'left_out': false,
           'reflection': {
             'text': '[f]',
             'quotes': [
@@ -212,7 +231,7 @@ void main() {
           },
           'usage': [],
         },
-        {'reflection': {'text': '[f]', 'quotes': [{...site('dreams', 0, 0, 1), 'end': 1.5}]}, 'usage': []},
+        {'left_out': false, 'reflection': {'text': '[f]', 'quotes': [{...site('dreams', 0, 0, 1), 'end': 1.5}]}, 'usage': []},
       ]) {
         server.reply = jsonEncode(reply);
         expect(await failure(postReflection(server.url, beta, body)), -1, reason: '$reply');
@@ -222,12 +241,14 @@ void main() {
     });
 
     test("Dev's own: our server, with a well-shaped beta key", () async {
-      server.reply = jsonEncode({'reflection': null, 'usage': [reflectionCall]});
+      server.reply = jsonEncode({'reflection': null, 'left_out': false, 'usage': [reflectionCall]});
       expect((await liveReflection(betaKey: beta, server: '${server.url}', keepUsage: true)(body)).usage, hasLength(1));
       expect((await liveReflection(betaKey: beta, server: '${server.url}')(body)).usage, isNull);
       expect(await failure(liveReflection(betaKey: 'short', server: '${server.url}')(body)), -2);
       expect(await failure(liveReflection(betaKey: beta, server: '')(body)), -2);
       expect(server.requests, hasLength(2));
+      server.reply = jsonEncode({'reflection': null, 'left_out': true, 'usage': []});
+      expect((await liveReflection(betaKey: beta, server: '${server.url}')(body)).leftOut, isTrue);
     });
   });
 
@@ -488,6 +509,31 @@ void main() {
       await s.write('[c3]');
       final last = reflect.bodies.last;
       expect(last['writes'], ['[c1]', '[c2]', '[c3]']);
+      expect(last['from'], 0);
+      expect(last['given'], 0);
+      expect((await closeOf()).reflections, hasLength(1));
+    });
+
+    // D197: a reflection left out, after two tries on the server, shows nothing and counts as none given.
+    test('a reflection left out shows nothing, spends nothing, keeps the write', () async {
+      await readIt();
+      final s = await session();
+      for (var i = 0; i < 3; i++) {
+        await s.next();
+      }
+      reflect.leftOut = true;
+      tick();
+      expect(await s.write('[c1]'), isTrue);
+      expect(s.reflections, isEmpty);
+      expect(s.reflecting, isFalse);
+      expect((await closeOf()).reflections, isEmpty);
+      expect((await closeOf()).writes.single.text, '[c1]');
+      expect(lines.where((l) => l.startsWith('closeFailed') || l == 'reflectionRead'), isEmpty);
+      reflect.leftOut = false;
+      tick();
+      await s.write('[c2]');
+      final last = reflect.bodies.last;
+      expect(last['writes'], ['[c1]', '[c2]']);
       expect(last['from'], 0);
       expect(last['given'], 0);
       expect((await closeOf()).reflections, hasLength(1));

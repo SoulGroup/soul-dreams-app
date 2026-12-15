@@ -4,7 +4,7 @@
 // source the server found for it. A quotation is the dreamer's or the
 // night's words letter for letter: the server finds each in what the phone
 // sent and hands the phone its site; a quotation it cannot find, a sixth
-// quotation, more than 120 words, a paragraph not ending on a full stop, or
+// quotation, more than 120 words, a paragraph not ending on a full stop (closing marks after it allowed), or
 // a first quotation that is not from what the dreamer wrote, is refused, and
 // so is the paragraph. "Nothing connected" is the empty case (W22). The
 // table's own fallback, the closed-set stand-in, needs the register's
@@ -40,6 +40,12 @@ export interface ReflectionContext {
   readonly lenses: readonly Lens[];
   readonly rulesOf: (id: string) => string;
 }
+
+/** Closing quotation marks and brackets that may follow a paragraph's last full stop (D197, owner). */
+const CLOSING = /[\u0022\u0027\u2019\u201d\u00bb\u203a)\]}]+$/u;
+
+/** Whether [text] ends in a full stop, followed by nothing but closing quotation marks or brackets. */
+export const endsOnFullStop = (text: string): boolean => text.trim().replace(CLOSING, '').endsWith('.');
 
 const overlaps = (a: Site, b: Site): boolean =>
   a.source.list === b.source.list && a.source.index === b.source.index && a.start < b.end && b.start < a.end;
@@ -123,7 +129,7 @@ export async function reflectLive(
     const kept = text.trim();
     const counted = [wordCount(text), kept.charCodeAt(kept.length - 1), kept.charCodeAt(kept.length - 2) || 0];
     if (counted[0]! > MOST_WORDS) return refuse(4, ...counted);
-    if (!text.trim().endsWith('.')) return refuse(9, ...counted);
+    if (!endsOnFullStop(text)) return refuse(9, ...counted);
     if (text.includes('?')) return refuse(10, ...counted);
     if (!list.every(isRecord)) return refuse(3);
     if (list[0]?.['from'] !== FIRST[request.read ? 'read' : 'unread']) return refuse(5);
@@ -149,14 +155,14 @@ export async function reflectLive(
       if (u.answer !== null) refusal(id, 1, ...why);
       continue;
     }
-    if (made === 'none') return { reflection: null, usage };
+    if (made === 'none') return { reflection: null, leftOut: false, usage };
     const quotations = made.quotations.map((q) => ({ text: q.text, source: q.from }));
     const check = await once(ask, 'U-check', JSON.stringify({ paragraph: made.text, quotations, rules: ctx.rulesOf(id) }));
     usage.push(...check.calls);
     const verdict = check.answer === null ? null : passOf(check.answer);
     if (check.answer !== null && verdict !== true) refusal('U-check', verdict === null ? 2 : 3);
-    if (verdict === true) return { reflection: { text: made.text, quotes: made.quotes }, usage };
+    if (verdict === true) return { reflection: { text: made.text, quotes: made.quotes }, leftOut: false, usage };
   }
   safeLog('reflectionLeftOut', [TRIES]);
-  return { reflection: null, usage };
+  return { reflection: null, leftOut: true, usage };
 }

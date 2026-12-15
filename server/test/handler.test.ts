@@ -315,6 +315,7 @@ test("the reflection: the stand-in's placeholder, numbered", async () => {
   assert.equal(reply.statusCode, 200);
   assert.deepEqual(JSON.parse(reply.body ?? ''), {
     reflection: { text: '[STAND-IN · reflection 2]', quotes: [] },
+    left_out: false,
     usage: [{ step: 'reflection', model: 'stand-in-reflection', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 }],
   });
   assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 6 4 0 0 0 0 0', 'reflectionGiven 1']);
@@ -525,6 +526,23 @@ test("Cohort 0: the mirror carries A's schema, another step none", async () => {
   const a = sentTo(f.sent, 'A');
   assert.deepEqual((a.body['output_config'] as Record<string, unknown>)['format'], { type: 'json_schema', schema });
   assert.equal('format' in ((sentTo(f.sent, 'D').body['output_config'] as Record<string, unknown>) ?? {}), false);
+});
+
+// D197: a step the wiring names provisional is called on setup A's model in setup B; the others as the table says.
+test('Cohort 0: a provisional check runs on its setup A model', async () => {
+  const f = anthropicFake();
+  const door = wire(COHORT0_ENV, async () => {}, keys, undefined, instructionFiles, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
+    models: 'anthropic',
+    send: f.send,
+    table: draftTable,
+    overrides: ['D-check'],
+    inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
+    lens: () => '## 5. Q\n\nquestion\n',
+  });
+  assert.equal((await postAs(door, COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] })).statusCode, 200);
+  const models = new Map(f.sent.map((x) => [taskOf(x.body), x.body['model']]));
+  assert.equal(models.get('A'), draftTable().find((e) => e.id === 'A')?.setups.B.model);
+  assert.equal(models.get('D-check'), draftTable().find((e) => e.id === 'D-check')?.setups.A.model);
 });
 
 test('Cohort 0, Anthropic on: the correction gets B composed, alone', async () => {

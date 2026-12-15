@@ -34,6 +34,7 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
     'painting.js',
     'parameter-names.js',
     'parameters.js',
+    'provisional.js',
     'reading-live.js',
     'reading.js',
     'reflection-live.js',

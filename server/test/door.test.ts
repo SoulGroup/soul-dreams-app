@@ -598,7 +598,7 @@ test('a reflection: 200, the reflection, its calls, given logged', async () => {
   assert.deepEqual(reply, {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ reflection: REFLECTION, usage: REFLECTION_USAGE }),
+    body: JSON.stringify({ reflection: REFLECTION, left_out: false, usage: REFLECTION_USAGE }),
   });
   assert.deepEqual(d.calls.reflected, [handOver]);
   assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);
@@ -609,7 +609,14 @@ test('a reflection: 200, the reflection, its calls, given logged', async () => {
 test('a reflection: the empty case is null', async () => {
   const d = deps({ reflectNight: async () => ({ reflection: null, usage: REFLECTION_USAGE }) });
   const reply = await makeDoor(d.deps)(event('POST', '/reflection', `Bearer ${KEY}`, JSON.stringify(handOver)));
-  assert.equal(reply.body, JSON.stringify({ reflection: null, usage: REFLECTION_USAGE }));
+  assert.equal(reply.body, JSON.stringify({ reflection: null, left_out: false, usage: REFLECTION_USAGE }));
+});
+
+// D197: a reflection left out after its second try is told from the empty case, so the phone shows nothing for it.
+test('a reflection: one left out says so', async () => {
+  const d = deps({ reflectNight: async () => ({ reflection: null, leftOut: true, usage: REFLECTION_USAGE }) });
+  const reply = await makeDoor(d.deps)(event('POST', '/reflection', `Bearer ${KEY}`, JSON.stringify(handOver)));
+  assert.equal(reply.body, JSON.stringify({ reflection: null, left_out: true, usage: REFLECTION_USAGE }));
 });
 
 test('a reflection: a bad key refused before the body is read', async () => {

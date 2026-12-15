@@ -5,6 +5,7 @@
 // refuses what Opus passes. Counts only: a rule's words, a reading's words and a dream's words reach no file and no
 // log (R3). Run through run.ts with --live; the owner only (R13); never against a real night (R2).
 import type { Reply } from '../src/door.ts';
+import { provisional } from '../src/provisional.ts';
 import type { TableStep } from '../src/steps-table.ts';
 
 /** N-check's rules as its file lists them: the clauses after "whether it:", split where it says "It also fails if". */
@@ -88,8 +89,12 @@ export function localFetch(door: Door): typeof fetch {
   }) as typeof fetch;
 }
 
-/** The table with the check steps' setup B put to their setup A (the Opus checks on the composers' setup B); B alone otherwise. */
+/**
+ * The table as the deployed server holds it (the provisional overrides, D197), with the check steps' setup B put to
+ * their setup A for [checks] A (the Opus checks on the composers' setup B); B alone otherwise.
+ */
 export function mixedTable(table: readonly TableStep[], checks: 'A' | 'B'): readonly TableStep[] {
-  if (checks === 'B') return table;
-  return table.map((e) => (e.role === 'check' ? { ...e, setups: { A: e.setups.A, B: e.setups.A } } : e));
+  const deployed = provisional(table);
+  if (checks === 'B') return deployed;
+  return deployed.map((e) => (e.role === 'check' ? { ...e, setups: { A: e.setups.A, B: e.setups.A } } : e));
 }

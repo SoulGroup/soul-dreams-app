@@ -294,7 +294,7 @@ async function giveReflection(event: DoorEvent, deps: DoorDeps): Promise<Reply> 
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ reflection: reflected.reflection, usage: reflected.usage }),
+    body: JSON.stringify({ reflection: reflected.reflection, left_out: reflected.leftOut === true, usage: reflected.usage }),
   };
 }
 

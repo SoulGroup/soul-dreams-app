@@ -192,7 +192,7 @@ void main() {
         'quoted': [],
         'given': 0,
       };
-      server.reply = jsonEncode({'reflection': null, 'usage': bad});
+      server.reply = jsonEncode({'reflection': null, 'left_out': false, 'usage': bad});
       expect(await failure(postReflection(server.url, beta, body)), -1);
       final answer = await postReflection(server.url, beta, body, strictUsage: false);
       expect(answer.text, null);
@@ -244,7 +244,7 @@ void main() {
         'quoted': [],
         'given': 0,
       };
-      server.reply = jsonEncode({'reflection': null, 'usage': bad});
+      server.reply = jsonEncode({'reflection': null, 'left_out': false, 'usage': bad});
       expect((await liveReflection(betaKey: beta, server: at)(unread)).text, isNull);
       expect(await failure(liveReflection(betaKey: beta, server: at, strictUsage: true)(unread)), -1);
       expect(lines, ['usageMalformed 0 1', 'usageMalformed 3 1', 'usageMalformed 4 1']);

@@ -39,13 +39,15 @@ final class Reflections {
   Completer<void>? gate;
   Object? fail;
   bool empty = false;
+  bool leftOut = false;
   List<Quote> quotes = const [];
 
   Future<ReflectAnswer> call(Map<String, Object?> body) async {
     bodies.add(jsonDecode(jsonEncode(body)) as Map<String, Object?>);
     if (gate case final g?) await g.future;
     if (fail case final f?) throw f;
-    return (text: empty ? null : '[r${bodies.length}]', quotes: empty ? const <Quote>[] : quotes, usage: null);
+    if (leftOut) return (text: null, quotes: const <Quote>[], usage: null, leftOut: true);
+    return (text: empty ? null : '[r${bodies.length}]', quotes: empty ? const <Quote>[] : quotes, usage: null, leftOut: false);
   }
 }
 
@@ -416,6 +418,18 @@ void main() {
       await tap(tester, CloseView.nextKey);
       await tap(tester, CloseView.nextKey);
       expect(lineIn(tester, CloseView.reflectionKey(0)), Lines.W22.text(Lang.en));
+    });
+
+    // D197: a reflection left out shows nothing in its place, never W22.
+    testWidgets('a reflection left out shows nothing, not W22', (tester) async {
+      await open(tester);
+      server.leftOut = true;
+      await say(tester, '[a]');
+      await tap(tester, CloseView.nextKey);
+      await tap(tester, CloseView.nextKey);
+      expect(server.bodies, hasLength(1));
+      expect(find.byKey(CloseView.reflectionKey(0)), findsNothing);
+      expect(find.text(Lines.W22.text(Lang.en)), findsNothing);
     });
 
     testWidgets('Add to Journal in the space: W21 entered, the field stays', (tester) async {

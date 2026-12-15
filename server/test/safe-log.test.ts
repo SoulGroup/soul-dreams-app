@@ -46,6 +46,7 @@ test('the events are these', () => {
     'reflectionRefused',
     'reflectionFailed',
     'reflectionLeftOut',
+    'tableOverride',
     'correctionGiven',
     'correctionRefused',
     'correctionFailed',

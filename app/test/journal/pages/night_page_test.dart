@@ -1064,7 +1064,7 @@ void main() {
   testWidgets('no readings after Interpret Now: read, the close comes', (tester) async {
     final q = quick(const <Reading>[]);
     await open(tester, read: isRead, reader: q.reader, send: q.send, reflect: (_) async {
-      return (text: '[r]', quotes: const <Quote>[], usage: null);
+      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false);
     });
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
@@ -1089,7 +1089,7 @@ void main() {
     final long = [for (final r in three) Reading(r.lens, '${r.text}\n[…]\n[…]')];
     final q = quick(long);
     await open(tester, key: 'long-dream-en', read: isRead, reader: q.reader, send: q.send, reflect: (_) async {
-      return (text: '[r]', quotes: const <Quote>[], usage: null);
+      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false);
     });
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();

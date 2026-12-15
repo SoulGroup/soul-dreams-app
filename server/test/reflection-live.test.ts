@@ -79,7 +79,8 @@ test('a read night with no reading: the close still reflects', async () => {
 
 test('nothing connected: the empty case, nothing checked', async () => {
   const { ask, asked } = scripted({ 'U-unread': [JSON.stringify({ nothing_connected: true, reflection: null, quotes: [], thanked: false, asked_what_app_is: false })] });
-  assert.equal((await reflectLive(ask, unread, ctx, 1)).reflection, null);
+  const empty = await reflectLive(ask, unread, ctx, 1);
+  assert.deepEqual([empty.reflection, empty.leftOut], [null, false]);
   assert.equal(asked.length, 1);
 });
 
@@ -123,6 +124,7 @@ test('a refused paragraph is composed again once', async () => {
   const { ask, asked } = scripted({ 'U-read': [noStop, good], 'U-check': [pass] });
   const { done, lines } = await heard(() => reflectLive(ask, read, ctx, 1));
   assert.equal(done.reflection?.quotes.length, 2);
+  assert.equal(done.leftOut, false);
   assert.deepEqual(asked.map((a) => a.id), ['U-read', 'U-read', 'U-check']);
   assert.equal(asked[0]?.words, asked[1]?.words);
   assert.equal(done.usage.length, 3);
@@ -140,6 +142,7 @@ test('refused twice: left out, counted, logged', async () => {
   const { ask, asked } = scripted({ 'U-read': [noStop, noStop] });
   const { done, lines } = await heard(() => reflectLive(ask, read, ctx, 1));
   assert.equal(done.reflection, null);
+  assert.equal(done.leftOut, true);
   assert.equal(asked.length, 2);
   assert.equal(done.usage.length, 2);
   assert.equal(lines.filter((l) => l.startsWith('answerRefused')).length, 2);
@@ -147,13 +150,31 @@ test('refused twice: left out, counted, logged', async () => {
   const checked = scripted({ 'U-read': [good, good], 'U-check': [refused, refused] });
   const again = await heard(() => reflectLive(checked.ask, read, ctx, 1));
   assert.equal(again.done.reflection, null);
+  assert.equal(again.done.leftOut, true);
   assert.equal(again.done.usage.length, 4);
   assert.equal(again.lines.at(-1), 'reflectionLeftOut 2');
 });
 
 test('a model failing twice leaves it out', async () => {
   const down = scripted({ 'U-read': [new ModelFailure(529), new ModelFailure(529)] });
-  assert.equal((await reflectLive(down.ask, read, ctx, 1)).reflection, null);
+  const gone = await reflectLive(down.ask, read, ctx, 1);
+  assert.deepEqual([gone.reflection, gone.leftOut], [null, true]);
   const broken = scripted({ 'U-read': [new Error('build')] });
   await assert.rejects(reflectLive(broken.ask, read, ctx, 1), /build/);
+});
+
+// D197 (owner, Q26): a paragraph ends in a full stop when the stop is followed only by closing quotation marks or
+// brackets; the live runs' closes ended on a quotation mark, code 34.
+test('a full stop inside closing marks ends a paragraph', async () => {
+  const endings = ['You wrote "I keep walking."', 'You wrote \u201cI keep walking.\u201d', 'You wrote (\u201cI keep walking.\u201d)', "You wrote 'I keep walking.'", 'You wrote \u00abI keep walking.\u00bb', 'You wrote "I keep walking."]'];
+  for (const text of endings) {
+    const { ask } = scripted({ 'U-read': [answer([response], text)], 'U-check': [pass] });
+    const r = await reflectLive(ask, read, ctx, 1);
+    assert.equal(r.leftOut, false, text);
+  }
+  const bad = ['You wrote "I keep walking"', 'You wrote "I keep walking.", then more', 'You wrote "I keep walking."!', 'You wrote "I keep walking".,'];
+  for (const text of bad) {
+    const { ask } = scripted({ 'U-read': [answer([response], text), answer([response], text)] });
+    assert.equal((await reflectLive(ask, read, ctx, 1)).leftOut, true, text);
+  }
 });

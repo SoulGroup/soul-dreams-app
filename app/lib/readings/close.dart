@@ -14,8 +14,8 @@
 //
 // Every answer and write is kept in the night before any call, so a failure
 // loses nothing; each reflection is kept when it comes, as given. A failed
-// reflection shows nothing and spends nothing; the next hand-over carries
-// its writes (Q9). /reflection gets the whitelist its kind allows and
+// reflection, or one the server left out (D197), shows nothing and spends
+// nothing; the next hand-over carries its writes (Q9). /reflection gets the whitelist its kind allows and
 // nothing else (H8, H11, R4): never the waking answer, the opening's turns,
 // the press, what was written before a read night, Life Context's kept
 // words, a name, a date or an id. Life Context's capture, which keeps
@@ -34,13 +34,15 @@ import 'readings.dart';
 import 'usage.dart';
 
 /// A reflection's answer: its paragraph, null for the empty case (W22),
-/// which quotes nothing; the sites it quotes; the call's counts where kept.
-typedef ReflectAnswer = ({String? text, List<Quote> quotes, List<ModelUsage>? usage});
+/// which quotes nothing; the sites it quotes; the call's counts where kept;
+/// and whether it was left out (D197): composed twice on the server and
+/// failed both times, so there is no paragraph and no W22, and none is given.
+typedef ReflectAnswer = ({String? text, List<Quote> quotes, List<ModelUsage>? usage, bool leftOut});
 
 /// Sends one hand-over's request; completes with its reflection.
 typedef ReflectSend = Future<ReflectAnswer> Function(Map<String, Object?> body);
 
-const _answerKeys = {'reflection', 'usage'};
+const _answerKeys = {'reflection', 'left_out', 'usage'};
 const _reflectionKeys = {'text', 'quotes'};
 const _siteKeys = {'source', 'start', 'end'};
 const _sourceKeys = {'list', 'index'};
@@ -82,14 +84,16 @@ ReflectAnswer? _reflectionOf(Object? json, Map<String, Object?> body, {required 
   final usage = usageOf(json['usage'], UsageRoute.reflection, strict: strict);
   if (usage == null) return null;
   final r = json['reflection'];
-  if (r == null) return (text: null, quotes: const <Quote>[], usage: usage);
+  final left = json['left_out'];
+  if (left is! bool || left && r != null) return null;
+  if (r == null) return (text: null, quotes: const <Quote>[], usage: usage, leftOut: left);
   if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), _reflectionKeys)) return null;
   final text = r['text'];
   final sites = r['quotes'];
   if (text is! String || text.trim().isEmpty || sites is! List<Object?>) return null;
   final quotes = [for (final q in sites) _siteOf(q, body)];
   if (quotes.contains(null)) return null;
-  return (text: text, quotes: quotes.cast<Quote>(), usage: usage);
+  return (text: text, quotes: quotes.cast<Quote>(), usage: usage, leftOut: false);
 }
 
 /// Sends [body] to [server]'s /reflection; completes with the reflection
@@ -118,7 +122,7 @@ ReflectSend liveReflection({
   return (body) async {
     if (!on) throw const ReadingFailure(-2);
     final a = await postReflection(Uri.parse(server), betaKey, body, strictUsage: strictUsage);
-    return keepUsage ? a : (text: a.text, quotes: a.quotes, usage: null);
+    return keepUsage ? a : (text: a.text, quotes: a.quotes, usage: null, leftOut: a.leftOut);
   };
 }
 
@@ -490,6 +494,12 @@ final class CloseSession extends ChangeNotifier {
     final Reflection given;
     try {
       final answer = await send(body);
+      if (answer.leftOut) {
+        // Left out by the server after its second try: shown nothing, spends nothing; the next hand-over carries the writes.
+        _reflecting = false;
+        notifyListeners();
+        return;
+      }
       final writes = (unread ? n.before?.writes : n.close?.writes) ?? const <Write>[];
       final now = _now();
       given = Reflection(answer.text, writes.isEmpty ? now : _later(now, writes.last.at), quotes: answer.quotes);
