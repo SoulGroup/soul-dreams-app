@@ -18,6 +18,14 @@ export type Fit = (typeof FITS)[number];
 /** The readings every night offers, and the most it shows (K's rule_after (a): three, and three the cap). */
 export const CAP = 3;
 
+/**
+ * The founder's rule (D195), behind a switch until Model Work's new N and N-check instructions arrive: the three
+ * best fits of K's ranking only, a decline is a failed place and never shown, and a place lost (failing N-check
+ * after its one recomposition) is replaced by the next of the ranking, one at a time, with no speculative waves.
+ * Off, the readings are chosen as the fourth amendment built them (waves of six and three, a last-resort decline).
+ */
+export const THREE_ONLY = false;
+
 /** One tradition as K judged it and the exact check left it. */
 export interface Ranked {
   readonly label: string;

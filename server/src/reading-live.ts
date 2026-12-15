@@ -26,7 +26,7 @@ import {
   stoodOutSet,
   unresolved,
 } from './opening-live.ts';
-import { CAP, FITS, orderByFit, type Outcome, parseRanking, type Ranked, walk } from './selection.ts';
+import { CAP, FITS, orderByFit, type Outcome, parseRanking, type Ranked, THREE_ONLY, walk } from './selection.ts';
 import {
   type Asker,
   type Check,
@@ -60,6 +60,8 @@ export interface ReadingContext {
   readonly rulesOf: (id: string) => string;
   /** The phrases a reading may not hold outside a quotation (the table's N entry); none where not given. */
   readonly speculation?: readonly string[];
+  /** The founder's three-only rule (D195, selection.ts THREE_ONLY): given, it replaces the constant. */
+  readonly threeOnly?: boolean;
 }
 
 /** A lens's section 5, its question and its condition (K's fixed block). */
@@ -261,6 +263,7 @@ export async function readLive(
     return { kind: a['kind'], whyText: text, paragraphs };
   };
   const rules = ctx.rulesOf('N');
+  const threeOnly = ctx.threeOnly ?? THREE_ONLY;
   // N for the tradition at [index] in the order (steps.json, N's on_failure; Lens Practice §4.2; head's message
   // 51 on 29): a READING whose spans or check fail is composed again once, told the failed check (its code, or
   // the broken rules N-check names that stand word for word in N's own rules); a DECLINE that fails its spans or
@@ -297,9 +300,14 @@ export async function readLive(
       const made = answer === null ? 'not_the_output' : checkBlock(answer, entry.label === second, weak, image);
       // How each try ended, as numbers (D191): the tradition's place, the attempt, then 0 passed, 1 and up the
       // check the build refused it by, 20 N-check said no, 21 its verdict unreadable, 22 no answer, 23 an error that
-      // is not the model's in a place beyond the three offered; and the
+      // is not the model's in a place beyond the three offered, 24 a decline under the three-only rule; and the
       // tradition's place in the order.
       const tried = (outcome: number): void => safeLog('readingTried', [labels.indexOf(entry.label), attempt, outcome, index]);
+      // The three-only rule (D195): a decline is a place that failed, not retried, not checked, never shown.
+      if (threeOnly && declining) {
+        tried(24);
+        return { kind: 'failed' };
+      }
       const logBroken = (at: number, kind: number, named: readonly unknown[]): void =>
         safeLog('readingBroken', [labels.indexOf(entry.label), at, kind, named.length, ...named.slice(0, 10).map((b) => (typeof b === 'string' ? rules.indexOf(b) : -1))]);
       if (typeof made === 'string') {
@@ -336,12 +344,14 @@ export async function readLive(
     });
     usage.push(...(callsAt[index] ?? []));
     return outcome;
-  });
+  // Three only: the three offered at once, then one place at a time while fewer than three have read.
+  }, CAP, threeOnly ? CAP : 2 * CAP, threeOnly ? 1 : CAP);
   const beyond = Math.max(0, walked.launched - CAP);
   // The replacements tried (rule_after (11)): the places composed beyond the three offered, their cost in
   // millionths of a dollar, and how many of them show.
   safeLog('readingReplaced', [beyond, callsAt.slice(CAP).reduce((sum, calls) => sum + calls.reduce((s, c) => s + c.cost, 0), 0), walked.readings.filter((r) => r.index >= CAP).length]);
-  // A decline shows only when the order is exhausted and no reading stands: the last resort, never a filler.
+  // A decline shows only when the order is exhausted and no reading stands: the last resort, never a filler. Under the three-only rule
+  // a decline is a failed place and none is held.
   const picked = walked.readings.length > 0 ? walked.readings : walked.declines.slice(0, 1);
   // The shown order is the night's seed, from the labels alone, never the degree.
   const byLabel = seeded(picked.map((p) => ({ label: (ranked[p.index] as Ranked).label, index: p.index, block: p.block })).sort((x, y) => (x.label < y.label ? -1 : 1)), seed + 1);

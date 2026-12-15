@@ -231,6 +231,66 @@ test('a decline N-check refuses is not composed again', async () => {
   assert.deepEqual(lensesOf(again).sort(), names.slice(1, 4).map(num).sort());
 });
 
+// ---- D195, behind a switch: only the three best fits, no declines, replacements one at a time
+
+const six: Row[] = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].map((label) => ({ label, fit: 'strong' as const }));
+const sixOrder = orderOf([['L1', 'L2', 'L3', 'L4', 'L5', 'L6'], labels.filter((l) => !['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].includes(l))]);
+const three = { ...ctx(), threeOnly: true };
+
+test('the three-only switch composes the top three and no more', async () => {
+  const { ask, ns } = night({ K: [rank(six)] });
+  const read = await readLive(ask, request(), three);
+  assert.deepEqual(ns().map((a) => a.label).sort(), sixOrder.slice(0, 3).sort());
+  assert.deepEqual(lensesOf(read).sort(), sixOrder.slice(0, 3).map(num).sort());
+  // Off, the speculative three more are composed as before.
+  const off = night({ K: [rank(six)] });
+  await readLive(off.ask, request(), ctx());
+  assert.equal(off.ns().length, 6);
+});
+
+test('three only: a place lost is replaced by the next, alone', async () => {
+  const bad = JSON.stringify({ kind: 'reading' });
+  const lost = sixOrder[0] as string;
+  const { ask, ns } = night({ K: [rank(six)], N: { [lost]: [bad, bad] } });
+  const read = await readLive(ask, request(), three);
+  assert.deepEqual(lensesOf(read).sort(), sixOrder.slice(1, 4).map(num).sort());
+  assert.deepEqual([...new Set(ns().map((a) => a.label))].sort(), sixOrder.slice(0, 4).sort());
+  assert.equal(ns().filter((a) => a.label === lost).length, 2);
+});
+
+test('three only: two lost, replaced one after the other', async () => {
+  const bad = JSON.stringify({ kind: 'reading' });
+  const [a, b] = sixOrder as [string, string];
+  const { ask, ns } = night({ K: [rank(six)], N: { [a]: [bad, bad], [b]: [bad, bad] }, delay: { [sixOrder[3] as string]: 40 } });
+  const read = await readLive(ask, request(), three);
+  assert.deepEqual(lensesOf(read).sort(), sixOrder.slice(2, 5).map(num).sort());
+  assert.deepEqual([...new Set(ns().map((x) => x.label))].sort(), sixOrder.slice(0, 5).sort());
+  const first = (label: string): number => ns().findIndex((x) => x.label === label);
+  assert.ok(first(sixOrder[3] as string) < first(sixOrder[4] as string));
+});
+
+test('three only: a decline is a failed place, never shown', async () => {
+  const gone = sixOrder[1] as string;
+  const log = logged();
+  const { ask, ns, asked } = night({ K: [rank(six)], N: { [gone]: [block(gone, 'decline')] } });
+  const read = await readLive(ask, request(), three);
+  log.restore();
+  assert.deepEqual(lensesOf(read).sort(), [0, 2, 3].map((i) => num(sixOrder[i] as string)).sort());
+  assert.ok(read.readings.every((r) => r.kind === 'reading'));
+  assert.equal(ns().filter((x) => x.label === gone).length, 1);
+  assert.equal(asked.filter((x) => x.id === 'N-check').length, 3);
+  assert.ok(log.lines.some((l) => l.startsWith('readingTried') && l.split(' ')[3] === '24'));
+});
+
+test('three only: the order exhausted leaves what stands, no decline', async () => {
+  const everyone = Object.fromEntries(labels.map((l) => [l, [block(l, 'decline')]]));
+  const { ask, ns } = night({ K: [rank([])], N: everyone });
+  const read = await readLive(ask, request(), three);
+  assert.equal(ns().length, 12);
+  assert.deepEqual(read.readings, []);
+  assert.equal(read.second, null);
+});
+
 test('the drawn tradition declining: nobody holds the second paragraph', async () => {
   const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'strong' as const }));
   const drawn = seeded(['L1', 'L2', 'L3'], 3 + 4)[0] as string;
