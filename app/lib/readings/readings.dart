@@ -23,7 +23,7 @@ import '../life_context/life_context.dart';
 import 'usage.dart';
 
 /// The server gave no readings: its HTTP status, 0 for no answer, -1 for an
-/// answer that is not one to three whole readings, -2 for no server or beta
+/// answer that is not none to three whole readings, -2 for no server or beta
 /// key in this build.
 final class ReadingFailure implements Exception {
   const ReadingFailure(this.status);
@@ -91,7 +91,7 @@ Band? _bandOf(Object? x) {
   return Band(press: press, series: series);
 }
 
-// The answer in [json], or null when it is not one to three whole readings,
+// The answer in [json], or null when it is not none to three whole readings,
 // a whole band and its calls (usage.dart; [strict] as there).
 NightAnswer? _answerOf(Object? json, {required bool strict}) {
   if (json is! Map<String, Object?> || !setEquals(json.keys.toSet(), _answerKeys)) return null;
@@ -118,7 +118,8 @@ NightAnswer? _answerOf(Object? json, {required bool strict}) {
   }
   final arc = readings.indexWhere((r) => r.kind == ReadingKind.arc);
   final others = readings.where((r) => r.kind != ReadingKind.arc).length;
-  if ((arc != -1 && arc != readings.length - 1) || others < 1 || others > maxReadings) return null;
+  // None at all is a night read (head's message 42 item 3, D194); an arc stands only beside a reading.
+  if ((arc != -1 && arc != readings.length - 1) || (others < 1 && readings.isNotEmpty) || others > maxReadings) return null;
   return (readings: readings, band: band, usage: usage);
 }
 

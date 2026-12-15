@@ -717,8 +717,8 @@ final class Before {
 
 final class Night {
   /// A night of [dreams] told in words, or of [entries] (told or waiting);
-  /// never both. Read when it holds [readings], one to three, at most one
-  /// arc and it last; its [opening] while it is read and after; [usage]
+  /// never both. Read when it holds [readings], none to three (none is a night
+  /// read that had no reading, D194), at most one arc and it last; its [opening] while it is read and after; [usage]
   /// only beside either. A read night's opening is past the mirror. Only a
   /// read night has a [band] or a [close], whose marks sit inside their
   /// readings; any night may hold what was written [before] the readings.
@@ -744,7 +744,7 @@ final class Night {
     if (usage != null && readings == null && opening == null) throw ArgumentError('usage');
     if (readings != null && opening?.mirror != null) throw ArgumentError('opening');
     if (entries != null && dreams.isNotEmpty) throw ArgumentError('dreams');
-    if (readings != null && (readings.isEmpty || !_arcLast(readings))) throw ArgumentError('readings');
+    if (readings != null && !_arcLast(readings)) throw ArgumentError('readings');
     if (seed != null && (seed! < 0 || seed! > maxSeed)) throw ArgumentError('seed');
     if (band != null && readings == null) throw ArgumentError('band');
     if (close != null && readings == null) throw ArgumentError('close');
@@ -988,12 +988,12 @@ Dream? _dreamOf(Object? x, int version) {
 }
 
 // A version-3 to 6 file's readings: (null,) for an unread night; null when
-// they are not one to three whole readings, at most one arc and it last.
+// they are not none to three whole readings, at most one arc and it last.
 // From version 5 each names its kind, from 6 its why-line ([version]);
 // before, each is a reading with none.
 (List<Reading>?,)? _readingsOf(Object? x, int version) {
   if (x == null) return (null,);
-  if (x is! List<Object?> || x.isEmpty) return null;
+  if (x is! List<Object?>) return null;
   final keys = version >= formatVersion ? _whyKeys : (version == _fifthVersion ? _kindKeys : _readingKeys);
   final readings = <Reading>[];
   for (final r in x) {

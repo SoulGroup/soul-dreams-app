@@ -152,13 +152,14 @@ void main() {
       expect(await failure(postReading(server.url, beta, {})), 502);
     });
 
-    test('an answer that is not one to three whole readings: -1', () async {
+    test('an answer that is not none to three whole readings: -1', () async {
       final server = await FakeServer.start();
       addTearDown(server.stop);
       for (final reply in [
         'not json',
         '[]',
-        jsonEncode({'readings': [], 'band': band, 'usage': []}),
+        // An arc with no reading beside it is not a night's answer.
+        jsonEncode({'readings': [{'lens': 1, 'text': '[x]', 'kind': 'arc', 'why': '[w]'}], 'band': band, 'usage': []}),
         jsonEncode({'readings': 'x', 'band': band, 'usage': []}),
         jsonEncode({'readings': [for (var i = 0; i < 4; i++) {'lens': i, 'text': '[x]'}], 'band': band, 'usage': []}),
         jsonEncode({'readings': [{'lens': -1, 'text': '[x]'}], 'band': band, 'usage': []}),
@@ -174,6 +175,18 @@ void main() {
         server.reply = reply;
         expect(await failure(postReading(server.url, beta, {})), -1, reason: reply);
       }
+    });
+
+    // D194 (head's message 42 item 3): no reading at all is a night that was read, not a failure.
+    test('an answer with no readings is accepted', () async {
+      final server = await FakeServer.start();
+      addTearDown(server.stop);
+      server.reply = jsonEncode({'readings': [], 'band': band, 'usage': []});
+      final got = await postReading(server.url, beta, {});
+      expect(got.readings, isEmpty);
+      expect(got.band.press, theBand.press);
+      expect(got.band.series?.text, theBand.series?.text);
+      expect(got.usage, isEmpty);
     });
 
     // D171: the band comes whole with the readings, or the reading fails.

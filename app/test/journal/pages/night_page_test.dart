@@ -25,6 +25,7 @@ import 'package:souldreams/journal/night.dart';
 import 'package:souldreams/journal/night_action.dart';
 import 'package:souldreams/journal/night_look.dart';
 import 'package:souldreams/journal/pages/night_art.dart';
+import 'package:souldreams/journal/pages/close_view.dart';
 import 'package:souldreams/journal/pages/night_page.dart';
 import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/journal/pages/typing_page.dart';
@@ -644,6 +645,20 @@ void main() {
     expect(find.byKey(NightPage.jumpKey(Jump.dreams)), findsOneWidget);
   });
 
+  // D194 (head's message 42 item 3): a read night with no reading shows nothing in the readings' place,
+  // and its jump button is hidden; the rest of the page stays.
+  testWidgets('no readings: no readings place and no jump', (tester) async {
+    await open(tester, read: (_) => true, readings: const []);
+    expect(find.byKey(NightPage.jumpKey(Jump.readings)), findsNothing);
+    for (final o in Jump.values.where((o) => o != Jump.readings)) {
+      expect(find.byKey(NightPage.jumpKey(o)), findsOneWidget);
+    }
+    expect(find.byKey(NightPage.readingsKey, skipOffstage: false), findsNothing);
+    expect(find.text(Lines.MP_20.text(Lang.en), skipOffstage: false), findsNothing);
+    expect(find.text(Lines.MP_36.text(Lang.en), skipOffstage: false), findsNothing);
+    expect(find.byKey(NightPage.readingKey(0), skipOffstage: false), findsNothing);
+  });
+
   // D110: a read night shows its painting, and the four jump buttons in
   // order, centred under the header, each heard as a button.
   testWidgets('a read night: its painting, then four jump buttons', (tester) async {
@@ -1026,6 +1041,29 @@ void main() {
     // close-spec Q14).
     expect(find.byKey(NightPage.startKey), findsNothing);
     expect(find.byKey(NightPage.addKey), findsNothing);
+  });
+
+  // D194: Interpret Now with an answer of no readings keeps the night as read; the close still comes.
+  testWidgets('no readings after Interpret Now: read, the close comes', (tester) async {
+    final q = quick(const <Reading>[]);
+    await open(tester, read: isRead, reader: q.reader, send: q.send, reflect: (_) async {
+      return (text: '[r]', quotes: const <Quote>[], usage: null);
+    });
+    await tester.tap(find.byKey(NightPage.startKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(InterpretationPage.nowKey));
+    await tester.pumpAndSettle();
+    expect(q.sent, ['mirror', 'opening', 'reading']);
+    expect(find.byType(NightPage), findsOneWidget);
+    expect((await h.journal.night(n.id))!.readings, isEmpty);
+    expect(find.byKey(NightPage.readingsKey, skipOffstage: false), findsNothing);
+    expect(find.byKey(NightPage.jumpKey(Jump.readings)), findsNothing);
+    // What the opening asked stays on the page.
+    expect(find.byKey(NightPage.turnKey(0), skipOffstage: false), findsOneWidget);
+    expect(find.byKey(NightPage.startKey), findsNothing);
+    expect(find.byType(CloseView, skipOffstage: false), findsOneWidget);
   });
 
   // D173: read, the dreamer lands on this night's page with the readings at

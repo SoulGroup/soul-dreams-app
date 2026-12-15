@@ -633,7 +633,6 @@ void main() {
     final good = asVersion(nightsFromFixtures().first, 5);
     const k = 'kind';
     for (final (i, r) in <Object?>[
-      <Object?>[],
       [for (var k = 0; k < 4; k++) {'lens': k, 'text': '[x]', 'kind': 'reading'}],
       [for (var k = 0; k < 5; k++) {'lens': k, 'text': '[x]', 'kind': k == 4 ? 'arc' : 'reading'}],
       [{'lens': -1, 'text': '[x]', k: 'reading'}],
@@ -702,11 +701,27 @@ void main() {
     ]);
   });
 
-  test('a bad lens, no words, or not one to three: refused', () {
+  // D194: a night read with no reading is a night, kept and read back whole, in the file's present version.
+  test('a read night with no readings is kept whole', () {
+    final n = nightsFromFixtures().first.withReadings([], band: Band());
+    expect(n.readings, isEmpty);
+    expect(fields(n)['readings'], <Object?>[]);
+    final back = decodeNight(encodeNight(n))!;
+    expect(back, n);
+    expect(back.readings, isNotNull);
+    expect(back.readings, isEmpty);
+    // The unread night is still the one with no readings field at all.
+    expect(decodeNight(encodeNight(nightsFromFixtures().first))!.readings, isNull);
+    // A file that holds the empty list and anything else wrong is still refused.
+    final bad = {...fields(n), 'readings': 'x'};
+    expect(decodeNight(utf8.encode(jsonEncode(bad))), isNull);
+  });
+
+  test('a bad lens, no words, or too many: refused', () {
     expect(() => Reading(-1, '[x]'), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'lens')));
     expect(() => Reading(0, ''), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'text')));
     final n = nightsFromFixtures().first;
-    expect(() => n.withReadings([]), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'readings')));
+    expect(() => n.withReadings([Reading(2, '[x]', kind: ReadingKind.arc), Reading(3, '[y]')]), throwsA(isA<ArgumentError>().having((e) => e.message, 'message', 'readings')));
     expect(() => n.withReadings([...readings, Reading(2, '[four]')]), throwsArgumentError);
     expect(n.withReadings(readings.take(1).toList()).readings, hasLength(1));
   });

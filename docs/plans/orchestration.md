@@ -11770,3 +11770,18 @@ tracked (D185). No instruction file is changed (R7); the intake copies the head'
   holds names and codes only. New log event `schemaCalled` (numbers).
 - Open for the head, questions 14 to 16 in the scratch questions file: an empty reading set (server builds it, the app
   refuses it as a failure), the worst-case time against the 300 s Lambda limit, an image word repeated across dreams.
+
+### Part 9, D194: an empty reading set is a valid night (2026-12-15)
+
+Head's message 42 item 3, confirmed by the owner. App side only; the server already built it.
+- `app/lib/readings/readings.dart`: an answer of `readings: []` is accepted (band and calls as before); an arc with
+  no reading beside it is still refused.
+- `app/lib/journal/night.dart`: a night holds `readings: []` (read, no reading); the file's decode accepts the empty
+  list. **This touches the night file** (a loosening: every file written before still decodes as it did; the file
+  version number is unchanged, and a build older than this one would refuse a night holding `[]`). It ships with the
+  branch's storage change under `docs/workflow.md`, "On-phone storage changes"; the owner rehearses it there.
+- `app/lib/journal/pages/night_page.dart`: with no reading the readings' place shows nothing (no MP·20 line, no label,
+  no decline), the opening's questions stay, the readings' jump button is hidden, the close comes as for any read night.
+- Tests: the answer parser, the night's round trip, the page with no readings, and the whole flow through Interpret
+  Now. Rows A1717 to A1720 are new; A842, A852, A853, A872, A873 and A1691 are repointed; all 17 rows on these lines
+  are caught.

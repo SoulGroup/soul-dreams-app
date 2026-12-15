@@ -524,7 +524,8 @@ class _NightPageState extends State<NightPage> {
         children: [
           jump(Jump.dreams, [p.sectionTop, p.sectionBottom], _dreamsLabel),
           jump(Jump.questions, StandIns.jumpQuestions, _questions),
-          jump(Jump.readings, [tradition.colour!, tradition.colourEnd!], _readingsLabel),
+          // A night read with no reading has no readings' place to jump to (D194).
+          if (_night?.readings?.isEmpty != true) jump(Jump.readings, [tradition.colour!, tradition.colourEnd!], _readingsLabel),
           jump(Jump.reflection, [tag.colour!, tag.colourEnd!], _reflection),
         ],
       ),
@@ -746,7 +747,7 @@ class _NightPageState extends State<NightPage> {
   // (D164 item 2), then its readings (MP·20, "The Readings", each reading).
   List<Widget> _readings(Night n, Palette p, EdgeInsets side) {
     if (n.readings case final readings?) {
-      return [
+      final turns = [
         for (final (i, t) in (n.opening?.turns ?? const <Turn>[]).indexed) ...[
           const SizedBox(height: Spacing.turnApp),
           Padding(
@@ -759,6 +760,12 @@ class _NightPageState extends State<NightPage> {
             DreamBubble(words, onTap: () {}),
           ],
         ],
+      ];
+      // No reading at all (head's message 42 item 3, D194): the readings' place shows nothing, no line, label or
+      // decline, and nothing says the dream held nothing.
+      if (readings.isEmpty) return turns;
+      return [
+        ...turns,
         const SizedBox(height: Spacing.turnApp),
         Padding(padding: side, child: AppLine(Lines.MP_20.text(appLanguage), style: StandIns.voiceApp(p.text))),
         const SizedBox(height: StandIns.gap),
