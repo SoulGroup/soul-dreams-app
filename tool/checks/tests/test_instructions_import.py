@@ -156,6 +156,43 @@ class Intake(unittest.TestCase):
         files['instructions/schemas.json'] = b'{}\n'
         self.refused('bad-settings-name', make_zip(files), settings='schemas.json')
 
+    # Head's message 63: N-check's clause ids come as check-rule-ids.json, a JSON object, copied as it is and
+    # fingerprinted like schemas.json; _recompose.md and U-unread-check.md are plain step files.
+    def test_rule_ids_copied_and_fingerprinted(self):
+        text = b'{"N1": "a clause", "N2": "another"}\n'
+        files = members()
+        files['instructions/check-rule-ids.json'] = text
+        rc, out = self.intake(self.put_zip(make_zip(files)))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out.split('\n')[0], 'instructions: copied 7 files, recorded 5 documents, skipped 2 review files')
+        self.assertEqual(self.folder(), sorted(COPIED + ['check-rule-ids.json']))
+        self.assertEqual(self.read('check-rule-ids.json'), text)
+        prints = self.read('FINGERPRINTS.txt').decode('utf-8')
+        self.assertIn('%s  check-rule-ids.json\n' % digest(text), prints)
+
+    def test_rule_ids_not_a_json_object_refused(self):
+        for text in (b'not json\n', b'[1, 2]\n', b'"text"\n', b''):
+            files = members()
+            files['instructions/check-rule-ids.json'] = text
+            self.refused('bad-rule-ids', make_zip(files))
+
+    def test_rule_ids_is_not_the_settings_table(self):
+        files = members()
+        files['instructions/check-rule-ids.json'] = b'{}\n'
+        self.refused('bad-settings-name', make_zip(files), settings='check-rule-ids.json')
+
+    def test_the_recompose_and_unread_check_files_copied(self):
+        files = members()
+        files['instructions/_recompose.md'] = body('_recompose.md')
+        files['instructions/U-unread-check.md'] = body('U-unread-check.md')
+        files['instructions/check-rule-ids.json'] = b'{}\n'
+        files['review/D199-fixtures.md'] = body('D199-fixtures.md')
+        files['review/N-check-clauses-5-7-13-14.md'] = body('N-check-clauses-5-7-13-14.md')
+        rc, out = self.intake(self.put_zip(make_zip(files)))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out.split('\n')[0], 'instructions: copied 9 files, recorded 5 documents, skipped 4 review files')
+        self.assertEqual(self.folder(), sorted(COPIED + ['_recompose.md', 'U-unread-check.md', 'check-rule-ids.json']))
+
     def test_review_is_neither_copied_nor_fingerprinted(self):
         self.intake(self.put_zip(make_zip(members())))
         for name in REVIEW:

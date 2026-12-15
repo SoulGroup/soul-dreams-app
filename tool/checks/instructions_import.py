@@ -6,7 +6,8 @@
 # (`A.md`, `U-read.md`, `_limits.md` and so on, any plain .md name) and
 # settings table (`steps.json`, named by --settings) are copied into
 # server/instructions/ under their own names, which becomes exactly that
-# (with `schemas.json`, the structured-output schemas, where the zip holds one: a JSON object);
+# (with `schemas.json`, the structured-output schemas, and `check-rule-ids.json`, N-check's clause ids, where the
+# zip holds them: each a JSON object, copied as it is, and no other .json);
 # docs/, the five documents, fingerprinted and not copied (a draft is not
 # a filed copy); and review/, which is left out: never read, copied or
 # fingerprinted, and counted only (C159-I item 10: not run until
@@ -36,6 +37,9 @@ TABLE_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*\.(md|json)')
 HEX = re.compile(r'[0-9a-f]{64}')
 PLACEHOLDER = os.path.basename(INSTRUCTION_PLACEHOLDER).casefold()
 SCHEMAS = 'schemas.json'  # the structured-output schemas (head's message 54): a second table, optional
+RULE_IDS = 'check-rule-ids.json'  # N-check's clause ids (head's message 63): a third table, optional
+# The JSON objects the zip may hold beside the settings table, each copied as it is, with its refusal code.
+OBJECT_TABLES = {SCHEMAS: 'bad-schemas', RULE_IDS: 'bad-rule-ids'}
 TO_COPY = 'instructions'
 TO_RECORD = 'docs'
 TO_LEAVE = 'review'
@@ -76,7 +80,7 @@ def check_args(digest, label, settings):
         raise Refused('bad-label')
     if not TABLE_NAME.fullmatch(settings):
         raise Refused('bad-settings-name')
-    if settings.casefold() == PLACEHOLDER or settings.casefold() == SCHEMAS:
+    if settings.casefold() == PLACEHOLDER or settings.casefold() in {n.casefold() for n in OBJECT_TABLES}:
         raise Refused('bad-settings-name')
 
 
@@ -179,13 +183,13 @@ def sort_out(members, settings):
     for base, body in members[TO_COPY].items():
         if base == settings:
             table = body
-        elif base == SCHEMAS:
+        elif base in OBJECT_TABLES:
             try:
                 parsed = json.loads(body.decode('utf-8'))
             except ValueError:
-                raise Refused('bad-schemas')
+                raise Refused(OBJECT_TABLES[base])
             if not isinstance(parsed, dict):
-                raise Refused('bad-schemas')
+                raise Refused(OBJECT_TABLES[base])
             files[base] = body
         elif base.casefold() == PLACEHOLDER:
             raise Refused('unexpected-member')
