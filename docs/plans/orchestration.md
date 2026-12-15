@@ -11905,3 +11905,17 @@ Head's messages 58 and 59; K's `rule_after` in the second filing governs (instru
   Question 28 of orchestration-questions-3 asks what the look showed; one difference found, an unread night with a
   begun opening shows none of its turns on its page.
 
+### Part 9, the diagnosis crash (head's message 62) (2026-12-16)
+
+- **Cause.** `scripts/run.ts` started `main` with a top-level `await` near the top of the file, before `const SAID`
+  (below it) was set: the first log line of the first night read `SAID` too early (`ReferenceError`), before any
+  folder was made. The tests call `main` directly, after the file is read, so none saw it.
+- **Fix.** The entry call is the last statement of the file. `trial/run.ts` already had it last.
+- **Tests (diagnose.test.ts, written first and seen to fail).** (1) The script run as a program, network cut, says
+  why it stops (`routeFailed`, `scriptEnd`), no `ReferenceError`: it reproduced the crash before the fix. (2) One
+  invented night end to end through the runner against a fake model answering every schema with its smallest answer:
+  `diagnosis.json`, `close-log.json` and `refusals.json` are written, a refusal heard by the glue's observer is counted
+  and kept, and `export` reads the folder. Rows S875 to S877.
+- **Why-line (message 61 a).** Not rendered (c2d3d89); still in N's output and the night's record. The hidden grounding
+  field comes with Model Work's zip. Answer bubbles (b): built and held by a test in c2d3d89, no storage change.
+

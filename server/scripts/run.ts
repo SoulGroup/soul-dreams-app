@@ -161,10 +161,6 @@ function bad(): never {
   throw new Error('no-setup');
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
-  process.exitCode = await main(process.argv.slice(2));
-}
-
 /** The whole-night script: the deployed server's routes for each invented night, the setup it must be running named. */
 async function night(argv: readonly string[], reach?: Reach): Promise<number> {
   const out = flag(argv, '--out');
@@ -279,4 +275,9 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
       safeLog(code as LogEvent, numbers.map(Number));
     }
   }
+}
+
+// Last in the file: the run starts while the file is still being read, so every constant above must already be set.
+if (process.argv[1] === new URL(import.meta.url).pathname) {
+  process.exitCode = await main(process.argv.slice(2));
 }

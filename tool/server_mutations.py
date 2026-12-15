@@ -2502,6 +2502,21 @@ ROWS = [
      "typeof x['reading'] !== 'string' ||",
      'false ||',
      'test', 'no refusals file, or one not whole, is refused'),
+    ('S875', 'scripts/run.ts',
+     "/** The server's lines a diagnosis says on the screen",
+     "if (process.argv[1] === new URL(import.meta.url).pathname) {\n"
+     "  process.exitCode = await main(process.argv.slice(2));\n"
+     "}\n\n"
+     "/** The server's lines a diagnosis says on the screen",
+     'test', 'the script run as a program says why it stops'),
+    ('S876', 'scripts/run.ts',
+     "if (file === 'reflection') writeFileSync(join(out, name, 'close-log.json')",
+     "if (file === 'reflectionX') writeFileSync(join(out, name, 'close-log.json')",
+     'test', 'the diagnosis writes its three files, and the export reads them'),
+    ('S877', 'scripts/run.ts',
+     "readingObserver.current = (event) => tally.hear(event);",
+     "readingObserver.current = () => undefined;",
+     'test', 'the diagnosis writes its three files, and the export reads them'),
 ]
 
 

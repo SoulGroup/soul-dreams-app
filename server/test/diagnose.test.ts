@@ -1,11 +1,13 @@
 // The Dev diagnosis (head's message 58 item 3): which of N-check's clauses each rejected reading broke, and
 // whether the exact check or the model check refused it, as counts. Invented placeholders only (R2); a fake door.
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../scripts/run.ts';
+import { readingObserver } from '../src/reading-live.ts';
 import { setSink } from '../src/safe-log.ts';
 import { clauseOf, clausesOf, localFetch, mixedTable, refusalsFile, Tally } from '../scripts/diagnose.ts';
 import { readTable } from '../src/steps-table.ts';
@@ -161,4 +163,96 @@ test('the refusals file names the night and the model', () => {
   assert.equal(file.night, 'two-dreams-en');
   assert.match(file.dreamsDigest, /^[0-9a-f]{64}$/);
   assert.notEqual(file.dreamsDigest, refusalsFile({ night: 'two-dreams-en', dreams: ['a', 'c'], model: 'claude-opus-5-5', checks: 'B', refusals: [] }).dreamsDigest);
+});
+
+// The runner on one invented night end to end, against a fake model that answers every request with the smallest
+// answer its schema allows: the night goes through every route, and the diagnosis's own glue writes its three files
+// (a first run crashed at once, and the export then found no folder).
+type Schema = Record<string, unknown>;
+const smallest = (s: Schema): unknown => {
+  if (Array.isArray(s['anyOf'])) return smallest((s['anyOf'] as Schema[])[0] as Schema);
+  if (Array.isArray(s['enum'])) return (s['enum'] as unknown[])[0];
+  switch (s['type']) {
+    case 'object':
+      return Object.fromEntries(Object.entries(s['properties'] as Record<string, Schema>).map(([k, v]) => [k, smallest(v)]));
+    case 'array':
+      return [];
+    case 'string':
+      return 'x';
+    case 'integer':
+      return 0;
+    case 'boolean':
+      return false;
+    default:
+      return null;
+  }
+};
+
+test('the diagnosis writes its three files, and the export reads them', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'diagnose-'));
+  const defines = join(dir, 'defines.json');
+  writeFileSync(defines, JSON.stringify({ BETA_KEY: 'A'.repeat(48) }));
+  const out = join(dir, 'diag');
+  const restore = setSink(() => undefined);
+  let asked = 0;
+  let code: number;
+  try {
+    code = await main(['diagnose', '--live', '--defines', defines, '--out', out, '--nights', 'two-dreams-en'], {
+      anthropicSend: async (_url, init) => {
+        // The reading chain's own refusals are held by its tests; here one is heard by the glue's own observer.
+        if (asked++ === 0) {
+          readingObserver.current?.({
+            check: 'N-check',
+            broken: ['a rule'],
+            at: { index: 1, attempt: 0, entry: { label: 'L1', fit: 'some', image: null, evidence: ['e'], needs: [] }, reading: 'a refused reading' },
+          });
+        }
+        const schema = (JSON.parse(init.body) as { output_config: { format?: { schema: Schema } } }).output_config.format?.schema;
+        const text = JSON.stringify(schema === undefined ? {} : smallest(schema));
+        const usage = { input_tokens: 1, output_tokens: 1, inference_geo: 'us' };
+        return { status: 200, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }], usage }) };
+      },
+      readKey: async () => 'invented-key',
+    });
+  } finally {
+    restore();
+  }
+  assert.equal(code, 0);
+  const night = join(out, 'two-dreams-en');
+  const read = (name: string) => JSON.parse(readFileSync(join(night, `${name}.json`), 'utf8')) as Record<string, unknown>;
+  const diagnosis = read('diagnosis');
+  assert.equal(diagnosis['checks'], 'B');
+  assert.equal(diagnosis['nCheck'], 1, 'the refusal heard is counted');
+  assert.ok(Array.isArray(diagnosis['log']) && diagnosis['log'].length > 0, 'the reading route\'s log lines');
+  const close = read('close-log');
+  assert.ok(Array.isArray(close['log']) && close['log'].some((l) => /^reflection/.test(String(l))), 'the close route\'s log lines');
+  const refusals = read('refusals');
+  assert.equal(refusals['night'], 'two-dreams-en');
+  assert.equal(refusals['model'], 'claude-opus-5-5');
+  assert.deepEqual((refusals['refusals'] as { reading: string }[]).map((r) => r.reading), ['a refused reading']);
+  // The export reads that folder and carries the refusal with its night's account.
+  const file = join(dir, 'for-model-work.json');
+  assert.equal(await main(['export', '--from', out, '--out', file]), 0);
+  const exported = JSON.parse(readFileSync(file, 'utf8')) as { nightsRun: number; nights: { key: string; refused: { reading: string }[] }[] };
+  assert.equal(exported.nightsRun, 1);
+  assert.deepEqual(exported.nights.map((n) => [n.key, n.refused.map((r) => r.reading)]), [['two-dreams-en', ['a refused reading']]]);
+});
+
+// Run as a program, as the owner runs it: the entry point starts the run while the file is still being read, so a
+// constant declared below it is not yet there. The network is cut, so the night stops at its first route.
+test('the script run as a program says why it stops', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'diagnose-'));
+  const defines = join(dir, 'defines.json');
+  writeFileSync(defines, JSON.stringify({ BETA_KEY: 'A'.repeat(48) }));
+  const cut = 'data:text/javascript,globalThis.fetch=async()=>{throw new Error("cut")}';
+  const run = spawnSync(
+    process.execPath,
+    ['--import', cut, new URL('../scripts/run.ts', import.meta.url).pathname, 'diagnose', '--live', '--defines', defines, '--out', join(dir, 'out'), '--nights', 'two-dreams-en'],
+    { encoding: 'utf8', timeout: 60000, env: { PATH: process.env['PATH'] ?? '', HOME: dir } },
+  );
+  const said = `${run.stdout}${run.stderr}`;
+  assert.doesNotMatch(said, /ReferenceError/, said);
+  assert.equal(run.status, 1, said);
+  assert.match(said, /^routeFailed \d+ \d+ \d+$/m, said);
+  assert.match(said, /^scriptEnd 1 1$/m, said);
 });
