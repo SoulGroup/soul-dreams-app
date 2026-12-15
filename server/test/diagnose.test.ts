@@ -77,8 +77,10 @@ test("setup A's checks on B's composers: only checks change", () => {
   // B alone is the table as deployed: the provisional N-check on Opus (D197), every other check as filed.
   const deployed = mixedTable(real, 'B');
   assert.equal(deployed.find((e) => e.id === 'N-check')?.setups.B.model, 'claude-opus-5-5');
-  assert.deepEqual(deployed.filter((e) => e.id !== 'N-check'), real.filter((e) => e.id !== 'N-check'));
-  assert.equal(deployed.find((e) => e.id === 'U-check')?.setups.B.model, 'claude-haiku-5-5');
+  assert.equal(deployed.find((e) => e.id === 'U-check')?.setups.B.model, 'claude-opus-5-5');
+  const others = (t: typeof real) => t.filter((e) => e.id !== 'N-check' && e.id !== 'U-check');
+  assert.deepEqual(others(deployed), others(real));
+  assert.equal(deployed.find((e) => e.id === 'K-check')?.setups.B.model, 'claude-haiku-5-5');
 });
 
 // The runner, end to end in this process with a fake Anthropic: the build's own files are found (a first run

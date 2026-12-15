@@ -388,10 +388,12 @@ test('the runner exits 1 on a model the setup lacks', async () => {
 });
 
 // D197: N-check runs on Opus in Cohort 0 (provisional.ts), so the runner expects it there.
-test('the runner expects N-check on Opus, not Haiku', async () => {
-  const use = (model: string) => [{ step: 'N-check', model, input: 1, output: 1, cacheRead: 0, cacheWrite: 0, cost: 1 }];
-  assert.equal((await runner([], use('claude-opus-5-5'))).code, 0);
-  assert.equal((await runner([], use('claude-haiku-5-5'))).code, 1);
+test('the runner expects N-check and U-check on Opus, not Haiku', async () => {
+  for (const step of ['N-check', 'U-check']) {
+    const use = (model: string) => [{ step, model, input: 1, output: 1, cacheRead: 0, cacheWrite: 0, cost: 1 }];
+    assert.equal((await runner([], use('claude-opus-5-5'))).code, 0, step);
+    assert.equal((await runner([], use('claude-haiku-5-5'))).code, 1, step);
+  }
 });
 
 test('a fetch that throws is a failed route with no status', async () => {

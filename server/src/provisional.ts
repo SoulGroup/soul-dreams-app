@@ -8,7 +8,7 @@ import { safeLog } from './safe-log.ts';
 import type { TableStep } from './steps-table.ts';
 
 /** The entries that take setup A's setting in setup B. */
-export const PROVISIONAL: readonly string[] = Object.freeze(['N-check']);
+export const PROVISIONAL: readonly string[] = Object.freeze(['N-check', 'U-check']);
 
 /** [table] with each of [ids] set as above. */
 export function provisional(table: readonly TableStep[], ids: readonly string[] = PROVISIONAL): readonly TableStep[] {

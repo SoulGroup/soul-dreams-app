@@ -13,25 +13,28 @@ const logged = (): { lines: string[]; restore: () => void } => {
   return { lines, restore: setSink((l) => lines.push(l)) };
 };
 
-test('the provisional entries are N-check alone', () => {
-  assert.deepEqual(PROVISIONAL, ['N-check']);
+test('the provisional entries are N-check and U-check', () => {
+  assert.deepEqual(PROVISIONAL, ['N-check', 'U-check']);
 });
 
-test("N-check takes setup A's setting in B, the rest as filed", () => {
+test("each takes setup A's setting in B, the rest as filed", () => {
   const real = readTable(INSTRUCTIONS);
   const log = logged();
   const made = provisional(real);
   log.restore();
-  const was = real.find((e) => e.id === 'N-check');
-  const now = made.find((e) => e.id === 'N-check');
-  assert.equal(was?.setups.B.model, 'claude-haiku-5-5', 'the filed table still has Haiku here');
-  assert.deepEqual(now?.setups.B, was?.setups.A);
-  assert.equal(now?.setups.B.model, 'claude-opus-5-5');
-  assert.deepEqual(now?.setups.A, was?.setups.A);
-  assert.deepEqual(made.filter((e) => e.id !== 'N-check'), real.filter((e) => e.id !== 'N-check'));
-  assert.deepEqual(log.lines, [`tableOverride ${STEPS.indexOf('N-check')}`]);
-  assert.equal(setupsFrom(made).B['N-check']?.model, 'claude-opus-5-5');
-  assert.equal(setupsFrom(real).B['N-check']?.model, 'claude-haiku-5-5');
+  for (const id of ['N-check', 'U-check']) {
+    const was = real.find((e) => e.id === id);
+    const now = made.find((e) => e.id === id);
+    assert.equal(was?.setups.B.model, 'claude-haiku-5-5', `the filed table still has Haiku for ${id}`);
+    assert.deepEqual(now?.setups.B, was?.setups.A, id);
+    assert.equal(now?.setups.B.model, 'claude-opus-5-5', id);
+    assert.deepEqual(now?.setups.A, was?.setups.A, id);
+    assert.equal(setupsFrom(made).B[id as 'N-check']?.model, 'claude-opus-5-5', id);
+    assert.equal(setupsFrom(real).B[id as 'N-check']?.model, 'claude-haiku-5-5', id);
+  }
+  const others = (t: typeof real) => t.filter((e) => e.id !== 'N-check' && e.id !== 'U-check');
+  assert.deepEqual(others(made), others(real));
+  assert.deepEqual(log.lines, [`tableOverride ${STEPS.indexOf('N-check')}`, `tableOverride ${STEPS.indexOf('U-check')}`]);
 });
 
 test('a table carrying it is left alone', () => {

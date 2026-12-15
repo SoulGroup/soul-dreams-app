@@ -11862,3 +11862,15 @@ Head's messages 58 and 59; K's `rule_after` in the second filing governs (instru
   writes as after a failure. No app log line (the server logs `reflectionLeftOut`).
 - Rows S845 to S857, A1723 to A1727.
 
+### Part 9, D198 and the run of 4ed9b0a (2026-12-15)
+
+- **The run** (setup B, `.scratch/live5`): five of six nights stopped at once on the Mac's own connection
+  (`UND_ERR_CONNECT_TIMEOUT` after 10 s, status 0, on the mirror or an opening turn); the server logged nothing for
+  them. One night ran whole: three readings, four composed, one replacement, no ceiling, six N calls (Opus), the
+  close given with a paragraph (`left_out` false).
+- **D198**: `U-check` joins `N-check` in `PROVISIONAL` (setup A's Opus in setup B), logged as `tableOverride`; the
+  night script, the diagnosis and the handler agree. Why: on the run of fda94f4 Haiku's U-check refused one close the
+  build's own rules had passed; Opus passed all four that reached it on the diagnosis run. The last run's one close
+  passed on Haiku, so the evidence is thin; the owner's standing instruction was to move it. Remove the id from
+  `PROVISIONAL` to undo. Row S858.
+
