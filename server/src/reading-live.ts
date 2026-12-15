@@ -296,7 +296,8 @@ export async function readLive(
       const declining = answer?.['kind'] === 'decline';
       const made = answer === null ? 'not_the_output' : checkBlock(answer, entry.label === second, weak, image);
       // How each try ended, as numbers (D191): the tradition's place, the attempt, then 0 passed, 1 and up the
-      // check the build refused it by, 20 N-check said no, 21 its verdict unreadable, 22 no answer; and the
+      // check the build refused it by, 20 N-check said no, 21 its verdict unreadable, 22 no answer, 23 an error that
+      // is not the model's in a place beyond the three offered; and the
       // tradition's place in the order.
       const tried = (outcome: number): void => safeLog('readingTried', [labels.indexOf(entry.label), attempt, outcome, index]);
       const logBroken = (at: number, kind: number, named: readonly unknown[]): void =>
@@ -326,7 +327,13 @@ export async function readLive(
   // have read; the readings shown are the first three of the order that read (rule_after (5), (10)). A night
   // with no chosen image composes nothing.
   const walked = chosen === null ? { readings: [], declines: [], launched: 0 } : await walk(ranked.length, async (index) => {
-    const outcome = await compose(index);
+    // A place beyond the three offered is speculative: an error that is not the model's (a key, a missing file) is
+    // that place failed, never the night's (Opus review, D91); one of the three offered ends the night.
+    const outcome = await compose(index).catch((error: unknown): Outcome<Block> => {
+      if (index < CAP) throw error;
+      safeLog('readingTried', [labels.indexOf((ranked[index] as Ranked).label), 0, 23, index]);
+      return { kind: 'failed' };
+    });
     usage.push(...(callsAt[index] ?? []));
     return outcome;
   });
@@ -341,8 +348,6 @@ export async function readLive(
   const shown: { label: string; index: number; block: Block }[] = byLabel;
   // The places at the end, as numbers: readings shown, declines shown, places composed, those beyond the three.
   safeLog('readingEnd', [shown.filter((x) => x.block.kind === 'reading').length, shown.filter((x) => x.block.kind === 'decline').length, walked.launched, beyond]);
-  // Rule_after (11): the time from the request to the first reading shown, in milliseconds.
-  safeLog('readingTimed', [Date.now() - started]);
 
   // O on each reading where another stands beside it: one sentence, N-check again, else the block stands without it.
   const readingsShown = shown.filter((s) => s.block.kind === 'reading');
@@ -409,6 +414,8 @@ export async function readLive(
     }
   }
   const secondShown = second !== null && readingsShown.some((s) => s.label === second);
+  // Rule_after (11): the time from the request to the readings ready to show, O and the arc inside it, in milliseconds.
+  safeLog('readingTimed', [Date.now() - started]);
   return { readings, band, usage, second: secondShown ? labels.indexOf(second) : null };
 }
 

@@ -241,6 +241,26 @@ test('the drawn tradition declining: nobody holds the second paragraph', async (
   assert.equal(read.second, null);
 });
 
+test('a thrown error beyond the three is a failed place', async () => {
+  const names = orderOf([['L1', 'L2', 'L3', 'L4', 'L5', 'L6'], labels.filter((l) => !['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].includes(l))]);
+  const rows: Row[] = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].map((label) => ({ label, fit: 'strong' as const }));
+  const late = night({ K: [rank(rows)], N: { [names[3] as string]: [new Error('invented failure')] } });
+  const read = await readLive(late.ask, request(), ctx());
+  assert.deepEqual(lensesOf(read).sort(), names.slice(0, 3).map(num).sort());
+  const early = night({ K: [rank(rows)], N: { [names[0] as string]: [new Error('invented failure')] } });
+  await assert.rejects(readLive(early.ask, request(), ctx()), /invented failure/);
+});
+
+test('the time logged includes O and the arc', async () => {
+  const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'strong' as const }));
+  const log = logged();
+  const { ask } = night({ K: [rank(rows)], delay: { O: 60 } });
+  await readLive(ask, request(), ctx());
+  log.restore();
+  const ms = Number((log.lines.find((l) => l.startsWith('readingTimed ')) ?? '').split(' ')[1]);
+  assert.ok(ms >= 60, `${ms}`);
+});
+
 test('every tradition failing is a night with no reading', async () => {
   const bad = JSON.stringify({ kind: 'reading' });
   const all = Object.fromEntries(labels.map((l) => [l, [bad, bad]]));

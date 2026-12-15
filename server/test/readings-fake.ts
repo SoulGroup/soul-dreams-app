@@ -102,7 +102,11 @@ export function night(script: Script) {
       const ms = script.delay?.[label] ?? 0;
       if (ms > 0) await new Promise((r) => setTimeout(r, ms));
     } else if (id === 'N-check' && label !== null) next = take(`N-check:${label}`, script['N-check']?.[label], pass);
-    else if (id === 'O') next = take('O', script.O, diverges);
+    else if (id === 'O') {
+      next = take('O', script.O, diverges);
+      const ms = script.delay?.['O'] ?? 0;
+      if (ms > 0) await new Promise((r) => setTimeout(r, ms));
+    }
     else if (id === 'K-check') next = take('K-check', script['K-check'], '{"fail":[]}');
     else {
       const queue = (script as Record<string, (string | Error)[] | undefined>)[id];

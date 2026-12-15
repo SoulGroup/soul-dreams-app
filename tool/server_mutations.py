@@ -2294,6 +2294,18 @@ ROWS = [
      'second: secondShown ? labels.indexOf(second) : null',
      'second: (secondShown || second !== null) && second ' '!== null ? labels.indexOf(second) : null',
      'test', 'the drawn tradition declining: nobody holds the second ' 'paragraph'),
+    ('S800', 'src/reading-live.ts',
+     'if (index < CAP) throw error;',
+     'if (index < 0) throw error;',
+     'test', 'a thrown error beyond the three is a failed place'),
+    ('S801', 'src/reading-live.ts',
+     'if (index < CAP) throw error;',
+     'throw error;',
+     'test', 'a thrown error beyond the three is a failed place'),
+    ('S802', 'src/reading-live.ts',
+     "safeLog('readingTimed', [Date.now() - started]);",
+     "safeLog('readingTimed', [0]);",
+     'test', 'the time logged includes O and the arc'),
 ]
 
 
