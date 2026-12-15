@@ -285,6 +285,76 @@ test('no answer: the error named by kind and code', async () => {
   assert.equal((await makeSend('https://example.test/', 'k', bare)('reading', {})).error, 'unknown');
 });
 
+// D199 (owner): a connection error alone (never a server answer) is tried once more after 5 s and logged, so a flaky
+// network does not spoil a run.
+const failWith = (name: string, code?: string): Error =>
+  Object.assign(new (name === 'TypeError' ? TypeError : Error)('words that must not travel'), code === undefined ? {} : { cause: Object.assign(new Error('inner'), { code }) });
+function flaky(steps: (Error | Response)[]) {
+  const urls: string[] = [];
+  const pauses: number[] = [];
+  const fetchFn = (async (url: string) => {
+    urls.push(url);
+    const next = steps.shift();
+    if (next === undefined) throw new Error('unscripted');
+    if (next instanceof Error) throw next;
+    return next;
+  }) as unknown as typeof fetch;
+  return { urls, pauses, send: makeSend('https://example.test/', 'k', fetchFn, async (ms) => void pauses.push(ms)) };
+}
+
+test('a connection error is tried once more, and logged', async () => {
+  for (const code of ['UND_ERR_CONNECT_TIMEOUT', 'ECONNRESET', 'UND_ERR_SOCKET']) {
+    const f = flaky([failWith('TypeError', code), new Response('{"ok":1}', { status: 200 })]);
+    const log = logged();
+    const reply = await f.send('opening', { lang: 'en' });
+    log.restore();
+    assert.deepEqual([reply.status, reply.body], [200, { ok: 1 }], code);
+    assert.deepEqual(f.pauses, [5000], code);
+    assert.equal(f.urls.length, 2, code);
+    assert.deepEqual(log.lines, ['connectionRetry 1'], code);
+  }
+});
+
+test('a second connection error fails the route', async () => {
+  const f = flaky([failWith('TypeError', 'UND_ERR_CONNECT_TIMEOUT'), failWith('TypeError', 'UND_ERR_CONNECT_TIMEOUT')]);
+  const log = logged();
+  const reply = await f.send('mirror', {});
+  log.restore();
+  assert.deepEqual([reply.status, reply.error], [0, 'TypeError UND_ERR_CONNECT_TIMEOUT']);
+  assert.equal(f.urls.length, 2);
+  assert.deepEqual(log.lines, ['connectionRetry 0']);
+});
+
+test('an answer or a timeout is never retried', async () => {
+  for (const status of [400, 429, 502, 504]) {
+    const f = flaky([new Response('{}', { status })]);
+    assert.equal((await f.send('reading', {})).status, status);
+    assert.equal(f.urls.length, 1, String(status));
+  }
+  const other: Error[] = [new DOMException('too long', 'TimeoutError') as unknown as Error, failWith('Error'), failWith('TypeError', 'ENOTAKNOWNCODE'), failWith('TypeError')];
+  for (const failure of other) {
+    const f = flaky([failure]);
+    const log = logged();
+    assert.equal((await f.send('reading', {})).status, 0);
+    log.restore();
+    assert.equal(f.urls.length, 1);
+    assert.deepEqual([f.pauses, log.lines], [[], []]);
+  }
+});
+
+test('the retry sends the same request', async () => {
+  const bodies: string[] = [];
+  const fetchFn = (async (_url: string, init: RequestInit) => {
+    bodies.push(String(init.body));
+    if (bodies.length === 1) throw failWith('TypeError', 'ECONNRESET');
+    return new Response('{}', { status: 200 });
+  }) as unknown as typeof fetch;
+  const log = logged();
+  await makeSend('https://example.test/', 'k', fetchFn, async () => {})('opening', { lang: 'en', x: [1] });
+  log.restore();
+  assert.deepEqual(bodies, ['{"lang":"en","x":[1]}', '{"lang":"en","x":[1]}']);
+});
+
 test('a route with no answer saves its error beside the status', async () => {
   const server = fake();
   const send = async (route: Route, body: unknown): Promise<Reply> =>

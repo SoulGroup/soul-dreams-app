@@ -2,9 +2,11 @@
 // process, against Anthropic, with the reading's rejections counted: which clause of N-check's list each rejected
 // reading broke, and how many rejections the build's own check made against how many the model check made. With
 // --checks A the check steps run setup A's models (Opus) on setup B's composers, to see whether Haiku's N-check
-// refuses what Opus passes. Counts only: a rule's words, a reading's words and a dream's words reach no file and no
-// log (R3). Run through run.ts with --live; the owner only (R13); never against a real night (R2).
+// refuses what Opus passes. Counts only in diagnosis.json and the log: a rule's words, a reading's words and a dream's
+// words reach neither (R3); the N-check refusals' words go to refusals.json for the export, on invented nights. Run through run.ts with --live; the owner only (R13); never against a real night (R2).
+import { createHash } from 'node:crypto';
 import type { Reply } from '../src/door.ts';
+import type { ReadingEvent } from '../src/reading-live.ts';
 import { provisional } from '../src/provisional.ts';
 import type { TableStep } from '../src/steps-table.ts';
 
@@ -39,15 +41,27 @@ export interface Counts {
   nCheckBy: Record<string, number>;
 }
 
-/** What the reading steps' rejections add up to, between one flush and the next. */
+/** An N-check refusal as the export keeps it (head's message 60 item 2): where, the K entry, the reading, what N-check cited. */
+export interface Refusal {
+  readonly index: number;
+  readonly attempt: number;
+  readonly entry: NonNullable<ReadingEvent['at']>['entry'];
+  readonly reading: string;
+  readonly cited: readonly string[];
+  /** Each cited rule's place in N-check's list and its words there; null both where it is none of them. */
+  readonly clauses: readonly { readonly place: number | null; readonly text: string | null }[];
+}
+
+/** What the reading steps' rejections add up to, between one flush and the next; and the N-check refusals kept whole. */
 export class Tally {
   private counts: Counts = { exact: 0, exactBy: {}, nCheck: 0, nCheckBy: {} };
+  private refused: Refusal[] = [];
   private readonly clauses: readonly string[];
   constructor(clauses: readonly string[]) {
     this.clauses = clauses;
   }
 
-  hear(event: { check: 'exact' | 'N-check'; broken: readonly string[] }): void {
+  hear(event: ReadingEvent): void {
     const c = this.counts;
     if (event.check === 'exact') {
       c.exact++;
@@ -61,6 +75,18 @@ export class Tally {
       const name = at < 0 ? 'none' : String(at);
       c.nCheckBy[name] = (c.nCheckBy[name] ?? 0) + 1;
     }
+    if (event.at === undefined) return;
+    this.refused.push({
+      index: event.at.index,
+      attempt: event.at.attempt,
+      entry: event.at.entry,
+      reading: event.at.reading,
+      cited: event.broken,
+      clauses: event.broken.map((b) => {
+        const place = clauseOf(this.clauses, b);
+        return { place: place < 0 ? null : place, text: place < 0 ? null : (this.clauses[place] ?? null) };
+      }),
+    });
   }
 
   /** What was heard since the last flush, and a fresh start. */
@@ -69,6 +95,21 @@ export class Tally {
     this.counts = { exact: 0, exactBy: {}, nCheck: 0, nCheckBy: {} };
     return out;
   }
+
+  /** The N-check refusals heard since the last flush, and a fresh start. */
+  flushRefusals(): Refusal[] {
+    const out = this.refused;
+    this.refused = [];
+    return out;
+  }
+}
+
+/** The digest of a night's dreams: what ties a refusals file to its fixture night. */
+export const dreamsDigest = (dreams: readonly string[]): string => createHash('sha256').update(JSON.stringify(dreams)).digest('hex');
+
+/** A night's refusals file (beside diagnosis.json): invented nights only, the model that checked, the refusals. */
+export function refusalsFile(parts: { night: string; dreams: readonly string[]; model: string; checks: 'A' | 'B'; refusals: readonly Refusal[] }) {
+  return { night: parts.night, dreamsDigest: dreamsDigest(parts.dreams), model: parts.model, checks: parts.checks, refusals: parts.refusals };
 }
 
 type Door = (event: { rawPath: string; headers: Record<string, string>; body?: string; isBase64Encoded?: boolean; requestContext: { http: { method: string } } }) => Promise<Pick<Reply, 'statusCode'> & { body?: string }>;

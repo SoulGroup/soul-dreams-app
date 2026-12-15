@@ -20,6 +20,7 @@
 //   node scripts/run.ts known-bad --live --via anthropic --out <folder> [--fixtures <folder>]
 //   node scripts/run.ts night --live --server <url> --defines <file> --out <folder> [--setup A|B] [--nights k1,k2] [--seed N]
 //   node scripts/run.ts diagnose --live --defines <file> --out <folder> [--checks A|B] [--nights k1,k2] [--seed N]
+//   node scripts/run.ts export --from <diagnosis folder> --out <file>
 // night drives the deployed server's routes for each invented night (night.ts);
 // the key is the define file's BETA_KEY, and nothing is sent to Anthropic by it.
 // A known-bad fixture is <folder>/<check id>.json: {"inputs": [<the check's tail>, ...]}; the run
@@ -38,7 +39,8 @@ import { type LogEvent, safeLog, setSink } from '../src/safe-log.ts';
 import { readSchemas } from '../src/schemas.ts';
 import { readTable, setupsFrom } from '../src/steps-table.ts';
 import { runCases } from './cases.ts';
-import { clausesOf, localFetch, mixedTable, Tally } from './diagnose.ts';
+import { clausesOf, localFetch, mixedTable, refusalsFile, Tally } from './diagnose.ts';
+import { exportRefusals } from './export-model-work.ts';
 import { type KnownBad, knownBad } from './known-bad.ts';
 import { fixturesFrom } from './known-bad-fixtures.ts';
 import { knownBadTables } from './known-bad-table.ts';
@@ -80,6 +82,8 @@ const realReach = async (): Promise<Reach> => ({
 
 export async function main(argv: readonly string[], reach?: Reach): Promise<number> {
   const [what] = argv;
+  // The export reaches no model and no network: it needs no --live.
+  if (what === 'export') return exportFile(argv);
   if (!argv.includes('--live')) throw new Error('not-live');
   if (what === 'night') return night(argv, reach);
   if (what === 'diagnose') return diagnose(argv, reach);
@@ -186,6 +190,14 @@ async function night(argv: readonly string[], reach?: Reach): Promise<number> {
   return result.failed === 0 && result.mismatched === 0 ? 0 : 1;
 }
 
+/** The export for Model Work (head's message 60 item 2): `export --from <diagnosis folder> --out <file>`; invented nights only. */
+function exportFile(argv: readonly string[]): number {
+  const raw = JSON.parse(readFileSync(new URL('../../fixtures/invented-nights.json', import.meta.url), 'utf8')) as { nights: NightFixture[] };
+  const made = exportRefusals(flag(argv, '--from'), raw.nights);
+  writeFileSync(flag(argv, '--out'), JSON.stringify(made, null, 1));
+  return 0;
+}
+
 /** The server's lines a diagnosis says on the screen: a route that failed, a model that failed, the run's end. */
 const SAID = /^(routeFailed|scriptEnd|mirrorFailed|modelFailed)( |$)/;
 
@@ -247,7 +259,13 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
       save: (name, file, value) => {
         mkdirSync(join(out, name), { recursive: true });
         writeFileSync(join(out, name, `${file}.json`), JSON.stringify(value, null, 1));
-        if (file === 'reading') writeFileSync(join(out, name, 'diagnosis.json'), JSON.stringify({ checks, ...tally.flush(), log: lines.splice(0) }, null, 1));
+        if (file === 'reading') {
+          writeFileSync(join(out, name, 'diagnosis.json'), JSON.stringify({ checks, ...tally.flush(), log: lines.splice(0) }, null, 1));
+          // The N-check refusals whole, for the Model Work export: invented nights only, tied to their fixture by its digest.
+          const dreams = raw.nights.find((n) => n.key === name)?.dreams ?? [];
+          const model = setup['N-check']?.model ?? '';
+          writeFileSync(join(out, name, 'refusals.json'), JSON.stringify(refusalsFile({ night: name, dreams, model, checks, refusals: tally.flushRefusals() }), null, 1));
+        }
         if (file === 'reflection') writeFileSync(join(out, name, 'close-log.json'), JSON.stringify({ log: lines.splice(0) }, null, 1));
       },
       ...(argv.includes('--nights') ? { only: flag(argv, '--nights').split(',') } : {}),

@@ -11874,3 +11874,22 @@ Head's messages 58 and 59; K's `rule_after` in the second filing governs (instru
   passed on Haiku, so the evidence is thin; the owner's standing instruction was to move it. Remove the id from
   `PROVISIONAL` to undo. Row S858.
 
+### Part 9, D199 and the run of 53e6264 (2026-12-15)
+
+- **The run** (setup B, `.scratch/live6`): six of six nights ran whole, every close with a paragraph, none left out.
+  Three nights showed three readings, three showed two (the ceiling of six reached); N ran 6 to 11 times a night.
+- **Connection retry** (`scripts/night.ts`, `makeSend`): a request that failed with a connect timeout or a socket
+  reset (`UND_ERR_CONNECT_TIMEOUT`, `UND_ERR_SOCKET`, `ECONNRESET`, `ECONNREFUSED`, `EPIPE`, `ENOTFOUND`,
+  `EAI_AGAIN`, `ENETUNREACH`, `EHOSTUNREACH`) is sent once more after 5 s and `connectionRetry <route>` is logged. A
+  server answer, a wait running out (`TimeoutError`) and an unknown error are never retried. Rows S859 to S864.
+- **Export for Model Work** (head's message 60 item 2; `scripts/export-model-work.ts`, `run.ts export`): the
+  deployed server's responses and logs hold no refused reading and no N-check answer (by design, R3), so a night
+  run's folder cannot give the export. The diagnosis (invented nights, in this process) now writes `refusals.json`
+  beside `diagnosis.json`: each N-check refusal with its place and attempt, its K entry, the reading refused, the
+  rules N-check cited (its own words) and each one's place and words in N-check's list. N-check's answer has no
+  separate reason (`pass`, `broken` only), so the cited rules are the reasons. The export reads only those files and
+  the fixtures, refuses a folder that is not a fixture night (`not-invented`), an account whose digest is not the
+  fixture's, a file not whole (`no-refusals`) and a check that was not Opus (`not-opus`). Rows S865 to S874. The
+  runner's glue that writes `refusals.json` is not under a test of its own (a whole night needs the model).
+- **Q17** (stable clause ids, the recomposition told ids and clause text): waits for Model Work's next zip.
+

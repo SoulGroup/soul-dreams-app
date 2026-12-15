@@ -52,6 +52,7 @@ test('the events are these', () => {
     'correctionFailed',
     'scriptStep',
     'scriptEnd',
+    'connectionRetry',
     'modelFailed',
     'routeFailed',
     'markersPlaced',

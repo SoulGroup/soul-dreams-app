@@ -237,6 +237,29 @@ test('a reflection whose check says no: the check logged', async () => {
   assert.deepEqual(again.lines, [`answerRefused ${place('U-check')} 2`, `answerRefused ${place('U-check')} 2`, 'reflectionLeftOut 2']);
 });
 
+// Head's message 60 item 2: an N-check refusal carries where it was (the place, the attempt), its K entry and the
+// reading refused, for the Model Work export; the build's own check's refusal carries none of it.
+test('an N-check refusal is heard with its place and reading', async () => {
+  const heard: { check: string; at: unknown }[] = [];
+  readingObserver.current = (e) => heard.push({ check: e.check, at: e.at });
+  try {
+    const broken = JSON.stringify({ pass: false, broken: ['[rules N]'] });
+    const wrong = JSON.stringify({ kind: 'reading' });
+    const { ask } = asNight({ K: [rank(rows1)], N: { L1: [wrong, block('L1')] }, 'N-check': { L1: [broken, pass] } });
+    await readLive(ask, request(), ctx());
+  } finally {
+    readingObserver.current = null;
+  }
+  assert.deepEqual(heard.map((h) => h.check), ['exact', 'N-check']);
+  assert.equal(heard[0]?.at, undefined);
+  const at = heard[1]?.at as { index: number; attempt: number; entry: { label: string; fit: string; image: unknown; evidence: string[]; needs: string[] }; reading: string };
+  assert.equal(at.attempt, 1);
+  assert.equal(at.entry.label, 'L1');
+  assert.deepEqual(Object.keys(at.entry).sort(), ['evidence', 'fit', 'image', 'label', 'needs']);
+  assert.equal(typeof at.index, 'number');
+  assert.match(at.reading, /reads "a door"/);
+});
+
 // The Dev diagnosis (head's message 58 item 3): what failed a try, by the check, only where an observer is set.
 test('the diagnosis hears each failed try', async () => {
   assert.equal(readingObserver.current, null);

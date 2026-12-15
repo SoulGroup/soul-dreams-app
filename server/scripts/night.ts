@@ -110,27 +110,46 @@ function errorKind(failure: unknown): string {
   return typeof code === 'string' ? `${failure.name} ${code}` : failure.name;
 }
 
-/** The server's route as the phone calls it: a POST with the key as a bearer and nothing else of the caller. */
-export function makeSend(server: string, key: string, fetchFn: typeof fetch): Send {
+/** The kinds of failed request that are the connection's, never the server's answer or a wait running out. */
+const CONNECTION = /^TypeError (UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET|ECONNRESET|ECONNREFUSED|EPIPE|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH)$/;
+
+/** How long a connection error waits before its one more try. */
+const RETRY_AFTER_MS = 5000;
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The server's route as the phone calls it: a POST with the key as a bearer and nothing else of the caller. A
+ * connection error (a connect timeout, a socket reset; never an answer, never a wait running out) is tried once more
+ * after five seconds and logged, so a flaky network does not spoil a run (D199).
+ */
+export function makeSend(server: string, key: string, fetchFn: typeof fetch, pause: (ms: number) => Promise<void> = sleep): Send {
   return async (route, body) => {
     const started = Date.now();
-    try {
-      const response = await fetchFn(new URL(route, server).toString(), {
-        method: 'POST',
-        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(WAIT_MS),
-      });
-      let json: unknown = null;
+    const once = async (): Promise<Reply> => {
       try {
-        json = JSON.parse(await response.text());
-      } catch {
-        json = null;
+        const response = await fetchFn(new URL(route, server).toString(), {
+          method: 'POST',
+          headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(WAIT_MS),
+        });
+        let json: unknown = null;
+        try {
+          json = JSON.parse(await response.text());
+        } catch {
+          json = null;
+        }
+        return { status: response.status, body: json, ms: Date.now() - started };
+      } catch (failure) {
+        return { status: 0, body: null, ms: Date.now() - started, error: errorKind(failure) };
       }
-      return { status: response.status, body: json, ms: Date.now() - started };
-    } catch (failure) {
-      return { status: 0, body: null, ms: Date.now() - started, error: errorKind(failure) };
-    }
+    };
+    const first = await once();
+    if (first.status !== 0 || first.error === undefined || !CONNECTION.test(first.error)) return first;
+    safeLog('connectionRetry', [ROUTES.indexOf(route)]);
+    await pause(RETRY_AFTER_MS);
+    return once();
   };
 }
 

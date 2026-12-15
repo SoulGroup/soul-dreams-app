@@ -46,10 +46,22 @@ import { safeLog } from './safe-log.ts';
 
 /**
  * Where the Dev diagnosis listens (head's message 58 item 3): each try that failed, by the check that refused it and
- * the rules N-check named. Never set by a deployed server; only the diagnosis script sets it, and what it keeps is
- * counts (R3). Nothing is recorded or logged from here.
+ * the rules N-check named. Never set by a deployed server; only the diagnosis script sets it, on invented nights (R2):
+ * what it keeps is counts, and for an N-check refusal the words of the refusal, in a file for the export only (R3).
+ * Nothing is recorded or logged from here.
  */
-export const readingObserver: { current: ((event: { check: 'exact' | 'N-check'; broken: readonly string[] }) => void) | null } = { current: null };
+export interface ReadingEvent {
+  readonly check: 'exact' | 'N-check';
+  readonly broken: readonly string[];
+  /** An N-check refusal only (head's message 60 item 2): where it was, its K entry and the reading refused. */
+  readonly at?: {
+    readonly index: number;
+    readonly attempt: number;
+    readonly entry: { readonly label: string; readonly fit: string; readonly image: unknown; readonly evidence: readonly string[]; readonly needs: readonly string[] };
+    readonly reading: string;
+  };
+}
+export const readingObserver: { current: ((event: ReadingEvent) => void) | null } = { current: null };
 
 /** A reading as the phone keeps it: its tradition (W13's place), its words, its kind, its why-line (W12 heads it). */
 export interface LiveReading {
@@ -319,7 +331,11 @@ export async function readLive(
       if (verdictPassed === true) return { kind: 'reading', block: made };
       const broken = Array.isArray(verdict.answer?.['broken']) ? (verdict.answer?.['broken'] as unknown[]) : [];
       // Where the Dev diagnosis asks (never in a deployed server), the rules N-check named, counted by its caller.
-      readingObserver.current?.({ check: 'N-check', broken: broken.filter((b): b is string => typeof b === 'string') });
+      readingObserver.current?.({
+        check: 'N-check',
+        broken: broken.filter((b): b is string => typeof b === 'string'),
+        at: { index, attempt, entry: { label: entry.label, fit: entry.fit, image: entry.image, evidence: entry.evidence, needs: entry.needs }, reading: [made.whyText, textOf(made)].join('\n\n') },
+      });
       failedCheck = { broken: broken.filter((b): b is string => typeof b === 'string' && b.trim() !== '' && rules.includes(b)) };
     }
     return { kind: 'failed' };

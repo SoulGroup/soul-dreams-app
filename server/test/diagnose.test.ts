@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../scripts/run.ts';
 import { setSink } from '../src/safe-log.ts';
-import { clauseOf, clausesOf, localFetch, mixedTable, Tally } from '../scripts/diagnose.ts';
+import { clauseOf, clausesOf, localFetch, mixedTable, refusalsFile, Tally } from '../scripts/diagnose.ts';
 import { readTable } from '../src/steps-table.ts';
 
 const text = [
@@ -129,4 +129,36 @@ test('the diagnosis says why it stops', async () => {
   assert.ok(lines.some((l) => /^routeFailed \d+ \d+ 502$/.test(l)), lines.join('|'));
   assert.ok(lines.includes('scriptEnd 1 1'), lines.join('|'));
   assert.equal(lines.some((l) => l.startsWith('scriptStep') || l.startsWith('modelUsage')), false, 'the night files hold the rest');
+});
+
+// Head's message 60 item 2: the refusals of N-check kept apart from the counts, for the Model Work export.
+const at = { index: 2, attempt: 1, entry: { label: 'L1', fit: 'some', image: { word: 'w', dream: 1 }, evidence: ['e'], needs: [] }, reading: 'r text' };
+
+test('an N-check refusal is kept with its clause', () => {
+  const t = new Tally(['first clause', 'second clause here']);
+  t.hear({ check: 'exact', broken: ['code'], at });
+  t.hear({ check: 'N-check', broken: ['second clause here', 'a rule not in the list'] });
+  t.hear({ check: 'N-check', broken: ['second clause here', 'a rule not in the list'], at });
+  t.hear({ check: 'N-check', broken: [], at: { ...at, attempt: 0 } });
+  const kept = t.flushRefusals();
+  assert.equal(kept.length, 2);
+  assert.deepEqual(kept[0], {
+    index: 2,
+    attempt: 1,
+    entry: at.entry,
+    reading: 'r text',
+    cited: ['second clause here', 'a rule not in the list'],
+    clauses: [{ place: 1, text: 'second clause here' }, { place: null, text: null }],
+  });
+  assert.deepEqual(kept[1]?.cited, []);
+  assert.deepEqual(t.flushRefusals(), []);
+  assert.equal(t.flush().nCheck, 3, 'the counts are as before');
+});
+
+test('the refusals file names the night and the model', () => {
+  const file = refusalsFile({ night: 'two-dreams-en', dreams: ['a', 'b'], model: 'claude-opus-5-5', checks: 'B', refusals: [] });
+  assert.deepEqual(Object.keys(file).sort(), ['checks', 'dreamsDigest', 'model', 'night', 'refusals']);
+  assert.equal(file.night, 'two-dreams-en');
+  assert.match(file.dreamsDigest, /^[0-9a-f]{64}$/);
+  assert.notEqual(file.dreamsDigest, refusalsFile({ night: 'two-dreams-en', dreams: ['a', 'c'], model: 'claude-opus-5-5', checks: 'B', refusals: [] }).dreamsDigest);
 });
