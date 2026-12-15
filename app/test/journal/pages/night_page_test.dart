@@ -105,6 +105,7 @@ void main() {
     bool personal = false,
     Painter? painter,
     ReflectSend? reflect,
+    Close? close,
   }) async {
     // The test's own 800 by 600, where the foot's two buttons do not fill
     // the row, or a phone.
@@ -126,6 +127,7 @@ void main() {
     }
     if (readings != null) {
       n = n.withOpening(opening).withReadings(readings);
+      if (close != null) n = n.withClose(close);
       await h.store.save(n);
     }
     // A first read that fails leaves the page blank, with no picture.
@@ -1211,6 +1213,55 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // D199 (owner): every answer stays on the page as the dreamer's own bubble, in order, so the night reads as one
+  // exchange, and reopening the night shows them all. The night's file holds what is needed: the opening's turns with
+  // their answers, the close's invitations with theirs, the writes and the reflections, each in its place.
+  testWidgets('a night reopened: every answer a bubble, in order', (tester) async {
+    final opening = Opening(turns: [
+      Turn(TurnKind.stoodOut, answer: '[stood out]'),
+      Turn(TurnKind.question, line: '[STAND-IN · question 1]', answer: '[answer one]'),
+      Turn(TurnKind.stance, answer: '[stance]'),
+    ]);
+    final at = DateTime.utc(2026, 6, 3, 8);
+    final close = Close(
+      asked: [Asked(AskKind.response, answer: '[response]'), Asked(AskKind.night, answer: '[night]'), Asked(AskKind.waking, answer: '[waking]')],
+      met: true,
+      writes: [Write('[write one]', at), Write('[write two]', at.add(const Duration(minutes: 5)))],
+      reflections: [Reflection('[a reflection]', at.add(const Duration(minutes: 1)))],
+      last: at.add(const Duration(minutes: 5)),
+    );
+    final q = quick();
+    await open(tester, read: isRead, readings: three, opening: opening, close: close, reader: q.reader, send: q.send, reflect: (_) async {
+      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false);
+    });
+    await tall(tester);
+    final order = <Finder>[
+      find.text('[stood out]'),
+      find.text('[answer one]'),
+      find.text('[stance]'),
+      find.byKey(NightPage.readingKey(0)),
+      find.byKey(NightPage.readingKey(2)),
+      find.byKey(CloseView.answerKey(AskKind.response)),
+      find.byKey(CloseView.answerKey(AskKind.night)),
+      find.byKey(CloseView.answerKey(AskKind.waking)),
+      find.byKey(CloseView.writeKey(0)),
+      find.byKey(CloseView.reflectionKey(0)),
+      find.byKey(CloseView.writeKey(1)),
+    ];
+    final tops = <double>[];
+    for (final f in order) {
+      expect(f, findsOneWidget);
+      tops.add(tester.getRect(f).top);
+    }
+    for (var i = 1; i < tops.length; i++) {
+      expect(tops[i], greaterThan(tops[i - 1]), reason: 'at $i');
+    }
+    // Each answer is its own bubble, the dreamer's.
+    for (final words in ['[stood out]', '[answer one]', '[stance]', '[response]', '[night]', '[waking]', '[write one]', '[write two]']) {
+      expect(find.widgetWithText(DreamBubble, words), findsOneWidget, reason: words);
+    }
+  });
+
   testWidgets('a read night: MP·20, "The Readings", the readings in order, left', (tester) async {
     await open(tester, readings: three, read: isRead);
     await tall(tester);
@@ -1289,21 +1340,23 @@ void main() {
     }
   });
 
-  // D189 (owner, Q14): W12 stands as W13 does.
-  test("Dev and founder head the why-line in English", () {
-    expect(whyHead(flavor: 'dev'), same(EnglishOnlyLines.W12));
-    expect(whyHead(flavor: 'founder'), same(EnglishOnlyLines.W12));
-    expect(whyHead(flavor: 'tester'), same(Lines.W12));
-    expect(whyHead(flavor: null), same(Lines.W12));
+  // D199 (owner): a reading opens straight into its paragraphs; neither W12 nor the why-line shows. The why-line
+  // stays in the night's record.
+  test('a reading is its paragraphs alone', () {
+    final r = Reading(0, '[t]', why: '[why]');
+    expect(readingText(r), '[t]');
+    expect(readingText(Reading(0, '[t]')), '[t]');
+    expect(readingText(Reading(6, '[t]', kind: ReadingKind.arc, why: '[why]')), '[t]');
   });
 
-  test('a why-line follows its English head in Dev', () {
-    final r = Reading(0, '[t]', why: '[why]');
-    expect(readingText(r, Lang.en, flavor: 'dev'), 'Looking at: [why]\n\n[t]');
-    expect(readingText(r, Lang.en, flavor: 'founder'), 'Looking at: [why]\n\n[t]');
-    expect(readingText(r, Lang.en, flavor: 'tester'), '[W12] [why]\n\n[t]');
-    expect(readingText(r, Lang.sv, flavor: 'dev'), '[W12] [why]\n\n[t]');
-    expect(readingText(Reading(0, '[t]'), Lang.en, flavor: 'dev'), '[t]');
+  testWidgets('a why-line is kept, not shown', (tester) async {
+    await open(tester, readings: [Reading(0, '[t0]', why: '[why0]'), Reading(2, '[t2]', why: '[why2]')]);
+    expect(find.text('[t0]', skipOffstage: false), findsOneWidget);
+    expect(find.text('[t2]', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('[why', skipOffstage: false), findsNothing);
+    expect(find.textContaining('Looking at', skipOffstage: false), findsNothing);
+    expect(find.textContaining('[W12]', skipOffstage: false), findsNothing);
+    expect((await h.journal.night(n.id))!.readings!.map((r) => r.why), ['[why0]', '[why2]']);
   });
 
   test('the Swedish names stay owed, in Dev as in the testers', () {

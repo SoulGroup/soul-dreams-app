@@ -11893,3 +11893,15 @@ Head's messages 58 and 59; K's `rule_after` in the second filing governs (instru
   runner's glue that writes `refusals.json` is not under a test of its own (a whole night needs the model).
 - **Q17** (stable clause ids, the recomposition told ids and clause text): waits for Model Work's next zip.
 
+### Part 9, D199 (the founder's look) (2026-12-15)
+
+- **(a)** A reading shows its paragraphs alone under the tradition's name: `readingText(r)` is `r.text`; W12 and the
+  why-line are not on the screen, and `whyHead` is gone. The why-line stays in the night's record (a test reads it
+  back from the journal). Rows A1728, A1729; five stale rows of the old plain look removed.
+- **(b)** Already built and tested: the opening's turns, the close's invitations and the space's writes each stay as the
+  dreamer's bubble after a send, the field emptied; reopening shows them. A new test holds a reopened read night's whole
+  exchange in order (the opening, the readings, the invitations, the writes and a reflection). The night's file holds
+  all of it (opening turns with answers; close asked, writes, reflections with their times): no storage change.
+  Question 28 of orchestration-questions-3 asks what the look showed; one difference found, an unread night with a
+  begun opening shows none of its turns on its page.
+

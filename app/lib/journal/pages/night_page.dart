@@ -95,29 +95,15 @@ String lensLabel(Line line, int lens, Lang lang) {
 Line lensNames({String? flavor = appFlavor}) =>
     flavor == Flavour.dev.name || flavor == Flavour.founder.name ? EnglishOnlyLines.W13 : Lines.W13;
 
-/// The line that heads a why-line (W12), chosen as the tradition names are
-/// (D189, Q14): English-only in Dev and the founder's app, the register's own
-/// for testers.
-Line whyHead({String? flavor = appFlavor}) =>
-    flavor == Flavour.dev.name || flavor == Flavour.founder.name ? EnglishOnlyLines.W12 : Lines.W12;
-
 /// A reading's label: its tradition's, or the arc's (MP·52) with it.
 String readingLabel(Reading r, Lang lang, {String? flavor = appFlavor}) {
   final tradition = lensLabel(lensNames(flavor: flavor), r.lens, lang);
   return r.kind == ReadingKind.arc ? Lines.MP_52(tradition: tradition).text(lang) : tradition;
 }
 
-/// A reading's words as its bubble shows them, in the plainest form the
-/// bubble allows (D183, TO TRY: Product refines the look later): its
-/// why-line after W12 (its handle while W12 has no words, R1), then its
-/// paragraphs, a blank line between.
-String readingText(Reading r, Lang lang, {String? flavor = appFlavor}) {
-  final why = r.why;
-  if (why == null) return r.text;
-  final line = whyHead(flavor: flavor);
-  final head = line.written ? line.text(lang) : '[${line.handle}]';
-  return [[head, why].join(' '), r.text].join('\n\n');
-}
+/// A reading's words as its bubble shows them (D199): its paragraphs alone, a blank line between. Its why-line is
+/// kept in the night's record and not shown, and nothing heads it (W12 is not used).
+String readingText(Reading r) => r.text;
 
 /// A read night's jump buttons, in MP·77's order (C18-P; D119 item 4).
 enum Jump {
@@ -784,7 +770,7 @@ class _NightPageState extends State<NightPage> {
           ReadingBubble(
             key: NightPage.readingKey(i),
             label: readingLabel(r, appLanguage),
-            text: readingText(r, appLanguage),
+            text: readingText(r),
           ),
           const SizedBox(height: StandIns.bubbleGap),
         ],

@@ -1,8 +1,8 @@
 // The opening and the readings composed by our server (the orchestration
 // plan's Task 14; D182, D183): D's lines come with the mirror and are kept;
 // a turn D composed a line for takes it; the server's state is kept whole
-// and sent back; a composed reading carries its kind and why-line, shown
-// plainly under W12 (TO TRY). Every word here is a placeholder (R2).
+// and sent back; a composed reading carries its kind and why-line, kept and
+// not shown (D199). Every word here is a placeholder (R2).
 import 'dart:convert';
 import 'dart:math';
 
@@ -259,10 +259,9 @@ void main() {
     });
   });
 
-  test('a reading shown plainly: W12, its why-line, its words', () {
-    final head = Lines.W12.written ? Lines.W12.text(Lang.en) : '[W12]';
-    expect(readingText(Reading(0, '[t]', why: '[why]'), Lang.en, flavor: 'tester'), '$head [why]\n\n[t]');
-    expect(readingText(Reading(0, '[t]'), Lang.en, flavor: 'tester'), '[t]');
+  test('a reading shown plainly: its words alone (D199)', () {
+    expect(readingText(Reading(0, '[t]', why: '[why]')), '[t]');
+    expect(readingText(Reading(0, '[t]')), '[t]');
     final arc = Reading(6, '[t]', kind: ReadingKind.arc);
     expect(readingLabel(arc, Lang.en), Lines.MP_52(tradition: readingLabel(Reading(6, '[t]'), Lang.en)).text(Lang.en));
   });

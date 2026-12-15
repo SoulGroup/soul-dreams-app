@@ -6550,11 +6550,9 @@ ROWS = [
      '(others < 1 && readings.isNotEmpty)) return null;',
      'test/readings/orchestration_test.dart', 'composed readings: kind, why-line, an arc after three'),
     # The readings shown plainly, TO TRY (D183).
-    ('A1692', 'lib/journal/pages/night_page.dart', '  if (why == null) return r.text;', '  if (why != null) return r.text;',
-     'test/readings/orchestration_test.dart', 'a reading shown plainly: W12, its why-line, its words'),
     ('A1693', 'lib/journal/pages/night_page.dart', '  return r.kind == ReadingKind.arc ? Lines.MP_52(tradition: tradition).text(lang) : tradition;',
      '  return r.kind == ReadingKind.decline ? Lines.MP_52(tradition: tradition).text(lang) : tradition;',
-     'test/readings/orchestration_test.dart', 'a reading shown plainly: W12, its why-line, its words'),
+     'test/readings/orchestration_test.dart', 'a reading shown plainly: its words alone (D199)'),
     # The close's invitations take D's lines (Task 14).
     ('A1694', 'lib/readings/close.dart', '    final line = out.isNotEmpty && out.last.kind == ' 'kind ? out.removeLast().line : lines?.forAsk(kind);',
      '    final line = out.isNotEmpty && out.last.kind ' '== kind ? out.removeLast().line : null;',
@@ -6638,20 +6636,6 @@ ROWS = [
      'lensLabel(lensNames(flavor: flavor), r.lens, lang)',
      'lensLabel(Lines.W13, r.lens, lang)',
      'test/journal/pages/night_page_test.dart', 'Dev labels a reading in English, testers by handle'),
-    ('A1714', 'lib/journal/pages/night_page.dart',
-     '? EnglishOnlyLines.W12 : Lines.W12;',
-     '? Lines.W12 : EnglishOnlyLines.W12;',
-     'test/journal/pages/night_page_test.dart', "Dev and founder head the why-line in English"),
-    ('A1715', 'lib/journal/pages/night_page.dart',
-     'Line whyHead({String? flavor = appFlavor}) =>\n'
-     '    flavor == Flavour.dev.name || flavor == Flavour.founder.name ?',
-     'Line whyHead({String? flavor = appFlavor}) =>\n'
-     '    flavor == Flavour.dev.name ?',
-     'test/journal/pages/night_page_test.dart', "Dev and founder head the why-line in English"),
-    ('A1716', 'lib/journal/pages/night_page.dart',
-     'final line = whyHead(flavor: flavor);',
-     'final line = Lines.W12;',
-     'test/journal/pages/night_page_test.dart', 'a why-line follows its English head in Dev'),
     # D194 (head's message 42 item 3): a night read with no reading is a night.
     ('A1717', 'lib/journal/pages/night_page.dart',
      'if (_night?.readings?.isEmpty != true) jump(Jump.readings',
@@ -6697,6 +6681,15 @@ ROWS = [
      "const _answerKeys = {'reflection', 'left_out', 'usage'};",
      "const _answerKeys = {'reflection', 'usage'};",
      'test/readings/close_test.dart', 'POST /reflection: the beta key and the request alone'),
+    ('A1728', 'lib/journal/pages/night_page.dart',
+     'String readingText(Reading r) => r.text;',
+     "String readingText(Reading r) => "
+     "r.why == null ? r.text : '${r.why}\\n\\n${r.text}';",
+     'test/journal/pages/night_page_test.dart', 'a reading is its paragraphs alone'),
+    ('A1729', 'lib/journal/pages/night_page.dart',
+     'text: readingText(r),',
+     'text: r.why ?? readingText(r),',
+     'test/journal/pages/night_page_test.dart', 'a why-line is kept, not shown'),
 ]
 
 
