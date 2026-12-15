@@ -1,9 +1,9 @@
 ## 6. Tests
 
-Draft 1's C1, C2, C4, C5 stand, English, with these changes: C1's payload assertions add "no declines, fresh seeded
-order"; reflection 1 may start from either write. C3 gains its English twin (CL-34).
+Draft 1's C1, C2, C4, C5 stand, English, with these changes: C1's payload assertions add "readings shown only, fresh
+seeded order"; reflection 1 may start from either write. C3 gains its English twin (CL-34).
 
-**Added.** C6 all-declines (CL-27). C7 unread-then-read (CL-28): the close's payload holds neither the earlier write nor
+**Added.** C6 a night with no readings (CL-27, restated to D195). C7 unread-then-read (CL-28): the close's payload holds neither the earlier write nor
 any site quoted before reading; the close's budget is three; the earlier reflection's where-phrase does not say "after
 the readings". C8 (CL-29): a remainder introducing a response quote with "In the dream:" fails. C9 (CL-30): "Tonight" in a
 remainder fails. C10 (CL-31): a composition with seven quotes fails the ceiling; the stand-in shows at most five and 120

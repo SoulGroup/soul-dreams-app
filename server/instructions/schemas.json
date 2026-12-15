@@ -793,7 +793,20 @@
        "image": {
         "anyOf": [
          {
-          "type": "string"
+          "type": "object",
+          "properties": {
+           "word": {
+            "type": "string"
+           },
+           "dream": {
+            "type": "integer"
+           }
+          },
+          "required": [
+           "word",
+           "dream"
+          ],
+          "additionalProperties": false
          },
          {
           "type": "null"
@@ -907,13 +920,6 @@
   "N": {
    "type": "object",
    "properties": {
-    "kind": {
-     "type": "string",
-     "enum": [
-      "reading",
-      "decline"
-     ]
-    },
     "why": {
      "type": "object",
      "properties": {
@@ -921,13 +927,20 @@
        "type": "integer"
       },
       "marker": {
-       "type": "string",
-       "enum": [
-        "a",
-        "b",
-        "c1",
-        "c2",
-        "d"
+       "anyOf": [
+        {
+         "type": "string",
+         "enum": [
+          "a",
+          "b",
+          "c1",
+          "c2",
+          "d"
+         ]
+        },
+        {
+         "type": "null"
+        }
        ]
       },
       "span": {
@@ -974,7 +987,6 @@
     }
    },
    "required": [
-    "kind",
     "why",
     "paragraphs"
    ],

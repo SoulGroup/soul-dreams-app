@@ -492,7 +492,7 @@
   },
   {
    "id": "K",
-   "name": "judge all twelve traditions' fit to this night (founder-ruled D191; Interpretation's ruling of 2026-12-03)",
+   "name": "rank all twelve traditions by fit to this night (D191, D195)",
    "document": "lens-practice",
    "role": "data",
    "system": "K.md",
@@ -526,8 +526,8 @@
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/K"
    },
-   "exact_check": "all twelve labels exactly once; fit one of four; above none: image is one of the candidates and evidence has at least one entry, each a verbatim substring of the account or of an answer to a clarifying question; none: image null, evidence empty; needs among the six kinds",
-   "rule_after": "[Head of Technology messages 23 and 24; Interpretation's review approved with changes, R1 and R2 confirmed] (1) An entry failing the exact check or K-check is treated as 'none'. (2) ORDER: by degree (strong, some, little, none), ties within a degree by the night's seed — never by K's order and never by which reading would be more striking. (3) OFFER the first three. (4) NEEDS never drop a tradition: each offered tradition's needs_not_told go to its N call as what the reading may not assume (C134-I item 2 as Interpretation now reads it). (5) REPLACEMENT: when an offered tradition cannot read in its own terms — N declines, or N fails its checks after its one recomposition — the next tradition down the same order takes its place, and so on. A decline is shown only when the order is exhausted: the last resort, never a filler. (6) IMAGE: each stands on its named image; a 'none' entry reached by replacement stands on the chain's chosen image. (7) WEAKER FIT: an entry at 'little' or 'none', and any replacement, is marked weaker fit for N (R1 confirmed). A 'none' reached by replacement stands on the chain's chosen image and reads as a weaker fit: one image, one paragraph, in its own terms, its characteristic question not put (R2 confirmed). (8) The score sets only length (Interpretation, Q2). SECOND PARAGRAPH at score 4-5: the seeded draw is among the shown readings in the full shape only; if none is in the full shape, no second paragraph that night. (9) Shown order is the night's seed, never the degree; the order and degrees stay in the night's record for Cohort 0, never shown. (10) SELECTION NEVER BY OUTPUT: replacements may be called speculatively, in parallel, to shorten the wait; which three show is decided by the order alone. A replacement takes a place only when the tradition above it declines, or fails its checks after its one recomposition — never because another reading came back first, longer, more striking or more comforting. Readings composed and not needed are discarded unshown and never compared or kept. (11) RECORD per night: replacements tried; time from the bridge answer to the first reading shown.",
+   "exact_check": "all twelve labels exactly once; fit one of four; above none: image.word is a candidate word and image.dream is a dream in which that word is a candidate, and evidence has at least one entry, each a verbatim substring of the account or of an answer to a clarifying question; none: image null, evidence empty; needs among the six kinds",
+   "rule_after": "[D195, founder-ruled; Head of Technology message 25 — RELAYED until filed] (0) NO IMAGE AT ALL: when the chain gives no candidate, K is not called; no readings; the close comes as on a night with no image. (0b) N-CHECK IS NEVER LOOSENED TO REACH THREE (message 26 item 6). (1) An entry failing the exact check or K-check is treated as 'none'. (2) ORDER: by degree (strong, some, little, none), ties within a degree by the night's seed. (3) COMPOSE THE TOP THREE, in parallel; only these three. No speculative calls. (4) Each reading has one recomposition on failing its checks. A reading failing after it is REPLACED by the next tradition down the order, composed only then. (5) CEILING: at most six traditions composed a night, each with its one recomposition, so at most twelve N calls (accepted, message 26). If three have not passed when the sixth has failed, those that passed show. If none passed, no readings show and the close comes as on a night with no image: its invitations, Waking Life, the reflections, Add to Journal; no arc, no press, no series question (Interpretation, item f). Nothing on screen marks a short night and nothing says why. Recorded 'ceiling reached', with which check failed for each attempt: 'exact' or 'N-check' only, never the rule N-check named — N-check's 'broken' list is discarded after use, so nothing is kept that would say what the account told [message 26 item 4: silent, nothing kept about the person; Q4]. (6) NO DECLINES: N has no decline output; a top-three tradition always reads. (7) IMAGE: each reads its named image, word and dream; a 'none' entry reads the chain's chosen image. (8) WEAKER FIT: fit 'little' or 'none', or any replacement: one image, one paragraph (R1, R2). (9) NEEDS never drop a tradition; they go to N as what the reading may not assume. (10) The score sets only length. SECOND PARAGRAPH at score 4-5: the seeded draw among shown readings in the full shape only; none in the full shape, none that night. (11) SELECTION NEVER BY OUTPUT: the three shown are the first three in order that passed; never chosen by which came back first, longer, more striking or more comforting. (12) SHOWN ORDER by the night's seed, never the degree. (13) RECORD per night, never shown: the degrees and order; traditions composed; N calls used; replacements; 'ceiling reached' if so; time from the bridge answer to the first reading shown.",
    "never_in_payload": [
     "the stood-out answer's own words",
     "stance",
@@ -538,8 +538,12 @@
     "anything about the dreamer"
    ],
    "exact_tests": [
-    "with replacements run in parallel and returning in any order, the three shown are always the first three in the order that read",
-    "a score-5 night whose three shown readings are all weaker fits has no second paragraph"
+    "three top-ranked readings pass: exactly three composed, three shown, no replacement call made",
+    "the second fails twice: the fourth is composed only after, and shown in its place; the shown three are the first three in order that passed",
+    "six traditions composed and two passed: two shown, 'ceiling reached' recorded with 'N-check' per failed attempt and no rule text, no seventh composed",
+    "a score-5 night whose three shown readings are all weaker fits has no second paragraph",
+    "the chain gives no candidate: K not called; the close comes",
+    "six traditions composed and none passed: no readings, no P, no Q, no X; the close comes; nothing on screen says why"
    ]
   },
   {
@@ -677,10 +681,10 @@
   },
   {
    "id": "N",
-   "name": "one reading or its decline",
+   "name": "one reading (D195: no declines)",
    "document": "lens-practice",
    "role": "compose",
-   "system": "N.md (with the weaker-fit and may-not-assume block, N-weaker-fit.md, folded in before THE DECLINE)",
+   "system": "N.md",
    "inserts_at_build": [],
    "request_layout": {
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
@@ -691,7 +695,7 @@
      "weaker fit: true|false",
      "this tradition's needs_not_told (what the reading may not assume)",
      "paragraph budget and second-paragraph dream (a weaker fit: one paragraph, in the image's dream)",
-     "the image with marker",
+     "the image: word, dream, and its marker or none",
      "unresolved images per dream (evidence only where verbatim in the account)",
      "canonical account; late tellings marked",
      "kept words: only with Life Context on AND the review returned (not yet)"
@@ -708,13 +712,13 @@
    },
    "max_output_tokens": 900,
    "runs": "after the budget, one per selected lens, in parallel",
-   "on_failure": "span failure: composed again once with the error named, then not offered; decline failure: next tradition with purchase, else empty slot",
+   "on_failure": "composed again once with the error named; failing again: replaced by the next tradition down K's order (K rule_after 4, 5)",
    "cohort_0": true,
    "output": {
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/N"
    },
-   "exact_check_additions": "outside quotations, none of: perhaps you, it may be that you, you might be, maybe you, you may be, it could be that you, you seem, you must be, suggests you, suggests that you, this shows that you, deep down you (a floor beneath the model check); a weaker fit: exactly one paragraph, in the why-line's dream, on the named image's words; a weaker fit never holds the second paragraph"
+   "exact_check_additions": "why.marker is one the image carries, or null only when the image carries none [Q3]; why.span inside the named image's words, in why.dream; a weaker fit: exactly one paragraph, in why.dream, its span inside the named image's words; a weaker fit never holds the second paragraph; outside quotations none of the phrase floor (perhaps you, it may be that you, you might be, maybe you, you may be, it could be that you, you seem, you must be, suggests you, suggests that you, this shows that you, deep down you)"
   },
   {
    "id": "N-check",
@@ -748,7 +752,8 @@
    "output": {
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/N-check"
-   }
+   },
+   "note": "Never fails a reading for being thin; fails a reading that says or implies it cannot read (D195), and one that treats as dream material or a symbol what the account tells as happening to the dreamer awake now (The Foundations §6; message 26 item 4). Silent: the 'broken' list is used to compose again once and is then discarded; nothing is kept that would say what the account told."
   },
   {
    "id": "O",
@@ -811,7 +816,7 @@
     "effort": "medium"
    },
    "max_output_tokens": 700,
-   "runs": "multi-dream night, a lens with a night account whose reading was shown; never on the all-declines night",
+   "runs": "multi-dream night, a lens with a night account among the readings shown; never on a night with no reading shown",
    "on_failure": "composed again once; then no arc, nothing said",
    "cohort_0": true,
    "output": {
@@ -882,7 +887,7 @@
     "effort": "medium"
    },
    "max_output_tokens": 300,
-   "runs": "after P; never on the all-declines night",
+   "runs": "after P, on any night with a reading shown; never on a night with no reading shown",
    "on_failure": "composed again once; then not shown, failure recorded with the press's audit",
    "cohort_0": true,
    "output": {
@@ -938,7 +943,7 @@
     "fixed_user_blocks": [],
     "dynamic_tail": [
      "account; late tellings marked",
-     "readings shown (never declines), fresh seeded order per call",
+     "readings shown, fresh seeded order per call",
      "marked sentence ids",
      "arc",
      "series question",
@@ -1097,7 +1102,7 @@
     "effort": "low"
    },
    "max_output_tokens": 150,
-   "runs": "after the press, when a word and a speaker exist",
+   "runs": "after the press, when a word and a speaker among the readings shown exist; never on a night with no reading shown",
    "on_failure": "composed again once; then silent, recorded 'no question'",
    "cohort_0": true,
    "note": "setup B puts X on Haiku as Head of Technology proposed (message 12); it is a composed practice turn with no stand-in, so Interpretation may say otherwise.",
