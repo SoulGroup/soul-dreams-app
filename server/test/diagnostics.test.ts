@@ -207,7 +207,11 @@ test('a reflection refused says by which rule', async () => {
   assert.deepEqual(await reasonOf(flags), [`answerRefused ${u} 1 1`]);
   assert.deepEqual(await reasonOf(JSON.stringify({ thanked: false, asked_what_app_is: false, more: 1 })), [`answerRefused ${u} 1 2`]);
   assert.deepEqual(await reasonOf(reflected([])), [`answerRefused ${u} 1 3`]);
-  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking"?')), [`answerRefused ${u} 1 4`]);
+  // The three ways a paragraph's words fail, each with the words counted and the last character's code.
+  const long = `You wrote "I keep walking" ${'word '.repeat(120)}.`;
+  assert.deepEqual(await reasonOf(reflected([response], long)), [`answerRefused ${u} 1 4 126 46`]);
+  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking"')), [`answerRefused ${u} 1 9 5 34`]);
+  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking". Why?.')), [`answerRefused ${u} 1 10 6 46`]);
   assert.deepEqual(await reasonOf(reflected([dreamQuote, response])), [`answerRefused ${u} 1 5`]);
   assert.deepEqual(await reasonOf(reflected([response, { text: 'a cat', from: 'dream' }])), [`answerRefused ${u} 1 6`]);
   assert.deepEqual(await reasonOf(reflected([response, dreamQuote], 'You wrote "I keep walking." And more.')), [`answerRefused ${u} 1 7`]);

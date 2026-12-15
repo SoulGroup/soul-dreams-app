@@ -145,7 +145,7 @@ List<Map<String, Object>> _quoted(List<Reflection> given) => [
 
 /// The request for [night]'s hand-over, built from what it holds: null
 /// when there is nothing new to reflect on, or nothing a reflection can be
-/// asked from (no dreams in words; a read night of declines only).
+/// asked from (no dreams in words). A read night with no reading shown asks as any other (D195).
 ///
 /// An index into `readings`, in `quoted` here and in a reflection's
 /// `quotes`, counts the list sent to the server, declines left out, not
@@ -177,7 +177,7 @@ Map<String, Object?>? reflectionRequest(Night night) {
     for (final r in readings)
       if (r.kind != ReadingKind.decline) {'lens': r.lens, 'text': r.text, 'kind': r.kind.name},
   ];
-  if (from >= writes.length || sent.isEmpty) return null;
+  if (from >= writes.length) return null;
   return {
     'lang': night.lang.name,
     'read': true,

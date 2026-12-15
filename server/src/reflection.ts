@@ -92,9 +92,10 @@ const place = (x: unknown, length: number): x is number => Number.isInteger(x) &
 const within = (start: unknown, end: unknown, text: string): boolean =>
   Number.isInteger(start) && Number.isInteger(end) && (start as number) >= 0 && (start as number) < (end as number) && (end as number) <= text.length;
 
-/** [x] as one to three whole readings and an arc, only last; or null. */
+/** [x] as none to three whole readings and an arc, only last; or null. */
 export function readingsOf(x: unknown): SentReading[] | null {
-  if (!Array.isArray(x) || x.length === 0 || x.length > 4) return null;
+  // A read night with no reading is a night (D194): none to three readings, an arc only last.
+  if (!Array.isArray(x) || x.length > 4) return null;
   const readings: SentReading[] = [];
   for (const r of x as unknown[]) {
     if (!record(r) || keysOf(r) !== READING_KEYS) return null;

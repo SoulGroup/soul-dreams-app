@@ -30,9 +30,10 @@ import { anthropicCaller, type AnthropicSend, anthropicPrices, fetchSend, GEO } 
 import { bedrockCaller, type Converse } from '../src/bedrock.ts';
 import type { Caller, ClaudeName, Price } from '../src/models.ts';
 import { ANTHROPIC_KEY_PARAMETER, COHORT0_BETA_KEY_PARAMETER, DEPLOYMENT_VARIABLE } from '../src/parameter-names.ts';
-import { readInserts, readLens } from '../src/instructions.ts';
+import { instructionsStatus, readInserts, readInstructions, readLens } from '../src/instructions.ts';
 import { wire } from '../src/handler.ts';
 import { readingObserver } from '../src/reading-live.ts';
+import { setSink } from '../src/safe-log.ts';
 import { readSchemas } from '../src/schemas.ts';
 import { readTable, setupsFrom } from '../src/steps-table.ts';
 import { runCases } from './cases.ts';
@@ -204,11 +205,12 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
     async () => undefined,
     async (name) => (name === COHORT0_BETA_KEY_PARAMETER ? key : r.readKey(name)),
     undefined,
+    // The instruction files where they are in the repository, not where the deployed bundle keeps them.
+    () => readInstructions(INSTRUCTIONS),
     undefined,
     undefined,
     undefined,
-    undefined,
-    undefined,
+    () => instructionsStatus(INSTRUCTIONS),
     {
       models: 'anthropic',
       send: r.anthropicSend,
@@ -220,6 +222,9 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
   );
   const tally = new Tally(clausesOf(readFileSync(new URL('N-check.md', INSTRUCTIONS), 'utf8')));
   readingObserver.current = (event) => tally.hear(event);
+  // The server's own log lines (codes and numbers only, R3), kept per route beside the counts.
+  const lines: string[] = [];
+  const restoreLog = setSink((line) => void lines.push(line));
   const setup = setupsFrom(table)['B'];
   try {
     const result = await runNights({
@@ -232,12 +237,14 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
       save: (name, file, value) => {
         mkdirSync(join(out, name), { recursive: true });
         writeFileSync(join(out, name, `${file}.json`), JSON.stringify(value, null, 1));
-        if (file === 'reading') writeFileSync(join(out, name, 'diagnosis.json'), JSON.stringify({ checks, ...tally.flush() }, null, 1));
+        if (file === 'reading') writeFileSync(join(out, name, 'diagnosis.json'), JSON.stringify({ checks, ...tally.flush(), log: lines.splice(0) }, null, 1));
+        if (file === 'reflection') writeFileSync(join(out, name, 'close-log.json'), JSON.stringify({ log: lines.splice(0) }, null, 1));
       },
       ...(argv.includes('--nights') ? { only: flag(argv, '--nights').split(',') } : {}),
     });
     return result.failed === 0 && result.mismatched === 0 ? 0 : 1;
   } finally {
     readingObserver.current = null;
+    restoreLog();
   }
 }

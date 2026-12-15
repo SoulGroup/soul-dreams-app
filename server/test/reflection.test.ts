@@ -128,13 +128,12 @@ test('from: a place inside the writes, or 400', () => {
   assert.ok('request' in parseReflection(body(readNight({ from: 0 }))));
 });
 
-test('readings: one to three, an arc only last', () => {
+test('readings: none to three, an arc only last', () => {
   const r = (kind: string) => ({ lens: 0, text: '[r]', kind });
-  for (const ok of [[r('reading')], [r('arc')], [r('decline')], [r('decline'), r('decline')], [r('reading'), r('decline'), r('arc')]]) {
+  for (const ok of [[r('reading')], [r('arc')], [r('decline')], [r('decline'), r('decline')], [r('reading'), r('decline'), r('arc')], []]) {
     assert.deepEqual(readingsOf(ok), ok, body(ok));
   }
   for (const bad of [
-    [],
     [r('reading'), r('reading'), r('reading'), r('reading')],
     [r('arc'), r('reading')],
     [r('reading'), r('arc'), r('reading')],

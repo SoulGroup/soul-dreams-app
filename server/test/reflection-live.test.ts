@@ -67,6 +67,14 @@ test('every answer carries all five keys, as the schema makes it', async () => {
   }
 });
 
+test('a read night with no reading: the close still reflects', async () => {
+  const bare: ReflectionRequest = { ...read, readings: [] };
+  const { ask, asked } = scripted({ 'U-read': [answer([response, { text: 'a door in the field', from: 'dream' }])], 'U-check': [pass] });
+  const r = await reflectLive(ask, bare, ctx, 1);
+  assert.equal(r.reflection?.quotes.length, 2);
+  assert.deepEqual(JSON.parse(asked[0]?.words ?? '{}').readings, []);
+});
+
 test('nothing connected: the empty case, nothing checked', async () => {
   const { ask, asked } = scripted({ 'U-unread': [JSON.stringify({ nothing_connected: true, reflection: null, quotes: [], thanked: false, asked_what_app_is: false })] });
   assert.equal((await reflectLive(ask, unread, ctx, 1)).reflection, null);

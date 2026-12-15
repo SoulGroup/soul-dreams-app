@@ -11818,3 +11818,17 @@ Head's messages 58 and 59; K's `rule_after` in the second filing governs (instru
   sinks the ranking where rule (1) says treat it as none; Q and X (press, series question) are not built; the Readings
   time is from the request, not the bridge answer; "why.span inside the named image's words" is not checked beyond the
   existing spans.
+
+### Part 9, after the six-night run of 88b9302 (2026-12-15)
+
+- **The close's 400** (one night, none shown): the server's `readingsOf` refused `readings: []`, though a read night
+  with no reading is a night (D194). It takes none to three now. The app asked nothing at all for such a night
+  (`sent.isEmpty`); it asks as any other (A1254 repointed), with the declines left out.
+- **The close's two 502s** (`answerRefused 23 1 4`): rule 4 held three causes (more than 120 words, no full stop, a
+  question mark) and the log could not tell them. They are 4, 9 and 10 now, each with the words counted and the last
+  character's code, numbers only. The cause is not known until the next run; the table's own fallback (the closed-set
+  stand-in) waits for the register's phrases (question 20 of orchestration-questions-2), so no fallback is built.
+- **diagnose.ts failed on every night** (`mirrorFailed 9999`): `wire` read the instruction files from `src/instructions/`
+  where the deployed bundle keeps them; the runner now gives it the repository's folder. A test runs the runner with a
+  fake Anthropic. The runner saves each route's log lines (codes and numbers) beside the counts.
+- Rows S830 to S834 are new, A1254 repointed; all caught.

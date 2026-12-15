@@ -1,7 +1,12 @@
 // The Dev diagnosis (head's message 58 item 3): which of N-check's clauses each rejected reading broke, and
 // whether the exact check or the model check refused it, as counts. Invented placeholders only (R2); a fake door.
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { main } from '../scripts/run.ts';
+import { setSink } from '../src/safe-log.ts';
 import { clauseOf, clausesOf, localFetch, mixedTable, Tally } from '../scripts/diagnose.ts';
 import { readTable } from '../src/steps-table.ts';
 
@@ -70,4 +75,29 @@ test("setup A's checks on B's composers: only checks change", () => {
   }
   assert.ok(real.some((e) => e.role === 'check' && JSON.stringify(e.setups.A) !== JSON.stringify(e.setups.B)), 'the two setups differ for a check');
   assert.deepEqual(mixedTable(real, 'B'), real);
+});
+
+// The runner, end to end in this process with a fake Anthropic: the build's own files are found (a first run
+// failed at once on every night, the mirror reading a folder that is not there) and the model is reached.
+test('the diagnosis reaches the model for a night', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'diagnose-'));
+  const defines = join(dir, 'defines.json');
+  writeFileSync(defines, JSON.stringify({ BETA_KEY: 'A'.repeat(48) }));
+  const lines: string[] = [];
+  const restore = setSink((line) => lines.push(line));
+  let sent = 0;
+  const reply = { status: 200, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{}' }], usage: { input_tokens: 1, output_tokens: 1 } }) };
+  try {
+    await main(['diagnose', '--live', '--defines', defines, '--out', join(dir, 'out'), '--nights', 'two-dreams-en'], {
+      anthropicSend: async () => {
+        sent++;
+        return reply as never;
+      },
+      readKey: async () => 'invented-key',
+    });
+  } finally {
+    restore();
+  }
+  assert.ok(sent > 0, 'the model was reached');
+  assert.equal(lines.some((l) => l === 'mirrorFailed 9999'), false, lines.join('|'));
 });

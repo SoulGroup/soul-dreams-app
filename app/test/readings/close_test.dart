@@ -591,15 +591,19 @@ void main() {
       expect(reflect.bodies.last['given'], 1);
     });
 
-    test('a night of only declines asks nothing', () async {
-      await journal.keepReadings(id0(), [Reading(0, '[x]', kind: ReadingKind.decline)]);
-      final s = await session();
-      await s.answer('[r]');
-      await s.next();
-      await s.next();
-      expect(reflect.bodies, isEmpty);
-      expect((await closeOf()).asked.first.answer, '[r]');
-    });
+    // D195 (head's message 59 item 2): a night with no reading to show is read all the same, and its close
+    // reflects as any other; the declines a stored night holds are never sent.
+    for (final (name, kept) in [('none kept', <Reading>[]), ('only a decline kept', [Reading(0, '[x]', kind: ReadingKind.decline)])]) {
+      test('a night with no reading shown still asks: $name', () async {
+        await journal.keepReadings(id0(), kept);
+        final s = await session();
+        await s.answer('[r]');
+        await s.next();
+        await s.next();
+        expect(reflect.bodies.single['read'], isTrue);
+        expect(reflect.bodies.single['readings'], isEmpty);
+      });
+    }
   });
 
   group("Life Context's share", () {

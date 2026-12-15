@@ -98,11 +98,13 @@ export async function reflectLive(
 
   type Made = { text: string; quotes: Site[]; quotations: { text: string; from: string }[] } | 'none';
   // Why a parse refused, by the rule (D192): 1 the flags, 2 the shape, 3 the paragraph or the count of quotes,
-  // 4 its words (too many, no full stop, a question), 5 the first quotation's source, 6 a quotation not found
-  // where it should be, 7 a quotation not in the paragraph, 8 two quotations on the same words.
-  let why = 0;
-  const refuse = (reason: number): null => {
-    why = reason;
+  // 4 more than 120 words, 5 the first quotation's source, 6 a quotation not found where it should be, 7 a
+  // quotation not in the paragraph, 8 two quotations on the same words, 9 the paragraph not ending on a full stop,
+  // 10 a question mark in it. For 4, 9 and 10 the words counted and the last character's code go with it: numbers
+  // only, never a word (R3).
+  let why: number[] = [0];
+  const refuse = (reason: number, ...more: number[]): null => {
+    why = [reason, ...more];
     return null;
   };
   const parse = (a: Record<string, unknown>): Made | null => {
@@ -114,7 +116,10 @@ export async function reflectLive(
     const list = a['quotes'];
     if (a['nothing_connected']) return text === null && Array.isArray(list) && list.length === 0 ? 'none' : refuse(2);
     if (!filled(text) || !Array.isArray(list) || list.length === 0 || list.length > MOST_QUOTES) return refuse(3);
-    if (wordCount(text) > MOST_WORDS || !text.trim().endsWith('.') || text.includes('?')) return refuse(4);
+    const counted = [wordCount(text), text.trim().charCodeAt(text.trim().length - 1)];
+    if (counted[0]! > MOST_WORDS) return refuse(4, ...counted);
+    if (!text.trim().endsWith('.')) return refuse(9, ...counted);
+    if (text.includes('?')) return refuse(10, ...counted);
     if (!list.every(isRecord)) return refuse(3);
     if (list[0]?.['from'] !== FIRST[request.read ? 'read' : 'unread']) return refuse(5);
     const sites: Site[] = [];
@@ -132,7 +137,7 @@ export async function reflectLive(
   usage.push(...u.calls);
   const made = u.answer === null ? null : parse(u.answer);
   if (made === null) {
-    if (u.answer !== null) refusal(id, 1, why);
+    if (u.answer !== null) refusal(id, 1, ...why);
     throw new Error('reflection-unreadable');
   }
   if (made === 'none') return { reflection: null, usage };
