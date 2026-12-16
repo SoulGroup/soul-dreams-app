@@ -151,11 +151,14 @@ export class ModelFailure extends Error {
   readonly usage: Usage | undefined;
   /** That usage as a counted call, put here by [callModel], so a failed try is still counted. */
   call: Call | undefined;
+  /** Why a refused request was refused, as the adapter reads it from the reply: one number, never a word. */
+  readonly why: number | undefined;
 
-  constructor(code: number, usage?: Usage) {
+  constructor(code: number, usage?: Usage, why?: number) {
     super('model');
     this.code = code;
     this.usage = usage;
+    this.why = why;
   }
 }
 
@@ -240,7 +243,7 @@ export async function callModel(step: Step, prompt: Prompt, deps: CallDeps): Pro
   } catch (failure) {
     // Its code alone, with the step's and the model's places (R3).
     if (failure instanceof ModelFailure) {
-      safeLog('modelFailed', [STEPS.indexOf(step), MODELS.indexOf(choice.model), failure.code]);
+      safeLog('modelFailed', [STEPS.indexOf(step), MODELS.indexOf(choice.model), failure.code, ...(failure.why === undefined ? [] : [failure.why])]);
       // A refused or cut reply is billed: its tokens are counted and logged like any call's.
       if (failure.usage !== undefined) failure.call = counted(step, choice.model, failure.usage, price);
     }

@@ -55,6 +55,7 @@ export async function callSchemas(deps: SchemasCallDeps): Promise<SchemasReport>
     const setting = first.setups[deps.which];
     let outcome: SchemaOutcome = 'accepted';
     let code = 0;
+    let why: number | undefined;
     try {
       await deps.caller(
         { model: setting.model, effort: setting.effort, maxOutputTokens: first.maxOutputTokens },
@@ -64,10 +65,11 @@ export async function callSchemas(deps: SchemasCallDeps): Promise<SchemasReport>
     } catch (error) {
       if (!(error instanceof ModelFailure)) throw error;
       code = error.code;
+      why = error.why;
       // A refused request is a 400; a reply that came (cut, refused by the model) proves the schema was taken.
       outcome = error.code === 400 ? 'refused' : error.code < 0 ? 'accepted' : 'unknown';
     }
-    safeLog('schemaCalled', [results.length, code]);
+    safeLog('schemaCalled', [results.length, code, ...(why === undefined ? [] : [why])]);
     results.push({ schema: name, steps: steps.map((s) => s.id), model: setting.model, outcome, code });
   }
   return {

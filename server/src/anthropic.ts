@@ -98,6 +98,42 @@ function usageOf(message: Record<string, unknown>): Usage | undefined {
   }
 }
 
+/** The kinds of error Anthropic names, in the order whose place is a number's tens (0: none of these). */
+const ERROR_TYPES = ['invalid_request_error', 'authentication_error', 'permission_error', 'not_found_error', 'request_too_large', 'rate_limit_error', 'api_error', 'overloaded_error'];
+
+/** The topics a refusal's message may name, in the order whose place is a number's units (0: none of these). */
+const TOPICS: readonly (readonly string[])[] = [
+  ['credit balance'],
+  ['spend limit', 'usage limit', 'workspace'],
+  ['schema', 'output_config', 'json_schema'],
+  ['effort'],
+  ['max_tokens'],
+  ['model'],
+  ['inference_geo'],
+  ['too long', 'too large', 'tokens'],
+];
+
+/**
+ * Why Anthropic refused a request, as one number: its error's type (1 to 8, by [ERROR_TYPES]; 0 where unknown) times
+ * ten plus the topic its message names (1 to 8, by [TOPICS]; 0 where none). The message's own words are matched
+ * against the fixed list and never kept (R3); undefined where the reply says no error as given.
+ */
+async function whyRefused(reply: AnthropicReply): Promise<number | undefined> {
+  try {
+    const body = await reply.json();
+    if (typeof body !== 'object' || body === null) return undefined;
+    const error = (body as Record<string, unknown>)['error'];
+    if (typeof error !== 'object' || error === null) return undefined;
+    const { type, message } = error as Record<string, unknown>;
+    const kind = ERROR_TYPES.indexOf(typeof type === 'string' ? type : '') + 1;
+    const said = typeof message === 'string' ? message.toLowerCase() : '';
+    const topic = TOPICS.findIndex((words) => words.some((w) => said.includes(w))) + 1;
+    return kind * 10 + topic;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The one caller for every Claude model on Anthropic's API, given the way to send and the key. */
 export function anthropicCaller(send: AnthropicSend, key: () => Promise<string>, geo: Geo = GEO): Caller {
   return async (choice: ModelChoice, prompt: Prompt, cache: boolean): Promise<Answer> => {
@@ -116,7 +152,7 @@ export function anthropicCaller(send: AnthropicSend, key: () => Promise<string>,
     } catch {
       throw new ModelFailure(0);
     }
-    if (reply.status !== 200) throw new ModelFailure(reply.status);
+    if (reply.status !== 200) throw new ModelFailure(reply.status, undefined, await whyRefused(reply));
     let json: unknown;
     try {
       json = await reply.json();

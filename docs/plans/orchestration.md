@@ -11991,3 +11991,17 @@ Model Work's newest zip (34659b70, replacing 290acec8) came in at 65bbf4e.
   repointed; S917 to S962 new), chained after `server_rows_63.py`; app rows A1338 repointed, A1734 to A1738 new. Test
   names shortened for G4 in this task's commit.
 
+### Part 9, the second look's 400 on every step (2026-12-16)
+
+The deployed build (1a112cd) logged `modelFailed 0 7 400` and `modelFailed 9 7 400`, and the schema test sent 32 requests
+and had 32 answered 400, for every model and every schema. Nothing in what the build sends explains it offline: the
+request is unchanged since the table-effort build (D182), every schema holds only what structured outputs accept, and
+the same placeholder request fails whatever the step, so the likely cause lies with the account, not the shape (a credit
+balance, the workspace's spend limit or the key), which the API reports as a 400. Not proven.
+- A refused request now says why, as one number: the error's type times ten plus the topic its message names, read from
+  a fixed list in `anthropic.ts` (`whyRefused`) and never kept as words (R3). It goes with the code in `modelFailed`
+  and `schemaCalled` lines (`... 400 11` is a credit balance).
+- `server/test/request-shape.test.ts` builds each step's real request from the filed table and schemas, in both setups,
+  and checks the shape (model, effort, cap, closed objects, no unsupported keyword, the format, the size).
+- Rows S971 to S975.
+

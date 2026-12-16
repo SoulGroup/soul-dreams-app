@@ -192,6 +192,21 @@ test('a model failing by code: the call fails, its code logged', async () => {
   assert.deepEqual(lines, ['modelFailed 0 2 -2']);
 });
 
+// Why a request was refused goes with its code, as one number (R3).
+test('a refusal with a reason is logged with it', async () => {
+  const lines: string[] = [];
+  const restore = setSink((l) => lines.push(l));
+  const caller: Caller = async () => {
+    throw new ModelFailure(400, undefined, 11);
+  };
+  try {
+    await assert.rejects(callModel('mirror', prompt, { setup: SETUP, callers: { 'stand-in-mirror': caller }, caching: false, live: false }));
+  } finally {
+    restore();
+  }
+  assert.deepEqual(lines, ['modelFailed 0 2 400 11']);
+});
+
 test('the stand-in: the same placeholder, zero tokens, whatever asked', async () => {
   const one = await standInCaller({ model: 'stand-in' }, prompt, false);
   const two = await standInCaller({ model: 'stand-in' }, { fixed: [], words: 'other' }, true);

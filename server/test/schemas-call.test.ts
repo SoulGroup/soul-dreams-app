@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { type AnthropicSend, anthropicCaller } from '../src/anthropic.ts';
 import { parseTable } from '../src/steps-table.ts';
 import { callSchemas } from '../scripts/schemas-call.ts';
+import { setSink } from '../src/safe-log.ts';
 import { main } from '../scripts/run.ts';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -64,6 +65,19 @@ test('a 400 is refused; a cut reply accepted; others unknown', async () => {
   const down = await callSchemas({ caller: caller(() => reply(529)), table, schemas, which: 'B' });
   assert.deepEqual(down.unknown, ['K', 'N']);
   assert.deepEqual(down.refused, []);
+});
+
+// The reason a request was refused goes on the screen with its code, as a number (a 400 on every schema said nothing).
+test('a refused schema is logged with the reason as a number', async () => {
+  const lines: string[] = [];
+  const restore = setSink((l) => lines.push(l));
+  const credit = { status: 400, json: async () => ({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }) };
+  try {
+    await callSchemas({ caller: caller(() => credit as unknown as ReturnType<typeof reply>), table, schemas, which: 'B' });
+  } finally {
+    restore();
+  }
+  assert.deepEqual(lines, ['schemaCalled 0 400 11', 'schemaCalled 1 400 11']);
 });
 
 test('a schema missing from the file is reported, not sent', async () => {

@@ -152,6 +152,16 @@ NEW = [
      'a concept tradition by its label, however the model spells it'),
     ('S970', 'src/reading-live.ts', 'concepts.map(({ name }) => ({ tradition: label, name }))', 'concepts.map(({ name, tradition }) => ({ tradition, name }))', 'test',
      'a concept tradition by its label, however the model spells it'),
+    ('S971', 'src/anthropic.ts', 'return kind * 10 + topic;', 'return kind * 10 + topic * 0;', 'test',
+     'a refusal says why by a number, type and topic'),
+    ('S972', 'src/anthropic.ts', "reply.status, undefined, await whyRefused(reply));", "reply.status, undefined, (await whyRefused(reply)) && undefined);", 'test',
+     'a non-200 status is its code, its body a number'),
+    ('S973', 'src/models.ts', '...(failure.why === undefined ? [] : [failure.why])]);', ']);', 'test',
+     'a refusal with a reason is logged with it'),
+    ('S974', 'scripts/schemas-call.ts', '...(why === undefined ? [] : [why])]);', ']);', 'test',
+     'a refused schema is logged with the reason as a number'),
+    ('S975', 'src/anthropic.ts', "['credit balance'],", "['credit balance', 'model'],", 'test',
+     'a refusal says why by a number, type and topic'),
 ]
 
 

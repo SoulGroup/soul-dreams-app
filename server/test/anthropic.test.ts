@@ -166,19 +166,52 @@ test('a request over the byte limit: never sent, key unread', async () => {
   assert.equal(read, 0);
 });
 
-test('a status other than 200 is its code; the body unread', async () => {
+test('a non-200 status is its code, its body a number', async () => {
   for (const status of [400, 401, 429, 500, 529]) {
-    let opened = false;
+    const send: AnthropicSend = async () => ({ status, json: async () => ({ error: { type: 'api_error', message: 'the dream of the door' } }) });
+    await code(anthropicCaller(send, async () => KEY)(opus, prompt, false), status);
+    // The reply's words are never kept: the failure carries a number and its message is the fixed word.
+    await assert.rejects(anthropicCaller(send, async () => KEY)(opus, prompt, false), (e: unknown) => e instanceof ModelFailure && !JSON.stringify(e).includes('door') && typeof e.why === 'number');
+  }
+});
+
+// Why Anthropic refused a request (a 400 on every call of the schema test, with no way to say which): the type of the
+// error and the topic its message names, read from a fixed list and kept as one number, type * 10 + topic; the
+// message's own words are never kept (R3).
+test('a refusal says why by a number, type and topic', async () => {
+  const why = async (body: unknown, status = 400): Promise<number | undefined> => {
     const send: AnthropicSend = async () => ({
       status,
       json: async () => {
-        opened = true;
-        return {};
+        if (body instanceof Error) throw body;
+        return body;
       },
     });
-    await code(anthropicCaller(send, async () => KEY)(opus, prompt, false), status);
-    assert.equal(opened, false);
-  }
+    try {
+      await anthropicCaller(send, async () => KEY)(opus, prompt, false);
+    } catch (e) {
+      return (e as ModelFailure).why;
+    }
+    return undefined;
+  };
+  const refused = (type: string, text: string) => ({ type: 'error', error: { type, message: text } });
+  assert.equal(await why(refused('invalid_request_error', 'Your credit balance is too low to access the API.')), 11);
+  assert.equal(await why(refused('invalid_request_error', 'You have reached your workspace spend limit.')), 12);
+  assert.equal(await why(refused('invalid_request_error', 'output_config.format.schema: not supported')), 13);
+  assert.equal(await why(refused('invalid_request_error', 'effort is not supported by this model')), 14);
+  assert.equal(await why(refused('invalid_request_error', 'max_tokens: must be larger')), 15);
+  assert.equal(await why(refused('invalid_request_error', 'the model claude-x does not exist')), 16);
+  assert.equal(await why(refused('invalid_request_error', 'inference_geo: unknown')), 17);
+  assert.equal(await why(refused('invalid_request_error', 'prompt is too long')), 18);
+  assert.equal(await why(refused('invalid_request_error', 'something else entirely')), 10);
+  assert.equal(await why(refused('authentication_error', 'invalid x-api-key')), 20);
+  assert.equal(await why(refused('rate_limit_error', 'slow down')), 60);
+  assert.equal(await why(refused('overloaded_error', 'busy'), 529), 80);
+  assert.equal(await why(refused('something_new', 'x')), 0);
+  // A body that is not as expected, or that cannot be read, says nothing.
+  assert.equal(await why({}), undefined);
+  assert.equal(await why('text'), undefined);
+  assert.equal(await why(new Error('broken')), undefined);
 });
 
 test('no answer is code 0; an answer not JSON is -1', async () => {
