@@ -2350,6 +2350,12 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
 - D185 (owner, standing): every wait and every long-running job has a time limit. Long jobs run as tracked background
   jobs that report their exit, never an unbounded wait loop; each is given an expected duration, and if it runs past
   twice that, it is stopped, checked and reported before any retry.
+- D199 (head's message 63, Interpretation): the instructions N, N-check (N1 to N23), P, P-check, U-read, U-unread and
+  both U checks were rewritten and came in at b31e080. The build now holds the exact checks they name, the hidden
+  grounding, the rule ids with the recomposition, and U-unread-check; the plan's Part 9 lists them.
+- D200 (owner, question 28): an unread night whose opening has begun shows the turns so far on its page, the app's
+  questions and the dreamer's bubbles, in order. A reflection with nothing to respond to, or left out after its second
+  try, shows nothing and is not one of the three (no stand-in, no W22).
 
 ## Documents as last imported
 

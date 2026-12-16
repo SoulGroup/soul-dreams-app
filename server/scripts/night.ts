@@ -103,7 +103,7 @@ export function keyFrom(text: string): string {
 }
 
 /** A failed request's kind and code (its name, and its cause's code where it has one): never a message. */
-function errorKind(failure: unknown): string {
+export function errorKind(failure: unknown): string {
   if (!(failure instanceof Error)) return 'unknown';
   const cause = (failure as { cause?: unknown }).cause;
   const code = typeof cause === 'object' && cause !== null ? (cause as { code?: unknown }).code : undefined;
@@ -111,12 +111,12 @@ function errorKind(failure: unknown): string {
 }
 
 /** The kinds of failed request that are the connection's, never the server's answer or a wait running out. */
-const CONNECTION = /^TypeError (UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET|ECONNRESET|ECONNREFUSED|EPIPE|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH)$/;
+export const CONNECTION = /^TypeError (UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET|ECONNRESET|ECONNREFUSED|EPIPE|ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH)$/;
 
 /** How long a connection error waits before its one more try. */
-const RETRY_AFTER_MS = 5000;
+export const RETRY_AFTER_MS = 5000;
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * The server's route as the phone calls it: a POST with the key as a bearer and nothing else of the caller. A

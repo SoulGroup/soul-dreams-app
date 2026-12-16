@@ -11919,3 +11919,35 @@ Head's messages 58 and 59; K's `rule_after` in the second filing governs (instru
 - **Why-line (message 61 a).** Not rendered (c2d3d89); still in N's output and the night's record. The hidden grounding
   field comes with Model Work's zip. Answer bubbles (b): built and held by a test in c2d3d89, no storage change.
 
+
+### Part 9, head's message 63 and D200 (2026-12-16)
+
+- **Intake** (b0f08a3, b31e080): `check-rule-ids.json` (a JSON object, copied as it is and fingerprinted, no other
+  `.json`), `_recompose.md`, `U-unread-check.md`.
+- **Exact checks** (`server/src/exact.ts`, shared by N, P and U; `server/test/exact.test.ts`). The image's word, as K
+  gives it, stands in the paragraph of the grounding's dream (whole word or phrase, any case; a possessive passes, a
+  plural does not). No first-person word outside quotation marks: the table's floor (case-sensitive words and any-case
+  words, read from the sentence in `exact_check`); a floor word that is a word of one of the night's inventory words is
+  exempt. The words set in quotation marks are the night's, verbatim. The phrase floor is read from the sentence of
+  N.md and P.md. Quotation marks: straight, English curly, Swedish, guillemets. P: grounding spans verbatim from at
+  least two dreams, images named from two different dreams, and the same floors.
+- **Hidden grounding.** N's `grounding {dream, marker, span}` and P's `grounding {spans}` are verified against the
+  account and never shown or required in the text; `LiveReading.why` is always null. The old why-line shape is refused
+  (`not_the_output`).
+- **Rule ids and the recomposition.** A second try is the first's words and, last, `_recompose.md` with one
+  `<id>: <clause>` line for each rule N-check, P-check or a U check named, or the code of the build's own check it
+  failed; never the check's reason, never a word of the night. No rule named: the same words again.
+- **Provisional overrides.** `PROVISIONAL = N-check, U-check, P-check` (Opus in setup B, logged as `tableOverride`).
+- **The reflection.** U-unread is checked by U-unread-check (its group of ids); a reflection with nothing to respond
+  to or left out shows nothing and spends none of the three (app: `close.dart`); the stand-in and W22 are no longer
+  made. D200: `night_page.dart` shows an unread night's turns so far.
+- **Diagnosis and export (item 7).** The diagnosis counts by id (N-check, P-check) and by the build's code (N, P);
+  `diagnosis.json` and `refusals.json` are written at a night's reading or, when it stopped before one, at its last
+  save, with the errors on the way to the model counted by kind (`connectionErrors`); the diagnosis sends through a
+  retry of one connection error. The export skips a night with no `refusals.json`, lists it as `skipped` and still
+  writes the file. The cause of the five instant 502s is not proven (question 36).
+- **Mutation rows.** Server rows repointed, retired and added in `tool/server_rows_63.py` (taken into `ROWS` by
+  `server_mutations.py`; S878 to S909 new); app rows A1338, A1349 and A1725 repointed, A1730 to A1733 new. Four app
+  rows that were already stale before this branch (A1253, A1304, A1314, A1717) are left for the full run.
+- **G4 (D184).** Test names shortened in this task's commit (twenty-five); one table-sentence literal split in pieces.
+- **Questions** 29 to 36 of orchestration-questions-3.

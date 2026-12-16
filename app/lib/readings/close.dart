@@ -33,10 +33,11 @@ import '../journal/night_rules.dart' show isEmptyText;
 import 'readings.dart';
 import 'usage.dart';
 
-/// A reflection's answer: its paragraph, null for the empty case (W22),
-/// which quotes nothing; the sites it quotes; the call's counts where kept;
-/// and whether it was left out (D197): composed twice on the server and
-/// failed both times, so there is no paragraph and no W22, and none is given.
+/// A reflection's answer: its paragraph, null where there was nothing to
+/// respond to (shown nothing, and not one of the three: message 63), which
+/// quotes nothing; the sites it quotes; the call's counts where kept; and
+/// whether it was left out (D197): composed twice on the server and failed
+/// both times, so there is no paragraph and no W22, and none is given.
 typedef ReflectAnswer = ({String? text, List<Quote> quotes, List<ModelUsage>? usage, bool leftOut});
 
 /// Sends one hand-over's request; completes with its reflection.
@@ -494,8 +495,9 @@ final class CloseSession extends ChangeNotifier {
     final Reflection given;
     try {
       final answer = await send(body);
-      if (answer.leftOut) {
-        // Left out by the server after its second try: shown nothing, spends nothing; the next hand-over carries the writes.
+      if (answer.leftOut || answer.text == null) {
+        // Left out by the server after its second try, or nothing to respond to (head's message 63: no stand-in, no W22):
+        // shown nothing, spends nothing; the next hand-over carries the writes.
         _reflecting = false;
         notifyListeners();
         return;

@@ -1,4 +1,4 @@
-// The Dev diagnosis (head's message 58 item 3): which of N-check's clauses each rejected reading broke, and
+// The Dev diagnosis (head's message 58 item 3; message 63): which of N-check's rules, by id, each rejected reading broke, and
 // whether the exact check or the model check refused it, as counts. Invented placeholders only (R2); a fake door.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -9,48 +9,32 @@ import { test } from 'node:test';
 import { main } from '../scripts/run.ts';
 import { readingObserver } from '../src/reading-live.ts';
 import { setSink } from '../src/safe-log.ts';
-import { clauseOf, clausesOf, localFetch, mixedTable, refusalsFile, Tally } from '../scripts/diagnose.ts';
+import { localFetch, mixedTable, refusalsFile, retrying, Tally } from '../scripts/diagnose.ts';
 import { readTable } from '../src/steps-table.ts';
 
-const text = [
-  'You check. Answer whether it:',
-  ' asks the dreamer anything, with or without a mark;',
-  ' speaks in hypotheticals; praises the dream.',
-  ' It also fails if it states its own fit;',
-  ' or says more than one paragraph.',
-  ' It also fails if it apologises.\n\nOUTPUT. {}',
-].join('');
+const CLAUSES = { N1: 'first clause', N2: 'second clause here', N3: 'praises the dream' };
 
-test('the clauses of N-check, in the order the file lists them', () => {
-  assert.deepEqual(clausesOf(text), [
-    'asks the dreamer anything, with or without a mark',
-    'speaks in hypotheticals',
-    'praises the dream',
-    'states its own fit',
-    'or says more than one paragraph',
-    'apologises',
-  ]);
-  assert.deepEqual(clausesOf('nothing here'), []);
-});
-
-test('a named rule is found by its words, else none', () => {
-  const clauses = clausesOf(text);
-  assert.equal(clauseOf(clauses, 'speaks in hypotheticals'), 1);
-  assert.equal(clauseOf(clauses, 'It speaks in hypotheticals or rests on what was not told'), 1);
-  assert.equal(clauseOf(clauses, 'praises the dream'), 2);
-  assert.equal(clauseOf(clauses, 'a rule that is not there'), -1);
-  assert.equal(clauseOf(clauses, ''), -1);
-});
-
-test('the tally holds counts, never a rule or a word', () => {
-  const t = new Tally(clausesOf(text));
-  t.hear({ check: 'exact', broken: ['paragraph_without_its_span'] });
-  t.hear({ check: 'exact', broken: ['paragraph_without_its_span'] });
-  t.hear({ check: 'N-check', broken: ['praises the dream', 'a rule that is not there'] });
+test('the tally holds counts by id and code, no words', () => {
+  const t = new Tally(CLAUSES);
+  t.hear({ check: 'exact', broken: ['grounding_span_not_in_its_dream'] });
+  t.hear({ check: 'exact', broken: ['grounding_span_not_in_its_dream'] });
+  t.hear({ check: 'N-check', broken: ['N3', 'N9'] });
   t.hear({ check: 'N-check', broken: [] });
+  t.hear({ check: 'P-exact', broken: ['grounding_in_one_dream'] });
+  t.hear({ check: 'P-check', broken: ['P7', 'P1'] });
+  t.hear({ check: 'P-check', broken: ['P7'] });
   const out = t.flush();
-  assert.deepEqual(out, { exact: 2, exactBy: { paragraph_without_its_span: 2 }, nCheck: 2, nCheckBy: { '2': 1, none: 1, unnamed: 1 } });
-  assert.deepEqual(t.flush(), { exact: 0, exactBy: {}, nCheck: 0, nCheckBy: {} }, 'flushed: it starts again');
+  assert.deepEqual(out, {
+    exact: 2,
+    exactBy: { grounding_span_not_in_its_dream: 2 },
+    nCheck: 2,
+    nCheckBy: { N3: 1, N9: 1, unnamed: 1 },
+    pExact: 1,
+    pExactBy: { grounding_in_one_dream: 1 },
+    pCheck: 2,
+    pCheckBy: { P7: 2, P1: 1 },
+  });
+  assert.deepEqual(t.flush(), { exact: 0, exactBy: {}, nCheck: 0, nCheckBy: {}, pExact: 0, pExactBy: {}, pCheck: 0, pCheckBy: {} }, 'flushed: it starts again');
   assert.match(JSON.stringify(out), /^[\u0000-\u007f]*$/);
 });
 
@@ -76,11 +60,14 @@ test("setup A's checks on B's composers: only checks change", () => {
     assert.deepEqual(m.setups.B, e.role === 'check' ? e.setups.A : e.setups.B, e.id);
   }
   assert.ok(real.some((e) => e.role === 'check' && JSON.stringify(e.setups.A) !== JSON.stringify(e.setups.B)), 'the two setups differ for a check');
-  // B alone is the table as deployed: the provisional N-check on Opus (D197), every other check as filed.
+  // B alone is the table as deployed: N-check (Opus as filed), the provisional U-check and P-check on Opus (D198,
+  // message 63), every other check as filed.
   const deployed = mixedTable(real, 'B');
   assert.equal(deployed.find((e) => e.id === 'N-check')?.setups.B.model, 'claude-opus-5-5');
   assert.equal(deployed.find((e) => e.id === 'U-check')?.setups.B.model, 'claude-opus-5-5');
-  const others = (t: typeof real) => t.filter((e) => e.id !== 'N-check' && e.id !== 'U-check');
+  assert.equal(deployed.find((e) => e.id === 'P-check')?.setups.B.model, 'claude-opus-5-5');
+  assert.equal(deployed.find((e) => e.id === 'U-unread-check')?.setups.B.model, 'claude-haiku-5-5');
+  const others = (t: typeof real) => t.filter((e) => !['U-check', 'P-check'].includes(e.id));
   assert.deepEqual(others(deployed), others(real));
   assert.equal(deployed.find((e) => e.id === 'K-check')?.setups.B.model, 'claude-haiku-5-5');
 });
@@ -133,14 +120,90 @@ test('the diagnosis says why it stops', async () => {
   assert.equal(lines.some((l) => l.startsWith('scriptStep') || l.startsWith('modelUsage')), false, 'the night files hold the rest');
 });
 
+// Head's message 63 (item 7): the diagnosis's own connection to the model. A run of six nights once failed five at the
+// mirror within a second, and the night files held nothing to say why: a night that stops now keeps its lines and
+// counts, and a connection error on the way to the model is tried once more, its kind counted.
+test('a night that stops keeps its lines and counts', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'diagnose-'));
+  const defines = join(dir, 'defines.json');
+  writeFileSync(defines, JSON.stringify({ BETA_KEY: 'A'.repeat(48) }));
+  const restore = setSink(() => undefined);
+  const reply = { status: 200, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{}' }], usage: { input_tokens: 1, output_tokens: 1 } }) };
+  try {
+    await main(['diagnose', '--live', '--defines', defines, '--out', join(dir, 'out'), '--nights', 'two-dreams-en,one-dream-sv'], { anthropicSend: async () => reply as never, readKey: async () => 'invented-key' });
+  } finally {
+    restore();
+  }
+  for (const night of ['two-dreams-en', 'one-dream-sv']) {
+    const read = (name: string) => JSON.parse(readFileSync(join(dir, 'out', night, `${name}.json`), 'utf8')) as Record<string, unknown>;
+    const diagnosis = read('diagnosis');
+    const log = diagnosis['log'] as string[];
+    assert.ok(log.some((l) => /^mirrorFailed -?\d+$/.test(l)), `${night}: ${log.join('|')}`);
+    assert.deepEqual(read('refusals')['refusals'], []);
+    assert.deepEqual(diagnosis['connectionErrors'], {});
+  }
+  // Each night's lines are its own: the second night's file does not hold the first's.
+  const second = (JSON.parse(readFileSync(join(dir, 'out', 'one-dream-sv', 'diagnosis.json'), 'utf8')) as { log: string[] }).log;
+  assert.equal(second.filter((l) => l.startsWith('mirrorFailed')).length, 1);
+});
+
+const CONNECT = () => Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } });
+const init = { method: 'POST' as const, headers: {}, body: '{}', signal: new AbortController().signal };
+const answered = { status: 200, json: async () => ({}) };
+
+test('a connection error is tried once more, by kind', async () => {
+  const kinds: string[] = [];
+  const waited: number[] = [];
+  const lines: string[] = [];
+  const restore = setSink((l) => lines.push(l));
+  let calls = 0;
+  try {
+    const send = retrying(
+      async () => {
+        calls++;
+        if (calls === 1) throw CONNECT();
+        return answered;
+      },
+      async (ms) => void waited.push(ms),
+      (k) => kinds.push(k),
+    );
+    assert.equal((await send('https://x.invalid', init)).status, 200);
+  } finally {
+    restore();
+  }
+  assert.equal(calls, 2);
+  assert.deepEqual(waited, [5000]);
+  assert.deepEqual(kinds, ['TypeError UND_ERR_CONNECT_TIMEOUT']);
+  assert.deepEqual(lines, ['connectionRetry 4']);
+});
+
+test('a second error, an answer or another error: no retry', async () => {
+  const kinds: string[] = [];
+  const nothing = async (): Promise<void> => undefined;
+  let calls = 0;
+  const twice = retrying(async () => (calls++, Promise.reject(CONNECT())), nothing, (k) => kinds.push(k));
+  await assert.rejects(twice('u', init), /fetch failed/);
+  assert.equal(calls, 2, 'one more try, no more');
+  assert.deepEqual(kinds, ['TypeError UND_ERR_CONNECT_TIMEOUT', 'TypeError UND_ERR_CONNECT_TIMEOUT']);
+  let refused = 0;
+  const status = retrying(async () => (refused++, { status: 400, json: async () => ({}) }), nothing, (k) => kinds.push(k));
+  assert.equal((await status('u', init)).status, 400);
+  assert.equal(refused, 1);
+  let other = 0;
+  const unknown = retrying(async () => (other++, Promise.reject(new Error('invented'))), nothing, (k) => kinds.push(k));
+  await assert.rejects(unknown('u', init), /invented/);
+  assert.equal(other, 1);
+  assert.equal(kinds.at(-1), 'Error');
+});
+
 // Head's message 60 item 2: the refusals of N-check kept apart from the counts, for the Model Work export.
 const at = { index: 2, attempt: 1, entry: { label: 'L1', fit: 'some', image: { word: 'w', dream: 1 }, evidence: ['e'], needs: [] }, reading: 'r text' };
 
-test('an N-check refusal is kept with its clause', () => {
-  const t = new Tally(['first clause', 'second clause here']);
+test('an N-check refusal is kept with its ids, reasons and clauses', () => {
+  const t = new Tally(CLAUSES);
   t.hear({ check: 'exact', broken: ['code'], at });
-  t.hear({ check: 'N-check', broken: ['second clause here', 'a rule not in the list'] });
-  t.hear({ check: 'N-check', broken: ['second clause here', 'a rule not in the list'], at });
+  t.hear({ check: 'N-check', broken: ['N2', 'N9'] });
+  t.hear({ check: 'N-check', broken: ['N2', 'N9'], cited: [{ id: 'N2', reason: 'a reason' }, { id: 'N9', reason: 'another' }], at });
   t.hear({ check: 'N-check', broken: [], at: { ...at, attempt: 0 } });
   const kept = t.flushRefusals();
   assert.equal(kept.length, 2);
@@ -149,10 +212,11 @@ test('an N-check refusal is kept with its clause', () => {
     attempt: 1,
     entry: at.entry,
     reading: 'r text',
-    cited: ['second clause here', 'a rule not in the list'],
-    clauses: [{ place: 1, text: 'second clause here' }, { place: null, text: null }],
+    cited: [{ id: 'N2', reason: 'a reason' }, { id: 'N9', reason: 'another' }],
+    clauses: [{ id: 'N2', text: 'second clause here' }, { id: 'N9', text: null }],
   });
   assert.deepEqual(kept[1]?.cited, []);
+  assert.deepEqual(kept[1]?.clauses, []);
   assert.deepEqual(t.flushRefusals(), []);
   assert.equal(t.flush().nCheck, 3, 'the counts are as before');
 });
@@ -203,7 +267,8 @@ test('the diagnosis writes its three files, and the export reads them', async ()
         if (asked++ === 0) {
           readingObserver.current?.({
             check: 'N-check',
-            broken: ['a rule'],
+            broken: ['N1'],
+            cited: [{ id: 'N1', reason: 'a reason' }],
             at: { index: 1, attempt: 0, entry: { label: 'L1', fit: 'some', image: null, evidence: ['e'], needs: [] }, reading: 'a refused reading' },
           });
         }

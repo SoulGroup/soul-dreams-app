@@ -2519,6 +2519,12 @@ ROWS = [
      'test', 'the diagnosis writes its three files, and the export reads them'),
 ]
 
+# Head's message 63: rows repointed, retired and added by the new instructions' plumbing (server_rows_63.py).
+sys.path.insert(0, TOOL)
+from server_rows_63 import applied  # noqa: E402
+
+ROWS = applied(ROWS)
+
 
 def failed_names(output):
     # The names node:test marks as failed, and the files tsc names.

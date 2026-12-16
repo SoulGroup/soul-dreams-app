@@ -13,6 +13,8 @@ import { readInserts } from '../src/instructions.ts';
 import { LETTER_STEPS, STAND_INS, type Step, STEPS } from '../src/models.ts';
 import {
   CLAUDE_MODELS,
+  firstPersonFloor,
+  phraseFloor,
   PREFACES,
   STEP_RUNS,
   TABLE,
@@ -23,6 +25,7 @@ import {
   readTable,
   setupsFrom,
   systemOf,
+  type TableStep,
   takesInstructions,
 } from '../src/steps-table.ts';
 
@@ -55,7 +58,7 @@ test('a step with its check step, both setups and its cap', () => {
     cohort0: true,
     inserts: 0,
     schema: null,
-    speculation: [],
+    exactCheck: null,
   });
   assert.equal(steps[1]?.checkStep, null);
   assert.deepEqual(CLAUDE_MODELS, ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
@@ -75,24 +78,47 @@ test('a system file may carry a note; steps name schemas', () => {
   assert.equal(steps[1]?.schema, null);
 });
 
-// Head's message 54: N's table entry names, in its exact_check_additions, the phrases that may not stand outside a quotation.
-test('phrases outside a quotation come from the entry', () => {
-  const extra = 'outside quotations, none of: alpha one, beta two, ' + 'gamma (a floor beneath the model check); ' + 'a weaker fit: one paragraph';
-  assert.deepEqual(parseTable(table(step('N', { exact_check_additions: extra })))[0]?.speculation, ['alpha one', 'beta two', 'gamma']);
-  // Draft 2's second filing names the floor in brackets after "the phrase floor" (D195).
-  const bracketed = 'a weaker fit: one paragraph; outside quotations none of ' + 'the phrase floor (alpha one, beta two, gamma)';
-  assert.deepEqual(parseTable(table(step('N', { exact_check_additions: bracketed })))[0]?.speculation, ['alpha one', 'beta two', 'gamma']);
-  assert.deepEqual(parseTable(table(step('N', { exact_check_additions: 'a weaker fit: one paragraph' })))[0]?.speculation, []);
-  assert.deepEqual(parseTable(table(step('N')))[0]?.speculation, []);
-  assert.throws(() => parseTable(table(step('N', { exact_check_additions: 1 }))), /steps-table/);
+// Head's message 63: the exact check of an entry is kept whole, and the first-person floor is read from it.
+test('an entry keeps its exact check whole, its floor read', () => {
+  const text =
+    "the first-person floor: none of 'I', 'I'm', 'I'll' (case-sensitive), " +
+    "nor of 'me', 'my', 'let's' (any case), " +
+    'as whole words, outside quotation marks; ' +
+    "a floor word that is one of tonight's " +
+    'inventory words is exempt';
+  const entry = parseTable(table(step('N', { exact_check: text })))[0];
+  assert.equal(entry?.exactCheck, text);
+  assert.deepEqual(firstPersonFloor(entry as TableStep), { exact: ['I', "I'm", "I'll"], anyCase: ['me', 'my', "let's"] });
+  assert.deepEqual(firstPersonFloor(parseTable(table(step('N')))[0] as TableStep), { exact: [], anyCase: [] });
+  assert.throws(() => parseTable(table(step('N', { exact_check: 1 }))), /steps-table/);
 });
 
-test("the copied table: N's floor holds its phrases, whole", () => {
+test('the copied table: four entries hold the first-person floor, whole', () => {
   const real = readTable(new URL('../instructions/', import.meta.url));
-  const floor = real.find((e) => e.id === 'N')?.speculation ?? [];
+  for (const id of ['N', 'P', 'U-read', 'U-unread']) {
+    const floor = firstPersonFloor(real.find((e) => e.id === id) as TableStep);
+    assert.deepEqual(floor.exact, ['I', "I'm", "I've", "I'd", "I'll"], id);
+    assert.equal(floor.anyCase.length, 14, id);
+    assert.ok(floor.anyCase.includes("let's") && floor.anyCase.includes('ourselves') && floor.anyCase.includes('mine'), id);
+  }
+  assert.deepEqual(firstPersonFloor(real.find((e) => e.id === 'A') as TableStep), { exact: [], anyCase: [] });
+});
+
+// Head's message 63: the filed table no longer lists the phrases of the floor; they stand in the composing file's own
+// sentence (question 12 of the third set asks for a list in the table).
+test('the phrase floor is read from a composing file', () => {
+  const text = 'It never speculates about the dreamer, hedged or not ' + '\u2014 never "alpha one", "beta two", "gamma". Then more.';
+  assert.deepEqual(phraseFloor(text), ['alpha one', 'beta two', 'gamma']);
+  assert.deepEqual(phraseFloor('Never "our tradition", and never the first person.'), []);
+  assert.deepEqual(phraseFloor(''), []);
+});
+
+test('the copied N and P hold the same twelve phrases, whole', () => {
+  const read = (f: string): string => readFileSync(new URL(`../instructions/${f}`, import.meta.url), 'utf8');
+  const floor = phraseFloor(read('N.md'));
   assert.equal(floor.length, 12);
   assert.ok(floor.every((p) => p.trim() === p && p !== '' && p === p.toLowerCase()));
-  assert.deepEqual(real.filter((e) => e.id !== 'N').flatMap((e) => e.speculation), []);
+  assert.deepEqual(phraseFloor(read('P.md')), floor);
 });
 
 test('what is refused: a code, never a word of the table', () => {
@@ -141,7 +167,7 @@ test("Draft 2's table and its folder agree", () => {
   for (const s of steps) assert.equal(existsSync(new URL(s.system, here)), s.cohort0, s.id);
   assert.deepEqual(
     files.filter((f) => !systems.includes(f)),
-    ['Q-vectors.md', '_limits.md', '_preface-composing.md', '_preface-data.md'],
+    ['Q-vectors.md', '_limits.md', '_preface-composing.md', '_preface-data.md', '_recompose.md'],
   );
   assert.ok(steps.some((s) => s.id === 'M' && !s.cohort0));
   assert.ok(steps.every((s) => s.checkStep === null || steps.some((c) => c.id === s.checkStep)));
@@ -305,11 +331,14 @@ test("the copied table: setup B is head's message 48's", () => {
   const model = (id: string): string | undefined => real.find((e) => e.id === id)?.setups.B.model;
   for (const id of ['A', 'B']) assert.equal(model(id), 'claude-sonnet-5-5', id);
   for (const id of ['C', 'F', 'W', 'X']) assert.equal(model(id), 'claude-haiku-5-5', id);
-  for (const e of real.filter((e) => e.role === 'check')) assert.equal(e.setups.B.model, 'claude-haiku-5-5', e.id);
+  // N-check is Opus in the filed table (D197a, founder-ruled); every other check is Haiku in B as filed.
+  for (const e of real.filter((e) => e.role === 'check')) {
+    assert.equal(e.setups.B.model, e.id === 'N-check' ? 'claude-opus-5-5' : 'claude-haiku-5-5', e.id);
+  }
   for (const e of real.filter((e) => e.role !== 'check' && !['A', 'B', 'C', 'F', 'W', 'X'].includes(e.id))) {
     assert.equal(e.setups.B.model, 'claude-sonnet-5-5', e.id);
   }
-  assert.equal(real.length, 32);
+  assert.equal(real.length, 33);
   assert.deepEqual(real.filter((e) => !e.cohort0).map((e) => e.id), ['M']);
 });
 

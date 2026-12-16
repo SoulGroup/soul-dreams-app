@@ -663,7 +663,8 @@ class _NightPageState extends State<NightPage> {
                       ],
                     // An unread night's space, below its dreams (D171); once
                     // read, what was written there stays.
-                    if (n.readings == null) ?_close(n) else ..._before(n, p),
+                    // An unread night whose opening has begun shows the turns so far above its space (D200).
+                    if (n.readings == null) ...[..._turns(n, p, side), ?_close(n)] else ..._before(n, p),
                     ..._readings(n, p, side),
                     // A read night's close, below its readings.
                     if (n.readings != null) ?_close(n),
@@ -729,13 +730,9 @@ class _NightPageState extends State<NightPage> {
     );
   }
 
-  // Under the dreams: a read night's opening, each turn's line and answer
-  // (D164 item 2), then its readings (MP·20, "The Readings", each reading).
-  List<Widget> _readings(Night n, Palette p, EdgeInsets side) {
-    if (n.readings case final kept?) {
-      // No decline ever shows (D195): one a stored night holds is left out, and nothing marks its place.
-      final readings = kept.where((r) => r.kind != ReadingKind.decline).toList();
-      final turns = [
+  // An opening's turns so far, in order: the app's question, then the dreamer's answer in a bubble (D164 item 2;
+  // an unread night's, D200). None where it has begun none.
+  List<Widget> _turns(Night n, Palette p, EdgeInsets side) => [
         for (final (i, t) in (n.opening?.turns ?? const <Turn>[]).indexed) ...[
           const SizedBox(height: Spacing.turnApp),
           Padding(
@@ -749,6 +746,14 @@ class _NightPageState extends State<NightPage> {
           ],
         ],
       ];
+
+  // Under the dreams: a read night's opening, each turn's line and answer
+  // (D164 item 2), then its readings (MP·20, "The Readings", each reading).
+  List<Widget> _readings(Night n, Palette p, EdgeInsets side) {
+    if (n.readings case final kept?) {
+      // No decline ever shows (D195): one a stored night holds is left out, and nothing marks its place.
+      final readings = kept.where((r) => r.kind != ReadingKind.decline).toList();
+      final turns = _turns(n, p, side);
       // No reading at all (head's message 42 item 3, D194): the readings' place shows nothing, no line, label or
       // decline, and nothing says the dream held nothing.
       if (readings.isEmpty) return turns;

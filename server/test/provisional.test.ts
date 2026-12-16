@@ -13,8 +13,8 @@ const logged = (): { lines: string[]; restore: () => void } => {
   return { lines, restore: setSink((l) => lines.push(l)) };
 };
 
-test('the provisional entries are N-check and U-check', () => {
-  assert.deepEqual(PROVISIONAL, ['N-check', 'U-check']);
+test('the provisional entries are N-check, U-check and P-check', () => {
+  assert.deepEqual(PROVISIONAL, ['N-check', 'U-check', 'P-check']);
 });
 
 test("each takes setup A's setting in B, the rest as filed", () => {
@@ -22,7 +22,8 @@ test("each takes setup A's setting in B, the rest as filed", () => {
   const log = logged();
   const made = provisional(real);
   log.restore();
-  for (const id of ['N-check', 'U-check']) {
+  // U-check and P-check are Haiku in the filed table; N-check is Opus there already (D197a), so it is left alone.
+  for (const id of ['U-check', 'P-check']) {
     const was = real.find((e) => e.id === id);
     const now = made.find((e) => e.id === id);
     assert.equal(was?.setups.B.model, 'claude-haiku-5-5', `the filed table still has Haiku for ${id}`);
@@ -32,9 +33,13 @@ test("each takes setup A's setting in B, the rest as filed", () => {
     assert.equal(setupsFrom(made).B[id as 'N-check']?.model, 'claude-opus-5-5', id);
     assert.equal(setupsFrom(real).B[id as 'N-check']?.model, 'claude-haiku-5-5', id);
   }
-  const others = (t: typeof real) => t.filter((e) => e.id !== 'N-check' && e.id !== 'U-check');
+  assert.equal(real.find((e) => e.id === 'N-check')?.setups.B.model, 'claude-opus-5-5');
+  assert.deepEqual(made.find((e) => e.id === 'N-check'), real.find((e) => e.id === 'N-check'));
+  // U-unread-check is not provisional: it stays as filed, Haiku in B.
+  assert.equal(made.find((e) => e.id === 'U-unread-check')?.setups.B.model, 'claude-haiku-5-5');
+  const others = (t: typeof real) => t.filter((e) => !['U-check', 'P-check'].includes(e.id));
   assert.deepEqual(others(made), others(real));
-  assert.deepEqual(log.lines, [`tableOverride ${STEPS.indexOf('N-check')}`, `tableOverride ${STEPS.indexOf('U-check')}`]);
+  assert.deepEqual(log.lines, [`tableOverride ${STEPS.indexOf('P-check')}`, `tableOverride ${STEPS.indexOf('U-check')}`]);
 });
 
 test('a table carrying it is left alone', () => {

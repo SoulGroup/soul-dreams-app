@@ -65,9 +65,10 @@ import { randomInt } from 'node:crypto';
 import { safeLog } from './safe-log.ts';
 import { requestTemporaryKey } from './soniox.ts';
 import { LETTERS, checkLetters, instructionsFor } from './steps.ts';
+import { readRuleIds, type RuleIds } from './rule-ids.ts';
 import { readSchemas, type Schemas } from './schemas.ts';
 import { provisional } from './provisional.ts';
-import { liveEntry, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
+import { firstPersonFloor, liveEntry, phraseFloor, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
 
 /** What the Cohort 0 server needs besides the rest (D179, D180): the one setting, Anthropic's way of sending, the table, the inserts (D182). */
 export interface Cohort0Wiring {
@@ -79,6 +80,8 @@ export interface Cohort0Wiring {
   readonly inserts: () => Inserts;
   /** The structured-output schemas by step (head's message 54); none where the wiring gives none. */
   readonly schemas?: () => Schemas;
+  /** The ids and clauses of the checks (message 63), for a second try. */
+  readonly ruleIds: () => RuleIds;
   /** A lens file's text, by its name in the lens folder. */
   readonly lens: (file: string) => string;
 }
@@ -107,6 +110,7 @@ export function wire(
     table: () => readTable(INSTRUCTIONS),
     inserts: () => readInserts(INSTRUCTIONS),
     schemas: () => readSchemas(INSTRUCTIONS),
+    ruleIds: () => readRuleIds(INSTRUCTIONS),
     lens: (file) => readLens(INSTRUCTIONS, file),
   },
 ) {
@@ -175,6 +179,13 @@ export function wire(
       if (entry === undefined) throw new Error('no-entry');
       return systemOf(entry, file, marks());
     };
+    // The first-person floor of a table entry (message 63), and what a second try is told: _recompose.md and the rules by id.
+    const floorOf = (id: string) => {
+      const entry = tableOf().find((e) => e.id === id && e.cohort0);
+      if (entry === undefined) throw new Error('no-entry');
+      return firstPersonFloor(entry);
+    };
+    const recomposition = () => ({ file: file('_recompose.md'), rules: cohort0.ruleIds() });
     const asker: Asker = (id, words, more = {}) => {
       const step = (id === 'A' ? 'mirror' : id === 'B' ? 'correction' : id) as Step;
       return asking(step, { fixed: [filledIn(system(id), more.fills ?? {}), ...(more.blocks ?? [])], words });
@@ -203,14 +214,19 @@ export function wire(
         return opened;
       },
       // The close's reflection, composed (Task 10); its readings in a fresh seeded order per call.
-      reflect: (request) => reflectLive(asker, request, { lenses: cohort0.inserts().lenses, rulesOf: system }, randomInt(2 ** 32)),
+      reflect: (request) =>
+        reflectLive(asker, request, { lenses: cohort0.inserts().lenses, rulesOf: system, firstPerson: { read: floorOf('U-read'), unread: floorOf('U-unread') }, recompose: recomposition() }, randomInt(2 ** 32)),
       // The readings' chain, composed (Task 11).
       read: (request) =>
         readLive(asker, request, {
           inserts: cohort0.inserts(),
           lensText: cohort0.lens,
           rulesOf: system,
-          speculation: tableOf().find((e) => e.id === 'N')?.speculation ?? [],
+          // The phrases of the floor stand in N's own file (the table does not list them); the first-person floors
+          // are the table's, one for N and one for P (message 63).
+          speculation: phraseFloor(file('N.md')),
+          firstPerson: { reading: floorOf('N'), arc: floorOf('P') },
+          recompose: recomposition(),
         }),
     };
   };

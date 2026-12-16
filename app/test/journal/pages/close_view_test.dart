@@ -411,13 +411,23 @@ void main() {
       expect(find.byKey(CloseView.reflectionKey(3)), findsNothing);
     });
 
-    testWidgets('the empty case shows W22', (tester) async {
+    // Head's message 63: nothing to respond to shows nothing (no stand-in, no W22) and is not one of the three.
+    testWidgets('nothing to respond to shows nothing, spends none', (tester) async {
       await open(tester);
       server.empty = true;
       await say(tester, '[a]');
       await tap(tester, CloseView.nextKey);
       await tap(tester, CloseView.nextKey);
-      expect(lineIn(tester, CloseView.reflectionKey(0)), Lines.W22.text(Lang.en));
+      expect(server.bodies, hasLength(1));
+      expect(find.byKey(CloseView.reflectionKey(0)), findsNothing);
+      expect(find.text(Lines.W22.text(Lang.en)), findsNothing);
+      server.empty = false;
+      for (final t in ['[b]', '[c]', '[d]']) {
+        await say(tester, t);
+      }
+      expect(server.bodies, hasLength(4), reason: 'three more answered after the empty one');
+      expect(find.byKey(CloseView.reflectionKey(2)), findsOneWidget);
+      expect(find.byKey(CloseView.reflectionKey(3)), findsNothing);
     });
 
     // D197: a reflection left out shows nothing in its place, never W22.

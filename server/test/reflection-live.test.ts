@@ -9,9 +9,15 @@ import { reflectLive } from '../src/reflection-live.ts';
 import type { ReflectionRequest } from '../src/reflection.ts';
 import { setSink } from '../src/safe-log.ts';
 import { scripted } from './orchestrate.test.ts';
+import { noWith, RECOMPOSE, RULES, toldOf } from './readings-fake.ts';
 
 const lenses: Lens[] = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, file: 'x.md', night: false, waking: null }));
-const ctx = { lenses, rulesOf: (id: string) => `[rules ${id}]` };
+const ctx = {
+  lenses,
+  rulesOf: (id: string) => `[rules ${id}]`,
+  firstPerson: { read: { exact: ['I', "I'm"], anyCase: ['me', 'my'] }, unread: { exact: ['I', "I'm"], anyCase: ['me', 'my', 'we'] } },
+  recompose: { file: RECOMPOSE, rules: RULES },
+};
 const read: ReflectionRequest = {
   lang: 'en',
   read: true,
@@ -91,10 +97,10 @@ test('what U may not give is left out, whole', async () => {
     [read, answer([{ text: 'a door in the field', from: 'dream' }, response]), []],
     [read, answer([response], `"I keep walking" ${'word '.repeat(120)}.`), []],
     [read, answer([response], 'You wrote "I keep walking"?'), []],
-    [unread, answer([{ text: 'I keep walking', from: 'written_before_read' }], 'You wrote "I keep walking".'), [JSON.stringify({ pass: false, broken: ['r'] })]],
+    [unread, answer([{ text: 'I keep walking', from: 'written_before_read' }], 'You wrote "I keep walking".'), [noWith('U23')]],
   ];
   for (const [request, u, check] of cases) {
-    const { ask } = scripted({ [request.read ? 'U-read' : 'U-unread']: [u, u], 'U-check': [...check, ...check] });
+    const { ask } = scripted({ [request.read ? 'U-read' : 'U-unread']: [u, u], [request.read ? 'U-check' : 'U-unread-check']: [...check, ...check] });
     assert.equal((await reflectLive(ask, request, ctx, 1)).reflection, null, u);
   }
 });
@@ -109,7 +115,7 @@ test('a site already quoted in this budget is never quoted again', async () => {
 // and the rest of the close stands. The close never fails the night.
 const noStop = answer([response], 'You wrote "I keep walking"');
 const good = answer([response, { text: 'a door in the field', from: 'dream' }]);
-const refused = JSON.stringify({ pass: false, broken: ['r'] });
+const refused = noWith('U2', 'U9');
 const heard = async <T>(work: () => Promise<T>): Promise<{ done: T; lines: string[] }> => {
   const lines: string[] = [];
   const restore = setSink((l) => lines.push(l));
@@ -126,7 +132,10 @@ test('a refused paragraph is composed again once', async () => {
   assert.equal(done.reflection?.quotes.length, 2);
   assert.equal(done.leftOut, false);
   assert.deepEqual(asked.map((a) => a.id), ['U-read', 'U-read', 'U-check']);
-  assert.equal(asked[0]?.words, asked[1]?.words);
+  // The second try is the first's words and then, last, the code of the rule the build's own check refused.
+  assert.equal(toldOf(asked[0]?.words ?? ''), null);
+  assert.equal(asked[1]?.words.startsWith(asked[0]?.words ?? 'x'), true);
+  assert.deepEqual(toldOf(asked[1]?.words ?? ''), ['paragraph_not_ending_on_a_full_stop']);
   assert.equal(done.usage.length, 3);
   assert.equal(lines.filter((l) => l.startsWith('reflectionLeftOut')).length, 0);
 });
@@ -136,6 +145,61 @@ test('a check that says no composes again once too', async () => {
   const { done } = await heard(() => reflectLive(ask, read, ctx, 1));
   assert.equal(done.reflection?.quotes.length, 2);
   assert.deepEqual(asked.map((a) => a.id), ['U-read', 'U-check', 'U-read', 'U-check']);
+  // The second try is told each rule the check named, by id and clause, never the check's reason.
+  assert.deepEqual(toldOf(asked[2]?.words ?? ''), ['U2: u clause two', 'U9: u clause nine']);
+  assert.equal(asked[2]?.words.includes('invented reason'), false);
+});
+
+// Head's message 63: an unread night is checked by U-unread-check, its rules those of U-unread, its ids that group's.
+test('an unread night: U-unread, U-unread-check, its own rules and ids', async () => {
+  const text = answer([{ text: 'I keep walking', from: 'written_before_read' }], 'You wrote "I keep walking".');
+  const { ask, asked } = scripted({ 'U-unread': [text, text], 'U-unread-check': [noWith('U23'), pass] });
+  const { done } = await heard(() => reflectLive(ask, unread, ctx, 1));
+  assert.equal(done.reflection?.quotes.length, 1);
+  assert.deepEqual(asked.map((a) => a.id), ['U-unread', 'U-unread-check', 'U-unread', 'U-unread-check']);
+  assert.equal(JSON.parse(asked[1]?.words ?? '{}').rules, '[rules U-unread]');
+  assert.deepEqual(toldOf(asked[2]?.words ?? ''), ['U23: unread clause']);
+});
+
+test('no rule named: the same words again', async () => {
+  const { ask, asked } = scripted({ 'U-read': [good, good], 'U-check': [JSON.stringify({ pass: false, broken: [] }), pass] });
+  const { done } = await heard(() => reflectLive(ask, read, ctx, 1));
+  assert.equal(done.reflection?.quotes.length, 2);
+  assert.equal(asked[2]?.words, asked[0]?.words);
+});
+
+// Head's message 63: no first-person word outside quotation marks (the table's floor for U); the dreamer's own words,
+// quoted, may hold them. The request carries no inventory words, so no word is exempt here.
+// The opus review of message 63: every quoted segment is one of the listed quotes; a question mark inside a quotation
+// is the dreamer's; a Swedish closing mark may follow the full stop.
+test('quoted words must be listed; a quoted question stands', async () => {
+  const hidden = answer([response], 'You wrote "I keep walking". ' + 'The lamp stays \u201cwhere I left it\u201d.');
+  const a = scripted({ 'U-read': [hidden, hidden] });
+  const r = await reflectLive(a.ask, read, ctx, 1);
+  assert.equal(r.leftOut, true);
+  assert.deepEqual(toldOf(a.asked[1]?.words ?? ''), ['quoted_words_not_listed']);
+  const asked = { ...read, writes: ['where did it go?'] };
+  const asking = answer([{ text: 'where did it go?', from: 'response' }], 'You asked "where did it go?" and the door stays.');
+  const fine = scripted({ 'U-read': [asking], 'U-check': [pass] });
+  assert.equal((await reflectLive(fine.ask, asked, ctx, 1)).leftOut, false);
+  const bare = answer([response], 'Is the door where it was? "I keep walking".');
+  assert.equal((await reflectLive(scripted({ 'U-read': [bare, bare] }).ask, read, ctx, 1)).leftOut, true);
+  const swedish = answer([response], 'You wrote \u00bbI keep walking\u00ab vid d\u00f6rren.\u00ab');
+  const ends = scripted({ 'U-read': [swedish], 'U-check': [pass] });
+  assert.equal((await reflectLive(ends.ask, read, ctx, 1)).leftOut, false);
+});
+
+test('the first-person floor: refused outside quotation marks, never inside', async () => {
+  const said = answer([response], 'I read "I keep walking." as it stands.');
+  const mine = answer([response], 'The door is MY door. "I keep walking."');
+  const { ask, asked } = scripted({ 'U-read': [said, mine] });
+  const r = await heard(() => reflectLive(ask, read, ctx, 1));
+  assert.equal(r.done.leftOut, true);
+  assert.deepEqual(toldOf(asked[1]?.words ?? ''), ['first_person_outside_a_quotation']);
+  const fine = scripted({ 'U-read': [answer([response], 'The door stays, and "I keep walking." with it.')], 'U-check': [pass] });
+  assert.equal((await reflectLive(fine.ask, read, ctx, 1)).leftOut, false);
+  const wee = scripted({ 'U-unread': [answer([{ text: 'I keep walking', from: 'written_before_read' }], 'We stay with "I keep walking".'), answer([{ text: 'I keep walking', from: 'written_before_read' }], 'We stay with "I keep walking".')] });
+  assert.equal((await reflectLive(wee.ask, unread, ctx, 1)).leftOut, true);
 });
 
 test('refused twice: left out, counted, logged', async () => {
@@ -167,9 +231,11 @@ test('a model failing twice leaves it out', async () => {
 // brackets; the live runs' closes ended on a quotation mark, code 34.
 test('a full stop inside closing marks ends a paragraph', async () => {
   const endings = ['You wrote "I keep walking."', 'You wrote \u201cI keep walking.\u201d', 'You wrote (\u201cI keep walking.\u201d)', "You wrote 'I keep walking.'", 'You wrote \u00abI keep walking.\u00bb', 'You wrote "I keep walking."]'];
+  // The first-person floor has its own test: here none, so a single-quoted "I" is not what is tried.
+  const noFloor = { ...ctx, firstPerson: { read: { exact: [], anyCase: [] }, unread: { exact: [], anyCase: [] } } };
   for (const text of endings) {
     const { ask } = scripted({ 'U-read': [answer([response], text)], 'U-check': [pass] });
-    const r = await reflectLive(ask, read, ctx, 1);
+    const r = await reflectLive(ask, read, noFloor, 1);
     assert.equal(r.leftOut, false, text);
   }
   const bad = ['You wrote "I keep walking"', 'You wrote "I keep walking.", then more', 'You wrote "I keep walking."!', 'You wrote "I keep walking".,'];

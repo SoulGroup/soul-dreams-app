@@ -16,12 +16,29 @@ export const inserts = (night: number[] = [], nothing: string[] = []): Inserts =
   lenses: labels.map((label, i) => ({ label, file: `l${i}.md`, night: night.includes(i), waking: null })),
   budget: Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }])) as Inserts['budget'],
 });
+/** The second try's file and the ids and clauses of the checks, as the build reads them (message 63): placeholders. */
+export const RECOMPOSE = 'AGAIN\n{{broken_rules}}';
+export const RULES = {
+  N: { N1: 'clause one', N2: 'clause two', N7: 'clause seven' },
+  P: { P1: 'arc clause one', P7: 'arc clause seven' },
+  U: { U2: 'u clause two', U9: 'u clause nine' },
+  'U-unread': { U23: 'unread clause', U2: 'u clause two' },
+};
 export const ctx = (night: number[] = [], nothing: string[] = [], speculation: string[] = []) => ({
   inserts: inserts(night, nothing),
   lensText: (file: string) => ['## 3. A', `account ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
   rulesOf: (id: string) => `[rules ${id}]`,
   speculation,
+  firstPerson: { reading: { exact: [] as string[], anyCase: [] as string[] }, arc: { exact: [] as string[], anyCase: [] as string[] } },
+  recompose: { file: RECOMPOSE, rules: RULES },
 });
+/** The request's own tail: N's words as first asked, whatever a second try added after them. */
+export const tailOf = (words: string): Record<string, unknown> => JSON.parse(words.split('\n\nAGAIN\n')[0] as string) as Record<string, unknown>;
+/** What a second try was told, line by line, after the file's first line; none where it was not told. */
+export const toldOf = (words: string): string[] | null => {
+  const at = words.indexOf('\n\nAGAIN\n');
+  return at === -1 ? null : words.slice(at + '\n\nAGAIN\n'.length).split('\n');
+};
 export const dreams = ['a door in the field', 'a boat on the sea'];
 export const door = { word: 'a door', dream: 1 };
 export const boat = { word: 'a boat', dream: 2 };
@@ -54,13 +71,15 @@ export const rank = (rows: Row[]): string =>
 export const tag = (label: string) => `[${label}]`;
 export type Para = { dream: number; span: string; text: string };
 /** A block whose words carry their tradition's tag, so a check can be answered by tradition. */
-export const block = (label: string, paragraphs?: Para[], why: Record<string, unknown> = {}) =>
+export const block = (label: string, paragraphs?: Para[], grounding: Record<string, unknown> = {}) =>
   JSON.stringify({
-    why: { dream: 1, marker: 'a', span: 'a door', term: 't', text: `on "a door", a ${tag(label)}.`, ...why },
+    grounding: { dream: 1, marker: 'a', span: 'a door', ...grounding },
     paragraphs: paragraphs ?? [{ dream: 1, span: 'a door', text: `reads "a door" ${tag(label)}.` }],
   });
 export const pass = JSON.stringify({ pass: true, broken: [] });
-export const no = JSON.stringify({ pass: false, broken: ['r'] });
+/** A check's refusal naming rules, as message 63 has them: an id and a reason each. */
+export const noWith = (...ids: string[]) => JSON.stringify({ pass: false, broken: ids.map((id) => ({ id, reason: 'invented reason' })) });
+export const no = noWith('N1');
 export const diverges = '{"diverges":null}';
 
 export interface Script {

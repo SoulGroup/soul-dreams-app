@@ -454,7 +454,8 @@ void main() {
       expect(c.writes[1].at.isAfter(c.reflections[1].at), isTrue);
     });
 
-    test('the empty case is kept as such and spends one', () async {
+    // Head's message 63: nothing to respond to keeps nothing and spends none of the three.
+    test('the empty case is not kept and spends none', () async {
       await readIt();
       reflect.empty = true;
       final s = await session();
@@ -462,8 +463,9 @@ void main() {
       await s.next();
       await s.next();
       final c = await closeOf();
-      expect(c.reflections.single.text, isNull);
-      expect(s.reflections, hasLength(1));
+      expect(c.reflections, isEmpty);
+      expect(s.reflections, isEmpty);
+      expect(reflect.bodies, hasLength(1));
     });
 
     test('quoted and given carry what this budget gave', () async {

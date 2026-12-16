@@ -12,7 +12,9 @@ import {
   objectIn,
   occursIn,
   once,
+  brokenIds,
   passOf,
+  recomposed,
   run,
   seeded,
   wordCount,
@@ -138,6 +140,34 @@ test('the verdict, read strictly', () => {
   assert.equal(passOf({ pass: true, broken: [], extra: 1 }), null);
   assert.equal(passOf({ pass: true, broken: [], should_hold: false }), true);
   assert.equal(objectIn('[1]'), null);
+});
+
+// Head's message 63: a check names its broken rules as {id, reason}; the checks not yet changed still name strings.
+test('the verdict: a broken rule is an id with a reason', () => {
+  assert.equal(passOf({ pass: false, broken: [{ id: 'N1', reason: 'r' }] }), false);
+  assert.equal(passOf({ pass: true, broken: [{ id: 'N1', reason: 'r' }] }), false);
+  assert.equal(passOf({ pass: true, broken: [] }), true);
+  for (const broken of [[{ id: 'N1' }], [{ id: 1, reason: 'r' }], [{ id: 'N1', reason: 'r', more: 1 }], [{ reason: 'r' }], [['N1']], [null]]) {
+    assert.equal(passOf({ pass: false, broken }), null, JSON.stringify(broken));
+  }
+});
+
+test('the ids a verdict names, in its order, once each', () => {
+  assert.deepEqual(brokenIds({ pass: false, broken: [{ id: 'N7', reason: 'a' }, { id: 'N2', reason: 'b' }, { id: 'N7', reason: 'c' }] }), ['N7', 'N2']);
+  assert.deepEqual(brokenIds({ pass: false, broken: ['a rule', 'a rule'] }), ['a rule']);
+  assert.deepEqual(brokenIds({ pass: true, broken: [] }), []);
+  assert.deepEqual(brokenIds({ pass: false }), []);
+  assert.deepEqual(brokenIds({ pass: false, broken: [{ id: 'N1', reason: 'r' }, { nope: 1 }, 5, ''] }), ['N1']);
+});
+
+test('the second try: the rules file last, after the words', () => {
+  const file = 'YOUR LAST ATTEMPT broke these rules.\n{{broken_rules}}\n';
+  assert.equal(recomposed('{"tail":1}', file, ['N1: asks', 'N7: costume']), '{"tail":1}\n\nYOUR LAST ATTEMPT broke these rules.\nN1: asks\nN7: costume\n');
+  assert.equal(recomposed('w', file, []), 'w\n\nYOUR LAST ATTEMPT broke these rules.\n\n');
+  assert.throws(() => recomposed('w', 'no mark here', ['x']), /no-recompose/);
+  // A clause is put in as it stands: no `$` code in it works on the file.
+  const out = recomposed('w', file, ['N1: costs $& and $$']);
+  assert.equal(out, 'w\n\nYOUR LAST ATTEMPT broke these rules.\n' + 'N1: costs $& and $$\n');
 });
 
 test("the night's words: exact, any whitespace run matching any", () => {

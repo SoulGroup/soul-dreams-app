@@ -36,18 +36,15 @@ export interface TableStep {
   readonly cohort0: boolean;
   /** The name of the step's structured-output schema in schemas.json (head's message 54), or null where it has none. */
   readonly schema: string | null;
-  /** The phrases the reading may not hold outside a quotation (exact_check_additions), lower case; none where the entry names none. */
-  readonly speculation: readonly string[];
+  /** The entry's exact check as Model Work words it (steps.json, "exact_check"), kept whole for the floors read from it; null where none. */
+  readonly exactCheck: string | null;
   /** How many build-time inserts the step's system prompt takes (the founder's lists, the register's Must/Never): none are built yet. */
   readonly inserts: number;
 }
 
-const ID = /^[A-Z](-[a-z]+)?$/;
+const ID = /^[A-Z](-[a-z]+)*$/;
 /** A step's file: its name, and where the head's table adds a note after it, the note in brackets (N's). */
 const FILE = /^([A-Za-z0-9_-]+\.md)(?: \(.*\))?$/;
-const SPECULATION = /outside quotations, none of: (.+?) \(a floor/;
-/** The same floor as the second filing words it: in brackets after "the phrase floor". */
-const SPECULATION_BRACKETED = /outside quotations,? none of the phrase floor \((.+?)\)/;
 const SCHEMA = /^schemas\.json#\/schemas\/([A-Za-z0-9-]+)$/;
 
 function bad(): never {
@@ -93,9 +90,8 @@ export function parseTable(text: string): readonly TableStep[] {
       if (o['mode'] !== 'json_schema' || typeof o['schema'] !== 'string') return bad();
       schema = SCHEMA.exec(o['schema'])?.[1] ?? bad();
     }
-    const extra = s['exact_check_additions'];
-    if (extra !== undefined && typeof extra !== 'string') return bad();
-    const speculation = extra === undefined ? [] : ((SPECULATION.exec(extra) ?? SPECULATION_BRACKETED.exec(extra))?.[1]?.split(', ').map((p) => p.trim().toLowerCase()) ?? []);
+    const exact = s['exact_check'];
+    if (exact !== undefined && typeof exact !== 'string') return bad();
     return {
       id,
       role,
@@ -105,7 +101,7 @@ export function parseTable(text: string): readonly TableStep[] {
       maxOutputTokens: whole(s['max_output_tokens'], 1),
       cohort0: s['cohort_0'],
       schema,
-      speculation,
+      exactCheck: exact ?? null,
       inserts: inserts.length,
     };
   });
@@ -116,6 +112,42 @@ export function parseTable(text: string): readonly TableStep[] {
   }
   return Object.freeze(steps);
 }
+
+/** The words a composed text may not hold outside quotation marks as whole words (head's message 63). */
+export interface FirstPerson {
+  /** Matched as written ('I', "I'm"). */
+  readonly exact: readonly string[];
+  /** Matched in any case ('me', "let's"). */
+  readonly anyCase: readonly string[];
+}
+
+const FIRST_PERSON = /the first-person floor: none of (.+?) \(case-sensitive\), nor of (.+?) \(any case\)/;
+
+/** A list of words each between single quotation marks, the marks and the commas between them taken off; null if not so. */
+const quoted = (list: string): string[] | null =>
+  list.length > 2 && list.startsWith("'") && list.endsWith("'") ? list.slice(1, -1).split("', '") : null;
+
+/** The first-person floor [entry]'s exact check holds; none where it holds none. */
+export function firstPersonFloor(entry: TableStep): FirstPerson {
+  const m = entry.exactCheck === null ? null : FIRST_PERSON.exec(entry.exactCheck);
+  if (m === null) return { exact: [], anyCase: [] };
+  const exact = quoted(m[1] as string);
+  const anyCase = quoted(m[2] as string);
+  if (exact === null || anyCase === null) return bad();
+  return { exact, anyCase };
+}
+
+const PHRASES = /never ((?:"[^"]+", )+"[^"]+")/;
+
+/**
+ * The phrases a composing file lists as speculation about the dreamer ("never "perhaps you", "it may be that you", ..."),
+ * lower case: the filed table does not list them, so they are read from the sentence of N's or P's own file.
+ */
+export const phraseFloor = (fileText: string): readonly string[] =>
+  (PHRASES.exec(fileText)?.[1] ?? '')
+    .split('", "')
+    .map((p) => p.replace(/"/g, '').trim().toLowerCase())
+    .filter((p) => p !== '');
 
 /** The table in [dir], the instructions folder; a missing file is an error. */
 export function readTable(dir: URL): readonly TableStep[] {

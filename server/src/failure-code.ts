@@ -19,6 +19,9 @@ export const BUILD_FAILURES = [
   'fills',
   'no-caller',
   'no-price',
+  // Added last, so no code moves (head's message 63).
+  'rule-ids',
+  'no-recompose',
 ] as const;
 
 /** Any failure not on the list: its message is not read. */

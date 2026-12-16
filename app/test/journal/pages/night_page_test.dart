@@ -130,6 +130,10 @@ void main() {
       if (close != null) n = n.withClose(close);
       await h.store.save(n);
     }
+    if (readings == null && opening != null) {
+      n = n.withOpening(opening);
+      await h.store.save(n);
+    }
     // A first read that fails leaves the page blank, with no picture.
     if (unread) files!.failReads = true;
     await h.pump(
@@ -1185,6 +1189,39 @@ void main() {
     expect(find.text(PendingLines.MP_101.text(Lang.en)), findsOneWidget);
     expect(q.sent, isEmpty);
     expect(find.byType(InterpretationPage), findsNothing);
+  });
+
+  // D200 (question 28): an unread night whose opening has begun shows the turns so far, in order, the app's
+  // questions and the dreamer's bubbles, between its dreams and its space.
+  testWidgets('an unread night with a begun opening shows its turns', (tester) async {
+    final opening = Opening(turns: [
+      Turn(TurnKind.stoodOut, answer: '[stood out]'),
+      Turn(TurnKind.question, line: '[STAND-IN · question 1]', answer: '[answer]'),
+      Turn(TurnKind.question, line: '[STAND-IN · question 2]'),
+    ]);
+    await open(tester, opening: opening);
+    expect(find.byKey(NightPage.startKey), findsOneWidget, reason: 'still unread');
+    final order = [
+      find.text(n.dreams.first, skipOffstage: false),
+      find.byKey(NightPage.turnKey(0), skipOffstage: false),
+      find.text('[stood out]', skipOffstage: false),
+      find.byKey(NightPage.turnKey(1), skipOffstage: false),
+      find.text('[answer]', skipOffstage: false),
+      find.byKey(NightPage.turnKey(2), skipOffstage: false),
+    ];
+    for (final f in order) {
+      expect(f, findsOneWidget);
+    }
+    for (var i = 1; i < order.length; i++) {
+      expect(tester.getTopLeft(order[i]).dy, greaterThan(tester.getTopLeft(order[i - 1]).dy), reason: 'at $i');
+    }
+    expect(find.text('[STAND-IN · question 2]', skipOffstage: false), findsOneWidget);
+    expect(find.byKey(NightPage.readingsKey, skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('an unread night with no opening shows no turns', (tester) async {
+    await open(tester);
+    expect(find.byKey(NightPage.turnKey(0), skipOffstage: false), findsNothing);
   });
 
   // D164 item 2: a read night shows its opening between its dreams and

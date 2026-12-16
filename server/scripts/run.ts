@@ -36,10 +36,11 @@ import { wire } from '../src/handler.ts';
 import { readingObserver } from '../src/reading-live.ts';
 import { provisional } from '../src/provisional.ts';
 import { type LogEvent, safeLog, setSink } from '../src/safe-log.ts';
+import { readRuleIds } from '../src/rule-ids.ts';
 import { readSchemas } from '../src/schemas.ts';
 import { readTable, setupsFrom } from '../src/steps-table.ts';
 import { runCases } from './cases.ts';
-import { clausesOf, localFetch, mixedTable, refusalsFile, Tally } from './diagnose.ts';
+import { localFetch, mixedTable, refusalsFile, retrying, Tally } from './diagnose.ts';
 import { exportRefusals } from './export-model-work.ts';
 import { type KnownBad, knownBad } from './known-bad.ts';
 import { fixturesFrom } from './known-bad-fixtures.ts';
@@ -212,6 +213,9 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
   const table = mixedTable(readTable(INSTRUCTIONS), checks);
   const seed = argv.includes('--seed') ? Number(flag(argv, '--seed')) : 1;
   if (!Number.isInteger(seed) || seed < 0 || seed >= 2 ** 32) throw new Error('no-seed');
+  // Every error on the way to the model, by kind (an error's name and its cause's code, never a message), per night.
+  const connection: Record<string, number> = {};
+  const written = new Set<string>();
   const door = wire(
     { [DEPLOYMENT_VARIABLE]: 'cohort0' },
     async () => undefined,
@@ -225,14 +229,15 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
     () => instructionsStatus(INSTRUCTIONS),
     {
       models: 'anthropic',
-      send: r.anthropicSend,
+      send: retrying(r.anthropicSend, undefined, (kind) => void (connection[kind] = (connection[kind] ?? 0) + 1)),
       table: () => table,
       inserts: () => readInserts(INSTRUCTIONS),
       schemas: () => readSchemas(INSTRUCTIONS),
+      ruleIds: () => readRuleIds(INSTRUCTIONS),
       lens: (file) => readLens(INSTRUCTIONS, file),
     },
   );
-  const tally = new Tally(clausesOf(readFileSync(new URL('N-check.md', INSTRUCTIONS), 'utf8')));
+  const tally = new Tally(readRuleIds(INSTRUCTIONS)['N'] ?? {});
   readingObserver.current = (event) => tally.hear(event);
   // The server's own log lines (codes and numbers only, R3), kept per route beside the counts.
   const lines: string[] = [];
@@ -255,8 +260,13 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
       save: (name, file, value) => {
         mkdirSync(join(out, name), { recursive: true });
         writeFileSync(join(out, name, `${file}.json`), JSON.stringify(value, null, 1));
-        if (file === 'reading') {
-          writeFileSync(join(out, name, 'diagnosis.json'), JSON.stringify({ checks, ...tally.flush(), log: lines.splice(0) }, null, 1));
+        // The reading's save, or else the night's last save when it stopped before one (a mirror that failed): the counts,
+        // the refusals file and the lines, so a night that stopped says why.
+        if (file === 'reading' || (file === 'summary' && !written.has(name))) {
+          written.add(name);
+          const errors = { ...connection };
+          for (const kind of Object.keys(connection)) delete connection[kind];
+          writeFileSync(join(out, name, 'diagnosis.json'), JSON.stringify({ checks, ...tally.flush(), connectionErrors: errors, log: lines.splice(0) }, null, 1));
           // The N-check refusals whole, for the Model Work export: invented nights only, tied to their fixture by its digest.
           const dreams = raw.nights.find((n) => n.key === name)?.dreams ?? [];
           const model = setup['N-check']?.model ?? '';

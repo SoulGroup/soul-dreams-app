@@ -65,13 +65,37 @@ export interface Rule<T> {
   readonly tries: 1 | 2;
 }
 
-/** The verdict `{"pass": true|false, "broken": [...]}`, read strictly: pass, fail, or null. */
+/** A broken rule as a check names it since message 63: its id and its reason. */
+const brokenRule = (b: unknown): b is { id: string; reason: string } =>
+  isRecord(b) && keysOf(b) === 'id,reason' && typeof b['id'] === 'string' && typeof b['reason'] === 'string';
+
+/**
+ * The verdict `{"pass": true|false, "broken": [...]}`, read strictly: pass, fail, or null. A broken rule is a string
+ * (the checks not yet changed) or an `{id, reason}` (the changed ones, message 63).
+ */
 export function passOf(answer: Record<string, unknown>): boolean | null {
   const { pass, broken } = answer;
-  if (typeof pass !== 'boolean' || !Array.isArray(broken) || !broken.every((b) => typeof b === 'string')) return null;
+  if (typeof pass !== 'boolean' || !Array.isArray(broken) || !broken.every((b) => typeof b === 'string' || brokenRule(b))) return null;
   if (Object.keys(answer).some((k) => k !== 'pass' && k !== 'broken' && k !== 'should_hold')) return null;
   if ('should_hold' in answer && typeof answer['should_hold'] !== 'boolean') return null;
   return pass && broken.length === 0;
+}
+
+/** The ids a verdict names (a string's own words where it names strings), in its order, once each. Never the reasons. */
+export function brokenIds(answer: Record<string, unknown> | null): string[] {
+  const broken = answer?.['broken'];
+  if (!Array.isArray(broken)) return [];
+  const ids = broken.flatMap((b: unknown): string[] => (typeof b === 'string' ? [b] : brokenRule(b) ? [b.id] : [])).filter((id) => id.trim() !== '');
+  return [...new Set(ids)];
+}
+
+/**
+ * [words], the request's tail, with the file of the rules a last try broke put last (head's message 63: the
+ * recomposition's block, after the night's words, on the second try only): the file's mark filled with one line a rule.
+ */
+export function recomposed(words: string, file: string, lines: readonly string[]): string {
+  if (!file.includes('{{broken_rules}}')) throw new Error('no-recompose');
+  return `${words}\n\n${file.replace('{{broken_rules}}', () => lines.join('\n'))}`;
 }
 
 // A step's place in STEPS, or -1; the number a log may carry for it.

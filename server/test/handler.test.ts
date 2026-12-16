@@ -13,6 +13,7 @@ import { type BflSend, type Clock, promptOf } from '../src/painting.ts';
 import { ANTHROPIC_KEY_PARAMETER, BFL_KEY_PARAMETER, COHORT0_BETA_KEY_PARAMETER } from '../src/parameter-names.ts';
 import { type AnthropicSend, anthropicPrices } from '../src/anthropic.ts';
 import { readInserts } from '../src/instructions.ts';
+import { readRuleIds } from '../src/rule-ids.ts';
 import { markOf, parseTable } from '../src/steps-table.ts';
 import { aiTagged } from '../src/jpeg.ts';
 import { fakeJpeg } from './curated-fakes.ts';
@@ -415,9 +416,11 @@ const sentTo = (sent: { body: Record<string, unknown> }[], task: string) => {
 };
 
 const COHORT0_ENV = { SOULDREAMS_DEPLOYMENT: 'cohort0' };
+const ruleIds = () => readRuleIds(new URL('../instructions/', import.meta.url));
 const serverDoor = (env: Record<string, string>, models: 'stand-in' | 'anthropic', send: AnthropicSend, table = draftTable) =>
   wire(env, async () => {}, keys, undefined, instructionFiles, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
     models,
+    ruleIds,
     send,
     table,
     inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
@@ -516,6 +519,7 @@ test("Cohort 0: the mirror carries A's schema, another step none", async () => {
   const f = anthropicFake();
   const door = wire(COHORT0_ENV, async () => {}, keys, undefined, instructionFiles, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
     models: 'anthropic',
+    ruleIds,
     send: f.send,
     table: withSchema,
     inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
@@ -533,6 +537,7 @@ test('Cohort 0: a provisional check runs on its setup A model', async () => {
   const f = anthropicFake();
   const door = wire(COHORT0_ENV, async () => {}, keys, undefined, instructionFiles, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
     models: 'anthropic',
+    ruleIds,
     send: f.send,
     table: draftTable,
     overrides: ['D-check'],

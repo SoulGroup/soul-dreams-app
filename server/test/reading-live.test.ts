@@ -7,11 +7,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chainOrder } from '../src/opening-live.ts';
-import { readLive, sectionFive } from '../src/reading-live.ts';
+import { type ReadingEvent, readingObserver, readLive, sectionFive } from '../src/reading-live.ts';
 import { seeded } from '../src/orchestrate.ts';
 import type { State } from '../src/opening-live.ts';
 import type { Turn } from '../src/turns.ts';
-import { block, boat, ctx, door, dreams, labels, logged, night, num, one, pass, no, rank, request, state, t, tag, type Para, type Row } from './readings-fake.ts';
+import { block, boat, ctx, door, dreams, labels, logged, night, noWith, num, one, pass, no, rank, request, state, t, tag, tailOf, toldOf, type Para, type Row } from './readings-fake.ts';
 
 /** The order K's ranking gives: by degree, ties by the seed from the labels sorted. */
 const orderOf = (groups: string[][], seed = 3): string[] => groups.flatMap((g) => seeded([...g].sort(), seed));
@@ -90,7 +90,7 @@ test('a night K finds nothing in has three weaker readings', async () => {
   const { ask, ns } = night({ K: [rank([])] });
   const read = await readLive(ask, request(), ctx());
   assert.equal(lensesOf(read).length, 3);
-  const tails = ns().map((a) => JSON.parse(a.words));
+  const tails = ns().map((a) => tailOf(a.words) as { weaker_fit: boolean; image: { word: string } });
   assert.ok(tails.every((w) => w.weaker_fit === true));
   assert.ok(tails.every((w) => w.image.word === 'a door'));
   assert.equal(ns().length, 3);
@@ -111,14 +111,14 @@ test('weaker fits: little, none and replacements; not strong or some', async () 
   // L1 is lost: the fourth of the order is composed in its place, and is a weaker fit whatever its degree.
   const { ask, ns } = night({ K: [rank(rows)], N: { L1: [bad, bad] } });
   await readLive(ask, request(), ctx());
-  const weaker = Object.fromEntries(ns().map((a) => [a.label, JSON.parse(a.words).weaker_fit]));
+  const weaker = Object.fromEntries(ns().map((a) => [a.label, tailOf(a.words)['weaker_fit']]));
   assert.deepEqual([weaker['L1'], weaker['L2'], weaker['L3'], weaker[order[3] as string]], [false, false, true, true]);
   // A strong fit beyond the three is a replacement too, and weaker for it.
   const four = ['L1', 'L2', 'L3', 'L4'];
   const names = orderOf([four, labels.filter((l) => !four.includes(l))]);
   const many = night({ K: [rank(four.map((label) => ({ label, fit: 'strong' as const })))], N: { [names[0] as string]: [bad, bad] } });
   await readLive(many.ask, request(), ctx());
-  const flags = Object.fromEntries(many.ns().map((a) => [a.label, JSON.parse(a.words).weaker_fit]));
+  const flags = Object.fromEntries(many.ns().map((a) => [a.label, tailOf(a.words)['weaker_fit']]));
   assert.deepEqual(names.slice(0, 4).map((l) => flags[l]), [false, false, false, true]);
 });
 
@@ -290,7 +290,7 @@ test('a none stands on that chosen image, one paragraph', async () => {
   const { ask, ns } = night({ K: [rank([])] });
   await readLive(ask, request([], bare, 4), ctx());
   const want = chainOrder([], [door, boat], [], 4)[0]?.word;
-  assert.ok(ns().every((a) => JSON.parse(a.words).image.word === want));
+  assert.ok(ns().every((a) => (tailOf(a.words)['image'] as { word: string }).word === want));
 });
 
 test('no inventory: no K, no N, no reading', async () => {
@@ -356,37 +356,33 @@ test("a weaker fit: one paragraph in its image's dream, never two", async () => 
   const read = await readLive(ask, request(), ctx());
   assert.equal(ns().filter((a) => a.label === first).length, 2);
   assert.equal(lensesOf(read).includes(num(first)), false, 'failed twice: replaced');
-  assert.deepEqual(JSON.parse(ns().filter((a) => a.label === first)[1]?.words ?? '{}').failed_check, { code: 'weaker_fit_not_one_paragraph' });
+  assert.deepEqual(toldOf(ns().filter((a) => a.label === first)[1]?.words ?? ''), ['weaker_fit_not_one_paragraph']);
   assert.equal(lensesOf(read).length, 3);
   // Two paragraphs in two dreams are not one paragraph.
   const both = block(first, [{ dream: 1, span: 'a door', text: `x "a door" ${tag(first)}.` }, { dream: 2, span: 'a boat', text: `y "a boat" ${tag(first)}.` }]);
   const split = night({ K: [rank(rows)], N: { [first]: [both, block(first)] } });
   await readLive(split.ask, request(), ctx());
-  assert.deepEqual(JSON.parse(split.ns().filter((a) => a.label === first)[1]?.words ?? '{}').failed_check, { code: 'weaker_fit_not_one_paragraph' });
+  assert.deepEqual(toldOf(split.ns().filter((a) => a.label === first)[1]?.words ?? ''), ['weaker_fit_not_one_paragraph']);
   // Two paragraphs in the image's dream are over the budget, which is one.
   const twice = night({ K: [rank(rows)], N: { [first]: [long(first), block(first)] } });
   const fine = await readLive(twice.ask, request(), ctx());
-  assert.deepEqual(JSON.parse(twice.ns().filter((a) => a.label === first)[1]?.words ?? '{}').failed_check, { code: 'paragraphs_over_the_budget' });
+  assert.deepEqual(toldOf(twice.ns().filter((a) => a.label === first)[1]?.words ?? ''), ['paragraphs_over_the_budget']);
   assert.ok(lensesOf(fine).includes(num(first)));
 });
 
 // ---- the speculation floor
 
 test('a floor phrase outside a quotation fails; inside one it stands', async () => {
-  const phrase = 'you seem';
+  const phrase = 'in the';
   const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'strong' as const }));
-  const said = block('L1', [{ dream: 1, span: 'a door', text: 'reads "a door" and You Seem steady [L1].' }]);
-  const quoted = block('L2', [{ dream: 1, span: 'a door', text: 'reads "a door", "you seem" being the span [L2].' }]);
-  const curly = block('L3', [{ dream: 1, span: 'a door', text: 'reads “a door”, “you seem” being the span [L3].' }]);
+  const said = block('L1', [{ dream: 1, span: 'a door', text: 'reads "a door" and so In The way [L1].' }]);
+  const quoted = block('L2', [{ dream: 1, span: 'a door', text: 'reads "a door", "in the" being the span [L2].' }]);
+  const curly = block('L3', [{ dream: 1, span: 'a door', text: 'reads “a door”, “in the” being the span [L3].' }]);
   const { ask, ns } = night({ K: [rank(rows)], N: { L1: [said, block('L1')], L2: [quoted], L3: [curly] } });
   const read = await readLive(ask, request(), ctx([], [], [phrase]));
-  assert.deepEqual(JSON.parse(ns().filter((a) => a.label === 'L1')[1]?.words ?? '{}').failed_check, { code: 'speculation_outside_a_quotation' });
+  assert.deepEqual(toldOf(ns().filter((a) => a.label === 'L1')[1]?.words ?? ''), ['speculation_outside_a_quotation']);
   assert.deepEqual(lensesOf(read).sort(), [1, 2, 3]);
   assert.equal(ns().filter((a) => a.label === 'L3').length, 1, 'a quotation in curly marks stands');
-  // The why-line too.
-  const why = night({ K: [rank(rows)], N: { L1: [block('L1', undefined, { text: 'on "a door", maybe you [L1].' }), block('L1')] } });
-  await readLive(why.ask, request(), ctx([], [], ['maybe you']));
-  assert.deepEqual(JSON.parse(why.ns().filter((a) => a.label === 'L1')[1]?.words ?? '{}').failed_check, { code: 'speculation_outside_a_quotation' });
 });
 
 // ---- the checks
@@ -395,11 +391,12 @@ test('N-check is given the account, the block and the rules', async () => {
   const { ask, asked } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])] });
   await readLive(ask, request(), ctx());
   const words = JSON.parse(asked.find((a) => a.id === 'N-check')?.words ?? '{}');
-  assert.deepEqual(Object.keys(words), ['account', 'block', 'rules']);
+  assert.deepEqual(Object.keys(words), ['account', 'weaker_fit', 'block', 'rules']);
+  assert.equal(words.weaker_fit, false);
   assert.deepEqual(words.account, [{ dream: 1, text: dreams[0] }, { dream: 2, text: dreams[1] }]);
   assert.equal(words.rules, '[rules N]');
   const one = JSON.parse(asked.find((a) => a.id === 'N-check' && a.label === 'L1')?.words ?? '{}');
-  assert.deepEqual(one.block, { why: 'on "a door", a [L1].', paragraphs: ['reads "a door" [L1].'] });
+  assert.deepEqual(one.block, { paragraphs: ['reads "a door" [L1].'] });
 });
 
 test('K-check: asked over entries above none; failures become none', async () => {
@@ -469,8 +466,8 @@ test("O's sentence, kept only when N-check passes again", async () => {
 test('the arc: two dreams, a night-account tradition ranked first', async () => {
   const rows: Row[] = [{ label: 'L6', fit: 'some' }, { label: 'L7', fit: 'strong' }, { label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }];
   const arc = JSON.stringify({
-    why: { spans: [{ dream: 1, span: 'a door' }, { dream: 2, span: 'a boat' }], text: 'on "a door" and "a boat".' },
-    text: 'the two sit side by side.',
+    grounding: { spans: [{ dream: 1, span: 'a door' }, { dream: 2, span: 'a boat' }] },
+    text: 'a door and a boat sit side by side.',
   });
   // L7 is strong, L6 only some, and L1 and L2 have no account of a night: whatever the seed, the arc is L7's.
   for (let seed = 0; seed < 8; seed++) {
@@ -482,6 +479,76 @@ test('the arc: two dreams, a night-account tradition ranked first', async () => 
   }
   const none = night({ K: [rank(rows)] });
   assert.equal((await readLive(none.ask, request(), ctx())).readings.some((r) => r.kind === 'arc'), false);
+});
+
+// ---- the arc's exact check (head's message 63)
+
+const ARC_ROWS: Row[] = [{ label: 'L6', fit: 'some' }, { label: 'L7', fit: 'strong' }, { label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }];
+const arcAnswer = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({ grounding: { spans: [{ dream: 1, span: 'a door' }, { dream: 2, span: 'a boat' }] }, text: 'a door and a boat sit side by side.', ...over });
+const arcNight = async (answers: string[], checks: string[] = [pass], withCtx = ctx([6, 7])) => {
+  const n = night({ K: [rank(ARC_ROWS)], P: answers, 'P-check': checks });
+  const read = await readLive(n.ask, request(), withCtx);
+  return { read, ps: n.asked.filter((a) => a.id === 'P'), checks: n.asked.filter((a) => a.id === 'P-check') };
+};
+
+test("the arc's request and its check's request", async () => {
+  const { read, ps, checks } = await arcNight([arcAnswer()]);
+  assert.equal(read.readings.at(-1)?.text, 'a door and a boat sit side by side.');
+  assert.equal(read.readings.at(-1)?.why, null);
+  const words = JSON.parse(ps[0]?.words ?? '{}');
+  assert.deepEqual(Object.keys(words), ['account', 'inventory', 'readings']);
+  assert.deepEqual(words.inventory, [{ dream: 1, words: ['a door'] }, { dream: 2, words: ['a boat'] }]);
+  const asked = JSON.parse(checks[0]?.words ?? '{}');
+  assert.deepEqual(Object.keys(asked), ['account', 'arc', 'rules']);
+  assert.equal(asked.arc, 'a door and a boat sit side by side.');
+  assert.equal(asked.rules, '[rules P]');
+});
+
+test("the arc's second try is told the code", async () => {
+  const withFloors = { ...ctx([6, 7], [], ['you seem']), firstPerson: { reading: { exact: [], anyCase: [] }, arc: { exact: ['I'], anyCase: [] } } };
+  const bad: [string, string][] = [
+    ['not_the_output', JSON.stringify({ text: 'a door and a boat.' })],
+    ['grounding_span_not_in_its_dream', arcAnswer({ grounding: { spans: [{ dream: 1, span: 'a lighthouse' }, { dream: 2, span: 'a boat' }] } })],
+    ['grounding_in_one_dream', arcAnswer({ grounding: { spans: [{ dream: 1, span: 'a door' }, { dream: 1, span: 'the field' }] } })],
+    ['images_not_named_from_two_dreams', arcAnswer({ text: 'a door sits alone, and a gate.' })],
+    ['quotation_not_in_the_night', arcAnswer({ text: 'a door and a boat, "a window".' })],
+    ['first_person_outside_a_quotation', arcAnswer({ text: 'I see a door and a boat.' })],
+    ['speculation_outside_a_quotation', arcAnswer({ text: 'You seem to hold a door and a boat.' })],
+  ];
+  for (const [code, first] of bad) {
+    const { read, ps, checks } = await arcNight([first, arcAnswer()], [pass], withFloors);
+    assert.equal(read.readings.at(-1)?.kind, 'arc', code);
+    assert.deepEqual(ps.map((p) => toldOf(p.words)), [null, [code]], code);
+    assert.equal(checks.length, 1, 'the refused answer is not sent to the check');
+  }
+});
+
+test("the arc's check refuses by id, the clause told", async () => {
+  const heard: ReadingEvent[] = [];
+  readingObserver.current = (e) => heard.push(e);
+  try {
+    const { read, ps } = await arcNight([arcAnswer(), arcAnswer()], [noWith('P7', 'P1'), pass]);
+    assert.equal(read.readings.at(-1)?.kind, 'arc');
+    assert.deepEqual(toldOf(ps[1]?.words ?? ''), ['P7: arc clause seven', 'P1: arc clause one']);
+    assert.equal((ps[1]?.words ?? '').includes('invented reason'), false);
+  } finally {
+    readingObserver.current = null;
+  }
+  const refused = heard.find((e) => e.check === 'P-check');
+  assert.deepEqual(refused?.broken, ['P7', 'P1']);
+  assert.equal(refused?.cited?.[0]?.reason, 'invented reason');
+});
+
+test('the arc failing twice: no arc, the readings stand', async () => {
+  const exact = await arcNight([JSON.stringify({ text: 'x' }), JSON.stringify({ text: 'x' })]);
+  assert.equal(exact.read.readings.some((r) => r.kind === 'arc'), false);
+  assert.equal(exact.read.readings.length, 3);
+  assert.equal(exact.checks.length, 0);
+  const refused = await arcNight([arcAnswer(), arcAnswer()], [no, no]);
+  assert.equal(refused.read.readings.some((r) => r.kind === 'arc'), false);
+  assert.equal(refused.read.readings.length, 3);
+  assert.equal(refused.ps.length, 2);
 });
 
 test('the arc: a night of one dream has none', async () => {
@@ -521,26 +588,110 @@ test("the night's seed comes from the phone; none is refused", async () => {
 const BAD: [string, Para[] | undefined, Record<string, unknown>][] = [
   ['paragraph_span_not_in_its_dream', [{ dream: 2, span: 'a door', text: 'x "a door"' }], {}],
   ['paragraph_dream_not_in_the_night', [{ dream: 3, span: 'a door', text: 'x "a door"' }], {}],
-  ['paragraph_without_its_span', [{ dream: 1, span: 'a door', text: 'no span here' }], {}],
   ['reading_without_a_paragraph', [], {}],
-  ['why_dream_not_in_the_night', undefined, { dream: 3 }],
-  ['why_span_over_ten_words', undefined, { span: 'a door in the field and then some more of it' }],
-  ['why_span_not_in_its_dream', undefined, { span: 'a lighthouse' }],
-  ['why_line_without_its_span', undefined, { text: 'a line without it [L1].' }],
+  ['grounding_dream_not_in_the_night', undefined, { dream: 3 }],
+  ['grounding_span_over_ten_words', undefined, { span: 'a door in the field and then some more of it' }],
+  ['grounding_span_not_in_its_dream', undefined, { span: 'a lighthouse' }],
+  ['image_not_named_in_its_paragraph', [{ dream: 1, span: 'a door', text: 'a gate stands in "the field" [L1].' }], {}],
+  ['quotation_not_in_the_account', [{ dream: 1, span: 'a door', text: 'a door and "a window" [L1].' }], {}],
 ];
 
-test("a reading's second try names the failed check, not the words", async () => {
-  for (const [code, paragraphs, why] of BAD) {
-    const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', paragraphs, why), block('L1')] } });
+test("a reading's second try is told the code", async () => {
+  for (const [code, paragraphs, grounding] of BAD) {
+    const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', paragraphs, grounding), block('L1')] } });
     const read = await readLive(ask, request(), ctx());
     assert.ok(lensesOf(read).includes(1), code);
-    const tries = ns().filter((a) => a.label === 'L1').map((a) => JSON.parse(a.words).failed_check);
-    assert.deepEqual(tries, [undefined, { code }], code);
+    const tries = ns().filter((a) => a.label === 'L1').map((a) => toldOf(a.words));
+    assert.deepEqual(tries, [null, [code]], code);
   }
-  const broken = JSON.stringify({ pass: false, broken: ['[rules N]', 'a door in the field'] });
-  const check = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], 'N-check': { L1: [broken, pass] } });
+});
+
+test("N-check's refusal: each id and clause, no reason", async () => {
+  const check = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], 'N-check': { L1: [noWith('N7', 'N1', 'N9', 'N7'), pass] } });
   await readLive(check.ask, request(), ctx());
-  assert.deepEqual(JSON.parse(check.ns().filter((a) => a.label === 'L1')[1]?.words ?? '{}').failed_check, { broken: ['[rules N]'] });
+  const second = check.ns().filter((a) => a.label === 'L1')[1]?.words ?? '';
+  // N9 is not in the placeholders' list of clauses: left out. Last in the words, after the night's own.
+  assert.deepEqual(toldOf(second), ['N7: clause seven', 'N1: clause one']);
+  assert.equal(second.includes('invented reason'), false);
+  assert.equal(second.indexOf('"account"') < second.indexOf('AGAIN'), true);
+  // No rule named, nothing told: the same words again.
+  const bare = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], 'N-check': { L1: [JSON.stringify({ pass: false, broken: [] }), pass] } });
+  await readLive(bare.ask, request(), ctx());
+  const both = bare.ns().filter((a) => a.label === 'L1');
+  assert.equal(both[1]?.words, both[0]?.words);
+});
+
+// Head's message 63: the image's word as K gives it stands in the paragraph of the grounding's dream.
+test("a possessive of the image's word passes, a plural does not", async () => {
+  const para = (text: string): Para[] => [{ dream: 1, span: 'a door', text }];
+  const kinds: [string, boolean][] = [["reads a door's open side [L1].", true], ['reads A DOOR open [L1].', true], ['reads a doors open [L1].', false], ['reads "a door" [L1].', true]];
+  for (const [text, passes] of kinds) {
+    const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', para(text)), block('L1')] } });
+    await readLive(ask, request(), ctx());
+    assert.equal(ns().filter((a) => a.label === 'L1').length, passes ? 1 : 2, text);
+  }
+});
+
+test("the image's word in another dream's paragraph does not count", async () => {
+  const elsewhere: Para[] = [{ dream: 1, span: 'a door', text: 'a gate [L1].' }, { dream: 2, span: 'a boat', text: 'a boat and a door [L1].' }];
+  const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', elsewhere), block('L1')] } });
+  await readLive(ask, request([t('asking', 'the bell')]), { ...ctx() });
+  assert.deepEqual(toldOf(ns().filter((a) => a.label === 'L1')[1]?.words ?? ''), ['image_not_named_in_its_paragraph']);
+});
+
+// Head's message 63: no first-person word outside quotation marks; a floor word that is an inventory word is exempt.
+test('the first-person floor holds a reading; an inventory word is exempt', async () => {
+  const withFloor = { ...ctx(), firstPerson: { reading: { exact: ['I'], anyCase: ['field', 'boat'] }, arc: { exact: [], anyCase: [] } } };
+  const cases: [string, boolean][] = [
+    ['I read "a door" [L1].', false],
+    ['reads "a door" in the Field [L1].', false],
+    ['reads "a door" in "the field" [L1].', true],
+    ['reads "a door" beside the boat [L1].', true],
+  ];
+  for (const [text, passes] of cases) {
+    const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', [{ dream: 1, span: 'a door', text }]), block('L1')] } });
+    await readLive(ask, request(), withFloor);
+    assert.equal(ns().filter((a) => a.label === 'L1').length, passes ? 1 : 2, text);
+    if (!passes) assert.deepEqual(toldOf(ns().filter((a) => a.label === 'L1')[1]?.words ?? ''), ['first_person_outside_a_quotation'], text);
+  }
+});
+
+// Head's message 63: the grounding is hidden: nothing of it is shown, and its span is never required in the text.
+test('the grounding is never shown, and never required in the text', async () => {
+  const hidden = { span: 'door in the field' };
+  const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', undefined, hidden)] } });
+  const read = await readLive(ask, request(), ctx());
+  assert.equal(ns().filter((a) => a.label === 'L1').length, 1);
+  const mine = read.readings.find((r) => r.lens === 1);
+  assert.equal(mine?.text, 'reads "a door" [L1].');
+  assert.equal(JSON.stringify(read.readings).includes('door in the field'), false);
+  assert.equal(read.readings.every((r) => r.why === null), true);
+});
+
+test('the old why-line shape is not the output', async () => {
+  const old = JSON.stringify({ why: { dream: 1, marker: 'a', span: 'a door', term: 't', text: 'on "a door".' }, paragraphs: [{ dream: 1, span: 'a door', text: 'reads "a door".' }] });
+  const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [old, block('L1')] } });
+  await readLive(ask, request(), ctx());
+  assert.deepEqual(toldOf(ns().filter((a) => a.label === 'L1')[1]?.words ?? ''), ['not_the_output']);
+});
+
+// The Dev diagnosis listens (head's message 58 item 3; message 63): the code of the build's check, or the ids N-check
+// named with their reasons; never set in a deployed server.
+test('the observer hears the code, or the ids with their reasons', async () => {
+  const heard: ReadingEvent[] = [];
+  readingObserver.current = (e) => heard.push(e);
+  try {
+    const { ask } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [bad, block('L1')] }, 'N-check': { L1: [noWith('N7', 'N1'), pass] } });
+    await readLive(ask, request(), ctx());
+  } finally {
+    readingObserver.current = null;
+  }
+  const mine = heard.filter((e) => e.at === undefined || e.at.entry.label === 'L1');
+  assert.deepEqual(mine[0], { check: 'exact', broken: ['not_the_output'] });
+  const refused = heard.find((e) => e.check === 'N-check');
+  assert.deepEqual(refused?.broken, ['N7', 'N1']);
+  assert.deepEqual(refused?.cited, [{ id: 'N7', reason: 'invented reason' }, { id: 'N1', reason: 'invented reason' }]);
+  assert.equal(refused?.at?.reading, 'reads "a door" [L1].');
 });
 
 test('a marker the image does not carry is refused', async () => {
@@ -549,7 +700,7 @@ test('a marker the image does not carry is refused', async () => {
     const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', undefined, { marker }), block('L1')] } });
     const read = await readLive(ask, request(), ctx());
     assert.ok(lensesOf(read).includes(1), String(marker));
-    assert.deepEqual(ns().filter((x) => x.label === 'L1').map((x) => JSON.parse(x.words).failed_check), [undefined, { code: 'not_the_output' }], String(marker));
+    assert.deepEqual(ns().filter((x) => x.label === 'L1').map((x) => toldOf(x.words)), [null, ['not_the_output']], String(marker));
   }
 });
 

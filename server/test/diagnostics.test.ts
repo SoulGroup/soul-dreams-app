@@ -10,7 +10,7 @@ import { reflectLive } from '../src/reflection-live.ts';
 import type { ReflectionRequest } from '../src/reflection.ts';
 import { setSink } from '../src/safe-log.ts';
 import { scripted } from './orchestrate.test.ts';
-import { block, ctx, inserts, night as asNight, no, pass, rank, request, state, type Row } from './readings-fake.ts';
+import { block, ctx, inserts, night as asNight, no, pass, rank, RECOMPOSE, request, RULES, state, type Row } from './readings-fake.ts';
 
 const dreams = ['a door in the field', 'a boat on the sea'];
 const door = { word: 'a door', dream: 1 };
@@ -192,7 +192,12 @@ const reflected = (quotes: unknown[], text = 'You wrote "I keep walking." ' + 'I
   JSON.stringify({ nothing_connected: false, reflection: text, quotes, thanked: false, asked_what_app_is: false });
 const response = { text: 'I keep walking', from: 'response' };
 const dreamQuote = { text: 'a door in the field', from: 'dream' };
-const rctx = { lenses: inserts().lenses, rulesOf: (id: string) => `[rules ${id}]` };
+const rctx = {
+  lenses: inserts().lenses,
+  rulesOf: (id: string) => `[rules ${id}]`,
+  firstPerson: { read: { exact: [], anyCase: [] }, unread: { exact: [], anyCase: [] } },
+  recompose: { file: RECOMPOSE, rules: RULES },
+};
 const reasonOf = async (u: string): Promise<string[]> => {
   // Composed again once (D196): the same refusal twice.
   const { ask } = scripted({ 'U-read': [u, u], 'U-check': [pass, pass] });

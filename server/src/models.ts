@@ -29,6 +29,8 @@ export const LETTER_STEPS = [
   'C-check', 'D-check', 'E-check', 'G-check', 'I-check', 'L-check', 'N-check', 'P-check', 'Q-check', 'U-check', 'X-check',
   // Added last, so no logged place moves (head's message 54).
   'K-check',
+  // The unread night's reflection check (head's message 63).
+  'U-unread-check',
 ] as const;
 
 /**
