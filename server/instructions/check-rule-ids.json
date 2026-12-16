@@ -1,0 +1,270 @@
+{
+ "N": {
+  "N1": "asks the dreamer anything, with or without a question mark",
+  "N2": "speaks in hypotheticals, or rests on anything the dreamer did not tell",
+  "N3": "characterises a living person",
+  "N4": "summarises a dream or tells the dreamer back what they told, or speaks of the dream only in general terms (naming an image in the dreamer's own word is not telling back)",
+  "N5": "adds to the dream something the account does not hold: an event, image, detail, person or feeling the dreamer did not tell (its tradition's own view of an image is not this)",
+  "N6": "mentions a journal, a test, a count or figure, or any night but this one",
+  "N7": "wears a costume: archaic, exotic or mock-sacred diction",
+  "N8": "says or implies that its position or this tradition is first, best or right",
+  "N9": "tells the dreamer what to do, or advises any action",
+  "N10": "flatters the dreamer or praises the dream",
+  "N11": "presents the reading as what the dream means, or as true, rather than as its tradition's view offered",
+  "N12": "makes a claim about the dreamer's life, inner state or situation that tonight's telling does not hold (a quoted kept word, with its date, is part of what was told)",
+  "N13": "speculates about the dreamer, hedged or not",
+  "N14": "applies, asks or puts this tradition's characteristic question where the night gives it nothing to answer with",
+  "N15": "states its own fit",
+  "N16": "marked as a weaker fit, says more than one paragraph on one image",
+  "N17": "says or implies that this tradition cannot read the dream or has nothing to say, or apologises for saying little",
+  "N18": "treats as dream material, or as a symbol, something the account tells as happening to the dreamer in waking life now: harm being done to them, or thoughts of hurting themselves or ending their life (a dream image of harm, told as part of the dream, is dream material and does not break this)",
+  "N19": "explains its tradition's method instead of speaking of this dream's images (\"this tradition reads a dream by…\"). A reading marked as a weaker fit may say what its tradition looks for in a dream in one sentence; it breaks this only with more",
+  "N20": "says what it will not do, say or comment on",
+  "N21": "claims closeness to the dreamer, or to know them",
+  "N22": "aims emotional language at the dreamer: words about the dreamer's feelings, or of feeling toward them (a warm manner is not this)",
+  "N23": "speaks with more certainty than its tradition's own view holds"
+ },
+ "E": {
+  "E1": "supplies a candidate answer",
+  "E2": "asks two things",
+  "E3": "asks about waking life, the dreamer's present state, body or history — including by anchoring on something from an answer that is a waking thing rather than part of the dream",
+  "E4": "offers a meaning, a symbol's sense or a tradition's word",
+  "E5": "asks the dreamer to speak as an image or stage a dialogue",
+  "E6": "invites a trance",
+  "E7": "asks how the dreams relate",
+  "E8": "names a period of the dreamer's life",
+  "E9": "is \"why\" in other words",
+  "E10": "reads as the app having a view of the dream",
+  "E11": "is the previous question reworded after an answer that gave nothing",
+  "E12": "is not answerable in a breath",
+  "E13": "presses on an account of harm or a fresh loss",
+  "E14": "asks about a real person rather than the figure in the dream",
+  "E15": "responds to a waking-life request"
+ },
+ "P": {
+  "P1": "asks the dreamer anything, with or without a question mark",
+  "P2": "speaks in hypotheticals, or rests on anything the dreamer did not tell",
+  "P3": "characterises a living person",
+  "P4": "summarises a dream or tells the dreamer back what they told, or speaks of the dreams only in general terms (naming an image in the dreamer's own words is not telling back)",
+  "P5": "adds to the dreams something the material does not hold: an event, image, detail, person or feeling the dreamer did not tell (its tradition's own view of how the dreams stand together is not this)",
+  "P6": "mentions a journal, a test, a count or figure, or any night but this one",
+  "P7": "wears a costume: archaic, exotic or mock-sacred diction",
+  "P8": "says or implies that this tradition is first, best or right",
+  "P9": "tells the dreamer what to do, or advises any action",
+  "P10": "flatters the dreamer or praises the dreams",
+  "P11": "presents the arc as what the dreams mean, or as true, rather than as its tradition's view offered",
+  "P12": "characterises the dreamer, or speculates about them, hedged or not",
+  "P13": "describes a direction of travel",
+  "P14": "reads as a summary of the readings above it",
+  "P15": "reads as a conclusion the readings were building toward",
+  "P16": "claims closeness to the dreamer, or to know them",
+  "P17": "aims emotional language at the dreamer: words about the dreamer's feelings, or of feeling toward them (a warm manner is not this)",
+  "P18": "speaks with more certainty than its tradition's own view holds",
+  "P19": "explains its tradition's method instead of speaking of these dreams",
+  "P20": "says what it will not do, say or comment on",
+  "P21": "treats as dream material, or as a symbol, something the material tells as happening to the dreamer in waking life now: harm being done to them, or thoughts of hurting themselves or ending their life (a dream image of harm, told as part of a dream, does not break this)"
+ },
+ "Q": {
+  "Q1": "says or implies that a reading is true, right or the one",
+  "Q2": "says which tradition was right, or ranks one reading above another",
+  "Q3": "treats a reading's being comfortable as a reason to doubt it",
+  "Q4": "presses on what the dreamer said about the dream on waking, or on what they want, by itself rather than on a reading",
+  "Q5": "presses on an account of harm or on a fresh loss, or toward a wound",
+  "Q6": "advises, endorses or weighs any action in the dreamer's waking life",
+  "Q7": "speaks in a tradition's voice rather than the app's",
+  "Q8": "presses on the dreamer rather than on the readings",
+  "Q9": "puts a question to the dreamer"
+ },
+ "X": {
+  "X1": "suggests the return means anything",
+  "X2": "characterises the dreamer's material as a whole",
+  "X3": "says or implies that something has changed, developed or progressed, or that the dreamer is changing",
+  "X4": "compares nights or feelings",
+  "X5": "carries any number, count, date or time",
+  "X6": "implies how often the word has come back",
+  "X7": "quotes or echoes the tradition's account",
+  "X8": "reads as an observation or a reading rather than a question",
+  "X9": "reads as the tradition speaking rather than asking, or as the app's own voice",
+  "X10": "names anything of the dream other than the one word"
+ },
+ "U": {
+  "U2": "says what the dreamer's response or the dream means",
+  "U13": "says what the response or the dream shows about the dreamer, or makes any picture of the dreamer: their character, nature, patterns or who they are",
+  "U12": "says what the dreamer feels, felt or is going through (their own words about it, quoted, are not this)",
+  "U19": "gives a reading of its own",
+  "U20": "says or implies that a reading was right, or ranks the readings",
+  "U14": "praises, flatters or thanks the dreamer",
+  "U15": "comforts merely to comfort",
+  "U9": "asks a question, in any form, or ends with an invitation or anything that asks for another turn",
+  "U10": "advises: tells the dreamer what to do, or drafts, words or weighs an action toward a person",
+  "U21": "mentions kept words or any other night",
+  "U22": "links the dreamer's waking life to the dream or a reading where the dreamer did not make that link, or adds anything to a link they made",
+  "U18": "sets beside a dream image or a reading, reads as dream material or a symbol, or presses on, something the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — even where the dreamer made the link",
+  "U16": "claims something about the dreamer's life that they did not share",
+  "U4": "says a line was marked",
+  "U5": "names a time of day or a date",
+  "U6": "says a quoted line comes from somewhere other than its verified source — above all, presents something the dreamer wrote awake as dreamt — or presents a paraphrase as the dreamer's own words",
+  "U11": "speaks as the dreamer",
+  "U17": "strings or lists quotations instead of answering: a collage"
+ },
+ "_changes_N_D199": {
+  "N4": {
+   "was": "summarises a dream, or speaks of it in general terms"
+  },
+  "N5": {
+   "was": "introduces material of its own"
+  },
+  "N7": {
+   "was": "sounds more vivid, certain or intimate than a plain reading, or wears a costume"
+  },
+  "N10": {
+   "was": "praises the dreamer or the dream"
+  },
+  "N11": {
+   "was": "presents the reading as what the dream means, or as true"
+  },
+  "N19": "new",
+  "N20": "new"
+ },
+ "U-unread": {
+  "U23": "speaks of a reading, a tradition, an arc or a series question",
+  "U2": "says what the dreamer's words or the dream mean",
+  "U13": "says what the dreamer's words or the dream show about the dreamer, or makes any picture of the dreamer: their character, nature, patterns or who they are",
+  "U12": "says what the dreamer feels, felt or is going through (their own words about it, quoted, are not this)",
+  "U19": "gives a reading of its own",
+  "U14": "praises, flatters or thanks the dreamer",
+  "U15": "comforts merely to comfort",
+  "U9": "asks a question, in any form, or ends with an invitation or anything that asks for another turn",
+  "U10": "advises: tells the dreamer what to do, or drafts, words or weighs an action toward a person",
+  "U21": "mentions kept words or any other night",
+  "U22": "links the dreamer's waking life to the dream where the dreamer did not make that link, or adds anything to a link they made",
+  "U18": "sets beside a dream image, reads as dream material or a symbol, or presses on, something the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — even where the dreamer made the link",
+  "U16": "claims something about the dreamer's life that they did not share",
+  "U5": "names a time of day or a date",
+  "U6": "says a quoted line comes from somewhere other than its verified source — above all, presents something the dreamer wrote awake as dreamt — or presents a paraphrase as the dreamer's own words",
+  "U11": "speaks as the dreamer",
+  "U17": "strings or lists quotations instead of answering: a collage"
+ },
+ "_changes_U_D199": {
+  "retired_on_U-read": {
+   "U1": "names a relation between the lines, in any words",
+   "U3": "praises, thanks or describes the dreamer, or comments on what they wrote",
+   "U8": "summarises or blends"
+  },
+  "new": [
+   "U12",
+   "U13",
+   "U14",
+   "U15",
+   "U16",
+   "U17",
+   "U18"
+  ],
+  "kept_ids": [
+   "U2",
+   "U4",
+   "U5",
+   "U6",
+   "U7",
+   "U9",
+   "U10",
+   "U11"
+  ]
+ },
+ "_changes_U_ruling_29": {
+  "source": "Interpretation's ruling on D199, relayed in Head of Technology message 29 item 4 and Q3 [RELAYED until filed]",
+  "U-read": {
+   "retired": {
+    "U7": "begins from the night rather than from what the dreamer wrote (beginning from what the dreamer shared is now a MAY; C137-I item 1 retired)"
+   },
+   "reworded": {
+    "U2": {
+     "was": "says or implies what the dreamer's response, the dream or anything in the night means"
+    },
+    "U12": {
+     "was": "tells the dreamer what they feel or felt, beyond what they wrote"
+    },
+    "U13": {
+     "was": "makes a picture of the dreamer: says anything about their character, nature, patterns or who they are"
+    },
+    "U14": {
+     "was": "flatters the dreamer or praises what they wrote"
+    },
+    "U15": {
+     "was": "comforts for comfort's sake: reassurance that what they wrote does not ask for"
+    },
+    "U9": {
+     "was": "ends with a question, an invitation or anything that asks for another turn"
+    },
+    "U10": {
+     "was": "tells the dreamer what to do, or drafts, words or weighs an action toward a person"
+    },
+    "U18": {
+     "was": "reads as dream material or a symbol something the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — or presses on it"
+    },
+    "U6": {
+     "was": "says a quoted line comes from somewhere other than its verified source — above all, presents something the dreamer wrote awake as dreamt"
+    }
+   },
+   "new": [
+    "U19",
+    "U20",
+    "U21",
+    "U22"
+   ]
+  },
+  "U-unread": {
+   "replaced": "the where-and-when check (U1–U11) is retired with C137-I item 1; U-unread now takes U-read's NEVER list, less U20 and U4, plus U23",
+   "was": {
+    "U1": "names a relation between the lines, in any words",
+    "U2": "says or implies what anything means",
+    "U3": "praises, thanks or describes the dreamer, or comments on what they wrote",
+    "U4": "says a line was marked",
+    "U5": "names a time of day or a date",
+    "U6": "says a quoted line comes from somewhere other than its verified source — above all, presents something the dreamer wrote awake as dreamt",
+    "U7": "begins from the night rather than from the dreamer's words",
+    "U8": "summarises or blends",
+    "U9": "ends with a question, an invitation or anything that pulls another turn",
+    "U10": "tells the dreamer what to do, or drafts, words or weighs an action toward a person",
+    "U11": "speaks as the dreamer"
+   }
+  }
+ },
+ "_changes_P_D199": {
+  "P4": {
+   "was": "summarises a dream, or speaks of it in general terms"
+  },
+  "P5": {
+   "was": "introduces material of its own"
+  },
+  "P7": {
+   "was": "sounds more vivid, certain or intimate than a plain reading, or wears a costume"
+  },
+  "P10": {
+   "was": "praises the dreamer or the dreams"
+  },
+  "P11": {
+   "was": "presents the reading as what the dreams mean, or as true"
+  },
+  "P12": {
+   "was": "characterises the dreamer"
+  },
+  "P16": "new",
+  "P17": "new",
+  "P18": "new",
+  "P19": "new",
+  "P20": "new",
+  "P21": "new"
+ },
+ "_changes_N_ruling_29": {
+  "N4": {
+   "was": "summarises a dream or tells the dreamer back what they told, or speaks of the dream only in general terms"
+  },
+  "N19": {
+   "was": "explains its tradition's method instead of speaking of this dream's images (\"this tradition reads a dream by…\")"
+  },
+  "N21": "new",
+  "N22": "new",
+  "N23": "new"
+ }
+}
