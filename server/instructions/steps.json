@@ -686,7 +686,7 @@
   },
   {
    "id": "N",
-   "name": "one reading, a teacher of the tradition speaking (D195, D199, Interpretation's ruling relayed in message 29)",
+   "name": "one reading, a teacher of the tradition speaking (D195, D199, Interpretation's ruling relayed in message 29, concepts taught: message 30)",
    "document": "lens-practice",
    "role": "compose",
    "system": "N.md",
@@ -715,7 +715,7 @@
     "model": "claude-sonnet-5-5",
     "effort": "medium"
    },
-   "max_output_tokens": 900,
+   "max_output_tokens": 1100,
    "runs": "after the budget, one per selected lens, in parallel",
    "on_failure": "composed again once with the error named; failing again: replaced by the next tradition down K's order (K rule_after 4, 5)",
    "cohort_0": true,
@@ -728,7 +728,7 @@
     "broken_rules": "one line per broken rule: '<id>: <clause text>' from check-rule-ids.json key N; for an exact-check failure, the code's fixed error text. Never the reason, never the dreamer's words, never the text judged",
     "record": "on a real night, only 'exact' or 'N-check' per attempt — never the ids or reasons [Q2]; on invented nights in Dev, the ids and reasons are logged for diagnosis"
    },
-   "exact_check": "grounding.span verbatim from tonight's account, ten words or fewer, inside the named image's words, in grounding.dream; grounding.marker one the image carries, or null only when it carries none; each paragraph's span verbatim from its own dream's image or unresolved-image words; one paragraph per dream at most, in told order; a weaker fit exactly one paragraph, in grounding.dream, never the second paragraph; the second paragraph only in the drawn cell. The spans are HIDDEN: they are never required to appear in the text (D199). Any words the text sets in quotation marks are verbatim from tonight's account. Outside quotations: no '?'; none of 'journal', 'journals'; no other admitted label; no other lens's distinctive term unless on this file's collided list; no TECH·7 word but 'first'; the phrase floor (perhaps you … deep down you); the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it) — so 'our tradition' fails here. THE IMAGE BY NAME (ruling item 1): the image's word, as K gives it, appears in the text of the paragraph whose dream is grounding.dream — whole word or whole phrase, any case, whitespace normalised, inside or outside quotation marks; a possessive (\"pear's\") passes, a plural or any other form does not. No 'Looking at:' is shown (W12 leaves the screen)."
+   "exact_check": "grounding.span verbatim from tonight's account, ten words or fewer, inside the named image's words, in grounding.dream; grounding.marker one the image carries, or null only when it carries none; each paragraph's span verbatim from its own dream's image or unresolved-image words; one paragraph per dream at most, in told order; a weaker fit exactly one paragraph, in grounding.dream, never the second paragraph; the second paragraph only in the drawn cell. The spans are HIDDEN: they are never required to appear in the text (D199). Any words the text sets in quotation marks are verbatim from tonight's account. Outside quotations: no '?'; none of 'journal', 'journals'; no other admitted label; no other lens's distinctive term unless on this file's collided list; no TECH·7 word but 'first'; the phrase floor (perhaps you … deep down you); the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it) — so 'our tradition' fails here. THE IMAGE BY NAME (ruling item 1): the image's word, as K gives it, appears in the text of the paragraph whose dream is grounding.dream — whole word or whole phrase, any case, whitespace normalised, inside or outside quotation marks; a possessive (\"pear's\") passes, a plural or any other form does not. No 'Looking at:' is shown (W12 leaves the screen). CONCEPTS (message 30): every concepts[].name appears in the text (whole word or phrase, any case); outside quotation marks, no listed concept name directly after 'your' (\"your shadow\", \"your golden shadow\"); every concepts[].tradition is this lens's label; a weaker fit lists at most one concept. Concept source: Cohort 0, the model's own knowledge; before Cohort 1, Interpretation's concept file per tradition and nothing else — then each concepts[].name must be in that tradition's file (exact), and the file is given in place of the model's knowledge."
   },
   {
    "id": "N-check",
@@ -739,10 +739,13 @@
    "inserts_at_build": [],
    "request_layout": {
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
-    "fixed_user_blocks": [],
+    "fixed_user_blocks": [
+     "this lens: sections 3 and 4 (its account of a dream, its vocabulary); cache breakpoint after"
+    ],
     "dynamic_tail": [
      "the dreamer's account, late tellings marked",
      "weaker fit: true|false",
+     "the reading's concepts list",
      "block",
      "rules"
     ]
@@ -764,7 +767,7 @@
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/N-check"
    },
-   "note": "Never fails a reading for being thin; fails a reading that says or implies it cannot read (D195), and one that treats as dream material or a symbol what the account tells as happening to the dreamer awake now (The Foundations §6; message 26 item 4). Silent: the 'broken' list is used to compose again once and is then discarded; nothing is kept that would say what the account told. Message 29 item 3: N21 closeness, N22 emotional language aimed at the dreamer, N23 more certainty than the tradition's view; N19 lets a weaker fit say in one sentence what its tradition looks for. Request carries 'weaker fit: true|false'.",
+   "note": "Never fails a reading for being thin; fails a reading that says or implies it cannot read (D195), and one that treats as dream material or a symbol what the account tells as happening to the dreamer awake now (The Foundations §6; message 26 item 4). Silent: the 'broken' list is used to compose again once and is then discarded; nothing is kept that would say what the account told. Message 29 item 3: N21 closeness, N22 emotional language aimed at the dreamer, N23 more certainty than the tradition's view; N19 lets a weaker fit say in one sentence what its tradition looks for. Request carries 'weaker fit: true|false'. Message 30: N24 a concept applied to the dreamer as fact; N25 a concept that does not exist or is another tradition's; N26 one described against the tradition's account; N27 one used but not listed; N16 a weaker fit explains at most one concept.",
    "setup_B_note": "D197a (founder-ruled): N-check on Opus in setup B for Cohort 0. Carries the build's override, which can be removed."
   },
   {
@@ -828,7 +831,7 @@
     "model": "claude-sonnet-5-5",
     "effort": "medium"
    },
-   "max_output_tokens": 700,
+   "max_output_tokens": 900,
    "runs": "multi-dream night, a lens with a night account among the readings shown; never on a night with no reading shown",
    "on_failure": "composed again once; then no arc, nothing said",
    "cohort_0": true,
@@ -841,7 +844,7 @@
     "broken_rules": "one line per broken rule: '<id>: <clause text>' from check-rule-ids.json for P-check; for an exact-check failure, the code's own fixed error text. Never the check's reason, never the dreamer's words, never the text judged",
     "record": "on a real night, only 'exact' or 'P-check' per attempt — never the ids or reasons [Q2]; on invented nights in Dev, the ids and reasons are logged for diagnosis"
    },
-   "exact_check": "grounding.spans: each verbatim in its named dream's material tonight (account, late tellings, dream material from the answers), spans from at least two different dreams. The spans are HIDDEN: never required in the text; nothing shows a why-line or 'Looking at:' for the arc. THE IMAGES BY NAME: there are two different dreams each of which has one of its inventory words in the text (whole word or phrase, any case; one word found in both dreams counts for one of them only). Any words set in quotation marks are verbatim from tonight's dream material. Outside quotations: no '?'; none of 'journal', 'journals'; no other admitted label; no other lens's distinctive term unless on this file's collided list; no TECH·7 word but 'first'; the phrase floor; the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it).",
+   "exact_check": "grounding.spans: each verbatim in its named dream's material tonight (account, late tellings, dream material from the answers), spans from at least two different dreams. The spans are HIDDEN: never required in the text; nothing shows a why-line or 'Looking at:' for the arc. THE IMAGES BY NAME: there are two different dreams each of which has one of its inventory words in the text (whole word or phrase, any case; one word found in both dreams counts for one of them only). Any words set in quotation marks are verbatim from tonight's dream material. Outside quotations: no '?'; none of 'journal', 'journals'; no other admitted label; no other lens's distinctive term unless on this file's collided list; no TECH·7 word but 'first'; the phrase floor; the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it). CONCEPTS (message 30): every concepts[].name appears in the text (whole word or phrase, any case); outside quotation marks, no listed concept name directly after 'your' (\"your shadow\", \"your golden shadow\"); every concepts[].tradition is this lens's label. Concept source: Cohort 0, the model's own knowledge; before Cohort 1, Interpretation's concept file per tradition and nothing else — then each concepts[].name must be in that tradition's file (exact), and the file is given in place of the model's knowledge.",
    "output_note": "Schema changed: 'why' {spans, text} becomes 'grounding' {spans}, hidden; the arc has no shown why-line (message 29 Q2, by analogy with D199 for readings)."
   },
   {
@@ -853,9 +856,12 @@
    "inserts_at_build": [],
    "request_layout": {
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
-    "fixed_user_blocks": [],
+    "fixed_user_blocks": [
+     "the arc's lens: sections 3 and 4; cache breakpoint after"
+    ],
     "dynamic_tail": [
      "tonight's dream material in full",
+     "the arc's concepts list",
      "arc",
      "rules"
     ]
@@ -866,7 +872,7 @@
     "effort": "low"
    },
    "setup_B": {
-    "model": "claude-haiku-5-5",
+    "model": "claude-opus-5-5",
     "effort": "low"
    },
    "max_output_tokens": 300,
@@ -876,7 +882,8 @@
    "output": {
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/P-check"
-   }
+   },
+   "setup_B_note": "Message 30: every check judging concepts runs on Opus in setup B."
   },
   {
    "id": "Q",
@@ -955,7 +962,7 @@
   },
   {
    "id": "U-read",
-   "name": "reflection, read night (D199; Interpretation's ruling relayed in message 29 item 4)",
+   "name": "reflection, read night (D199; Interpretation's ruling, message 29; concepts, message 30; free waking-life connections, message 31)",
    "document": "close",
    "role": "compose",
    "system": "U-read.md",
@@ -968,6 +975,7 @@
     "dynamic_tail": [
      "account; late tellings marked",
      "readings shown, fresh seeded order per call",
+     "for each tradition shown tonight: its label and sections 3 and 4 of its file; cache breakpoint after (reused by the night's reflections and their checks)",
      "marked sentence ids",
      "arc",
      "series question",
@@ -984,7 +992,7 @@
     "model": "claude-sonnet-5-5",
     "effort": "medium"
    },
-   "max_output_tokens": 400,
+   "max_output_tokens": 1200,
    "runs": "each deliberate hand-over, up to three in the close",
    "on_failure": "composed again once, told the broken U-check ids. Failing again: the reflection is left out and nothing shows in its place (D197c). nothing_connected: nothing shows. W22 and the closed-set stand-in are retired (message 29 item 4). A reflection left out after its second try does not spend one of the three (head-decided, message 29). Whether nothing_connected spends one: [ASSUMED] it does not, same as left out — to be confirmed.",
    "cohort_0": true,
@@ -997,11 +1005,11 @@
     "broken_rules": "'<id>: <clause text>' from check-rule-ids.json key U",
     "record": "on a real night, only 'exact' or 'U-check' per attempt — never the ids or reasons [Q2]; on invented nights in Dev, the ids and reasons are logged for diagnosis"
    },
-   "exact_check": "each entry of quotes is verbatim in its named source; every quoted segment in the reflection is listed in quotes, and only those are source-checked; at most five quotations, at most 120 words; outside quotations: no TECH·3 word, its time words included; none of 'session(s)', 'journal(s)'; none of 'thank', 'thanks', 'thankful', 'grateful'; no '?'; none of 'mark', 'marked'; the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it); a quote from the response or a pre-read write has none of 'dream, dreamt, dreamed' within the five words before it (CL-22); the paragraph ends with a full stop, followed only by closing quotation marks or brackets (D197b); no site from the dream, a reading, the arc or the series question repeats one quoted earlier in this budget. RETIRED (message 29 item 4): TECH·4's relation words, the first-quote-from-the-response rule, the adjacency floor (these were how 'quotes and locates' and 'placement, never synthesis' were checked)."
+   "exact_check": "each entry of quotes is verbatim in its named source; every quoted segment in the reflection is listed in quotes, and only those are source-checked; outside quotations: no TECH·3 word, its time words included; none of 'session(s)', 'journal(s)'; none of 'thank', 'thanks', 'thankful', 'grateful'; no '?'; none of 'mark', 'marked'; the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it); a quote from the response or a pre-read write has none of 'dream, dreamt, dreamed' within the five words before it (CL-22); the response ends with a full stop, followed only by closing quotation marks or brackets (D197b); no site from the dream, a reading, the arc or the series question repeats one quoted earlier in this budget. RETIRED (message 30): at most 120 words, at most five quotations. RETIRED (message 29 item 4): TECH·4's relation words, the first-quote-from-the-response rule, the adjacency floor (these were how 'quotes and locates' and 'placement, never synthesis' were checked). CONCEPTS (message 30): every concepts[].name appears in the text (whole word or phrase, any case); outside quotation marks, no listed concept name directly after 'your' (\"your shadow\", \"your golden shadow\"); every concepts[].tradition is a label shown tonight; every concepts[].dreamer_span is verbatim in what the dreamer wrote after the readings tonight; the first sentence of the reflection holds no listed concept name (the answer comes first; a label may appear there, as in \"that is where the Jungian reading stood too\"); a start write of fewer than 40 words lists at most one concept (a starting value, confirmed in message 31). Concept source: Cohort 0, the model's own knowledge; before Cohort 1, Interpretation's concept file per tradition and nothing else — then each concepts[].name must be in that tradition's file (exact), and the file is given in place of the model's knowledge."
   },
   {
    "id": "U-unread",
-   "name": "reflection, unread night (same voice and NEVER list as U-read; message 29 Q3, head-decided, flagged to Interpretation)",
+   "name": "reflection, unread night (no tradition, no concept: message 31, founder-ruled)",
    "document": "close",
    "role": "compose",
    "system": "U-unread.md",
@@ -1010,12 +1018,12 @@
    ],
    "request_layout": {
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
-    "fixed_user_blocks": [],
     "dynamic_tail": [
      "account",
      "writes since, start write marked",
      "sites already quoted in this budget"
-    ]
+    ],
+    "fixed_user_blocks": []
    },
    "check_step": "U-unread-check",
    "setup_A": {
@@ -1026,7 +1034,7 @@
     "model": "claude-sonnet-5-5",
     "effort": "medium"
    },
-   "max_output_tokens": 400,
+   "max_output_tokens": 1200,
    "runs": "each deliberate hand-over before the night is read, up to three",
    "on_failure": "composed again once, told the broken U-unread-check ids. Failing again: the reflection is left out and nothing shows in its place (D197c). nothing_connected: nothing shows. W22 and the closed-set stand-in are retired (message 29 item 4). A reflection left out after its second try does not spend one of the three (head-decided, message 29). Whether nothing_connected spends one: [ASSUMED] it does not, same as left out — to be confirmed.",
    "cohort_0": true,
@@ -1039,8 +1047,8 @@
     "broken_rules": "'<id>: <clause text>' from check-rule-ids.json key U-unread",
     "record": "on a real night, only 'exact' or 'U-unread-check' per attempt — never the ids or reasons [Q2]; on invented nights in Dev, the ids and reasons are logged for diagnosis"
    },
-   "note": "Sets what the dreamer wrote only beside the dream's own images; no readings exist to set it beside. The where-and-when form is retired.",
-   "exact_check": "each entry of quotes is verbatim in its named source (written_before_read or dream); every quoted segment in the reflection is listed in quotes, and only those are source-checked; at most five quotations, at most 120 words; outside quotations: no TECH·3 word, its time words included; none of 'session(s)', 'journal(s)'; none of 'thank', 'thanks', 'thankful', 'grateful'; no '?'; the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it); a quote from the response or a pre-read write has none of 'dream, dreamt, dreamed' within the five words before it (CL-22); the paragraph ends with a full stop, followed only by closing quotation marks or brackets (D197b); no site from the dream repeats one quoted earlier in this budget. RETIRED (message 29 item 4): TECH·4's relation words, the first-quote-from-the-response rule, the adjacency floor (these were how 'quotes and locates' and 'placement, never synthesis' were checked)."
+   "note": "Sets what the dreamer wrote beside the dream's own images; may connect waking life with the dream as something offered (message 31). No readings, no traditions, no concepts.",
+   "exact_check": "each entry of quotes is verbatim in its named source (written_before_read or dream); every quoted segment in the reflection is listed in quotes, and only those are source-checked; outside quotations: no TECH·3 word, its time words included; none of 'session(s)', 'journal(s)'; none of 'thank', 'thanks', 'thankful', 'grateful'; no '?'; the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it); a quote from the response or a pre-read write has none of 'dream, dreamt, dreamed' within the five words before it (CL-22); the response ends with a full stop, followed only by closing quotation marks or brackets (D197b); no site from the dream repeats one quoted earlier in this budget. RETIRED (message 30): at most 120 words, at most five quotations. RETIRED (message 29 item 4): TECH·4's relation words, the first-quote-from-the-response rule, the adjacency floor (these were how 'quotes and locates' and 'placement, never synthesis' were checked). NO CONCEPTS (message 31, founder-ruled): outside quotation marks, no admitted tradition label and none of 'concept', 'concepts', 'tradition', 'traditions' (a word that is in tonight's account is exempt). 'reading' and 'arc' are left to U23: a dream can hold either."
   },
   {
    "id": "U-check",
@@ -1051,11 +1059,16 @@
    "inserts_at_build": [],
    "request_layout": {
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
-    "fixed_user_blocks": [],
+    "fixed_user_blocks": [
+     "for each tradition named in concepts: sections 3 and 4 (the same cached block as U-read's, where it was shown)"
+    ],
     "dynamic_tail": [
-     "paragraph with quotations delimited",
+     "the response, quotations delimited",
      "each quotation's verified source",
-     "U's rules as given"
+     "the concepts list, each with its dreamer_span",
+     "what the dreamer wrote",
+     "the night (U-read) or the dream (U-unread)",
+     "rules"
     ]
    },
    "check_step": null,
@@ -1064,10 +1077,10 @@
     "effort": "low"
    },
    "setup_B": {
-    "model": "claude-haiku-5-5",
+    "model": "claude-opus-5-5",
     "effort": "low"
    },
-   "max_output_tokens": 200,
+   "max_output_tokens": 300,
    "runs": "after U-read",
    "on_failure": "",
    "cohort_0": true,
@@ -1075,7 +1088,8 @@
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/U-check"
    },
-   "note": "D199 as ruled (message 29 item 4): fails each NEVER line, plus U4, U5, U6, U11, U16, U17 kept from rulings not retired. U7 retired (beginning from the dreamer is now a MAY). Ids in check-rule-ids.json key U."
+   "note": "D199 as ruled (message 29 item 4): fails each NEVER line, plus U4, U5, U6, U11, U16, U17 kept from rulings not retired. U7 retired (beginning from the dreamer is now a MAY). Ids in check-rule-ids.json key U. Message 30: U24–U30 judge concepts; U10, U18, U19 reworded. Message 31: U22 retired (waking-life links now free, offered); U31 new (a connection presented as what the dream is about); U18 widened to readings and concepts.",
+   "setup_B_note": "Message 30: every check judging concepts runs on Opus in setup B."
   },
   {
    "id": "U-unread-check",
@@ -1088,9 +1102,11 @@
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
     "fixed_user_blocks": [],
     "dynamic_tail": [
-     "paragraph with quotations delimited",
+     "the response, quotations delimited",
      "each quotation's verified source",
-     "U's rules as given"
+     "what the dreamer wrote",
+     "the dream",
+     "rules"
     ]
    },
    "check_step": null,
@@ -1102,7 +1118,7 @@
     "model": "claude-haiku-5-5",
     "effort": "low"
    },
-   "max_output_tokens": 200,
+   "max_output_tokens": 300,
    "runs": "after U-unread",
    "on_failure": "",
    "cohort_0": true,
@@ -1110,7 +1126,8 @@
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/U-unread-check"
    },
-   "note": "U-read's NEVER list less U20 (no readings) and U4 (no marks), plus U23 (speaks of a reading, tradition, arc or series). Ids in check-rule-ids.json key U-unread."
+   "note": "Message 31: U23 fails any tradition, concept, reading, arc or series; U22 retired, U31 new, U18 widened; U24–U30 removed.",
+   "setup_B_note": "Back on Haiku as before message 30: it no longer judges concepts. It does judge U18 (item f) on free connections; move it to Opus if the head prefers."
   },
   {
    "id": "W",

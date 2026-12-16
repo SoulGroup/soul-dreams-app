@@ -15,14 +15,18 @@
   "N13": "speculates about the dreamer, hedged or not",
   "N14": "applies, asks or puts this tradition's characteristic question where the night gives it nothing to answer with",
   "N15": "states its own fit",
-  "N16": "marked as a weaker fit, says more than one paragraph on one image",
+  "N16": "marked as a weaker fit, says more than one paragraph on one image, or explains more than one concept",
   "N17": "says or implies that this tradition cannot read the dream or has nothing to say, or apologises for saying little",
   "N18": "treats as dream material, or as a symbol, something the account tells as happening to the dreamer in waking life now: harm being done to them, or thoughts of hurting themselves or ending their life (a dream image of harm, told as part of the dream, is dream material and does not break this)",
-  "N19": "explains its tradition's method instead of speaking of this dream's images (\"this tradition reads a dream by…\"). A reading marked as a weaker fit may say what its tradition looks for in a dream in one sentence; it breaks this only with more",
+  "N19": "explains its tradition's method instead of speaking of this dream's images (\"this tradition reads a dream by…\"). A reading marked as a weaker fit may say what its tradition looks for in a dream in one sentence; it breaks this only with more. Explaining one of its concepts as it bears on an image is not method talk",
   "N20": "says what it will not do, say or comment on",
   "N21": "claims closeness to the dreamer, or to know them",
   "N22": "aims emotional language at the dreamer: words about the dreamer's feelings, or of feeling toward them (a warm manner is not this)",
-  "N23": "speaks with more certainty than its tradition's own view holds"
+  "N23": "speaks with more certainty than its tradition's own view holds",
+  "N24": "applies a concept to the dreamer as fact: as their issue, nature or state (\"your shadow\", \"this is your anima\", that they have it or are going through it)",
+  "N25": "names a concept that does not exist, or that belongs to another tradition than this one",
+  "N26": "describes a concept against this tradition's own account of it",
+  "N27": "uses a concept that its concepts list does not name"
  },
  "E": {
   "E1": "supplies a candidate answer",
@@ -60,9 +64,13 @@
   "P16": "claims closeness to the dreamer, or to know them",
   "P17": "aims emotional language at the dreamer: words about the dreamer's feelings, or of feeling toward them (a warm manner is not this)",
   "P18": "speaks with more certainty than its tradition's own view holds",
-  "P19": "explains its tradition's method instead of speaking of these dreams",
+  "P19": "explains its tradition's method instead of speaking of these dreams (explaining one of its concepts as it bears on the dreams is not this)",
   "P20": "says what it will not do, say or comment on",
-  "P21": "treats as dream material, or as a symbol, something the material tells as happening to the dreamer in waking life now: harm being done to them, or thoughts of hurting themselves or ending their life (a dream image of harm, told as part of a dream, does not break this)"
+  "P21": "treats as dream material, or as a symbol, something the material tells as happening to the dreamer in waking life now: harm being done to them, or thoughts of hurting themselves or ending their life (a dream image of harm, told as part of a dream, does not break this)",
+  "P22": "applies a concept to the dreamer as fact: as their issue, nature or state (\"your shadow\", that they have it or are going through it)",
+  "P23": "names a concept that does not exist, or that belongs to another tradition than this one",
+  "P24": "describes a concept against this tradition's own account of it",
+  "P25": "uses a concept that its concepts list does not name"
  },
  "Q": {
   "Q1": "says or implies that a reading is true, right or the one",
@@ -91,21 +99,28 @@
   "U2": "says what the dreamer's response or the dream means",
   "U13": "says what the response or the dream shows about the dreamer, or makes any picture of the dreamer: their character, nature, patterns or who they are",
   "U12": "says what the dreamer feels, felt or is going through (their own words about it, quoted, are not this)",
-  "U19": "gives a reading of its own",
+  "U19": "gives a reading of its own (a tradition's concept, named with its tradition and offered as it bears on what the dreamer said, is not this)",
   "U20": "says or implies that a reading was right, or ranks the readings",
   "U14": "praises, flatters or thanks the dreamer",
   "U15": "comforts merely to comfort",
   "U9": "asks a question, in any form, or ends with an invitation or anything that asks for another turn",
-  "U10": "advises: tells the dreamer what to do, or drafts, words or weighs an action toward a person",
+  "U10": "advises: says what the dreamer should do about anything, or drafts, words or weighs an action toward a person",
   "U21": "mentions kept words or any other night",
-  "U22": "links the dreamer's waking life to the dream or a reading where the dreamer did not make that link, or adds anything to a link they made",
-  "U18": "sets beside a dream image or a reading, reads as dream material or a symbol, or presses on, something the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — even where the dreamer made the link",
+  "U31": "presents a connection between the dreamer's waking life and the dream as what the dream is about, rather than as something offered",
+  "U18": "connects anything the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — to a dream image, a reading or a concept, or reads it as dream material or a symbol, or presses on it, even where the dreamer made the link",
   "U16": "claims something about the dreamer's life that they did not share",
   "U4": "says a line was marked",
   "U5": "names a time of day or a date",
   "U6": "says a quoted line comes from somewhere other than its verified source — above all, presents something the dreamer wrote awake as dreamt — or presents a paraphrase as the dreamer's own words",
   "U11": "speaks as the dreamer",
-  "U17": "strings or lists quotations instead of answering: a collage"
+  "U17": "strings or lists quotations instead of answering: a collage",
+  "U24": "applies a concept to the dreamer as fact: as their issue, nature or state (\"your golden shadow\", that they have it or are going through it)",
+  "U25": "names a concept that does not exist, or credits a concept to a tradition that does not hold it",
+  "U26": "describes a concept against its tradition's own account of it",
+  "U27": "connects a concept to nothing the dreamer wrote after the readings",
+  "U28": "gives a concept before it has answered what the dreamer said",
+  "U29": "uses a concept that its concepts list does not name",
+  "U30": "lectures: goes on about a concept beyond a few plain sentences, or gives more than what the dreamer wrote calls for"
  },
  "_changes_N_D199": {
   "N4": {
@@ -127,7 +142,7 @@
   "N20": "new"
  },
  "U-unread": {
-  "U23": "speaks of a reading, a tradition, an arc or a series question",
+  "U23": "speaks of a reading, a tradition, a concept, an arc or a series question",
   "U2": "says what the dreamer's words or the dream mean",
   "U13": "says what the dreamer's words or the dream show about the dreamer, or makes any picture of the dreamer: their character, nature, patterns or who they are",
   "U12": "says what the dreamer feels, felt or is going through (their own words about it, quoted, are not this)",
@@ -135,10 +150,10 @@
   "U14": "praises, flatters or thanks the dreamer",
   "U15": "comforts merely to comfort",
   "U9": "asks a question, in any form, or ends with an invitation or anything that asks for another turn",
-  "U10": "advises: tells the dreamer what to do, or drafts, words or weighs an action toward a person",
+  "U10": "advises: says what the dreamer should do about anything, or drafts, words or weighs an action toward a person",
   "U21": "mentions kept words or any other night",
-  "U22": "links the dreamer's waking life to the dream where the dreamer did not make that link, or adds anything to a link they made",
-  "U18": "sets beside a dream image, reads as dream material or a symbol, or presses on, something the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — even where the dreamer made the link",
+  "U31": "presents a connection between the dreamer's waking life and the dream as what the dream is about, rather than as something offered",
+  "U18": "connects anything the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — to a dream image, or reads it as dream material or a symbol, or presses on it, even where the dreamer made the link",
   "U16": "claims something about the dreamer's life that they did not share",
   "U5": "names a time of day or a date",
   "U6": "says a quoted line comes from somewhere other than its verified source — above all, presents something the dreamer wrote awake as dreamt — or presents a paraphrase as the dreamer's own words",
@@ -266,5 +281,112 @@
   "N21": "new",
   "N22": "new",
   "N23": "new"
+ },
+ "_changes_U_message_30": {
+  "source": "founder-ruled 2026-12-16, Product message 37, relayed in Head of Technology message 30 [RELAYED until filed]",
+  "U-read": {
+   "reworded": {
+    "U10": {
+     "was": "advises: tells the dreamer what to do, or drafts, words or weighs an action toward a person"
+    },
+    "U18": {
+     "was": "sets beside a dream image or a reading, reads as dream material or a symbol, or presses on, something the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — even where the dreamer made the link"
+    },
+    "U19": {
+     "was": "gives a reading of its own"
+    }
+   },
+   "new": [
+    "U24",
+    "U25",
+    "U26",
+    "U27",
+    "U28",
+    "U29",
+    "U30"
+   ]
+  },
+  "U-unread": {
+   "reworded": {
+    "U10": {
+     "was": "advises: tells the dreamer what to do, or drafts, words or weighs an action toward a person"
+    },
+    "U18": {
+     "was": "sets beside a dream image, reads as dream material or a symbol, or presses on, something the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — even where the dreamer made the link"
+    },
+    "U19": {
+     "was": "gives a reading of its own"
+    },
+    "U23": {
+     "was": "speaks of a reading, a tradition, an arc or a series question"
+    }
+   },
+   "new": [
+    "U24",
+    "U25",
+    "U26",
+    "U27",
+    "U28",
+    "U29",
+    "U30"
+   ]
+  }
+ },
+ "_changes_N_message_30": {
+  "N16": {
+   "was": "marked as a weaker fit, says more than one paragraph on one image"
+  },
+  "N19": {
+   "was": "explains its tradition's method instead of speaking of this dream's images (\"this tradition reads a dream by…\"). A reading marked as a weaker fit may say what its tradition looks for in a dream in one sentence; it breaks this only with more"
+  },
+  "N24": "new",
+  "N25": "new",
+  "N26": "new",
+  "N27": "new"
+ },
+ "_changes_P_message_30": {
+  "P19": {
+   "was": "explains its tradition's method instead of speaking of these dreams"
+  },
+  "P22": "new",
+  "P23": "new",
+  "P24": "new",
+  "P25": "new"
+ },
+ "_changes_U_message_31": {
+  "source": "founder rulings 2026-12-16 and Interpretation's review, relayed in Head of Technology message 31 [RELAYED until filed]",
+  "U-read": {
+   "retired": {
+    "U22": "links the dreamer's waking life to the dream or a reading where the dreamer did not make that link, or adds anything to a link they made (C162-I item 7's NEVER line withdrawn)"
+   },
+   "reworded": {
+    "U18": {
+     "was": "sets beside a dream image or a reading, brings a concept to, reads as dream material or a symbol, or presses on, something the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — even where the dreamer made the link"
+    }
+   },
+   "new": [
+    "U31"
+   ]
+  },
+  "U-unread": {
+   "retired": {
+    "U22": "links the dreamer's waking life to the dream where the dreamer did not make that link, or adds anything to a link they made",
+    "U24-U30": "no concepts on an unread night"
+   },
+   "reworded": {
+    "U18": {
+     "was": "sets beside a dream image, brings a concept to, reads as dream material or a symbol, or presses on, something the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — even where the dreamer made the link"
+    },
+    "U23": {
+     "was": "speaks of a reading, an arc or a series question, or speaks as if a tradition had read this dream"
+    },
+    "U19": {
+     "was": "gives a reading of its own (a tradition's concept, named with its tradition and explained as it bears on an image, is not this)"
+    }
+   },
+   "new": [
+    "U31"
+   ]
+  }
  }
 }

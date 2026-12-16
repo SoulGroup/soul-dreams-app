@@ -984,6 +984,25 @@
      ],
      "additionalProperties": false
     },
+    "concepts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tradition": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "tradition",
+       "name"
+      ],
+      "additionalProperties": false
+     }
+    },
     "paragraphs": {
      "type": "array",
      "items": {
@@ -1010,6 +1029,7 @@
    },
    "required": [
     "grounding",
+    "concepts",
     "paragraphs"
    ],
    "additionalProperties": false
@@ -1050,7 +1070,11 @@
          "N20",
          "N21",
          "N22",
-         "N23"
+         "N23",
+         "N24",
+         "N25",
+         "N26",
+         "N27"
         ]
        },
        "reason": {
@@ -1142,12 +1166,32 @@
      ],
      "additionalProperties": false
     },
+    "concepts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tradition": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "tradition",
+       "name"
+      ],
+      "additionalProperties": false
+     }
+    },
     "text": {
      "type": "string"
     }
    },
    "required": [
     "grounding",
+    "concepts",
     "text"
    ],
    "additionalProperties": false
@@ -1186,7 +1230,11 @@
          "P18",
          "P19",
          "P20",
-         "P21"
+         "P21",
+         "P22",
+         "P23",
+         "P24",
+         "P25"
         ]
        },
        "reason": {
@@ -1338,6 +1386,29 @@
       "additionalProperties": false
      }
     },
+    "concepts": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "tradition": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "dreamer_span": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "tradition",
+       "name",
+       "dreamer_span"
+      ],
+      "additionalProperties": false
+     }
+    },
     "thanked": {
      "type": "boolean"
     },
@@ -1349,6 +1420,7 @@
     "nothing_connected",
     "reflection",
     "quotes",
+    "concepts",
     "thanked",
     "asked_what_app_is"
    ],
@@ -1433,14 +1505,21 @@
          "U9",
          "U10",
          "U21",
-         "U22",
+         "U31",
          "U18",
          "U16",
          "U4",
          "U5",
          "U6",
          "U11",
-         "U17"
+         "U17",
+         "U24",
+         "U25",
+         "U26",
+         "U27",
+         "U28",
+         "U29",
+         "U30"
         ]
        },
        "reason": {
@@ -1595,7 +1674,7 @@
          "U9",
          "U10",
          "U21",
-         "U22",
+         "U31",
          "U18",
          "U16",
          "U5",
