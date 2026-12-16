@@ -3,7 +3,7 @@
 // only (R2).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { firstPersonIn, namedBy, namesWord, outside, quotedIn, speculationIn, unfoundQuote } from '../src/exact.ts';
+import { afterYour, firstPersonIn, firstSentence, namedBy, namesWord, outside, quotedIn, speculationIn, unfoundQuote, phraseOutside, sameLabel } from '../src/exact.ts';
 
 const FLOOR = { exact: ['I', "I'm", "I'll"], anyCase: ['me', 'my', 'mine', 'we', "let's", 'our'] };
 
@@ -105,4 +105,50 @@ test('an image named by a dream, each dream once', () => {
   assert.equal(namedBy('The field and the door are here.', [{ dream: 1, word: 'door' }, { dream: 1, word: 'field' }]), false, 'two words of one dream');
   assert.equal(namedBy('Nothing named.', inventory), false);
   assert.equal(namedBy('A "boat" and a “door” quoted.', inventory), true, 'inside quotation marks too');
+});
+
+// Head's messages 63 and 64: the concepts' rules.
+test('a concept directly after "your", outside quotation marks', () => {
+  assert.equal(afterYour('Here is your shadow at the door.', ['shadow']), 'shadow');
+  assert.equal(afterYour('Here is YOUR  Golden Shadow at the door.', ['golden shadow']), 'golden shadow');
+  assert.equal(afterYour('The shadow is yours, and your own shadow stays.', ['shadow']), null, 'not directly after');
+  assert.equal(afterYour('You wrote "your shadow" in the dream.', ['shadow']), null, 'inside quotation marks');
+  assert.equal(afterYour('A yourself shadow.', ['shadow']), null, 'a whole word');
+  assert.equal(afterYour('Anything at all.', []), null);
+  assert.equal(afterYour('Foryour shadow.', ['shadow']), null, 'a whole word before');
+  assert.equal(afterYour('Here is your shadows.', ['shadow']), null, 'a whole word after');
+});
+
+test('the first sentence: up to the first full stop', () => {
+  assert.equal(firstSentence('That is where it stood. Then more.'), 'That is where it stood.');
+  assert.equal(firstSentence('It stood "there." Then more.'), 'It stood "there."');
+  assert.equal(firstSentence('No stop at all'), 'No stop at all');
+  assert.equal(firstSentence('Stop! Then more.'), 'Stop!');
+  assert.equal(firstSentence('Why? Then more.'), 'Why?');
+  assert.equal(firstSentence('Mr. Smith is one. Then more.'), 'Mr. Smith is one.', 'an abbreviation does not end it');
+  assert.equal(firstSentence('As in St. Augustine, it stands. Then more.'), 'As in St. Augustine, it stands.');
+  assert.equal(firstSentence('So e.g. a door. Then more.'), 'So e.g. a door.');
+  assert.equal(firstSentence('Som t.ex. en d\u00f6rr. Sedan mer.'), 'Som t.ex. en d\u00f6rr.');
+  assert.equal(firstSentence('You wrote "it fell. Then rose" and more. Then more.'), 'You wrote "it fell. Then rose" and more.', 'not inside quotation marks');
+  assert.equal(firstSentence('It stopped there\u2026 Then more.'), 'It stopped there\u2026', 'an ellipsis ends it');
+});
+
+test('phrases outside quotation marks, the account exempt', () => {
+  const words = ['concept', 'concepts', 'tradition', 'traditions', 'L3', 'Depth Psychology'];
+  assert.equal(phraseOutside('The concepts here are plain.', words, []), 'concepts');
+  assert.equal(phraseOutside('A TRADITION speaks.', words, []), 'tradition');
+  assert.equal(phraseOutside('Under L3 it stands.', words, []), 'L3');
+  assert.equal(phraseOutside('Under depth  psychology it stands.', words, []), 'Depth Psychology');
+  assert.equal(phraseOutside('You wrote "the tradition" there.', words, []), null, 'inside quotation marks');
+  assert.equal(phraseOutside('The conceptual door.', words, []), null, 'a whole word');
+  assert.equal(phraseOutside('The tradition of the door.', words, ['A tradition of doors']), null, 'a word of the account');
+});
+
+test('two labels alike: case, dashes, apostrophes, whitespace and composition', () => {
+  assert.equal(sameLabel('Islamic ta\u02bfb\u012br', 'Islamic ta\u2018b\u012br'), true);
+  assert.equal(sameLabel('Sufi \u2013 Ibn \u02bfArab\u012b', 'Sufi - Ibn  \u02bfArab\u012b'), true);
+  assert.equal(sameLabel('b\u012b', 'bi\u0304'), true, 'composed or not');
+  assert.equal(sameLabel('Jungian', 'jungian'), true);
+  assert.equal(sameLabel('Jungian', 'Freudian'), false);
+  assert.equal(sameLabel('', ''), false);
 });

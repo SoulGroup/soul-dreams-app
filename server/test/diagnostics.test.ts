@@ -187,14 +187,16 @@ const handOver: ReflectionRequest = {
   from: 0,
   quoted: [],
   given: 0,
+  inventory: [],
 };
 const reflected = (quotes: unknown[], text = 'You wrote "I keep walking." ' + 'In the dream: "a door in the field".') =>
-  JSON.stringify({ nothing_connected: false, reflection: text, quotes, thanked: false, asked_what_app_is: false });
+  JSON.stringify({ nothing_connected: false, reflection: text, quotes, concepts: [], thanked: false, asked_what_app_is: false });
 const response = { text: 'I keep walking', from: 'response' };
 const dreamQuote = { text: 'a door in the field', from: 'dream' };
 const rctx = {
   lenses: inserts().lenses,
   rulesOf: (id: string) => `[rules ${id}]`,
+  lensText: (file: string) => ['## 3. A', `account ${file}`, '## 4. V', `words ${file}`, '## 5. Q', 'q'].join('\n\n'),
   firstPerson: { read: { exact: [], anyCase: [] }, unread: { exact: [], anyCase: [] } },
   recompose: { file: RECOMPOSE, rules: RULES },
 };
@@ -216,15 +218,23 @@ test('a reflection refused says by which rule', async () => {
   assert.deepEqual(await reasonOf(JSON.stringify({ thanked: false, asked_what_app_is: false, more: 1 })), [`answerRefused ${u} 1 2`]);
   assert.deepEqual(await reasonOf(reflected([])), [`answerRefused ${u} 1 3`]);
   // The three ways a paragraph's words fail, each with the words counted and the codes of its last two characters
-  // (a full stop inside a closing quotation mark ends 46 34 the other way round).
-  const long = `You wrote "I keep walking" ${'word '.repeat(120)}.`;
-  assert.deepEqual(await reasonOf(reflected([response], long)), [`answerRefused ${u} 1 4 126 46 32`]);
+  // (a full stop inside a closing quotation mark ends 46 34 the other way round); the 120 words are retired.
   assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking"')), [`answerRefused ${u} 1 9 5 34 103`]);
   assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking". Why?.')), [`answerRefused ${u} 1 10 6 46 63`]);
   assert.deepEqual(await reasonOf(reflected([dreamQuote, response])), [`answerRefused ${u} 1 5`]);
   assert.deepEqual(await reasonOf(reflected([response, { text: 'a cat', from: 'dream' }])), [`answerRefused ${u} 1 6`]);
   assert.deepEqual(await reasonOf(reflected([response, dreamQuote], 'You wrote "I keep walking." And more.')), [`answerRefused ${u} 1 7`]);
   assert.deepEqual(await reasonOf(reflected([response, response])), [`answerRefused ${u} 1 8`]);
+  // The concepts (messages 63 and 64): the rule's number alone, never a name or a span.
+  const spoken = 'The door stands open. The shadow falls near it. ' + 'You wrote "I keep walking."';
+  const hidden = (concepts: unknown[], text = spoken) => JSON.stringify({ ...JSON.parse(reflected([response], text)), concepts });
+  const c = { tradition: rctx.lenses[2]?.label ?? '', name: 'shadow', dreamer_span: 'I keep walking' };
+  assert.deepEqual(await reasonOf(hidden([{ ...c, name: 'anima' }])), [`answerRefused ${u} 1 13`]);
+  assert.deepEqual(await reasonOf(hidden([c], spoken.replace('The shadow', 'Your shadow'))), [`answerRefused ${u} 1 14`]);
+  assert.deepEqual(await reasonOf(hidden([{ ...c, tradition: 'L99' }])), [`answerRefused ${u} 1 15`]);
+  assert.deepEqual(await reasonOf(hidden([{ ...c, dreamer_span: 'a door' }])), [`answerRefused ${u} 1 16`]);
+  assert.deepEqual(await reasonOf(hidden([c], spoken.replace('The door stands open', 'The shadow stands open'))), [`answerRefused ${u} 1 17`]);
+  assert.deepEqual(await reasonOf(hidden([c, { ...c, name: 'near' }])), [`answerRefused ${u} 1 18`]);
 });
 
 test('a reflection whose check says no: the check logged', async () => {

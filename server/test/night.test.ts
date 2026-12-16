@@ -125,6 +125,18 @@ test('the state comes back as given; seed and keys stay', async () => {
   assert.deepEqual(reading['kept'], []);
 });
 
+// D201 (question 31): the reflection's request carries the inventory words the opening's state kept.
+test("the reflection's inventory: the state's images' words", async () => {
+  const state = { images: [{ word: 'a door', dream: 1 }, { word: 'a boat', dream: 2 }, { word: '', dream: 1 }], at: 6 };
+  const kept = fake({ reading: () => ({ status: 200, body: { readings: [], band: {}, usage: [] }, ms: 1 }) });
+  await runNights({ ...deps(kept.send).d, only: ['n-one'] });
+  assert.deepEqual(kept.seen.find((x) => x.route === 'reflection')?.body['inventory'], []);
+  const server = fake({ opening: (b) => ((b['turns'] as unknown[]).length < 6 ? (undefined as never) : { status: 200, body: { next: { kind: 'readings', line: null, image: null }, usage: [], state }, ms: 1 }) });
+  await runNights({ ...deps(server.send).d, only: ['n-one'] });
+  const body = server.seen.find((x) => x.route === 'reflection')?.body ?? {};
+  assert.deepEqual(body['inventory'], ['a door', 'a boat']);
+});
+
 test('the seed differs from one night to the next', async () => {
   const server = fake();
   await runNights({ ...deps(server.send).d });
@@ -155,6 +167,7 @@ test("the reflection takes the reading's readings and series", async () => {
     writes: ['a write'],
     from: 0,
     given: 0,
+    inventory: [],
     readings: [{ lens: 2, text: 'r', kind: 'reading' }, { lens: 9, text: 'a', kind: 'arc' }],
     marks: [],
     series,

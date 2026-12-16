@@ -215,7 +215,7 @@ export function wire(
       },
       // The close's reflection, composed (Task 10); its readings in a fresh seeded order per call.
       reflect: (request) =>
-        reflectLive(asker, request, { lenses: cohort0.inserts().lenses, rulesOf: system, firstPerson: { read: floorOf('U-read'), unread: floorOf('U-unread') }, recompose: recomposition() }, randomInt(2 ** 32)),
+        reflectLive(asker, request, { lenses: cohort0.inserts().lenses, lensText: cohort0.lens, rulesOf: system, firstPerson: { read: floorOf('U-read'), unread: floorOf('U-unread') }, recompose: recomposition() }, randomInt(2 ** 32)),
       // The readings' chain, composed (Task 11).
       read: (request) =>
         readLive(asker, request, {

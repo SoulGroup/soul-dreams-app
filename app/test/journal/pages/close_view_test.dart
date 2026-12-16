@@ -480,7 +480,6 @@ void main() {
         find.byKey(CloseView.writeKey(0)),
         find.byKey(CloseView.reflectionKey(1)),
         find.byKey(CloseView.writeKey(1)),
-        find.byKey(CloseView.reflectionKey(2)),
         find.byKey(CloseView.doneKey),
         find.byKey(CloseView.stateKey),
         find.byKey(CloseView.fieldKey),
@@ -490,7 +489,9 @@ void main() {
       }
       // The dreamer's words in their bubble; the app's in its look.
       expect(find.descendant(of: find.byKey(CloseView.writeKey(1)), matching: find.byType(DreamBubble)), findsOneWidget);
-      expect(lineIn(tester, CloseView.reflectionKey(2)), Lines.W22.text(Lang.en));
+      // A stored reflection with no text shows nothing, never W22 (D201, question 29).
+      expect(find.byKey(CloseView.reflectionKey(2)), findsNothing);
+      expect(find.text(Lines.W22.text(Lang.en)), findsNothing);
       expect(find.byKey(CloseView.nextKey), findsNothing);
     });
 

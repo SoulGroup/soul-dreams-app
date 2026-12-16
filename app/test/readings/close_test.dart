@@ -67,8 +67,8 @@ final class ReadBackFails extends MemoryJournalFiles {
   }
 }
 
-const readKeys ={'lang', 'read', 'dreams', 'readings', 'marks', 'series', 'writes', 'from', 'quoted', 'given'};
-const unreadKeys = {'lang', 'read', 'dreams', 'writes', 'from', 'quoted', 'given'};
+const readKeys = {'lang', 'read', 'dreams', 'readings', 'marks', 'series', 'writes', 'from', 'quoted', 'given', 'inventory'};
+const unreadKeys = {'lang', 'read', 'dreams', 'writes', 'from', 'quoted', 'given', 'inventory'};
 
 void main() {
   final beta = 'Ab0' * 16;
@@ -162,6 +162,7 @@ void main() {
       'from': 0,
       'quoted': [],
       'given': 0,
+      'inventory': [],
     };
     Map<String, Object?> site(String list, int index, int start, int end) => {
           'source': {'list': list, 'index': index},
@@ -403,6 +404,38 @@ void main() {
       expect(reflect.bodies.single['given'], 0);
     });
 
+    // D201, question 31: the request carries the night's inventory words as the opening's state kept them.
+    test('the inventory: the state\'s images\' words, none kept', () async {
+      await readIt();
+      final s = await session();
+      await s.next();
+      await s.next();
+      await s.answer('[w]');
+      tick();
+      await s.write('[c]');
+      expect(reflect.bodies.single['inventory'], <String>[]);
+    });
+
+    test('the inventory words come from the state, blanks left out', () async {
+      final kept = Opening(state: {
+        'images': [
+          {'word': '[door]', 'dream': 1},
+          {'word': '  ', 'dream': 1},
+          {'word': 7},
+          '[stray]',
+          {'word': '[boat]', 'dream': 2},
+        ],
+      });
+      expect(await journal.keepReadings(nights[0].id, readings, opening: kept, band: band), isTrue);
+      final s = await session();
+      await s.next();
+      await s.next();
+      await s.answer('[w]');
+      tick();
+      await s.write('[c]');
+      expect(reflect.bodies.single['inventory'], ['[door]', '[boat]']);
+    });
+
     test('the first comes once met, given a response', () async {
       await readIt();
       final s = await session();
@@ -637,6 +670,13 @@ void main() {
       expect(reflect.bodies.last['writes'], ['[b1]', '[b2]']);
       expect(reflect.bodies.last['from'], 1);
       expect(reflect.bodies.last['given'], 1);
+    });
+
+    test("an unread night's inventory: the opening's state", () async {
+      expect(await journal.keepOpening(id0(), Opening(state: {'images': [{'word': '[door]', 'dream': 1}]})), isTrue);
+      final s = await session();
+      await s.write('[b1]');
+      expect(reflect.bodies.single['inventory'], ['[door]']);
     });
 
     // D195 (head's message 59 item 2): a night with no reading to show is read all the same, and its close

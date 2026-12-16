@@ -14,7 +14,7 @@
 // by id and clause (message 63). The press (Q) waits
 // for TECH·5's additions and the series question (X) for the recurrence, so the band
 // carries neither. Nothing is logged but codes and numbers (R3).
-import { firstPersonIn, namedBy, namesWord, speculationIn, unfoundQuote } from './exact.ts';
+import { afterYour, firstPersonIn, namedBy, namesWord, sameLabel, speculationIn, unfoundQuote } from './exact.ts';
 import type { Inserts } from './instructions.ts';
 import type { Call } from './models.ts';
 import {
@@ -96,6 +96,30 @@ export interface ReadingContext {
   readonly recompose: { readonly file: string; readonly rules: RuleIds };
 }
 
+/** A lens's sections 3 and 4, its account of a dream and its vocabulary (the checks' fixed block). */
+export function sectionsThreeFour(text: string): string {
+  const lines = text.split('\n');
+  const start = lines.findIndex((l) => l.startsWith('## 3.'));
+  if (start === -1) throw new Error('no-section');
+  const end = lines.findIndex((l, i) => i > start && l.startsWith('## ') && !l.startsWith('## 4.'));
+  return lines.slice(start, end === -1 ? undefined : end).join('\n').trim();
+}
+
+/**
+ * [x] as the concepts a text lists (name and tradition, and with [spans] the dreamer's words each connects to), or null
+ * when it is not that shape: a list of records with exactly those keys, each a filled string.
+ */
+export function conceptsOf(x: unknown, spans = false): (Concept & { readonly span?: string })[] | null {
+  if (!Array.isArray(x)) return null;
+  const out: (Concept & { readonly span?: string })[] = [];
+  for (const c of x) {
+    if (!isRecord(c) || keysOf(c) !== (spans ? 'dreamer_span,name,tradition' : 'name,tradition')) return null;
+    if (!filled(c['name']) || !filled(c['tradition']) || (spans && !filled(c['dreamer_span']))) return null;
+    out.push({ tradition: c['tradition'].trim(), name: c['name'].trim(), ...(spans ? { span: c['dreamer_span'] as string } : {}) });
+  }
+  return out;
+}
+
 /** A lens's section 5, its question and its condition (K's fixed block). */
 export function sectionFive(text: string): string {
   const lines = text.split('\n');
@@ -122,6 +146,11 @@ export const N_FAILURES = [
   'image_not_named_in_its_paragraph',
   'quotation_not_in_the_account',
   'first_person_outside_a_quotation',
+  // Head's messages 63 and 64: the concepts the reading lists.
+  'concept_name_not_in_the_text',
+  'concept_after_your',
+  'concept_tradition_not_this_lens',
+  'weaker_fit_over_one_concept',
 ] as const;
 export type NFailure = (typeof N_FAILURES)[number];
 
@@ -134,10 +163,23 @@ export const P_FAILURES = [
   'quotation_not_in_the_night',
   'first_person_outside_a_quotation',
   'speculation_outside_a_quotation',
+  // Head's messages 63 and 64: the concepts the arc lists.
+  'concept_name_not_in_the_text',
+  'concept_after_your',
+  'concept_tradition_not_this_lens',
 ] as const;
 type PFailure = (typeof P_FAILURES)[number];
 
+/** A concept a text lists: its tradition's label and its name (hidden: never shown). */
+interface Concept {
+  readonly tradition: string;
+  readonly name: string;
+}
+
 interface Block {
+  /** The tradition that spoke it. */
+  readonly label: string;
+  readonly concepts: readonly Concept[];
   readonly paragraphs: readonly { readonly dream: number; readonly text: string }[];
   /** Whether it was composed as a weaker fit (N-check is told). */
   readonly weak: boolean;
@@ -268,9 +310,17 @@ export async function readLive(
     dream,
     images: chain.filter((i) => i.dream === dream).map((i) => ({ word: i.word, markers: markers.filter((m) => same(m, i)).map(evidenced) })),
   }));
+  // N-check is given the reading's concepts and, as its fixed user block, the tradition's sections 3 and 4 (message 63).
+  const accountOf = (label: string): string => {
+    const file = lenses.find((l) => l.label === label)?.file;
+    if (file === undefined) throw new Error('no-lens');
+    return `${label}\n\n${sectionsThreeFour(ctx.lensText(file))}`;
+  };
   const nCheck: Check<Block> = {
     id: 'N-check',
-    words: (b) => JSON.stringify({ account: numbered(dreams), weaker_fit: b.weak, block: { paragraphs: b.paragraphs.map((p) => p.text) }, rules: ctx.rulesOf('N') }),
+    words: (b) =>
+      JSON.stringify({ account: numbered(dreams), weaker_fit: b.weak, concepts: b.concepts, block: { paragraphs: b.paragraphs.map((p) => p.text) }, rules: ctx.rulesOf('N') }),
+    more: (b) => ({ blocks: [accountOf(b.label)] }),
     passes: passOf,
   };
   const floor = ctx.speculation ?? [];
@@ -280,8 +330,8 @@ export async function readLive(
   // dreamer's words). The spans are never required in the text (D199); a weaker fit holds one paragraph in its image's
   // dream; the image's word stands in the paragraph of the grounding's dream; the words set in quotation marks are the
   // account's; no phrase of the floor and no first-person word stands outside a quotation, an inventory word excepted.
-  const checkBlock = (a: Record<string, unknown>, may: boolean, weak: boolean, image: Image, carried: readonly Marker[]): Block | NFailure => {
-    if (keysOf(a) !== 'grounding,paragraphs') return 'not_the_output';
+  const checkBlock = (a: Record<string, unknown>, label: string, may: boolean, weak: boolean, image: Image, carried: readonly Marker[]): Block | NFailure => {
+    if (keysOf(a) !== 'concepts,grounding,paragraphs') return 'not_the_output';
     const grounding = a['grounding'];
     if (!isRecord(grounding) || keysOf(grounding) !== 'dream,marker,span') return 'not_the_output';
     const { dream, span, marker } = grounding;
@@ -308,12 +358,19 @@ export async function readLive(
       return 'weaker_fit_not_one_paragraph';
     }
     const texts = paragraphs.map((p) => p.text);
-    if (!paragraphs.some((p) => p.dream === dream && namesWord(p.text, image.word))) return 'image_not_named_in_its_paragraph';
+    // The paragraph for the image's own dream names it (D201, question 30).
+    if (!paragraphs.some((p) => p.dream === image.dream && namesWord(p.text, image.word))) return 'image_not_named_in_its_paragraph';
     if (texts.some((x) => unfoundQuote(x, dreams))) return 'quotation_not_in_the_account';
     if (texts.some((x) => firstPersonIn(x, ctx.firstPerson.reading, inventory) !== null)) return 'first_person_outside_a_quotation';
     if (texts.some((x) => speculationIn(x, floor))) return 'speculation_outside_a_quotation';
+    const concepts = conceptsOf(a['concepts']);
+    if (concepts === null) return 'not_the_output';
+    if (concepts.some((c) => !sameLabel(c.tradition, label))) return 'concept_tradition_not_this_lens';
+    if (concepts.some((c) => !texts.some((x) => namesWord(x, c.name)))) return 'concept_name_not_in_the_text';
+    if (texts.some((x) => afterYour(x, concepts.map((c) => c.name)) !== null)) return 'concept_after_your';
+    if (weak && concepts.length > 1) return 'weaker_fit_over_one_concept';
     paragraphs.sort((x, y) => x.dream - y.dream);
-    return { paragraphs, weak };
+    return { label, concepts: concepts.map(({ name }) => ({ tradition: label, name })), paragraphs, weak };
   };
   // N for the tradition at [index] in the order (steps.json, N's on_failure; K's rule_after (4), D195): a reading
   // whose spans or check fail is composed again once, told the failed check (its code, or the broken rules
@@ -351,7 +408,7 @@ export async function readLive(
       const n = await once(ask, 'N', words, more);
       calls.push(...n.calls);
       const answer = n.answer;
-      const made = answer === null ? 'not_the_output' : checkBlock(answer, entry.label === second, weak, image, carried);
+      const made = answer === null ? 'not_the_output' : checkBlock(answer, entry.label, entry.label === second, weak, image, carried);
       // How each try ended, as numbers (D191; head's message 59 item 4): the tradition's place, the attempt, then 0
       // passed, 1 the build's own check refused it ('exact'), 2 N-check refused it ('N-check'), 3 an error that is
       // not the model's in a place beyond the three offered; and the tradition's place in the order. Never the rule.
@@ -362,7 +419,7 @@ export async function readLive(
         told = [made];
         continue;
       }
-      const verdict = await once(ask, 'N-check', nCheck.words(made));
+      const verdict = await once(ask, 'N-check', nCheck.words(made), nCheck.more?.(made));
       calls.push(...verdict.calls);
       const verdictPassed = verdict.answer === null ? null : passOf(verdict.answer);
       tried(verdictPassed === true ? 0 : 2);
@@ -453,8 +510,8 @@ export async function readLive(
       // P's answer checked as message 63 asks: the hidden grounding, its spans verbatim in their dreams and from at
       // least two; an image named from each of two dreams; the words in quotation marks the night's; the phrase floor
       // and the first-person floor outside them. Or the code of the check it failed.
-      const arcOf = (a: Record<string, unknown>): string | PFailure => {
-        if (keysOf(a) !== 'grounding,text' || !filled(a['text'])) return 'not_the_output';
+      const arcOf = (a: Record<string, unknown>): { text: string; concepts: Concept[] } | PFailure => {
+        if (keysOf(a) !== 'concepts,grounding,text' || !filled(a['text'])) return 'not_the_output';
         const grounding = a['grounding'];
         if (!isRecord(grounding) || keysOf(grounding) !== 'spans' || !Array.isArray(grounding['spans']) || grounding['spans'].length === 0) return 'not_the_output';
         const at = new Set<number>();
@@ -470,19 +527,30 @@ export async function readLive(
         if (unfoundQuote(text, sources)) return 'quotation_not_in_the_night';
         if (firstPersonIn(text, ctx.firstPerson.arc, inventory) !== null) return 'first_person_outside_a_quotation';
         if (speculationIn(text, floor)) return 'speculation_outside_a_quotation';
-        return text;
+        const concepts = conceptsOf(a['concepts']);
+        if (concepts === null) return 'not_the_output';
+        if (concepts.some((c) => !sameLabel(c.tradition, speaker))) return 'concept_tradition_not_this_lens';
+        if (concepts.some((c) => !namesWord(text, c.name))) return 'concept_name_not_in_the_text';
+        if (afterYour(text, concepts.map((c) => c.name)) !== null) return 'concept_after_your';
+        return { text, concepts: concepts.map(({ name }) => ({ tradition: speaker, name })) };
       };
       let told: string[] = [];
       for (let attempt = 0; attempt < 2; attempt++) {
         const p = await once(ask, 'P', told.length === 0 ? arcWords : recomposed(arcWords, ctx.recompose.file, told), { blocks: [`${lens.label}\n\n${ctx.lensText(lens.file)}`] });
         usage.push(...p.calls);
-        const made = p.answer === null ? 'not_the_output' : arcOf(p.answer);
-        if (!(P_FAILURES as readonly string[]).includes(made)) {
-          const verdict = await once(ask, 'P-check', JSON.stringify({ account: numbered(dreams), arc: made, rules: ctx.rulesOf('P') }));
+        const made: { text: string; concepts: Concept[] } | PFailure = p.answer === null ? 'not_the_output' : arcOf(p.answer);
+        if (typeof made !== 'string') {
+          // P-check is given the arc's concepts and, as its fixed user block, its tradition's sections 3 and 4 (message 63).
+          const verdict = await once(
+            ask,
+            'P-check',
+            JSON.stringify({ account: numbered(dreams), concepts: made.concepts, arc: made.text, rules: ctx.rulesOf('P') }),
+            { blocks: [`${lens.label}\n\n${sectionsThreeFour(ctx.lensText(lens.file))}`] },
+          );
           usage.push(...verdict.calls);
           const passed = verdict.answer === null ? null : passOf(verdict.answer);
           if (passed === true) {
-            readings.push({ lens: labels.indexOf(speaker), text: made, kind: 'arc', why: null });
+            readings.push({ lens: labels.indexOf(speaker), text: made.text, kind: 'arc', why: null });
             break;
           }
           if (verdict.answer !== null) refusal('P-check', passed === null ? 2 : 3);

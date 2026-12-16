@@ -268,6 +268,8 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
   if (read === null || !Array.isArray(read['readings'])) return false;
   const readings = read['readings'].filter(record).map((r) => ({ lens: r['lens'], text: r['text'], kind: typeof r['kind'] === 'string' ? r['kind'] : 'reading' }));
   const band = record(read['band']) ? read['band'] : {};
-  const reflected = await hop('reflection', { read: true, lang, dreams, writes: script.writes, from: 0, given: 0, readings, marks: [], series: band['series'] ?? null, quoted: [] }, 'reflection');
+  // The night's inventory words, as the opening kept them (D201, question 31): the images' words, none where it kept none.
+  const images = record(state) && Array.isArray(state['images']) ? state['images'].filter(record).map((i) => i['word']).filter(filled) : [];
+  const reflected = await hop('reflection', { read: true, lang, dreams, writes: script.writes, from: 0, given: 0, inventory: images, readings, marks: [], series: band['series'] ?? null, quoted: [] }, 'reflection');
   return reflected !== null;
 }

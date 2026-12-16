@@ -26,7 +26,7 @@ export const RULES = {
 };
 export const ctx = (night: number[] = [], nothing: string[] = [], speculation: string[] = []) => ({
   inserts: inserts(night, nothing),
-  lensText: (file: string) => ['## 3. A', `account ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
+  lensText: (file: string) => ['## 3. A', `account ${file}`, '## 4. V', `words ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
   rulesOf: (id: string) => `[rules ${id}]`,
   speculation,
   firstPerson: { reading: { exact: [] as string[], anyCase: [] as string[] }, arc: { exact: [] as string[], anyCase: [] as string[] } },
@@ -71,9 +71,10 @@ export const rank = (rows: Row[]): string =>
 export const tag = (label: string) => `[${label}]`;
 export type Para = { dream: number; span: string; text: string };
 /** A block whose words carry their tradition's tag, so a check can be answered by tradition. */
-export const block = (label: string, paragraphs?: Para[], grounding: Record<string, unknown> = {}) =>
+export const block = (label: string, paragraphs?: Para[], grounding: Record<string, unknown> = {}, concepts: { tradition: string; name: string }[] = []) =>
   JSON.stringify({
     grounding: { dream: 1, marker: 'a', span: 'a door', ...grounding },
+    concepts,
     paragraphs: paragraphs ?? [{ dream: 1, span: 'a door', text: `reads "a door" ${tag(label)}.` }],
   });
 export const pass = JSON.stringify({ pass: true, broken: [] });

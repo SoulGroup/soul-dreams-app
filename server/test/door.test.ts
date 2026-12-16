@@ -590,7 +590,7 @@ test('an opening: the model failing: 502 and a code', async () => {
 // The close's reflection (D171; Q1): one hand-over, its whitelist alone,
 // to the reflection step; 200 with the reflection or null and its calls;
 // the count already given logged, never a word (R3).
-const handOver = { lang: 'en', read: false, dreams: ['[d0]'], writes: ['[w0]'], from: 0, quoted: [], given: 1 };
+const handOver = { lang: 'en', read: false, dreams: ['[d0]'], writes: ['[w0]'], from: 0, quoted: [], given: 1, inventory: [] };
 
 test('a reflection: 200, the reflection, its calls, given logged', async () => {
   const d = deps();

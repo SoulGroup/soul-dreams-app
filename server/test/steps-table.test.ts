@@ -331,9 +331,10 @@ test("the copied table: setup B is head's message 48's", () => {
   const model = (id: string): string | undefined => real.find((e) => e.id === id)?.setups.B.model;
   for (const id of ['A', 'B']) assert.equal(model(id), 'claude-sonnet-5-5', id);
   for (const id of ['C', 'F', 'W', 'X']) assert.equal(model(id), 'claude-haiku-5-5', id);
-  // N-check is Opus in the filed table (D197a, founder-ruled); every other check is Haiku in B as filed.
+  // The checks that judge the readings and the close are Opus in the filed table (D197a, message 63); the rest Haiku.
+  const opus = ['N-check', 'P-check', 'U-check'];
   for (const e of real.filter((e) => e.role === 'check')) {
-    assert.equal(e.setups.B.model, e.id === 'N-check' ? 'claude-opus-5-5' : 'claude-haiku-5-5', e.id);
+    assert.equal(e.setups.B.model, opus.includes(e.id) ? 'claude-opus-5-5' : 'claude-haiku-5-5', e.id);
   }
   for (const e of real.filter((e) => e.role !== 'check' && !['A', 'B', 'C', 'F', 'W', 'X'].includes(e.id))) {
     assert.equal(e.setups.B.model, 'claude-sonnet-5-5', e.id);

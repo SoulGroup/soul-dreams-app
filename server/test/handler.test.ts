@@ -306,7 +306,7 @@ test("the correction with no B file: no instruction, still an answer", async () 
 
 // The wiring of the reflection (D171; Q1): its own step's stand-in, with
 // its own letter's instructions, the readings shuffled on every call.
-const handOver = { lang: 'en', read: false, dreams: ['[d0]'], writes: ['[w0]'], from: 0, quoted: [], given: 1 };
+const handOver = { lang: 'en', read: false, dreams: ['[d0]'], writes: ['[w0]'], from: 0, quoted: [], given: 1, inventory: [] };
 const R = [0, 1, 2].map((lens) => ({ lens, text: `[r${lens}]`, kind: 'reading' }));
 const readHandOver = { ...handOver, read: true, readings: R, marks: [], series: null };
 

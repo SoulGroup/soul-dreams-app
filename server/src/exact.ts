@@ -70,3 +70,65 @@ export function namedBy(text: string, inventory: readonly { readonly dream: numb
   // A word that is part of another present word ("door" in "red door") is that phrase's, not a second image.
   return present.some((a) => present.some((b) => a.dream !== b.dream && !y(x(a.word), x(b.word)) && !y(x(b.word), x(a.word))));
 }
+
+/**
+ * The first of [names] that stands directly after "your" outside quotation marks ("your shadow", "your golden
+ * shadow"): whole words, any case, whitespace runs alike; or null.
+ */
+export function afterYour(text: string, names: readonly string[]): string | null {
+  const unquoted = squeeze(outside(text));
+  const edge = '[\\p{L}\\p{N}]';
+  for (const name of names) {
+    const n = squeeze(name);
+    if (n !== '' && new RegExp(`(?<!${edge})your ${escaped(n)}(?!${edge})`, 'iu').test(unquoted)) return name;
+  }
+  return null;
+}
+
+/** Words whose full stop does not end a sentence (any case, the stop included): titles and the like, English and Swedish. */
+const ABBREVIATIONS = /(?:^|[\s(])(?:mr|mrs|ms|dr|st|prof|sr|jr|vs|etc|ca|dvs|osv|t\.ex|bl\.a|e\.g|i\.e|[\p{L}])\.$/iu;
+
+/**
+ * The first sentence of [text]: up to the first full stop, question mark, exclamation mark or ellipsis (a closing mark
+ * after it kept) that is followed by a space or the end, outside quotation marks and not the stop of an abbreviation
+ * ("St.", "e.g.", "t.ex.", a single letter); the whole text where none.
+ */
+export function firstSentence(text: string): string {
+  const whole = text.trim();
+  // The same text with each quoted segment blanked, so a stop inside quotation marks is not seen; a stop that ends the
+  // quoted words (just before the closing mark) is kept, as it ends the sentence.
+  const masked = whole.replace(QUOTATION, (m) => {
+    const inner = m.slice(1, -1);
+    const last = /[.!?\u2026]$/u.test(inner) ? inner.slice(-1) : ' ';
+    return `${m[0]}${' '.repeat(Math.max(inner.length - 1, 0))}${inner === '' ? '' : last}${m.slice(-1)}`;
+  });
+  const ends = /(?:[.!?]|\u2026)["'\u2019\u201d\u00ab\u00bb\u203a)\]}]*(?=\s|$)/gu;
+  for (const m of masked.matchAll(ends)) {
+    const stopped = masked.slice(0, m.index + 1);
+    if (m[0][0] === '.' && ABBREVIATIONS.test(stopped)) continue;
+    return whole.slice(0, m.index + m[0].length);
+  }
+  return whole;
+}
+
+/** [s] as a label is compared: composed, dashes and apostrophe-like marks alike, whitespace squeezed, any case. */
+const labelKey = (s: string): string =>
+  squeeze(s.normalize('NFC'))
+    .replace(/[\u2010-\u2015\u2212]/gu, '-')
+    .replace(/[\u02bb\u02bc\u02bf\u2018\u2019`]/gu, "'")
+    .toLowerCase();
+
+/** Whether [a] and [b] are the same tradition's label, as a model may spell it; two empty labels are not. */
+export const sameLabel = (a: string, b: string): boolean => labelKey(a) !== '' && labelKey(a) === labelKey(b);
+
+/**
+ * The first of [phrases] that [text] says outside quotation marks (whole words or whole phrases, any case), or null.
+ * A phrase that [account] (the dreamer's own words tonight) also names is exempt: a dream that speaks of a tradition.
+ */
+export function phraseOutside(text: string, phrases: readonly string[], account: readonly string[]): string | null {
+  const free = outside(text);
+  for (const p of phrases) {
+    if (namesWord(free, p) && !account.some((a) => namesWord(a, p))) return p;
+  }
+  return null;
+}

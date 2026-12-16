@@ -2356,6 +2356,13 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
 - D200 (owner, question 28): an unread night whose opening has begun shows the turns so far on its page, the app's
   questions and the dreamer's bubbles, in order. A reflection with nothing to respond to, or left out after its second
   try, shows nothing and is not one of the three (no stand-in, no W22).
+- D201 (owner, on questions 29 to 36 of orchestration-questions-3; head's messages 63 (resent) and 64): a stored
+  reflection with no text shows nothing, never W22 (Q29); the paragraph for the image's own dream names the image
+  (Q30); U's request carries the night's inventory words so the first-person floor's exemption works (Q31);
+  U-unread-check on Opus until Model Work's next zip (Q34, head's 64.2). The new zip (65bbf4e) brings the concepts
+  (a hidden `concepts` field in N, P and U-read, checked by rule), Opus in setup B for N-check, P-check and U-check, a
+  reflection with no ceiling of words or quotations, and a U-unread that names no tradition and no concept; the
+  build holds all of it (plan Part 9). Questions 32, 33, 35 and 36 stand on my leans.
 
 ## Documents as last imported
 

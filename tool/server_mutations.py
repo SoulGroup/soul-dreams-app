@@ -2525,6 +2525,11 @@ from server_rows_63 import applied  # noqa: E402
 
 ROWS = applied(ROWS)
 
+# Head's messages 63 (resent) and 64: the concepts, the unread floor, the ceilings gone, the layouts (server_rows_64.py).
+from server_rows_64 import applied as applied_64  # noqa: E402
+
+ROWS = applied_64(ROWS)
+
 
 def failed_names(output):
     # The names node:test marks as failed, and the files tsc names.

@@ -30,7 +30,7 @@ test('the lines told: id, a colon, the clause', () => {
 test('the copied file holds the groups and ids', () => {
   const real = readRuleIds(new URL('../instructions/', import.meta.url));
   for (const group of ['N', 'P', 'U', 'U-unread', 'E', 'Q', 'X']) assert.ok(real[group] !== undefined, group);
-  assert.equal(Object.keys(real['N'] ?? {}).length, 23);
+  assert.equal(Object.keys(real['N'] ?? {}).length, 27);
   assert.equal(real['N']?.['N1']?.startsWith('asks the dreamer'), true);
   assert.equal(Object.keys(real).some((g) => g.startsWith('_')), false);
 });

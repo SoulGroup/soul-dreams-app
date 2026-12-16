@@ -391,7 +391,7 @@ test('N-check is given the account, the block and the rules', async () => {
   const { ask, asked } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])] });
   await readLive(ask, request(), ctx());
   const words = JSON.parse(asked.find((a) => a.id === 'N-check')?.words ?? '{}');
-  assert.deepEqual(Object.keys(words), ['account', 'weaker_fit', 'block', 'rules']);
+  assert.deepEqual(Object.keys(words), ['account', 'weaker_fit', 'concepts', 'block', 'rules']);
   assert.equal(words.weaker_fit, false);
   assert.deepEqual(words.account, [{ dream: 1, text: dreams[0] }, { dream: 2, text: dreams[1] }]);
   assert.equal(words.rules, '[rules N]');
@@ -467,6 +467,7 @@ test('the arc: two dreams, a night-account tradition ranked first', async () => 
   const rows: Row[] = [{ label: 'L6', fit: 'some' }, { label: 'L7', fit: 'strong' }, { label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }];
   const arc = JSON.stringify({
     grounding: { spans: [{ dream: 1, span: 'a door' }, { dream: 2, span: 'a boat' }] },
+    concepts: [],
     text: 'a door and a boat sit side by side.',
   });
   // L7 is strong, L6 only some, and L1 and L2 have no account of a night: whatever the seed, the arc is L7's.
@@ -485,7 +486,7 @@ test('the arc: two dreams, a night-account tradition ranked first', async () => 
 
 const ARC_ROWS: Row[] = [{ label: 'L6', fit: 'some' }, { label: 'L7', fit: 'strong' }, { label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }];
 const arcAnswer = (over: Record<string, unknown> = {}) =>
-  JSON.stringify({ grounding: { spans: [{ dream: 1, span: 'a door' }, { dream: 2, span: 'a boat' }] }, text: 'a door and a boat sit side by side.', ...over });
+  JSON.stringify({ grounding: { spans: [{ dream: 1, span: 'a door' }, { dream: 2, span: 'a boat' }] }, concepts: [], text: 'a door and a boat sit side by side.', ...over });
 const arcNight = async (answers: string[], checks: string[] = [pass], withCtx = ctx([6, 7])) => {
   const n = night({ K: [rank(ARC_ROWS)], P: answers, 'P-check': checks });
   const read = await readLive(n.ask, request(), withCtx);
@@ -500,7 +501,11 @@ test("the arc's request and its check's request", async () => {
   assert.deepEqual(Object.keys(words), ['account', 'inventory', 'readings']);
   assert.deepEqual(words.inventory, [{ dream: 1, words: ['a door'] }, { dream: 2, words: ['a boat'] }]);
   const asked = JSON.parse(checks[0]?.words ?? '{}');
-  assert.deepEqual(Object.keys(asked), ['account', 'arc', 'rules']);
+  assert.deepEqual(Object.keys(asked), ['account', 'concepts', 'arc', 'rules']);
+  assert.deepEqual(asked.concepts, []);
+  // Its fixed user block: the arc's tradition's sections 3 and 4.
+  assert.equal(checks[0]?.more?.blocks?.[0]?.includes('## 3.'), true);
+  assert.equal(checks[0]?.more?.blocks?.[0]?.includes('## 5.'), false);
   assert.equal(asked.arc, 'a door and a boat sit side by side.');
   assert.equal(asked.rules, '[rules P]');
 });
@@ -522,6 +527,29 @@ test("the arc's second try is told the code", async () => {
     assert.deepEqual(ps.map((p) => toldOf(p.words)), [null, [code]], code);
     assert.equal(checks.length, 1, 'the refused answer is not sent to the check');
   }
+});
+
+test("the arc's concepts: named, its tradition, not after \"your\"", async () => {
+  const first = await arcNight([arcAnswer()]);
+  const speaker = (first.ps[0]?.more?.blocks?.[0] ?? '').split('\n')[0] as string;
+  const said = (name: string, text: string, tradition = speaker) => arcAnswer({ concepts: [{ tradition, name }], text });
+  const bad: [string, string][] = [
+    ['concept_name_not_in_the_text', said('shadow', 'a door and a boat sit side by side.')],
+    ['concept_after_your', said('shadow', 'a door and a boat, your shadow at both.')],
+    ['concept_tradition_not_this_lens', said('shadow', 'a door and a boat, the shadow at both.', 'L9')],
+    ['not_the_output', JSON.stringify({ grounding: { spans: [{ dream: 1, span: 'a door' }, { dream: 2, span: 'a boat' }] }, text: 'a door and a boat.' })],
+  ];
+  for (const [code, answer] of bad) {
+    const { ps } = await arcNight([answer, arcAnswer()]);
+    assert.deepEqual(ps.map((p) => toldOf(p.words)), [null, [code]], code);
+  }
+  const fine = await arcNight([said('shadow', 'a door and a boat, the Shadow at both.')]);
+  assert.equal(fine.read.readings.at(-1)?.kind, 'arc');
+  // The check is given the concepts the arc lists, and its tradition's account by label.
+  assert.deepEqual(JSON.parse(fine.checks[0]?.words ?? '{}').concepts, [{ tradition: speaker, name: 'shadow' }]);
+  assert.equal(fine.checks[0]?.more?.blocks?.[0]?.startsWith(`${speaker}\n\n## 3.`), true);
+  assert.equal(JSON.stringify(fine.read.readings).includes('Shadow'), true, 'its words show');
+  assert.equal(JSON.stringify(fine.read.readings).includes('"concepts"'), false, 'the list does not');
 });
 
 test("the arc's check refuses by id, the clause told", async () => {
@@ -639,6 +667,81 @@ test("the image's word in another dream's paragraph does not count", async () =>
   assert.deepEqual(toldOf(ns().filter((a) => a.label === 'L1')[1]?.words ?? ''), ['image_not_named_in_its_paragraph']);
 });
 
+// Head's messages 63 and 64: the concepts. Each is listed in the hidden field; its name stands in the text, never
+// directly after "your", of this tradition, at most one for a weaker fit; nothing of it is shown.
+const SHADOW = [{ tradition: 'L1', name: 'shadow' }];
+const para = (text: string): Para[] => [{ dream: 1, span: 'a door', text }];
+
+test('a concept: named in the text, this tradition, not after "your"', async () => {
+  const cases: [string, string, Para[], { tradition: string; name: string }[]][] = [
+    ['concept_name_not_in_the_text', 'a name the text lacks', para('reads "a door" with no more [L1].'), SHADOW],
+    ['concept_after_your', 'directly after "your"', para('reads "a door" and your Shadow [L1].'), SHADOW],
+    ['concept_tradition_not_this_lens', 'another tradition', para('reads "a door" and the shadow [L1].'), [{ tradition: 'L2', name: 'shadow' }]],
+  ];
+  for (const [code, what, paragraphs, concepts] of cases) {
+    const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', paragraphs, {}, concepts), block('L1')] } });
+    await readLive(ask, request(), ctx());
+    assert.deepEqual(ns().filter((a) => a.label === 'L1').map((a) => toldOf(a.words)), [null, [code]], what);
+  }
+  const fine = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', para('reads "a door" and the Shadow [L1].'), {}, SHADOW)] } });
+  const read = await readLive(fine.ask, request(), ctx());
+  assert.equal(fine.ns().filter((a) => a.label === 'L1').length, 1);
+  // Nothing hidden is shown: the concepts reach neither a reading nor its why.
+  assert.equal(JSON.stringify(read.readings).includes('"concepts"'), false);
+  assert.equal(read.readings.every((r) => r.why === null), true);
+});
+
+test('a concept quoted after "your" stands; the field whole', async () => {
+  const quoted = para('reads "a door" and the Shadow, ' + 'with "a door in the field" and your quiet [L1].');
+  const fine = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', quoted, {}, SHADOW)] } });
+  await readLive(fine.ask, request(), ctx());
+  assert.equal(fine.ns().filter((a) => a.label === 'L1').length, 1);
+  const odd = [JSON.stringify({ ...JSON.parse(block('L1')), concepts: [{ tradition: 'L1', name: 'shadow', extra: 'x' }] }), '{"grounding":{"dream":1,"marker":"a","span":"a door"},"paragraphs":[]}', JSON.stringify({ ...JSON.parse(block('L1')), concepts: [{ tradition: 'L1' }] }), JSON.stringify({ ...JSON.parse(block('L1')), concepts: 'none' })];
+  for (const bad of odd) {
+    const run = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [bad, block('L1')] } });
+    await readLive(run.ask, request(), ctx());
+    assert.deepEqual(toldOf(run.ns().filter((a) => a.label === 'L1')[1]?.words ?? ''), ['not_the_output']);
+  }
+});
+
+test('a weaker fit lists at most one concept', async () => {
+  const two = [{ tradition: 'L3', name: 'shadow' }, { tradition: 'L3', name: 'anima' }];
+  const text: Para[] = [{ dream: 1, span: 'a door', text: 'reads "a door", the shadow and the anima [L3].' }];
+  const rows: Row[] = [{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'some' }, { label: 'L3', fit: 'little' }];
+  const { ask, ns } = night({ K: [rank(rows)], N: { L3: [block('L3', text, {}, two), block('L3', text, {}, two.slice(0, 1))] } });
+  await readLive(ask, request(), ctx());
+  assert.deepEqual(ns().filter((a) => a.label === 'L3').map((a) => toldOf(a.words)), [null, ['weaker_fit_over_one_concept']]);
+});
+
+test("N-check is given the reading's concepts and its tradition's account", async () => {
+  const { ask, asked } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', para('reads "a door" and the shadow [L1].'), {}, SHADOW)] } });
+  await readLive(ask, request(), ctx());
+  const check = asked.find((a) => a.id === 'N-check');
+  const words = JSON.parse(check?.words ?? '{}');
+  assert.deepEqual(Object.keys(words), ['account', 'weaker_fit', 'concepts', 'block', 'rules']);
+  assert.deepEqual(words.concepts, SHADOW);
+  // Its fixed user block: the lens's sections 3 and 4, under its label, and no other section.
+  const blocks = check?.more?.blocks ?? [];
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0]?.startsWith('L1\n\n## 3.'), true);
+  assert.equal(blocks[0]?.includes('words '), true);
+  assert.equal(blocks[0]?.includes('## 5.'), false);
+});
+
+// Head's message 64 / D201 Q30: the image's own dream's paragraph names the image.
+test("the image's dream: its paragraph must name the image", async () => {
+  const boatRow: Row = { label: 'L1', fit: 'strong', image: boat };
+  const named: Para[] = [{ dream: 1, span: 'a door', text: 'a gate [L1].' }, { dream: 2, span: 'a boat', text: 'a boat and the sea [L1].' }];
+  const unnamed: Para[] = [{ dream: 1, span: 'a door', text: 'a boat [L1].' }, { dream: 2, span: 'a boat', text: 'the sea alone [L1].' }];
+  const grounded = { dream: 2, marker: 'b', span: 'a boat' };
+  const ok = night({ K: [rank([boatRow])], N: { L1: [block('L1', named, grounded)] } });
+  await readLive(ok.ask, request(), ctx());
+  assert.equal(ok.ns().filter((a) => a.label === 'L1').length, 1, 'named in the paragraph of the image\u2019s dream');
+  const no = night({ K: [rank([boatRow])], N: { L1: [block('L1', unnamed, grounded), block('L1')] } });
+  await readLive(no.ask, request(), ctx());
+  assert.deepEqual(toldOf(no.ns().filter((a) => a.label === 'L1')[1]?.words ?? ''), ['image_not_named_in_its_paragraph']);
+});
+
 // Head's message 63: no first-person word outside quotation marks; a floor word that is an inventory word is exempt.
 test('the first-person floor holds a reading; an inventory word is exempt', async () => {
   const withFloor = { ...ctx(), firstPerson: { reading: { exact: ['I'], anyCase: ['field', 'boat'] }, arc: { exact: [], anyCase: [] } } };
@@ -739,4 +842,13 @@ test('each try that failed is recorded as exact or N-check only', async () => {
   const mine = log.lines.filter((l) => l.startsWith(`readingTried ${num(lost)} `)).map((l) => l.split(' ')[2] + ' ' + l.split(' ')[3]);
   // The first try failed the build's own check (1), the second N-check's (2): both lost, so the place is lost.
   assert.deepEqual(mine, ['0 1', '1 2']);
+});
+
+test('a concept tradition by its label, however the model spells it', async () => {
+  const text = para('reads "a door" and the shadow [L1].');
+  const spelled = [{ tradition: ' l1 ', name: 'shadow' }];
+  const { ask, asked } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', text, {}, spelled)] } });
+  const read = await readLive(ask, request(), ctx());
+  assert.equal(lensesOf(read).includes(1), true);
+  assert.deepEqual(JSON.parse(asked.find((a) => a.id === 'N-check')?.words ?? '{}').concepts, [{ tradition: 'L1', name: 'shadow' }]);
 });

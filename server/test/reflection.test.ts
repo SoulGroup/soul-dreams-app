@@ -37,6 +37,7 @@ const readNight = (over: Record<string, unknown> = {}) => ({
   from: 1,
   quoted: [],
   given: 0,
+  inventory: [],
   ...over,
 });
 const unreadNight = (over: Record<string, unknown> = {}) => ({
@@ -47,6 +48,7 @@ const unreadNight = (over: Record<string, unknown> = {}) => ({
   from: 0,
   quoted: [],
   given: 2,
+  inventory: [],
   ...over,
 });
 const body = (x: unknown): string => JSON.stringify(x);
@@ -54,14 +56,14 @@ const refused = (x: unknown, why = '') => assert.deepEqual(parseReflection(body(
 const without = (x: Record<string, unknown>, key: string) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== key));
 
 test('a read night: each whitelisted key, parsed whole', () => {
-  assert.deepEqual(READ_KEYS, ['dreams', 'from', 'given', 'lang', 'marks', 'quoted', 'read', 'readings', 'series', 'writes']);
+  assert.deepEqual(READ_KEYS, ['dreams', 'from', 'given', 'inventory', 'lang', 'marks', 'quoted', 'read', 'readings', 'series', 'writes']);
   assert.deepEqual(parseReflection(body(readNight())), { request: readNight() });
   const sv = readNight({ lang: 'sv', series: null, given: 2, from: 0 });
   assert.deepEqual(parseReflection(body(sv)), { request: sv });
 });
 
 test('an unread night: each whitelisted key, parsed whole', () => {
-  assert.deepEqual(UNREAD_KEYS, ['dreams', 'from', 'given', 'lang', 'quoted', 'read', 'writes']);
+  assert.deepEqual(UNREAD_KEYS, ['dreams', 'from', 'given', 'inventory', 'lang', 'quoted', 'read', 'writes']);
   assert.deepEqual(parseReflection(body(unreadNight())), { request: unreadNight() });
 });
 
@@ -85,6 +87,16 @@ test('an unread night carrying readings, marks or series: 400', () => {
 test('a whitelisted key missing: 400', () => {
   for (const key of READ_KEYS) refused(without(readNight(), key), key);
   for (const key of UNREAD_KEYS) refused(without(unreadNight(), key), key);
+});
+
+// D201, question 31: the night's inventory words arrive in the request, strings only.
+test('the inventory: filled strings, empty where none was kept', () => {
+  const words = readNight({ inventory: ['a door', 'a boat'] });
+  assert.deepEqual(parseReflection(body(words)), { request: words });
+  for (const bad of [null, 'a door', [1], [''], ['  '], [['a']], Array.from({ length: 201 }, () => 'x')]) {
+    refused(readNight({ inventory: bad }), JSON.stringify(bad).slice(0, 20));
+    refused(unreadNight({ inventory: bad }), JSON.stringify(bad).slice(0, 20));
+  }
 });
 
 test('read not true or false: 400', () => {
@@ -226,7 +238,8 @@ const request = (x: unknown) => {
 test('the prompt: instructions first, the night last, whitelisted only', () => {
   const files = [{ name: 'U.md', text: 'one' }, { name: 'V.md', text: 'two' }];
   const unread = reflectionPrompt(files, request(unreadNight()), 0);
-  assert.deepEqual(unread.prompt, { fixed: ['one', 'two'], words: body(unreadNight()) });
+  // The inventory words stay with the server's floor: the prompt's tail never holds them.
+  assert.deepEqual(unread.prompt, { fixed: ['one', 'two'], words: body(without(unreadNight(), 'inventory')) });
   const read = reflectionPrompt(files, request(readNight()), 0);
   assert.deepEqual(read.prompt.fixed, ['one', 'two']);
   assert.deepEqual(Object.keys(JSON.parse(read.prompt.words)), ['lang', 'read', 'dreams', 'readings', 'marks', 'series', 'writes', 'from', 'quoted', 'given']);

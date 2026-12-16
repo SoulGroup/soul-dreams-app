@@ -15,6 +15,7 @@ const lenses: Lens[] = Array.from({ length: 12 }, (_, i) => ({ label: `L${i}`, f
 const ctx = {
   lenses,
   rulesOf: (id: string) => `[rules ${id}]`,
+  lensText: (file: string) => ['## 3. A', `account ${file}`, '## 4. V', `words ${file}`, '## 5. Q', 'question', '## 6. T', 'x'].join('\n\n'),
   firstPerson: { read: { exact: ['I', "I'm"], anyCase: ['me', 'my'] }, unread: { exact: ['I', "I'm"], anyCase: ['me', 'my', 'we'] } },
   recompose: { file: RECOMPOSE, rules: RULES },
 };
@@ -32,13 +33,18 @@ const read: ReflectionRequest = {
   from: 0,
   quoted: [],
   given: 0,
+  inventory: [],
 };
-const unread: ReflectionRequest = { lang: 'en', read: false, dreams: ['a door in the field'], writes: ['I keep walking'], from: 0, quoted: [], given: 0 };
+const unread: ReflectionRequest = { lang: 'en', read: false, dreams: ['a door in the field'], writes: ['I keep walking'], from: 0, quoted: [], given: 0, inventory: [] };
 const pass = JSON.stringify({ pass: true, broken: [] });
-const answer = (quotes: unknown[], reflection = ['You wrote "I keep walking."', 'In the dream: "a door in the field".'].join(' ')) =>
-  // The contract's own shape (schemas.json): all five keys always, a reading's quotes carrying label and sentence_id.
-  JSON.stringify({ nothing_connected: false, reflection, quotes, thanked: false, asked_what_app_is: false });
+const answer = (quotes: unknown[], reflection = ['You wrote "I keep walking."', 'In the dream: "a door in the field".'].join(' '), concepts: unknown[] = []) =>
+  // The contract's own shape (schemas.json): all keys always, a reading's quotes carrying label and sentence_id; U-read
+  // alone carries concepts (message 63), the unread answer none (message 64).
+  JSON.stringify({ nothing_connected: false, reflection, quotes, concepts, thanked: false, asked_what_app_is: false });
 const response = { text: 'I keep walking', from: 'response' };
+// The unread answer has no concepts (message 64): the same answer without the key.
+const unreadAnswer = (...a: Parameters<typeof answer>): string =>
+  JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(answer(...a)) as Record<string, unknown>).filter(([k]) => k !== 'concepts')));
 
 test('a reflection: each quotation sited where it stands, checked', async () => {
   const { ask, asked } = scripted({ 'U-read': [answer([response, { text: 'a door in the field', from: 'dream' }])], 'U-check': [pass] });
@@ -66,13 +72,20 @@ test('every answer carries all five keys, as the schema makes it', async () => {
   const r = await reflectLive(ask, read, ctx, 1);
   assert.equal(r.reflection?.quotes.length, 2);
   // Nothing connected holds a reflection or a quotation: refused, never half taken.
-  const half = JSON.stringify({ nothing_connected: true, reflection: 'x.', quotes: [], thanked: false, asked_what_app_is: false });
-  const stray = JSON.stringify({ nothing_connected: true, reflection: null, quotes: [response], thanked: false, asked_what_app_is: false });
-  const notFlag = JSON.stringify({ nothing_connected: 'yes', reflection: null, quotes: [], thanked: false, asked_what_app_is: false });
-  for (const u of [half, stray, notFlag, JSON.stringify({ reflection: 'x.', quotes: [response], thanked: false, asked_what_app_is: false })]) {
+  const flags = { thanked: false, asked_what_app_is: false, concepts: [] };
+  const half = JSON.stringify({ nothing_connected: true, reflection: 'x.', quotes: [], ...flags });
+  const stray = JSON.stringify({ nothing_connected: true, reflection: null, quotes: [response], ...flags });
+  const notFlag = JSON.stringify({ nothing_connected: 'yes', reflection: null, quotes: [], ...flags });
+  const withConcept = JSON.stringify({ nothing_connected: true, reflection: null, quotes: [], ...flags, concepts: [concept('shadow')] });
+  const noFlag = JSON.stringify({ reflection: 'x.', quotes: [response], ...flags });
+  for (const u of [half, stray, notFlag, withConcept, noFlag, JSON.stringify({ reflection: 'x.', quotes: [response], thanked: false, asked_what_app_is: false })]) {
     const { ask: again } = scripted({ 'U-read': [u, u] });
-    assert.equal((await reflectLive(again, read, ctx, 1)).reflection, null, u);
+    const r = await reflectLive(again, read, ctx, 1);
+    assert.deepEqual([r.reflection, r.leftOut], [null, true], u);
   }
+  // Nothing connected, whole: nothing shown, nothing left out.
+  const whole = scripted({ 'U-read': [JSON.stringify({ nothing_connected: true, reflection: null, quotes: [], ...flags })] });
+  assert.equal((await reflectLive(whole.ask, read, ctx, 1)).leftOut, false);
 });
 
 test('a read night with no reading: the close still reflects', async () => {
@@ -95,9 +108,8 @@ test('what U may not give is left out, whole', async () => {
     [read, answer([response, { text: 'a cat', from: 'dream' }]), []],
     [read, answer([response, { text: 'a decline here', from: 'reading', label: 'L4' }], 'You wrote "I keep walking." "a decline here".'), []],
     [read, answer([{ text: 'a door in the field', from: 'dream' }, response]), []],
-    [read, answer([response], `"I keep walking" ${'word '.repeat(120)}.`), []],
     [read, answer([response], 'You wrote "I keep walking"?'), []],
-    [unread, answer([{ text: 'I keep walking', from: 'written_before_read' }], 'You wrote "I keep walking".'), [noWith('U23')]],
+    [unread, unreadAnswer([{ text: 'I keep walking', from: 'written_before_read' }], 'You wrote "I keep walking".'), [noWith('U23')]],
   ];
   for (const [request, u, check] of cases) {
     const { ask } = scripted({ [request.read ? 'U-read' : 'U-unread']: [u, u], [request.read ? 'U-check' : 'U-unread-check']: [...check, ...check] });
@@ -107,7 +119,8 @@ test('what U may not give is left out, whole', async () => {
 
 test('a site already quoted in this budget is never quoted again', async () => {
   const again = { ...read, quoted: [{ source: { list: 'writes' as const, index: 0 }, start: 0, end: 6 }] };
-  const { ask } = scripted({ 'U-read': [answer([response]), answer([response])] });
+  const only = answer([response], 'You wrote "I keep walking."');
+  const { ask } = scripted({ 'U-read': [only, only], 'U-check': [pass, pass] });
   assert.equal((await reflectLive(ask, again, ctx, 1)).reflection, null);
 });
 
@@ -152,7 +165,7 @@ test('a check that says no composes again once too', async () => {
 
 // Head's message 63: an unread night is checked by U-unread-check, its rules those of U-unread, its ids that group's.
 test('an unread night: U-unread, U-unread-check, its own rules and ids', async () => {
-  const text = answer([{ text: 'I keep walking', from: 'written_before_read' }], 'You wrote "I keep walking".');
+  const text = unreadAnswer([{ text: 'I keep walking', from: 'written_before_read' }], 'You wrote "I keep walking".');
   const { ask, asked } = scripted({ 'U-unread': [text, text], 'U-unread-check': [noWith('U23'), pass] });
   const { done } = await heard(() => reflectLive(ask, unread, ctx, 1));
   assert.equal(done.reflection?.quotes.length, 1);
@@ -198,7 +211,7 @@ test('the first-person floor: refused outside quotation marks, never inside', as
   assert.deepEqual(toldOf(asked[1]?.words ?? ''), ['first_person_outside_a_quotation']);
   const fine = scripted({ 'U-read': [answer([response], 'The door stays, and "I keep walking." with it.')], 'U-check': [pass] });
   assert.equal((await reflectLive(fine.ask, read, ctx, 1)).leftOut, false);
-  const wee = scripted({ 'U-unread': [answer([{ text: 'I keep walking', from: 'written_before_read' }], 'We stay with "I keep walking".'), answer([{ text: 'I keep walking', from: 'written_before_read' }], 'We stay with "I keep walking".')] });
+  const wee = scripted({ 'U-unread': [unreadAnswer([{ text: 'I keep walking', from: 'written_before_read' }], 'We stay with "I keep walking".'), unreadAnswer([{ text: 'I keep walking', from: 'written_before_read' }], 'We stay with "I keep walking".')] });
   assert.equal((await reflectLive(wee.ask, unread, ctx, 1)).leftOut, true);
 });
 
@@ -243,4 +256,171 @@ test('a full stop inside closing marks ends a paragraph', async () => {
     const { ask } = scripted({ 'U-read': [answer([response], text), answer([response], text)] });
     assert.equal((await reflectLive(ask, read, ctx, 1)).leftOut, true, text);
   }
+});
+
+// Head's message 64 item 3: no 120-word ceiling, no limit of five quotations.
+test('a long reflection with many quotations stands', async () => {
+  const long = { ...read, dreams: ['a door in the field'], writes: ['one two three four five six seven eight'] };
+  const quotes = ['one', 'two', 'three', 'four', 'five', 'six'].map((text) => ({ text, from: 'response' }));
+  const text = 'You wrote "one" and "two" and "three" ' + 'and "four" and "five" and "six" ' + `${'then more words follow here '.repeat(30)}.`;
+  const { ask } = scripted({ 'U-read': [answer(quotes, text)], 'U-check': [pass] });
+  const r = await reflectLive(ask, long, ctx, 1);
+  assert.equal(r.leftOut, false);
+  assert.equal(r.reflection?.quotes.length, 6);
+});
+
+// Head's messages 63 and 64: the concepts of U-read, hidden, checked by rule.
+const concept = (name: string, tradition = 'L2', dreamer_span = 'I keep walking') => ({ tradition, name, dreamer_span });
+const SPOKEN = 'The door stands open. The shadow falls near it. ' + 'You wrote "I keep walking."';
+const conceptual = async (text: string, concepts: unknown[], request: ReflectionRequest = read): Promise<{ told: string[] | null; left: boolean }> => {
+  const bad = answer([response], text, concepts);
+  const { ask, asked } = scripted({ 'U-read': [bad, bad], 'U-check': [pass] });
+  const r = await reflectLive(ask, request, ctx, 1);
+  return { told: toldOf(asked.filter((a) => a.id === 'U-read')[1]?.words ?? ''), left: r.leftOut === true };
+};
+
+test('a concept: listed whole, named, shown tradition, not after "your"', async () => {
+  const fine = scripted({ 'U-read': [answer([response], SPOKEN, [concept('shadow')])], 'U-check': [pass] });
+  const ok = await reflectLive(fine.ask, read, ctx, 1);
+  assert.equal(ok.leftOut, false);
+  assert.equal(JSON.stringify(ok.reflection).includes('shadow'), true, 'its words show');
+  assert.equal(JSON.stringify(ok.reflection).includes('dreamer_span'), false, 'the list does not');
+  const cases: [string, string, unknown[]][] = [
+    ['concept_name_not_in_the_text', SPOKEN, [concept('anima')]],
+    ['concept_after_your', 'The door stands open. It is by your Shadow. ' + 'You wrote "I keep walking."', [concept('shadow')]],
+    ['concept_tradition_not_shown', SPOKEN, [concept('shadow', 'L9')]],
+    ['concept_span_not_from_the_dreamer', SPOKEN, [concept('shadow', 'L2', 'a door in the field')]],
+    ['first_sentence_names_a_concept', 'The shadow falls by the door. You wrote "I keep walking."', [concept('shadow')]],
+    ['the_answer_not_whole', SPOKEN, [{ tradition: 'L2', name: 'shadow' }]],
+  ];
+  for (const [code, text, concepts] of cases) assert.deepEqual((await conceptual(text, concepts)).told, [code], code);
+  // A concept in the first sentence is refused whatever its case; a label there is allowed (it is not a concept).
+  assert.deepEqual((await conceptual('The SHADOW falls. It is near. You wrote "I keep walking."', [concept('shadow')])).told, ['first_sentence_names_a_concept']);
+  const label = scripted({ 'U-read': [answer([response], 'That is where L2 stood too. The shadow is near. ' + 'You wrote "I keep walking."', [concept('shadow')])], 'U-check': [pass] });
+  assert.equal((await reflectLive(label.ask, read, ctx, 1)).leftOut, false);
+  // A concept quoted after "your" stands, inside the dreamer's own quotation marks.
+  const quoted = { ...read, writes: ['your shadow is near'] };
+  const yours = scripted({
+    'U-read': [answer([{ text: 'your shadow is near', from: 'response' }], 'The door stands open. The shadow is near. ' + 'You wrote "your shadow is near."', [concept('shadow', 'L2', 'your shadow is near')])],
+    'U-check': [pass],
+  });
+  assert.equal((await reflectLive(yours.ask, quoted, ctx, 1)).leftOut, false);
+});
+
+test('a short start lists one concept, a long one more', async () => {
+  const two = [concept('shadow'), concept('near')];
+  assert.deepEqual((await conceptual(SPOKEN, two)).told, ['short_start_over_one_concept']);
+  const six = { ...read, writes: ['one two three four five I keep walking'] };
+  assert.deepEqual((await conceptual(SPOKEN, two, six)).told, ['short_start_over_one_concept']);
+  const forty = Array.from({ length: 40 }, (_, i) => `w${i}`).join(' ');
+  const long = { ...read, writes: [`${forty} I keep walking`] };
+  const quote = { text: 'I keep walking', from: 'response' };
+  const fine = scripted({ 'U-read': [answer([quote], SPOKEN, two)], 'U-check': [pass] });
+  assert.equal((await reflectLive(fine.ask, long, ctx, 1)).leftOut, false);
+});
+
+test("a concept's span is from what was written after the readings", async () => {
+  // The writes of a request are the dreamer's response: all of it came after the readings, `from` only marks this
+  // hand-over's first write. A span in an earlier write stands; one found nowhere does not; whitespace runs alike.
+  const later = { ...read, writes: ['early words\nhere', 'I keep walking'], from: 1, given: 1 as const };
+  const span = (text: string) => answer([response], SPOKEN, [concept('shadow', 'L2', text)]);
+  const early = scripted({ 'U-read': [span('early words here')], 'U-check': [pass] });
+  assert.equal((await reflectLive(early.ask, later, ctx, 1)).leftOut, false);
+  const nowhere = scripted({ 'U-read': [span('words nobody wrote'), span('words nobody wrote')] });
+  assert.equal((await reflectLive(nowhere.ask, later, ctx, 1)).leftOut, true);
+  assert.deepEqual(toldOf(nowhere.asked[1]?.words ?? ''), ['concept_span_not_from_the_dreamer']);
+});
+
+test("U-read's request and U-check's: sections 3 and 4, layouts", async () => {
+  const text = SPOKEN;
+  const { ask, asked } = scripted({ 'U-read': [answer([response], text, [concept('shadow')])], 'U-check': [pass] });
+  await reflectLive(ask, read, ctx, 1);
+  const sent = JSON.parse(asked[0]?.words ?? '{}');
+  assert.deepEqual(Object.keys(sent), ['account', 'readings', 'traditions', 'marked', 'arc', 'series_question', 'writes', 'quoted']);
+  assert.deepEqual(sent.traditions.map((t: { label: string }) => t.label), ['L2']);
+  // Every tradition shown tonight, the series question's too, not those a concept names: two readings and a series.
+  const wide: ReflectionRequest = { ...read, readings: [...read.readings, { lens: 7, text: 'the boat waits', kind: 'reading' }], series: { lens: 5, text: 'what stays?' } };
+  const two = scripted({ 'U-read': [answer([response], SPOKEN, [concept('shadow')])], 'U-check': [pass] });
+  await reflectLive(two.ask, wide, ctx, 1);
+  assert.deepEqual(JSON.parse(two.asked[0]?.words ?? '{}').traditions.map((t: { label: string }) => t.label), ['L2', 'L5', 'L7']);
+  assert.equal(two.asked[1]?.more?.blocks?.length, 1, 'only the tradition a concept names');
+  assert.equal(sent.traditions[0].sections.includes('## 3.'), true);
+  assert.equal(sent.traditions[0].sections.includes('## 4.'), true);
+  assert.equal(sent.traditions[0].sections.includes('## 5.'), false);
+  const check = asked[1];
+  const checked = JSON.parse(check?.words ?? '{}');
+  assert.deepEqual(Object.keys(checked), ['response', 'quotations', 'concepts', 'written', 'night', 'rules']);
+  assert.deepEqual(checked.concepts, [concept('shadow')]);
+  assert.deepEqual(checked.quotations, [{ text: 'I keep walking', source: 'response' }]);
+  assert.equal(check?.more?.blocks?.length, 1);
+  assert.equal(check?.more?.blocks?.[0]?.startsWith('L2\n\n## 3.'), true);
+  assert.equal(check?.more?.blocks?.[0]?.includes('## 5.'), false);
+  // No concept named: no tradition block at all.
+  const none = scripted({ 'U-read': [answer([response], 'The door stands. You wrote "I keep walking."')], 'U-check': [pass] });
+  await reflectLive(none.ask, read, ctx, 1);
+  assert.deepEqual(none.asked[1]?.more ?? {}, {});
+});
+
+test("U-unread: no tradition, no concept; its floor and layouts", async () => {
+  const q = [{ text: 'I keep walking', from: 'written_before_read' }];
+  const cases: [string, string][] = [
+    ['You wrote "I keep walking." That is a concept.', 'concept'],
+    ['You wrote "I keep walking." Several Concepts stand here.', 'concepts'],
+    ['A tradition of walking. "I keep walking."', 'tradition'],
+    ['Under L3 the door stands. "I keep walking."', 'label'],
+  ];
+  for (const [text, what] of cases) {
+    const bad = unreadAnswer(q, text);
+    const { ask, asked } = scripted({ 'U-unread': [bad, bad] });
+    const r = await reflectLive(ask, unread, ctx, 1);
+    assert.equal(r.leftOut, true, what);
+    assert.deepEqual(toldOf(asked[1]?.words ?? ''), ['tradition_or_concept_word_outside_a_quotation'], what);
+  }
+  // Inside quotation marks, or in tonight's account, the word is exempt.
+  const inside = { ...unread, writes: ['a concept of mine'] };
+  const fine = scripted({ 'U-unread': [unreadAnswer([{ text: 'a concept of mine', from: 'written_before_read' }], 'You wrote "a concept of mine."')], 'U-unread-check': [pass] });
+  assert.equal((await reflectLive(fine.ask, inside, ctx, 1)).leftOut, false);
+  const told = { ...unread, dreams: ['a tradition of doors in the field'] };
+  const own = scripted({ 'U-unread': [unreadAnswer([{ text: 'I keep walking', from: 'written_before_read' }], 'The tradition of doors stays. "I keep walking."')], 'U-unread-check': [pass] });
+  assert.equal((await reflectLive(own.ask, told, ctx, 1)).leftOut, false);
+  // An unread answer carrying concepts is not the answer (the field is gone).
+  const stray = scripted({ 'U-unread': [answer(q, 'You wrote "I keep walking."'), answer(q, 'You wrote "I keep walking."')] });
+  assert.equal((await reflectLive(stray.ask, unread, ctx, 1)).leftOut, true);
+  // The layout: the request, then the check's.
+  const ok = scripted({ 'U-unread': [unreadAnswer(q, 'You wrote "I keep walking."')], 'U-unread-check': [pass] });
+  await reflectLive(ok.ask, unread, ctx, 1);
+  assert.deepEqual(Object.keys(JSON.parse(ok.asked[0]?.words ?? '{}')), ['account', 'writes', 'quoted']);
+  assert.deepEqual(Object.keys(JSON.parse(ok.asked[1]?.words ?? '{}')), ['response', 'quotations', 'written', 'dream', 'rules']);
+  assert.equal(ok.asked[1]?.more?.blocks, undefined);
+  assert.deepEqual(JSON.parse(ok.asked[1]?.words ?? '{}').written, [{ text: 'I keep walking', start: true }]);
+});
+
+// D201 (question 31): the request's inventory words make the first-person floor's exemption work.
+test('an inventory word is exempt from the first-person floor', async () => {
+  const mine = answer([response], 'The mine stands open. "I keep walking."', []);
+  const bare = scripted({ 'U-read': [mine, mine] });
+  assert.equal((await reflectLive(bare.ask, read, { ...ctx, firstPerson: { ...ctx.firstPerson, read: { exact: ['I'], anyCase: ['mine'] } } }, 1)).leftOut, true);
+  const withInventory = scripted({ 'U-read': [mine], 'U-check': [pass] });
+  const floor = { ...ctx, firstPerson: { ...ctx.firstPerson, read: { exact: ['I'], anyCase: ['mine'] } } };
+  assert.equal((await reflectLive(withInventory.ask, { ...read, inventory: ['a mine'] }, floor, 1)).leftOut, false);
+});
+
+// The review of message 64: a tradition is the same label whatever its dash, apostrophe, case or composition; a lens
+// index no label stands for is no tradition shown.
+test('a concept tradition by its label, however the model spells it', async () => {
+  const odd = [{ label: 'Sufi \u2013 Ibn \u02bfArab\u012b', file: 'x.md', night: false, waking: null }];
+  const wide = { ...ctx, lenses: [...lenses.slice(0, 2), ...odd, ...lenses.slice(3)] };
+  const sufi = { ...read, readings: [{ lens: 2, text: 'the door stands open', kind: 'reading' as const }] };
+  const fine = scripted({ 'U-read': [answer([response], SPOKEN, [concept('shadow', 'sufi - Ibn  \u02bfArab\u012b')])], 'U-check': [pass] });
+  assert.equal((await reflectLive(fine.ask, sufi, wide, 1)).leftOut, false);
+  // The check is given the label as the table files it, so its block is found.
+  assert.equal(fine.asked[1]?.more?.blocks?.[0]?.startsWith('Sufi \u2013 Ibn \u02bfArab\u012b\n\n## 3.'), true);
+  assert.equal(JSON.parse(fine.asked[1]?.words ?? '{}').concepts[0].tradition, 'Sufi \u2013 Ibn \u02bfArab\u012b');
+});
+
+test('a lens index no label stands for is no tradition shown', async () => {
+  const far = { ...read, readings: [...read.readings, { lens: 99, text: 'a far reading', kind: 'reading' as const }] };
+  const fine = scripted({ 'U-read': [answer([response], SPOKEN, [concept('shadow')])], 'U-check': [pass] });
+  assert.equal((await reflectLive(fine.ask, far, ctx, 1)).leftOut, false);
+  assert.deepEqual(JSON.parse(fine.asked[0]?.words ?? '{}').traditions.map((t: { label: string }) => t.label), ['L2']);
 });

@@ -58,6 +58,8 @@ interface Common {
   readonly quoted: readonly Site[];
   /** The reflections already given in this budget. */
   readonly given: 0 | 1 | 2;
+  /** The night's inventory words (the images' words as the opening kept them), none where it kept none: a floor word among them is exempt (D201, question 31). */
+  readonly inventory: readonly string[];
 }
 
 export interface ReadNightRequest extends Common {
@@ -76,8 +78,8 @@ export type ReflectionRequest = ReadNightRequest | UnreadNightRequest;
 export type ParsedReflection = { readonly request: ReflectionRequest } | { readonly refused: 400 | 413 };
 
 /** Each kind's whitelist: every key required, no other allowed. */
-export const READ_KEYS = ['dreams', 'from', 'given', 'lang', 'marks', 'quoted', 'read', 'readings', 'series', 'writes'] as const;
-export const UNREAD_KEYS = ['dreams', 'from', 'given', 'lang', 'quoted', 'read', 'writes'] as const;
+export const READ_KEYS = ['dreams', 'from', 'given', 'inventory', 'lang', 'marks', 'quoted', 'read', 'readings', 'series', 'writes'] as const;
+export const UNREAD_KEYS = ['dreams', 'from', 'given', 'inventory', 'lang', 'quoted', 'read', 'writes'] as const;
 
 const READING_KEYS = ['kind', 'lens', 'text'].join();
 const SPAN_KEYS = ['end', 'reading', 'start'].join();
@@ -169,7 +171,9 @@ export function parseReflection(body: string): ParsedReflection {
   if (lang !== 'en' && lang !== 'sv') return { refused: 400 };
   if (!texts(dreams) || !texts(writes) || !place(from, writes.length)) return { refused: 400 };
   if (given !== 0 && given !== 1 && given !== 2) return { refused: 400 };
-  const common = { lang, dreams, writes, from, given } as const;
+  const inventory = json['inventory'];
+  if (!Array.isArray(inventory) || inventory.length > 200 || !inventory.every((w) => filled(w) && w.length <= 200)) return { refused: 400 };
+  const common = { lang, dreams, writes, from, given, inventory: inventory as string[] } as const;
   if (read === false) {
     const quoted = sitesOf(json['quoted'], { dreams, writes });
     return quoted === null ? { refused: 400 } : { request: { ...common, read, quoted } };

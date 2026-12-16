@@ -49,6 +49,8 @@ export const filled = (x: unknown): x is string => typeof x === 'string' && x.tr
 export interface Check<T> {
   readonly id: string;
   readonly words: (value: T) => string;
+  /** The request's fixed user blocks, where it has any (a check given a tradition's account). */
+  readonly more?: (value: T) => Parameters<Asker>[2];
   readonly passes: (answer: Record<string, unknown>) => boolean | null;
 }
 
@@ -149,7 +151,7 @@ export async function run<T>(ask: Asker, rule: Rule<T>): Promise<Ran<T>> {
 /** Runs a check alone on a value made elsewhere (N-check again after O): whether it passed, and its call. */
 export async function checked<T>(ask: Asker, check: Check<T>, value: T): Promise<{ passed: boolean; calls: readonly Call[] }> {
   const calls: Call[] = [];
-  const verdict = await asked(ask, check.id, check.words(value), {}, calls);
+  const verdict = await asked(ask, check.id, check.words(value), check.more?.(value) ?? {}, calls);
   return { passed: verdict !== null && verdictRead(check, verdict), calls };
 }
 

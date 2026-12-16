@@ -172,6 +172,7 @@ Map<String, Object?>? reflectionRequest(Night night) {
       'from': from,
       'quoted': _quoted(before.reflections),
       'given': before.reflections.length,
+      'inventory': _inventory(night),
     };
   }
   final close = night.close;
@@ -194,7 +195,21 @@ Map<String, Object?>? reflectionRequest(Night night) {
     'from': from,
     'quoted': _quoted(close.reflections),
     'given': close.reflections.length,
+    'inventory': _inventory(night),
   };
+}
+
+/// The night's inventory words, as the opening's state kept them: the
+/// images' words, none where it kept none (D201, question 31). The server
+/// uses them to exempt a word of the dreamer's own from its first-person
+/// floor; they are the dreamer's words and go nowhere else.
+List<String> _inventory(Night night) {
+  final images = night.opening?.state?['images'];
+  if (images is! List) return const [];
+  return [
+    for (final i in images)
+      if (i is Map && i['word'] is String && (i['word'] as String).trim().isNotEmpty) i['word'] as String,
+  ];
 }
 
 /// Whether the app's part of [close] has ended at [now] (B10, never

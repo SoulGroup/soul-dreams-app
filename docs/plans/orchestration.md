@@ -11951,3 +11951,43 @@ Head's messages 58 and 59; K's `rule_after` in the second filing governs (instru
   rows that were already stale before this branch (A1253, A1304, A1314, A1717) are left for the full run.
 - **G4 (D184).** Test names shortened in this task's commit (twenty-five); one table-sentence literal split in pieces.
 - **Questions** 29 to 36 of orchestration-questions-3.
+
+### Part 9, head's messages 63 (resent) and 64, and D201 (2026-12-16)
+
+Model Work's newest zip (34659b70, replacing 290acec8) came in at 65bbf4e.
+
+- **Concepts** (`exact.ts`: `afterYour`, `firstSentence`, `phraseOutside`; `reading-live.ts`: `conceptsOf`,
+  `sectionsThreeFour`). N, P and U-read list the concepts they use in a hidden `concepts` field (N and P:
+  `{tradition, name}`; U-read adds `dreamer_span`), checked by rule and never shown (`LiveReading.why` stays null; the
+  paragraph and the reflection carry no list). N: each name in the reading's text, none directly after "your" outside
+  quotation marks, each of the reading's own tradition, at most one for a weaker fit. P: the same for the arc's
+  tradition. U-read: the same, each tradition one shown tonight (a reading, the arc or the series question), each
+  span verbatim in what the dreamer wrote after the readings, no concept in the first sentence, at most one where the
+  start write holds fewer than forty words. New failure codes are appended to `N_FAILURES`, `P_FAILURES` and
+  `U_FAILURES` (numbers 13 to 18 for U). A field of the wrong shape is `not_the_output`, or number 2 for U.
+- **Layouts.** N-check is given the reading's concepts and, as its fixed block, its tradition's sections 3 and 4;
+  P-check the arc's, the same; U-read each tradition shown tonight with its sections 3 and 4 (a `traditions` key); U-check
+  the sections of the traditions its concepts name (a fixed block each) and a tail of the response, its quotations and
+  their sources, the concepts with their spans, what the dreamer wrote and the night; U-unread-check the response, its
+  quotations, what was written and the dream.
+- **Checks on Opus.** The zip files Opus in setup B for N-check, P-check and U-check. `PROVISIONAL` is now
+  `U-unread-check` alone, a build override until the next zip (head's 64.2, D201 question 34).
+- **The reflection.** The ceilings of 120 words and five quotations are gone; the paragraph still ends on a full stop
+  and quotes only what the night holds. U-unread names no tradition and no concept: its answer has no `concepts` key
+  and a floor outside quotation marks refuses "concept(s)", "tradition(s)" and any admitted label (a word in tonight's
+  dreams exempt; number 19). A reflection left out after its second try, or with nothing to respond to, shows nothing
+  and spends none of the three (as before in `close.dart`).
+- **D201 (owner).** Q29: a stored reflection with no text shows nothing (`close_view.dart`; no W22 is made anywhere).
+  Q30: the paragraph for the image's own dream names the image (`checkBlock`). Q31: both reflection requests carry a
+  required `inventory` list (the images' words of the opening's state, empty where it kept none; 200 entries of 200
+  characters at most); the server uses it for the first-person floor's exemption and the prompt's tail never holds it.
+  Q34: U-unread-check on Opus.
+- **After the Opus review.** A span counts in any of the request's writes, whitespace runs alike (`from` only marks this
+  hand-over's first); a tradition matches its label as the table files it (`sameLabel`: composition, dashes,
+  apostrophe-like marks, case), and the stored concept carries the filed label; a lens index no label stands for names
+  no tradition (no 502); the first sentence skips abbreviations and stops inside quotation marks and ends at an
+  ellipsis. Questions 37 to 44 of orchestration-questions-3 hold what is left for the owner.
+- **Mutation rows.** `tool/server_rows_64.py` (S553 and S833 retired; S727, S728, S823, S845, S858, S882, S891
+  repointed; S917 to S962 new), chained after `server_rows_63.py`; app rows A1338 repointed, A1734 to A1738 new. Test
+  names shortened for G4 in this task's commit.
+

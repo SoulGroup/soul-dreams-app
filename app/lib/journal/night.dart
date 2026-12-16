@@ -555,8 +555,8 @@ final class Quote {
   int get hashCode => Object.hash(list, index, start, end);
 }
 
-/// One reflection: its paragraph, null for the empty case (W22), which
-/// quotes nothing; the spans it quotes; when it came, in UTC; whether it
+/// One reflection: its paragraph, null for one kept without text (shown
+/// nothing, D201), which quotes nothing; the spans it quotes; when it came, in UTC; whether it
 /// took the closed-set form.
 final class Reflection {
   Reflection(this.text, this.at, {List<Quote> quotes = const [], this.closedSet = false})

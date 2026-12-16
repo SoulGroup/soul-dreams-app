@@ -13,8 +13,8 @@ const logged = (): { lines: string[]; restore: () => void } => {
   return { lines, restore: setSink((l) => lines.push(l)) };
 };
 
-test('the provisional entries are N-check, U-check and P-check', () => {
-  assert.deepEqual(PROVISIONAL, ['N-check', 'U-check', 'P-check']);
+test('the provisional entry is U-unread-check', () => {
+  assert.deepEqual(PROVISIONAL, ['U-unread-check']);
 });
 
 test("each takes setup A's setting in B, the rest as filed", () => {
@@ -22,24 +22,23 @@ test("each takes setup A's setting in B, the rest as filed", () => {
   const log = logged();
   const made = provisional(real);
   log.restore();
-  // U-check and P-check are Haiku in the filed table; N-check is Opus there already (D197a), so it is left alone.
-  for (const id of ['U-check', 'P-check']) {
-    const was = real.find((e) => e.id === id);
-    const now = made.find((e) => e.id === id);
-    assert.equal(was?.setups.B.model, 'claude-haiku-5-5', `the filed table still has Haiku for ${id}`);
-    assert.deepEqual(now?.setups.B, was?.setups.A, id);
-    assert.equal(now?.setups.B.model, 'claude-opus-5-5', id);
-    assert.deepEqual(now?.setups.A, was?.setups.A, id);
-    assert.equal(setupsFrom(made).B[id as 'N-check']?.model, 'claude-opus-5-5', id);
-    assert.equal(setupsFrom(real).B[id as 'N-check']?.model, 'claude-haiku-5-5', id);
+  // The zip carries Opus in B for N-check, P-check and U-check (message 63); U-unread-check is Haiku there, and the
+  // build puts it on Opus until the next zip (message 64 item 2).
+  for (const id of ['N-check', 'P-check', 'U-check']) {
+    assert.equal(real.find((e) => e.id === id)?.setups.B.model, 'claude-opus-5-5', `the filed table holds Opus for ${id}`);
+    assert.deepEqual(made.find((e) => e.id === id), real.find((e) => e.id === id), id);
   }
-  assert.equal(real.find((e) => e.id === 'N-check')?.setups.B.model, 'claude-opus-5-5');
-  assert.deepEqual(made.find((e) => e.id === 'N-check'), real.find((e) => e.id === 'N-check'));
-  // U-unread-check is not provisional: it stays as filed, Haiku in B.
-  assert.equal(made.find((e) => e.id === 'U-unread-check')?.setups.B.model, 'claude-haiku-5-5');
-  const others = (t: typeof real) => t.filter((e) => !['U-check', 'P-check'].includes(e.id));
+  const was = real.find((e) => e.id === 'U-unread-check');
+  const now = made.find((e) => e.id === 'U-unread-check');
+  assert.equal(was?.setups.B.model, 'claude-haiku-5-5', 'the filed table still has Haiku for U-unread-check');
+  assert.deepEqual(now?.setups.B, was?.setups.A);
+  assert.equal(now?.setups.B.model, 'claude-opus-5-5');
+  assert.deepEqual(now?.setups.A, was?.setups.A);
+  assert.equal(setupsFrom(made).B['U-unread-check']?.model, 'claude-opus-5-5');
+  assert.equal(setupsFrom(real).B['U-unread-check']?.model, 'claude-haiku-5-5');
+  const others = (t: typeof real) => t.filter((e) => e.id !== 'U-unread-check');
   assert.deepEqual(others(made), others(real));
-  assert.deepEqual(log.lines, [`tableOverride ${STEPS.indexOf('P-check')}`, `tableOverride ${STEPS.indexOf('U-check')}`]);
+  assert.deepEqual(log.lines, [`tableOverride ${STEPS.indexOf('U-unread-check')}`]);
 });
 
 test('a table carrying it is left alone', () => {

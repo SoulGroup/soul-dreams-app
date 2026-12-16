@@ -16,15 +16,15 @@
 // written and reflected, in time order, each write in the dreamer's bubble
 // and each reflection one paragraph in the app's look, the dreamer's words
 // it quotes in italics (How the AI Appears §2.3; a quoted span is clamped
-// to its text, and one that is not found stays upright); W22 for the empty
-// case; AI·5, heard, while one is composed; W23 after the third. Above the
+// to its text, and one that is not found stays upright); a stored reflection
+// with no text shows nothing (D201); AI·5, heard, while one is composed; W23 after the third. Above the
 // field (MP·19's second part), W21's part for where the app's part stands,
 // in the button type, and W20 while the dreamer writes. After the app's
 // part ends the space stays writable.
 //
 // An unread night (close-spec §1(c); task 9): only its space, below the
 // dreams; each send a write and a hand-over; AI·8 while a reflection is
-// composed; W22; after the third, W23's and W21's parts for a night that can
+// composed; after the third, W23's and W21's parts for a night that can
 // still be read. No invitation, no Next, no Add to Journal, no promise
 // (Q12); Start Interpretation stays. Once read, what was written stays under
 // the dreams, and the close has its own three. Nothing counts or tracks
@@ -104,8 +104,8 @@ Widget _app(String text, Palette p, {Key? key, bool response = false}) => Paddin
 
 /// What was written in a space and reflected on, in time order (a write
 /// before a reflection of the same instant, which came after it): each
-/// write in the dreamer's bubble, each reflection the app's paragraph, or
-/// W22 for the empty case. [sent] is the writes as /reflection numbered
+/// write in the dreamer's bubble, each reflection the app's paragraph, one
+/// with no text nothing at all (D201). [sent] is the writes as /reflection numbered
 /// them; [first] is set on the first reflection.
 List<Widget> flowOf(
   Palette p, {
@@ -133,26 +133,28 @@ List<Widget> flowOf(
     }
     final given = reflections[r];
     final key = CloseView.reflectionKey(r, before: before);
+    // A stored reflection with no text shows nothing, never W22 (D201, question 29).
+    if (given.text == null) {
+      r++;
+      continue;
+    }
     out.addAll([
       const SizedBox(height: Spacing.turnApp),
       KeyedSubtree(
         key: r == 0 ? first : null,
-        child: switch (given.text) {
-          null => _app(Lines.W22.text(appLanguage), p, key: key),
-          final text => Padding(
-              key: key,
-              padding: _side,
-              child: Semantics(
-                label: text,
-                excludeSemantics: true,
-                child: Text.rich(
-                  TextSpan(children: quotedSpans(text, given.quotes, dreams: dreams, writes: sent)),
-                  textAlign: TextAlign.center,
-                  style: StandIns.voiceApp(p.text),
-                ),
-              ),
+        child: Padding(
+          key: key,
+          padding: _side,
+          child: Semantics(
+            label: given.text,
+            excludeSemantics: true,
+            child: Text.rich(
+              TextSpan(children: quotedSpans(given.text!, given.quotes, dreams: dreams, writes: sent)),
+              textAlign: TextAlign.center,
+              style: StandIns.voiceApp(p.text),
             ),
-        },
+          ),
+        ),
       ),
     ]);
     r++;
