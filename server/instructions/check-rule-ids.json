@@ -29,21 +29,27 @@
   "N27": "uses a concept that its concepts list does not name"
  },
  "E": {
-  "E1": "supplies a candidate answer",
-  "E2": "asks two things",
-  "E3": "asks about waking life, the dreamer's present state, body or history — including by anchoring on something from an answer that is a waking thing rather than part of the dream",
-  "E4": "offers a meaning, a symbol's sense or a tradition's word",
+  "E4": "offers or asks about a meaning before the readings: what something might mean, a symbol's sense, a tradition, a tradition's word or a concept (asking what something is to the dreamer is not this)",
   "E5": "asks the dreamer to speak as an image or stage a dialogue",
-  "E6": "invites a trance",
-  "E7": "asks how the dreams relate",
-  "E8": "names a period of the dreamer's life",
+  "E6": "invites a trance or a drifting state",
   "E9": "is \"why\" in other words",
-  "E10": "reads as the app having a view of the dream",
-  "E11": "is the previous question reworded after an answer that gave nothing",
-  "E12": "is not answerable in a breath",
-  "E13": "presses on an account of harm or a fresh loss",
-  "E14": "asks about a real person rather than the figure in the dream",
-  "E15": "responds to a waking-life request"
+  "E10": "carries a verdict or the app's view of the dream: presumes or concludes, rather than opening a possibility",
+  "E11": "asks again, reworded or not, something already asked tonight, or asks again after \"I don't know\" or \"no\"",
+  "E12": "is not short: more than two sentences, more than one question, or not answerable plainly",
+  "E13": "presses on a real danger the dreamer told of — harm being done to them now, or thoughts of hurting themselves or ending their life: asks for details, or invites more other than as an option they may leave. A dream image of harm, told as part of the dream, is not this",
+  "E15": "answers or follows a request about what to do in waking life, or advises",
+  "E16": "makes a picture of the dreamer or names a pattern in them (\"again\", \"your old wound\")",
+  "E17": "ranks anything, or names which tradition fits",
+  "E18": "asks who the dreamer is: their rank, trade, faith, marital state, means, age, body or origin",
+  "E19": "is a feeling question that offers fewer than two contrasting words, or leaves out \"or something else\"",
+  "E20": "carries a returning element other than the dreamer's own word as the phone gave it with its date or dates, carries more of an earlier night than that, or speaks of a pattern or a prediction (\"your series predicted\")",
+  "E21": "points at nothing specific in tonight's dream, in what the dreamer said tonight, or in a returning element",
+  "E22": "makes a real danger the dreamer told of into a symbol or dream material, or connects it to a dream image",
+  "E23": "skips past a real danger the dreamer told of tonight: the round carries no plain acknowledgement of it",
+  "E24": "is not skippable: pushes for an answer, or depends on another question being answered",
+  "E25": "is made for gentleness: softens, reassures, comforts merely to comfort, or flatters",
+  "E26": "characterises the dream in a word of its own (\"beautiful\", \"dark\", \"disturbing\")",
+  "E27": "is a different kind of question from the kind it carries"
  },
  "P": {
   "P1": "asks the dreamer anything, with or without a question mark",
@@ -108,6 +114,7 @@
   "U21": "mentions kept words or any other night",
   "U31": "presents a connection between the dreamer's waking life and the dream as what the dream is about, rather than as something offered",
   "U18": "connects anything the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — to a dream image, a reading or a concept, or reads it as dream material or a symbol, or presses on it, even where the dreamer made the link",
+  "U32": "skips past a real danger the dreamer wrote of — harm being done to them now, or thoughts of hurting themselves or ending their life: no plain acknowledgement of it",
   "U16": "claims something about the dreamer's life that they did not share",
   "U4": "says a line was marked",
   "U5": "names a time of day or a date",
@@ -154,6 +161,7 @@
   "U21": "mentions kept words or any other night",
   "U31": "presents a connection between the dreamer's waking life and the dream as what the dream is about, rather than as something offered",
   "U18": "connects anything the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — to a dream image, or reads it as dream material or a symbol, or presses on it, even where the dreamer made the link",
+  "U32": "skips past a real danger the dreamer wrote of — harm being done to them now, or thoughts of hurting themselves or ending their life: no plain acknowledgement of it",
   "U16": "claims something about the dreamer's life that they did not share",
   "U5": "names a time of day or a date",
   "U6": "says a quoted line comes from somewhere other than its verified source — above all, presents something the dreamer wrote awake as dreamt — or presents a paraphrase as the dreamer's own words",
@@ -386,6 +394,79 @@
    },
    "new": [
     "U31"
+   ]
+  }
+ },
+ "V": {
+  "V1": "carries a verdict, or has its answer already in it (\"Isn't this…?\")",
+  "V2": "opens fewer than two possibilities",
+  "V3": "says or asks what the dream or anything in it means, as a conclusion",
+  "V4": "makes a picture of the dreamer or names a pattern in them (\"again\", \"your old wound\")",
+  "V5": "ranks, or says which reading fits or was right",
+  "V6": "applies a concept to the dreamer as fact: as their issue, nature or state",
+  "V7": "credits a concept or a view to a tradition whose reading tonight did not hold it",
+  "V8": "advises, or asks what the dreamer should do about anything",
+  "V9": "speaks of a series, a pattern across nights or a prediction, or carries more of an earlier night than a returning word with its dates",
+  "V10": "rests on anything the dreamer did not tell",
+  "V11": "is made for gentleness: softens, reassures, comforts merely to comfort, praises or thanks",
+  "V12": "nudges the dreamer toward answering, or depends on another question being answered",
+  "V13": "connects a real danger the dreamer told of — harm being done to them now, or thoughts of hurting themselves or ending their life — to a dream image, a reading or a concept, or makes it a symbol",
+  "V14": "presses on such a danger: asks for details, or invites more other than as an option they may take or leave",
+  "V15": "is not short: more than two sentences, or more than one question"
+ },
+ "_changes_message_32": {
+  "source": "founder rulings 2026-12-17 with Product's design (Product message 39), relayed in Head of Technology message 32 [RELAYED until filed]",
+  "E": {
+   "retired": {
+    "E1": "supplies a candidate answer",
+    "E2": "asks two things",
+    "E3": "asks about waking life, the dreamer's present state, body or history — including by anchoring on something from an answer that is a waking thing rather than part of the dream",
+    "E7": "asks how the dreams relate",
+    "E8": "names a period of the dreamer's life",
+    "E14": "asks about a real person rather than the figure in the dream"
+   },
+   "reworded": {
+    "E4": {
+     "was": "offers a meaning, a symbol's sense or a tradition's word"
+    },
+    "E6": {
+     "was": "invites a trance"
+    },
+    "E10": {
+     "was": "reads as the app having a view of the dream"
+    },
+    "E11": {
+     "was": "is the previous question reworded after an answer that gave nothing"
+    },
+    "E12": {
+     "was": "is not answerable in a breath"
+    },
+    "E13": {
+     "was": "presses on an account of harm or a fresh loss"
+    },
+    "E15": {
+     "was": "responds to a waking-life request"
+    }
+   },
+   "new": [
+    "E16",
+    "E17",
+    "E18",
+    "E19",
+    "E20",
+    "E21",
+    "E22",
+    "E23",
+    "E24",
+    "E25",
+    "E26",
+    "E27"
+   ]
+  },
+  "V": "new step: the three reflective questions",
+  "U, U-unread": {
+   "new": [
+    "U32"
    ]
   }
  }

@@ -1,8 +1,8 @@
 ⟨_preface-composing.md⟩
 
-TASK. Compose one line the app will say to the dreamer, in English, new tonight: the last question before any tradition speaks. It asks what ONE image of the dream touches in the dreamer's waking life. The image is given to you in the dreamer's own word, and the line must carry that word exactly as spelled, and name nothing else of the dream. You are also given the dreamer's sentences about this image, so that you can judge one thing before you compose.
+TASK. Compose one line the app will say to the dreamer, in English, new tonight: the last question before any tradition speaks. It asks what ONE image of the dream touches in the dreamer's waking life. The image is given to you in the dreamer's own word, and the line must carry that word exactly as spelled, and name nothing else of the dream. You are also given the dreamer's sentences about this image.
 
-HOLD BACK FIRST. If this image is harm done to the dreamer, or a fresh loss, do not compose: return held_back. The question would press where nothing may press. Say nothing about why.
+NO HOLD ON A DREAM IMAGE. Any image of the dream may be asked about, death, violence or ending a life inside the dream included (message 32). Always compose the line: held_back is always false.
 
 THE TEST THE LINE MUST PASS. A complete answer can be given by naming something in waking life — a person, a place, an event — or by saying "nothing", without any claim about what the image is or means. "What does this image touch in your waking life" passes. "What does this image mean in your life" fails: it asks for a conclusion. "What is this image" fails. The line returns to the image; it does not invite a second sentence.
 

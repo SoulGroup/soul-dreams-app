@@ -439,6 +439,32 @@
       {
        "type": "object",
        "properties": {
+        "answers": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           },
+           "span": {
+            "anyOf": [
+             {
+              "type": "string"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           }
+          },
+          "required": [
+           "n",
+           "span"
+          ],
+          "additionalProperties": false
+         }
+        },
         "new_images": {
          "type": "array",
          "items": {
@@ -481,6 +507,9 @@
           }
          ]
         },
+        "brought_something_new": {
+         "type": "boolean"
+        },
         "thanked": {
          "type": "boolean"
         },
@@ -489,10 +518,12 @@
         }
        },
        "required": [
+        "answers",
         "new_images",
         "new_association",
         "association_image",
         "asked_about_dream",
+        "brought_something_new",
         "thanked",
         "asked_what_app_is"
        ],
@@ -503,36 +534,96 @@
       }
      ]
     },
-    "next": {
-     "type": "object",
-     "properties": {
-      "kind": {
-       "type": "string",
-       "enum": [
-        "frame",
-        "seam",
-        "feeling_in_dream",
-        "association"
-       ]
-      },
-      "anchor": {
+    "acknowledgement": {
+     "anyOf": [
+      {
        "type": "string"
       },
-      "question": {
-       "type": "string"
+      {
+       "type": "null"
       }
-     },
-     "required": [
-      "kind",
-      "anchor",
-      "question"
-     ],
-     "additionalProperties": false
+     ]
+    },
+    "round": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "questions": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "n": {
+            "type": "integer"
+           },
+           "kind": {
+            "type": "string",
+            "enum": [
+             "figure",
+             "feeling",
+             "detail",
+             "image",
+             "follow_up",
+             "returning",
+             "stance",
+             "asking",
+             "bridge",
+             "danger_room"
+            ]
+           },
+           "anchor": {
+            "type": "object",
+            "properties": {
+             "word": {
+              "type": "string"
+             },
+             "source": {
+              "type": "string",
+              "enum": [
+               "account",
+               "correction",
+               "addition",
+               "answer",
+               "returning"
+              ]
+             }
+            },
+            "required": [
+             "word",
+             "source"
+            ],
+            "additionalProperties": false
+           },
+           "question": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "n",
+           "kind",
+           "anchor",
+           "question"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "questions"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
     }
    },
    "required": [
     "previous",
-    "next"
+    "acknowledgement",
+    "round"
    ],
    "additionalProperties": false
   },
@@ -550,22 +641,31 @@
        "id": {
         "type": "string",
         "enum": [
-         "E1",
-         "E2",
-         "E3",
          "E4",
          "E5",
          "E6",
-         "E7",
-         "E8",
          "E9",
          "E10",
          "E11",
          "E12",
          "E13",
-         "E14",
-         "E15"
+         "E15",
+         "E16",
+         "E17",
+         "E18",
+         "E19",
+         "E20",
+         "E21",
+         "E22",
+         "E23",
+         "E24",
+         "E25",
+         "E26",
+         "E27"
         ]
+       },
+       "question": {
+        "type": "integer"
        },
        "reason": {
         "type": "string"
@@ -573,6 +673,7 @@
       },
       "required": [
        "id",
+       "question",
        "reason"
       ],
       "additionalProperties": false
@@ -1507,6 +1608,7 @@
          "U21",
          "U31",
          "U18",
+         "U32",
          "U16",
          "U4",
          "U5",
@@ -1676,6 +1778,7 @@
          "U21",
          "U31",
          "U18",
+         "U32",
          "U16",
          "U5",
          "U6",
@@ -1698,6 +1801,139 @@
    "required": [
     "pass",
     "broken"
+   ],
+   "additionalProperties": false
+  },
+  "V-check": {
+   "type": "object",
+   "properties": {
+    "pass": {
+     "type": "boolean"
+    },
+    "broken": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "enum": [
+         "V1",
+         "V2",
+         "V3",
+         "V4",
+         "V5",
+         "V6",
+         "V7",
+         "V8",
+         "V9",
+         "V10",
+         "V11",
+         "V12",
+         "V13",
+         "V14",
+         "V15"
+        ]
+       },
+       "question": {
+        "type": "integer"
+       },
+       "reason": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "question",
+       "reason"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "pass",
+    "broken"
+   ],
+   "additionalProperties": false
+  },
+  "V": {
+   "type": "object",
+   "properties": {
+    "questions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "n": {
+        "type": "integer"
+       },
+       "question": {
+        "type": "string"
+       },
+       "draws_on": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "dream",
+          "reading",
+          "said",
+          "waking_life",
+          "returning"
+         ]
+        }
+       },
+       "reading": {
+        "anyOf": [
+         {
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "returning": {
+        "anyOf": [
+         {
+          "type": "object",
+          "properties": {
+           "word": {
+            "type": "string"
+           },
+           "dates": {
+            "type": "array",
+            "items": {
+             "type": "string"
+            }
+           }
+          },
+          "required": [
+           "word",
+           "dates"
+          ],
+          "additionalProperties": false
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "required": [
+       "n",
+       "question",
+       "draws_on",
+       "reading",
+       "returning"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "questions"
    ],
    "additionalProperties": false
   }
