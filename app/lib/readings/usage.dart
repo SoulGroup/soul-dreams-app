@@ -8,7 +8,7 @@ import '../core/safe_log.dart';
 import '../journal/night.dart';
 
 /// The routes whose answers carry calls, numbered as usageMalformed logs them.
-enum UsageRoute { mirror, opening, correction, reading, reflection }
+enum UsageRoute { mirror, opening, correction, reading, reflection, questions }
 
 /// The calls in [x], an answer's usage for [route]. Whole: every call. Not
 /// whole and [strict]: null, so the call fails. Not whole and not strict:

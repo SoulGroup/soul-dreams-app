@@ -21,6 +21,7 @@ import 'package:souldreams/journal/pages/night_page.dart';
 import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/journal/pages/typing_page.dart';
 import 'package:souldreams/readings/close.dart';
+import 'package:souldreams/readings/questions.dart';
 import 'package:souldreams/readings/opening.dart';
 import 'package:souldreams/readings/readings.dart';
 import 'package:souldreams/recording/recording.dart';
@@ -70,10 +71,6 @@ final class FailingFiles extends MemoryJournalFiles {
 }
 
 // Never called in these tests: the close needs only the means to be there.
-final _send = OpeningSend(
-  mirror: (_) async => throw const ReadingFailure(-9),
-  next: (_) async => throw const ReadingFailure(-9),
-);
 final _reader = Reader((_) async => throw const ReadingFailure(-9), () async => null);
 
 void main() {
@@ -97,6 +94,7 @@ void main() {
     bool phone = false,
     int hour = 12,
     Recording? recording,
+    QuestionSource? questions,
   }) async {
     tester.view.physicalSize = Size(1170, phone ? 2532 : 12000);
     tester.view.devicePixelRatio = 3;
@@ -116,7 +114,13 @@ void main() {
           id: n.id,
           read: isRead,
           reader: means ? _reader : null,
-          send: means ? _send : null,
+          send: means
+              ? OpeningSend(
+                  mirror: (_) async => throw const ReadingFailure(-9),
+                  next: (_) async => throw const ReadingFailure(-9),
+                  questions: questions,
+                )
+              : null,
           reflect: reflect ? server.call : null,
           capture: (night, text) async {
             captured.add((night, text));
@@ -281,6 +285,92 @@ void main() {
 
   String w21(int part) => Lines.W21.parts(Lang.en)[part];
 
+  // The close with its three questions asked (head's messages 65 and 66).
+  Close questioned({List<Write> writes = const [], List<Reflection> reflections = const [], List<Reflection> responses = const []}) =>
+      Close(
+        asked: [Asked(AskKind.response, answer: '[a]'), Asked(AskKind.night), Asked(AskKind.waking, answer: '[w]')],
+        met: true,
+        writes: writes,
+        reflections: reflections,
+        questions: ['[c1]', '[c2]', '[c3]'],
+        responses: responses,
+        last: ago(1),
+      );
+
+  group('the three reflective questions', () {
+    testWidgets('after the reflection: numbered, field open, Add to Journal', (tester) async {
+      await open(tester, close: questioned(reflections: [Reflection('[r1]', ago(2))]));
+      for (var i = 0; i < 3; i++) {
+        expect(find.byKey(NumberedQuestions.questionKey(i)), findsOneWidget);
+        expect(find.text('${i + 1}.'), findsOneWidget);
+        expect(find.text('[c${i + 1}]'), findsOneWidget);
+      }
+      final order = [
+        find.byKey(CloseView.reflectionKey(0)),
+        find.byKey(CloseView.questionsKey),
+        find.byKey(CloseView.stateKey),
+        find.byKey(CloseView.fieldKey),
+        find.byKey(CloseView.addKey),
+      ];
+      for (var i = 1; i < order.length; i++) {
+        expect(top(tester, order[i]), greaterThan(top(tester, order[i - 1])), reason: 'at $i');
+      }
+      expect(lineIn(tester, CloseView.stateKey), w21(0));
+      expect(find.byKey(CloseView.nextKey), findsNothing);
+    });
+
+    testWidgets('no reflection shown: the questions follow the invitations', (tester) async {
+      await open(tester, close: questioned());
+      expect(find.byKey(CloseView.reflectionKey(0)), findsNothing);
+      expect(top(tester, find.byKey(CloseView.questionsKey)), greaterThan(top(tester, find.byKey(CloseView.askedKey(AskKind.waking)))));
+      expect(top(tester, find.byKey(CloseView.fieldKey)), greaterThan(top(tester, find.byKey(CloseView.questionsKey))));
+    });
+
+    testWidgets('an answer gets its response, spends none, nothing marks', (tester) async {
+      await open(tester, close: questioned(reflections: [Reflection('[r1]', ago(2))]));
+      for (var i = 1; i <= 4; i++) {
+        await say(tester, '[w$i]');
+        expect(find.descendant(of: find.byKey(CloseView.writeKey(i - 1)), matching: find.text('[w$i]')), findsOneWidget);
+        // The response comes after its answer, under the questions; the reflection keeps its place above them.
+        expect(find.byKey(CloseView.reflectionKey(i)), findsOneWidget);
+        expect(top(tester, find.byKey(CloseView.reflectionKey(i))), greaterThan(top(tester, find.byKey(CloseView.writeKey(i - 1)))));
+        expect(lineIn(tester, CloseView.stateKey), w21(0), reason: 'reflections remain');
+      }
+      final c = (await kept())!;
+      expect((c.reflections.length, c.writes.length, c.responses.length), (1, 4, 3 + 1));
+      expect(find.text(Lines.W22.text(Lang.en)), findsNothing);
+      expect(find.byKey(CloseView.fieldKey), findsOneWidget);
+      // Left alone, the questions carry no mark, no count and no prompt: three numbered texts and nothing else.
+      expect(find.byKey(CloseView.nextKey), findsNothing);
+      expect(server.bodies.skip(0).every((b) => (b['questions']! as List).length == 3), isTrue);
+    });
+
+    testWidgets('the first reflection, then the questions, both from the invitations passed', (tester) async {
+      var asked = 0;
+      await open(tester, questions: (night, returning) async {
+        asked++;
+        return ['[c1]', '[c2]', '[c3]'];
+      });
+      await say(tester, '[a]');
+      await tap(tester, CloseView.nextKey);
+      await tap(tester, CloseView.nextKey);
+      expect(asked, 1);
+      expect(find.descendant(of: find.byKey(CloseView.reflectionKey(0)), matching: find.text('[r1]')), findsOneWidget);
+      expect(top(tester, find.byKey(CloseView.questionsKey)), greaterThan(top(tester, find.byKey(CloseView.reflectionKey(0)))));
+      expect((await kept())!.questions, ['[c1]', '[c2]', '[c3]']);
+    });
+
+    testWidgets('with none composed nothing shows', (tester) async {
+      await open(tester, questions: (night, returning) async => null);
+      await say(tester, '[a]');
+      await tap(tester, CloseView.nextKey);
+      await tap(tester, CloseView.nextKey);
+      expect(find.byKey(CloseView.questionsKey), findsNothing);
+      expect(find.descendant(of: find.byKey(CloseView.reflectionKey(0)), matching: find.text('[r1]')), findsOneWidget);
+      expect(find.byKey(CloseView.fieldKey), findsOneWidget);
+    });
+  });
+
   group('the space and the reflections', () {
     testWidgets('Add to Journal from the waking invitation on, once', (tester) async {
       await open(tester);
@@ -388,22 +478,19 @@ void main() {
       expect(find.byKey(CloseView.promiseKey), findsNothing);
     });
 
-    testWidgets('after the third: W23, W21 done, and still writable', (tester) async {
+    testWidgets('after the third: no closing line, still writable', (tester) async {
       await open(tester);
       await say(tester, '[a]');
       await tap(tester, CloseView.nextKey);
       await tap(tester, CloseView.nextKey);
-      expect(find.byKey(CloseView.doneKey), findsNothing);
       await say(tester, '[b]');
       await say(tester, '[c]');
-      expect(lineIn(tester, CloseView.doneKey), Lines.W23.parts(Lang.en)[0]);
-      expect(lineIn(tester, CloseView.stateKey), w21(1));
+      // W23 and W21's second state are retired (head's message 65a): nothing follows the third.
+      expect(find.byKey(CloseView.stateKey), findsNothing);
       for (var i = 0; i < 3; i++) {
         expect(find.descendant(of: find.byKey(CloseView.reflectionKey(i)), matching: find.text('[r${i + 1}]')),
             findsOneWidget);
       }
-      expect(top(tester, find.byKey(CloseView.doneKey)),
-          greaterThan(tester.getRect(find.byKey(CloseView.reflectionKey(2))).bottom));
       await say(tester, '[d]');
       expect((await kept())!.writes.map((w) => w.text), ['[b]', '[c]', '[d]']);
       expect(find.descendant(of: find.byKey(CloseView.writeKey(2)), matching: find.text('[d]')), findsOneWidget);
@@ -454,13 +541,12 @@ void main() {
       expect(lineIn(tester, CloseView.stateKey), w21(2));
     });
 
-    testWidgets('24 hours after the last action: done, a write asks nothing', (tester) async {
+    testWidgets('24 hours after the last action: a write asks nothing', (tester) async {
       await open(tester, close: met(last: ago(25 * 60)));
-      expect(lineIn(tester, CloseView.stateKey), w21(1));
+      expect(find.byKey(CloseView.stateKey), findsNothing);
       await say(tester, '[b]');
       expect((await kept())!.writes.single.text, '[b]');
       expect(server.bodies, isEmpty);
-      expect(find.byKey(CloseView.doneKey), findsNothing);
     });
 
     testWidgets('the look back: as it flowed, in time order', (tester) async {
@@ -480,8 +566,6 @@ void main() {
         find.byKey(CloseView.writeKey(0)),
         find.byKey(CloseView.reflectionKey(1)),
         find.byKey(CloseView.writeKey(1)),
-        find.byKey(CloseView.doneKey),
-        find.byKey(CloseView.stateKey),
         find.byKey(CloseView.fieldKey),
       ];
       for (var i = 1; i < order.length; i++) {
@@ -601,11 +685,10 @@ void main() {
       await open(tester, read: false);
       await say(tester, '[b]');
       await say(tester, '[c]');
-      expect(find.byKey(CloseView.doneKey), findsNothing);
       expect(find.byKey(CloseView.stateKey), findsNothing);
       await say(tester, '[d]');
-      expect(lineIn(tester, CloseView.doneKey), Lines.W23.parts(Lang.en)[1]);
-      expect(lineIn(tester, CloseView.stateKey), w21(3));
+      // W23's lines and W21's unread-night form are retired (head's message 65a): nothing follows the third.
+      expect(find.byKey(CloseView.stateKey), findsNothing);
       await say(tester, '[e]');
       expect((await h.journal.night(n.id))!.before!.writes, hasLength(4));
       expect(server.bodies, hasLength(3));
@@ -628,7 +711,6 @@ void main() {
         expect(shown[i], greaterThan(shown[i - 1]), reason: 'at $i');
       }
       expect(find.byKey(CloseView.reflectionKey(0)), findsNothing);
-      expect(find.byKey(CloseView.doneKey), findsNothing);
     });
   });
 
@@ -793,7 +875,6 @@ void main() {
       await tester.enterText(find.byKey(CloseView.fieldKey), '[d]');
       await tester.pumpAndSettle();
       expect(find.byKey(CloseView.promiseKey), findsOneWidget);
-      expect(find.byKey(CloseView.doneKey), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await open(tester, read: false, phone: true, recording: mic);
@@ -802,7 +883,7 @@ void main() {
       for (final w in ['[b]', '[c]', '[d]']) {
         await say(tester, w);
       }
-      expect(find.byKey(CloseView.stateKey), findsOneWidget);
+      expect(find.byKey(CloseView.stateKey), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

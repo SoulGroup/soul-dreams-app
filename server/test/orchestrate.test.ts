@@ -152,6 +152,19 @@ test('the verdict: a broken rule is an id with a reason', () => {
   }
 });
 
+// Head's message 66: E-check and V-check name the question a broken rule is about (0: the round as a whole).
+test('a broken rule may name its question, from 0', () => {
+  assert.equal(passOf({ pass: false, broken: [{ id: 'E4', question: 2, reason: 'r' }] }), false);
+  assert.equal(passOf({ pass: false, broken: [{ id: 'E23', question: 0, reason: 'r' }] }), false);
+  assert.equal(passOf({ pass: true, broken: [{ id: 'V2', question: 1, reason: 'r' }] }), false);
+  assert.deepEqual(brokenIds({ pass: false, broken: [{ id: 'E4', question: 2, reason: 'a' }, { id: 'E4', question: 3, reason: 'b' }, { id: 'E9', question: 1, reason: 'c' }] }), ['E4', 'E9']);
+  for (const question of ['1', 1.5, -1, null, undefined]) {
+    assert.equal(passOf({ pass: false, broken: [{ id: 'E4', question, reason: 'r' }] }), null, String(question));
+  }
+  assert.equal(passOf({ pass: false, broken: [{ id: 'E4', question: 1, reason: 'r', more: 1 }] }), null);
+  assert.equal(passOf({ pass: false, broken: [{ id: 'E4', question: 1 }] }), null);
+});
+
 test('the ids a verdict names, in its order, once each', () => {
   assert.deepEqual(brokenIds({ pass: false, broken: [{ id: 'N7', reason: 'a' }, { id: 'N2', reason: 'b' }, { id: 'N7', reason: 'c' }] }), ['N7', 'N2']);
   assert.deepEqual(brokenIds({ pass: false, broken: ['a rule', 'a rule'] }), ['a rule']);

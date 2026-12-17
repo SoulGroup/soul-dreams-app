@@ -223,11 +223,11 @@ test("the mirror: the mirror's stand-in hands the dreams back", async () => {
 
 test("the opening: the opening's stand-in asks its first question", async () => {
   const door = wire({}, async () => {}, async () => KEY, undefined, () => []);
-  const turns = [{ kind: 'stoodOut', line: null, image: null, answer: 'The door.' }];
+  const turns = [{ kind: 'round', questions: [{ n: 1, kind: 'detail', question: '[q]' }], acknowledgement: null, answer: 'The door.' }];
   const reply = await post(door, '/opening', { lang: 'en', dreams: ['A red door.'], turns });
   assert.equal(reply.statusCode, 200);
-  assert.deepEqual(JSON.parse(reply.body ?? '').next, { kind: 'question', line: '[STAND-IN · question 1]', image: null });
-  assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 1 3 0 0 0 0 0', 'openingGiven 1 1']);
+  assert.deepEqual(JSON.parse(reply.body ?? '').next, { kind: 'round', line: null, image: null, questions: [1, 2, 3].map((n) => ({ kind: 'detail', question: `[STAND-IN · question ${n}]` })), acknowledgement: null });
+  assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 1 3 0 0 0 0 0', 'openingGiven 1 0']);
 });
 
 test('the mirror and the opening each get their letter only', async () => {
@@ -578,7 +578,29 @@ test('Cohort 0, Anthropic failing: 502, its code logged, no words', async () => 
 // Head's message 50, item 5: the night's seed comes from the phone; an opening without one asks nothing.
 test('Cohort 0: an opening with no seed fails, nothing sent', async () => {
   const f = anthropicFake();
-  const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/opening', { lang: 'en', dreams: ['a'], turns: [] });
+  // Everything the opening's context needs is in the stand-in files and table, so the seed alone is what refuses it.
+  const files = () => [...instructionFiles(), { name: '_recompose.md', text: 'again: {{broken_rules}}' }, { name: 'N.md', text: `${markOf('_preface-data.md')}\n\nTASK N.` }];
+  const table = () => parseTable(JSON.stringify({ steps: [entry('A'), entry('B'), entry('C'), entry('N'), entry('D', 'compose', 'D-check'), entry('D-check', 'check')] }));
+  const door = wire(COHORT0_ENV, async () => {}, keys, undefined, files, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
+    models: 'anthropic',
+    ruleIds,
+    send: f.send,
+    table,
+    inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
+    lens: () => '## 5. Q\n\nquestion\n',
+  });
+  const reply = await postAs(door, COHORT0_KEY, '/opening', { lang: 'en', dreams: ['a'], turns: [] });
   assert.equal(reply.statusCode, 502);
   assert.deepEqual(f.sent, []);
+});
+
+// Head's message 66: the testers' server composes no question; the route answers marked placeholders and counts nothing.
+test('questions: the stand-in answers three marked placeholders, no model called', async () => {
+  const door = wire({}, async () => {}, async () => KEY, undefined, () => []);
+  const body = { lang: 'en', dreams: ['A red door.'], readings: [{ lens: 0, text: 'A reading.', kind: 'reading' }], series: null, writes: ['w'], reflection: null };
+  const reply = await post(door, '/questions', body);
+  assert.equal(reply.statusCode, 200);
+  assert.deepEqual(JSON.parse(reply.body ?? ''), { questions: ['[STAND-IN · question 1]', '[STAND-IN · question 2]', '[STAND-IN · question 3]'], usage: [] });
+  assert.deepEqual(lines, ['questionsGiven 1'], 'no instruction read, no model called');
+  assert.equal((await post(door, '/questions', { ...body, readings: [] })).statusCode, 400);
 });

@@ -136,6 +136,8 @@ export async function reflectLive(
         series_question: seriesShown,
         writes,
         quoted,
+        // The write follows the reflective questions: they are given as what it answers (message 66).
+        ...(request.questions === undefined ? {} : { reflective_questions: request.questions }),
       }
     : { account, writes, quoted };
   // The writes are the dreamer's response, all of it after the readings: `from` only marks this hand-over's first.

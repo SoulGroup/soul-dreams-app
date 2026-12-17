@@ -61,6 +61,7 @@ import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } fro
 import { type Ask, type Read, type ReadingRequest, readNight } from './reading.ts';
 import { reflectNight, type Reflected, type ReflectionRequest, standInReflectionCaller } from './reflection.ts';
 import { reflectLive } from './reflection-live.ts';
+import { labelsOf, type Questioned, type QuestionsRequest, questionsLive } from './questions-live.ts';
 import { randomInt } from 'node:crypto';
 import { safeLog } from './safe-log.ts';
 import { requestTemporaryKey } from './soniox.ts';
@@ -69,6 +70,9 @@ import { readRuleIds, type RuleIds } from './rule-ids.ts';
 import { readSchemas, type Schemas } from './schemas.ts';
 import { provisional } from './provisional.ts';
 import { firstPersonFloor, liveEntry, phraseFloor, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
+
+/** The stand-in's three questions: marked placeholders, as the reflection's stand-in is (message 66). */
+export const STAND_IN_QUESTIONS = Object.freeze(['[STAND-IN · question 1]', '[STAND-IN · question 2]', '[STAND-IN · question 3]'] as const);
 
 /** What the Cohort 0 server needs besides the rest (D179, D180): the one setting, Anthropic's way of sending, the table, the inserts (D182). */
 export interface Cohort0Wiring {
@@ -144,6 +148,7 @@ export function wire(
     mirror: (request: Parameters<typeof mirrorNight>[1]) => Promise<Mirrored>;
     open: (request: OpeningRequest) => Promise<Opened>;
     reflect: (request: ReflectionRequest) => Promise<Reflected>;
+    questions: (request: QuestionsRequest) => Promise<Questioned>;
     read: (request: ReadingRequest) => Promise<Read>;
   } => {
     const claude = anthropicCaller(cohort0.send, () => read(ANTHROPIC_KEY_PARAMETER), GEO);
@@ -208,14 +213,34 @@ export function wire(
       // The opening's turns, composed (Task 9).
       open: async (request) => {
         if (request.seed === undefined) throw new Error('no-seed');
-        const night = { lang: request.lang, dreams: request.dreams, turns: request.turns, seed: request.seed };
-        const opened = await openLive(asker, night, request.state, { marks: marks(), rulesOf: system });
+        const night = { lang: request.lang, dreams: request.dreams, turns: request.turns, seed: request.seed, returning: request.returning ?? [] };
+        const inserts = cohort0.inserts();
+        const opened = await openLive(asker, night, request.state, {
+          marks: marks(),
+          rulesOf: system,
+          // E's rules: the founder's "nothing" words, the traditions' labels, N's first-person floor (steps.json: "as N's").
+          nothing: inserts.nothing,
+          labels: inserts.lenses.map((l) => l.label),
+          firstPerson: floorOf('N'),
+          recompose: recomposition(),
+        });
         if (!follows(request.turns, opened.next)) throw new Error('opening-unreadable');
         return opened;
       },
       // The close's reflection, composed (Task 10); its readings in a fresh seeded order per call.
       reflect: (request) =>
         reflectLive(asker, request, { lenses: cohort0.inserts().lenses, lensText: cohort0.lens, rulesOf: system, firstPerson: { read: floorOf('U-read'), unread: floorOf('U-unread') }, recompose: recomposition() }, randomInt(2 ** 32)),
+      // The reflective questions, composed (message 66): V, then V-check, on a read night.
+      questions: (request) => {
+        const inserts = cohort0.inserts();
+        const list = marks()['TECH·3 English'];
+        if (list === undefined) throw new Error('no-list');
+        return questionsLive(
+          asker,
+          request,
+          { list, labels: labelsOf(inserts.lenses), firstPerson: floorOf('N'), rules: system('V'), recompose: recomposition() },
+        );
+      },
       // The readings' chain, composed (Task 11).
       read: (request) =>
         readLive(asker, request, {
@@ -236,9 +261,11 @@ export function wire(
     mirror: (request: Parameters<typeof mirrorNight>[1]) => mirrorNight(lettered('mirror'), request, ask),
     open: (request: OpeningRequest) => openNight(lettered('opening'), request, ask),
     reflect: (request: ReflectionRequest) => reflectNight(lettered('reflection'), request, ask),
+    // The testers' server composes nothing: three marked placeholders, no call, no count (the reflection's way).
+    questions: async (): Promise<Questioned> => ({ questions: STAND_IN_QUESTIONS, usage: [] }),
     read: (request: ReadingRequest) => readNight(lettered('readings'), request, ask),
   };
-  const { asking, of, mirror, open, reflect, read: readOne } = anthropic ? live() : standIns;
+  const { asking, of, mirror, open, reflect, questions, read: readOne } = anthropic ? live() : standIns;
   return makeDoor({
     readParameter: read,
     betaKeyParameter: BETA_KEY_OF[deployment],
@@ -249,6 +276,7 @@ export function wire(
     mirrorNight: mirror,
     openNight: open,
     reflectNight: reflect,
+    questionNight: questions,
     correctNight: (request) => correctNight(of('correction'), request, asking),
     now: () => new Date(),
   });

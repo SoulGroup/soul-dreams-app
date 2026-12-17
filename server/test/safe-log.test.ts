@@ -65,6 +65,10 @@ test('the events are these', () => {
     'readingEnd',
     'readingTimed',
     'schemaCalled',
+    'questionsGiven',
+    'questionsRefused',
+    'questionsFailed',
+    'questionsLeftOut',
   ]);
 });
 

@@ -67,10 +67,23 @@ Map<String, Object?> requestOf(Night night, List<String>? kept) => {
   'seed': ?night.seed,
 };
 
-/// [opening]'s answered turns, as a request holds them.
+/// [opening]'s answered turns, as a request holds them: a round as its numbered questions with their kinds, its
+/// acknowledgement and the one answer (head's message 66).
 List<Map<String, Object?>> turnsOf(Opening opening) => [
   for (final t in opening.turns)
-    if (t.answer != null) t.toJson(),
+    if (t.answer != null)
+      if (t.kind == TurnKind.round)
+        {
+          'kind': TurnKind.round.name,
+          'questions': [
+            for (final (i, q) in t.questions.indexed)
+              {'n': i + 1, 'kind': t.kinds.length == t.questions.length ? t.kinds[i] : 'detail', 'question': q},
+          ],
+          'acknowledgement': t.acknowledgement,
+          'answer': t.answer,
+        }
+      else
+        t.toJson(),
 ];
 
 // The band in [x] (D171): the press, a string or null; the series
@@ -106,15 +119,18 @@ NightAnswer? _answerOf(Object? json, {required bool strict}) {
     // A composed reading (the orchestration, D183) names its kind and its
     // why-line; the stand-in's has neither and is a reading.
     if (r is! Map<String, Object?>) return null;
-    final keys = r.keys.toSet();
+    // The dream a reading is about, where the server names it (the label of a night of several dreams).
+    final keys = r.keys.toSet()..remove('dream');
     if (!setEquals(keys, _readingKeys) && !setEquals(keys, _composedKeys)) return null;
+    final dream = r['dream'];
+    if (r.containsKey('dream') && (dream is! int || dream < 0)) return null;
     final lens = r['lens'];
     final text = r['text'];
     final why = r['why'];
     final kind = keys.contains('kind') ? ReadingKind.values.where((k) => k.name == r['kind']).firstOrNull : ReadingKind.reading;
     if (lens is! int || lens < 0 || text is! String || text.isEmpty || kind == null) return null;
     if (why != null && (why is! String || why.trim().isEmpty)) return null;
-    readings.add(Reading(lens, text, kind: kind, why: why as String?));
+    readings.add(Reading(lens, text, kind: kind, why: why as String?, dream: dream as int?));
   }
   final arc = readings.indexWhere((r) => r.kind == ReadingKind.arc);
   final others = readings.where((r) => r.kind != ReadingKind.arc).length;

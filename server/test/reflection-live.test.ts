@@ -424,3 +424,17 @@ test('a lens index no label stands for is no tradition shown', async () => {
   assert.equal((await reflectLive(fine.ask, far, ctx, 1)).leftOut, false);
   assert.deepEqual(JSON.parse(fine.asked[0]?.words ?? '{}').traditions.map((t: { label: string }) => t.label), ['L2']);
 });
+
+// Head's message 66: the write that answers the reflective questions is given them, in the tail only then.
+test('the questions a write answers go to U-read, and only then', async () => {
+  const qs = ['Was it a way in, or out?', 'What was the bell to you?', 'Which room was it?'];
+  const both = [response, { text: 'a door in the field', from: 'dream' }];
+  const one = scripted({ 'U-read': [answer(both)], 'U-check': [pass] });
+  await reflectLive(one.ask, { ...read, questions: qs } as ReflectionRequest, ctx, 1);
+  const sent = JSON.parse(one.asked[0]?.words ?? '{}');
+  assert.deepEqual(sent.reflective_questions, qs);
+  assert.equal(JSON.stringify(JSON.parse(one.asked[1]?.words ?? '{}')).includes(qs[0] as string), false, 'U-check is given the response and the night, not the questions');
+  const two = scripted({ 'U-read': [answer(both)], 'U-check': [pass] });
+  await reflectLive(two.ask, read, ctx, 1);
+  assert.equal('reflective_questions' in JSON.parse(two.asked[0]?.words ?? '{}'), false);
+});

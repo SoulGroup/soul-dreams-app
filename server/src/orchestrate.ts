@@ -67,9 +67,15 @@ export interface Rule<T> {
   readonly tries: 1 | 2;
 }
 
-/** A broken rule as a check names it since message 63: its id and its reason. */
+/**
+ * A broken rule as a check names it since message 63: its id and its reason; since message 66 the round's and the
+ * reflective questions' checks add the number of the question it is about (0: the round as a whole).
+ */
 const brokenRule = (b: unknown): b is { id: string; reason: string } =>
-  isRecord(b) && keysOf(b) === 'id,reason' && typeof b['id'] === 'string' && typeof b['reason'] === 'string';
+  isRecord(b) &&
+  (keysOf(b) === 'id,reason' || (keysOf(b) === 'id,question,reason' && Number.isInteger(b['question']) && (b['question'] as number) >= 0)) &&
+  typeof b['id'] === 'string' &&
+  typeof b['reason'] === 'string';
 
 /**
  * The verdict `{"pass": true|false, "broken": [...]}`, read strictly: pass, fail, or null. A broken rule is a string

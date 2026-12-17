@@ -89,6 +89,20 @@ test('a whitelisted key missing: 400', () => {
   for (const key of UNREAD_KEYS) refused(without(unreadNight(), key), key);
 });
 
+// Head's message 66: a read night's write that answers the reflective questions carries them, the one optional key.
+test('the reflective questions a write answers: three strings, read night only', () => {
+  const qs = ['Was it a way in, or out?', 'What was the bell to you?', 'Which room was it?'];
+  const asked = readNight({ questions: qs });
+  assert.deepEqual(parseReflection(body(asked)), { request: asked });
+  assert.deepEqual(READ_KEYS.includes('questions' as never), false, 'optional: the keys every night sends stay as they were');
+  for (const bad of [null, 'x', [], qs.slice(0, 2), [...qs, 'a fourth?'], [1, 2, 3], ['a', ' ', 'c'], ['a', 'b', 3], ['a', 'b', 'c'.repeat(401)], { 0: 'a' }]) {
+    refused(readNight({ questions: bad }), JSON.stringify(bad)?.slice(0, 30));
+  }
+  refused(unreadNight({ questions: qs }), 'an unread night has no reflective questions');
+  refused(readNight({ questions: qs, extra: 1 }), 'no other key beside it');
+  assert.equal('questions' in (parseReflection(body(readNight())) as { request: object }).request, false);
+});
+
 // D201, question 31: the night's inventory words arrive in the request, strings only.
 test('the inventory: filled strings, empty where none was kept', () => {
   const words = readNight({ inventory: ['a door', 'a boat'] });

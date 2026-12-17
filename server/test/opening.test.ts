@@ -22,16 +22,14 @@ import {
   standInOpeningCaller,
 } from '../src/opening.ts';
 import type { Kind, Turn } from '../src/turns.ts';
-import { turnsOf } from '../src/turns.ts';
+import { askedBridge, turnsOf } from '../src/turns.ts';
 
 const ZERO = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-const turn = (kind: Kind, over: Partial<Turn> = {}): Turn => ({
-  kind,
-  line: kind === 'question' ? '[q]' : null,
-  image: kind === 'bridge' ? '[i]' : null,
-  answer: 'A red door.',
-  ...over,
-});
+const QUESTIONS = [1, 2, 3].map((n) => ({ n, kind: 'detail', question: `[q${n}]` }));
+const turn = (kind: Kind, over: Record<string, unknown> = {}): Turn =>
+  (kind === 'round'
+    ? { kind, questions: QUESTIONS, acknowledgement: null, answer: 'A red door.', ...over }
+    : { kind, line: null, image: '[i]', answer: 'A red door.', ...over }) as Turn;
 const mirror = (over: Record<string, unknown> = {}): string => JSON.stringify({ lang: 'en', dreams: ['a', 'b'], ...over });
 const opening = (over: Record<string, unknown> = {}): string =>
   JSON.stringify({ lang: 'en', dreams: ['a'], turns: [], ...over });
@@ -192,108 +190,157 @@ test('step A not read: a number logged, never its words', async () => {
   assert.deepEqual(lines, [`answerRefused ${place} 0 14 96 96`, `answerRefused ${place} 1`, `answerRefused ${place} 1`, `answerRefused ${place} 2`]);
 });
 
-test('a turn: its kind, line, image and a non-blank answer', () => {
-  assert.deepEqual(turnsOf([turn('stoodOut'), turn('question')]), [turn('stoodOut'), turn('question')]);
-  const walk = [turn('stance'), turn('asking'), turn('bridge', { line: '[b]' })];
+test('a turn: a round with numbered questions, one answer, or bridge', () => {
+  const walk = [turn('round'), turn('round', { acknowledgement: '[a]', questions: [QUESTIONS[0]] }), turn('bridge', { line: '[b]' })];
   assert.deepEqual(turnsOf(walk), walk);
-  const late = (t: Turn): Turn[] => [turn('stance'), turn('asking'), t];
+  assert.deepEqual(turnsOf([]), []);
+  const late = (t: Turn): Turn[] => [turn('round'), t];
   for (const bad of [
     'x',
     [null],
-    [turn('stoodOut', { answer: ' ' })],
-    [turn('stoodOut', { answer: 1 as unknown as string })],
-    [turn('question', { line: null })],
-    [turn('stance', { line: ' ' })],
-    [turn('stance', { image: '[i]' })],
+    [turn('round', { answer: ' ' })],
+    [turn('round', { answer: 1 })],
+    [turn('round', { questions: [] })],
+    [turn('round', { questions: [...QUESTIONS, { n: 4, kind: 'detail', question: '[q4]' }] })],
+    [turn('round', { questions: [{ n: 2, kind: 'detail', question: '[q]' }] })],
+    [turn('round', { questions: [{ n: 1, kind: 'other', question: '[q]' }] })],
+    [turn('round', { questions: [{ n: 1, kind: 'detail', question: ' ' }] })],
+    [turn('round', { questions: [{ n: 1, kind: 'detail', question: '[q]', more: 1 }] })],
+    [turn('round', { acknowledgement: ' ' })],
+    [turn('round', { more: 1 })],
+    [turn('round', { line: null, image: null })],
+    [{ kind: 'round', questions: QUESTIONS, answer: 'x' }],
     late(turn('bridge', { image: null })),
     late(turn('bridge', { image: ' ' })),
-    late(turn('asking')),
-    [{ ...turn('stance'), more: 1 }],
-    [{ kind: 'stance', line: null, image: null }],
+    late(turn('bridge', { image: '[i]', more: 1 })),
+    [{ kind: 'bridge', line: null, image: null }],
+    [turn('stoodOut' as Kind)],
+    [turn('question' as Kind)],
     [turn('readings' as Kind)],
   ]) {
     assert.equal(turnsOf(bad), null, JSON.stringify(bad));
   }
 });
 
+test('at most three rounds, one bridge, no round after it', () => {
+  const rounds = (n: number): Turn[] => Array.from({ length: n }, () => turn('round'));
+  assert.equal(turnsOf(rounds(3))?.length, 3);
+  assert.equal(turnsOf(rounds(4)), null);
+  assert.equal(turnsOf([...rounds(3), turn('bridge')])?.length, 4);
+  assert.equal(turnsOf([turn('bridge'), turn('bridge')]), null);
+  assert.equal(turnsOf([turn('bridge'), turn('round')]), null);
+  assert.equal(turnsOf([turn('bridge')])?.length, 1);
+});
+
+test('a bridge never follows a round that asked a bridge question', () => {
+  const asked = turn('round', { questions: [{ n: 1, kind: 'bridge', question: '[q]' }] });
+  assert.equal(askedBridge([asked]), true);
+  assert.equal(askedBridge([turn('round')]), false);
+  assert.equal(turnsOf([asked, turn('bridge')]), null);
+  assert.equal(turnsOf([asked, turn('round')])?.length, 2);
+});
+
 test("an opening's request: the night, its turns in order, kept", () => {
   assert.deepEqual(parseOpening(opening()), { request: { lang: 'en', dreams: ['a'], turns: [], kept: [] } });
-  const turns = [turn('stoodOut'), turn('question'), turn('stance')];
+  const turns = [turn('round'), turn('round')];
   assert.deepEqual(parseOpening(opening({ turns, kept: ['k'] })), {
     request: { lang: 'en', dreams: ['a'], turns, kept: ['k'] },
   });
-  for (const body of ['', '[]', opening({ turns: undefined }), opening({ turns: [turn('asking')] }),
-    opening({ turns: [turn('question', { answer: '' })] }), opening({ kept: 'k' }), opening({ dreams: [] }),
+  for (const body of ['', '[]', opening({ turns: undefined }), opening({ turns: [turn('bridge'), turn('round')] }),
+    opening({ turns: [turn('round', { answer: '' })] }), opening({ kept: 'k' }), opening({ dreams: [] }),
     opening({ lang: 'de' }), opening({ id: 'x' })]) {
     assert.deepEqual(parseOpening(body), { refused: 400 }, body);
   }
   assert.deepEqual(parseOpening(`${opening({ dreams: ['a'.repeat(MIRROR_LIMIT)] })}`), { refused: 413 });
 });
 
+test("an opening may carry the returning match and nothing more", () => {
+  const returning = [{ word: 'red door', dates: ['2026-03-04', '2026-05-09'] }, { word: 'fox', dates: ['2026-01-31'] }];
+  assert.deepEqual(parseOpening(opening({ returning })), { request: { lang: 'en', dreams: ['a'], turns: [], kept: [], returning } });
+  assert.deepEqual(parseOpening(opening({ returning: [] })), { request: { lang: 'en', dreams: ['a'], turns: [], kept: [], returning: [] } });
+  const one = { word: 'fox', dates: ['2026-01-31'] };
+  for (const bad of [
+    'x',
+    null,
+    {},
+    [{ word: 'fox' }],
+    [{ dates: ['2026-01-31'] }],
+    [{ ...one, account: 'an earlier night' }],
+    [{ ...one, answers: ['x'] }],
+    [{ ...one, reading: 'x' }],
+    [{ word: ' ', dates: ['2026-01-31'] }],
+    [{ word: 'fox\nbear', dates: ['2026-01-31'] }],
+    [{ word: 'x'.repeat(81), dates: ['2026-01-31'] }],
+    [{ word: 'fox', dates: [] }],
+    [{ word: 'fox', dates: ['2026-01-31', '2026-02-01', '2026-02-02', '2026-02-03'] }],
+    [{ word: 'fox', dates: ['2026-01-31', '2026-01-31'] }],
+    [{ word: 'fox', dates: ['31 January'] }],
+    [{ word: 'fox', dates: ['2026-1-31'] }],
+    [{ word: 'fox', dates: ['2026-02-30'] }],
+    [{ word: 'fox', dates: ['2026-13-01'] }],
+    [{ word: 'fox', dates: ['2026-01-31T10:00:00Z'] }],
+    [{ word: 'fox', dates: [20260131] }],
+    [{ word: 'fox', dates: 'x' }],
+    [{ word: 3, dates: ['2026-01-31'] }],
+    Array.from({ length: 11 }, () => one),
+  ]) {
+    assert.deepEqual(parseOpening(opening({ returning: bad })), { refused: 400 }, JSON.stringify(bad));
+  }
+  assert.ok('request' in parseOpening(opening({ returning: Array.from({ length: 10 }, () => one) })));
+  assert.ok('request' in parseOpening(opening({ returning: [{ word: 'x'.repeat(80), dates: ['2024-02-29'] }] })));
+  assert.deepEqual(parseOpening(opening({ returning: [{ word: 'fox', dates: ['2025-02-29'] }] })), { refused: 400 });
+});
+
 const kinds = (...k: Kind[]): Turn[] => k.map((x) => turn(x));
 const next = (kind: (typeof NEXT_KINDS)[number]) => ({ kind, line: null, image: null });
+const roundNext = { kind: 'round' as const, line: null, image: null, questions: [{ kind: 'detail' as const, question: '[q]' }], acknowledgement: null };
 
-test('the order: what stood out, questions, stance, asking, bridge, readings', () => {
-  assert.ok(follows([], next('stoodOut')));
-  assert.ok(follows([], { kind: 'question', line: '[q]', image: null }));
-  assert.ok(follows(kinds('stoodOut'), { kind: 'question', line: '[q]', image: null }));
-  assert.ok(follows(kinds('question'), { kind: 'question', line: '[q]', image: null }));
-  assert.ok(follows(kinds('stoodOut', 'question'), next('stance')));
-  assert.ok(follows(kinds('stoodOut'), next('stance')));
-  assert.ok(follows(kinds('stance'), next('asking')));
-  assert.ok(follows(kinds('stance', 'asking'), { kind: 'bridge', line: null, image: '[i]' }));
-  assert.ok(follows(kinds('stance', 'asking'), next('readings')));
-  assert.ok(follows(kinds('stance', 'asking', 'bridge'), next('readings')));
+test('the order: rounds, the bridge, the readings', () => {
+  assert.ok(follows([], roundNext));
+  assert.ok(follows(kinds('round'), roundNext));
+  assert.ok(follows(kinds('round', 'round'), roundNext));
+  assert.ok(follows([], { kind: 'bridge', line: null, image: '[i]' }));
+  assert.ok(follows(kinds('round'), { kind: 'bridge', line: null, image: '[i]' }));
+  assert.ok(follows([], next('readings')));
+  assert.ok(follows(kinds('round'), next('readings')));
+  assert.ok(follows(kinds('round', 'bridge'), next('readings')));
 });
 
-test('what stood out: first, or once more when the questions end', () => {
-  assert.ok(follows(kinds('stoodOut', 'question'), next('stoodOut')));
-  assert.ok(follows(kinds('question'), next('stoodOut')));
-  assert.ok(!follows(kinds('stoodOut'), next('stoodOut')));
-  assert.ok(!follows(kinds('question', 'stoodOut', 'question'), next('stoodOut')));
-  assert.ok(!follows(kinds('question', 'stoodOut'), { kind: 'question', line: '[q]', image: null }));
-  assert.ok(follows(kinds('question', 'stoodOut'), next('stance')));
+test('nothing out of order, and nothing past its number', () => {
+  assert.ok(!follows(kinds('round', 'round', 'round'), roundNext));
+  assert.ok(!follows(kinds('bridge'), roundNext));
+  assert.ok(!follows(kinds('bridge'), { kind: 'bridge', line: null, image: '[i]' }));
+  assert.ok(!follows(kinds('round', 'bridge'), { kind: 'bridge', line: null, image: '[i]' }));
+  const asked = turn('round', { questions: [{ n: 1, kind: 'bridge', question: '[q]' }] });
+  assert.ok(!follows([asked], { kind: 'bridge', line: null, image: '[i]' }));
+  assert.ok(follows([asked], next('readings')));
 });
 
-test('nothing out of order, and nothing twice', () => {
-  for (const [before, kind] of [
-    [[], 'asking'],
-    [[], 'bridge'],
-    [[], 'readings'],
-    [['stance'], 'stance'],
-    [['stance'], 'question'],
-    [['stance'], 'readings'],
-    [['stance', 'asking'], 'stance'],
-    [['stance', 'asking', 'bridge'], 'bridge'],
-    [['stoodOut'], 'asking'],
-  ] as const) {
-    const n = kind === 'bridge' ? { kind, line: null, image: '[i]' } : next(kind);
-    assert.ok(!follows(kinds(...before), n), `${before.join()} ${kind}`);
-  }
-});
-
-test("the model's next turn: kind, line or null, image", () => {
+test("the model's next turn: a round, the bridge, or the readings", () => {
   const n = (x: unknown) => JSON.stringify({ next: x });
-  assert.deepEqual(parseNext(n(next('stance'))), next('stance'));
-  assert.deepEqual(parseNext(n({ kind: 'question', line: '[q]', image: null })), { kind: 'question', line: '[q]', image: null });
+  assert.deepEqual(parseNext(n(roundNext)), roundNext);
+  assert.deepEqual(parseNext(n({ ...roundNext, acknowledgement: '[a]' })), { ...roundNext, acknowledgement: '[a]' });
   assert.deepEqual(parseNext(n(next('readings'))), next('readings'));
   assert.deepEqual(parseNext(n({ kind: 'bridge', line: null, image: '[i]' })), { kind: 'bridge', line: null, image: '[i]' });
-  for (const text of ['x', '[]', n(null), n({ kind: 'question', line: null, image: null }),
+  for (const text of ['x', '[]', n(null), n({ ...roundNext, questions: [] }), n({ ...roundNext, questions: [{ kind: 'x', question: '[q]' }] }),
+    n({ ...roundNext, questions: Array.from({ length: 4 }, () => roundNext.questions[0]) }),
+    n({ ...roundNext, acknowledgement: ' ' }), n({ ...roundNext, more: 1 }), n({ ...roundNext, questions: [{ kind: 'detail', question: '[q]', more: 1 }] }),
+    n({ ...roundNext, line: '[x]' }), n({ ...roundNext, image: '[i]' }),
+    n({ kind: 'round', line: null, image: null }), n({ ...next('readings'), questions: roundNext.questions }),
     n({ kind: 'bridge', line: null, image: null }), n({ kind: 'readings', line: '[x]', image: null }),
-    n({ kind: 'other', line: null, image: null }), n({ ...next('stance'), more: 1 }),
-    JSON.stringify({ next: next('stance'), more: 1 }), n({ kind: 'stance', line: '', image: null })]) {
+    n({ kind: 'other', line: null, image: null }), n({ ...next('readings'), more: 1 }),
+    JSON.stringify({ next: next('readings'), more: 1 }), n({ kind: 'question', line: '[q]', image: null })]) {
     assert.equal(parseNext(text), null, text);
   }
 });
 
-test("the opening's stand-in: two placeholder questions, the rest stand-in lines", () => {
-  assert.deepEqual(standInNext([]), next('stoodOut'));
-  assert.deepEqual(standInNext(['stoodOut']), { kind: 'question', line: '[STAND-IN · question 1]', image: null });
-  assert.deepEqual(standInNext(['stoodOut', 'question']), { kind: 'question', line: '[STAND-IN · question 2]', image: null });
-  assert.deepEqual(standInNext(['stoodOut', 'question', 'question']), next('stance'));
-  assert.deepEqual(standInNext(['stance']), next('asking'));
-  assert.deepEqual(standInNext(['stance', 'asking']), { kind: 'bridge', line: null, image: STAND_IN_IMAGE });
-  assert.deepEqual(standInNext(['stance', 'asking', 'bridge']), next('readings'));
+test("the opening's stand-in: two rounds of placeholders, then the rest", () => {
+  const stand = (n: number) => ({ kind: 'detail', question: `[STAND-IN · question ${n}]` });
+  const round = { kind: 'round', line: null, image: null, questions: [stand(1), stand(2), stand(3)], acknowledgement: null };
+  assert.deepEqual(standInNext([]), round);
+  assert.deepEqual(standInNext(['round']), round);
+  assert.deepEqual(standInNext(['round', 'round']), { kind: 'bridge', line: null, image: STAND_IN_IMAGE });
+  assert.deepEqual(standInNext(['round', 'round', 'bridge']), next('readings'));
   assert.equal(STAND_IN_IMAGE, '[STAND-IN · image]');
 });
 
@@ -303,35 +350,40 @@ test("the stand-in's whole walk follows the order", () => {
     const n = standInNext(done.map((t) => t.kind));
     assert.ok(follows(done, n), n.kind);
     if (n.kind === 'readings') break;
-    done.push({ ...n, kind: n.kind, answer: 'x' });
+    done.push(
+      n.kind === 'round'
+        ? { kind: 'round', questions: (n.questions ?? []).map((q, i) => ({ n: i + 1, ...q })), acknowledgement: null, answer: 'x' }
+        : { kind: 'bridge', line: n.line, image: n.image, answer: 'x' },
+    );
   }
-  assert.deepEqual(done.map((t) => t.kind), ['stoodOut', 'question', 'question', 'stance', 'asking', 'bridge']);
+  assert.deepEqual(done.map((t) => t.kind), ['round', 'round', 'bridge']);
+  assert.deepEqual(turnsOf(JSON.parse(JSON.stringify(done))), done);
 });
 
 test("the opening's stand-in reads the turns' kinds, never a word", async () => {
-  const request = { lang: 'en', dreams: ['A red door.'], turns: kinds('stoodOut'), kept: [] };
+  const request = { lang: 'en', dreams: ['A red door.'], turns: kinds('round'), kept: [] };
   const one = await standInOpeningCaller({ model: 'stand-in-opening' }, { fixed: [], words: JSON.stringify(request) }, false);
-  assert.deepEqual(one, { text: JSON.stringify({ next: standInNext(['stoodOut']) }), usage: ZERO });
-  const other = { ...request, dreams: ['Another.'], turns: kinds('stoodOut').map((t) => ({ ...t, answer: 'b' })) };
+  assert.deepEqual(one, { text: JSON.stringify({ next: standInNext(['round']) }), usage: ZERO });
+  const other = { ...request, dreams: ['Another.'], turns: kinds('round').map((t) => ({ ...t, answer: 'b' })) };
   const two = await standInOpeningCaller({ model: 'stand-in-opening' }, { fixed: [], words: JSON.stringify(other) }, false);
   assert.deepEqual(two, one);
   await assert.rejects(standInOpeningCaller({ model: 'stand-in-opening' }, { fixed: [], words: 'x' }, false));
 });
 
 test('a turn asked: the opening step, its prompt, one call', async () => {
-  const request = { lang: 'en' as const, dreams: ['A red door.'], turns: kinds('stoodOut'), kept: [] };
+  const request = { lang: 'en' as const, dreams: ['A red door.'], turns: kinds('round'), kept: [] };
   const seen: unknown[] = [];
   const got = await openNight([{ name: 'B.md', text: 'two' }], request, async (step, p) => {
     seen.push([step, p]);
-    return { text: JSON.stringify({ next: next('stance') }), call: { step, model: 'stand-in-opening', cost: 0, ...ZERO } };
+    return { text: JSON.stringify({ next: next('readings') }), call: { step, model: 'stand-in-opening', cost: 0, ...ZERO } };
   });
   assert.deepEqual(seen, [['opening', { fixed: ['two'], words: JSON.stringify(request) }]]);
-  assert.deepEqual(got, { next: next('stance'), usage: [{ step: 'opening', model: 'stand-in-opening', cost: 0, ...ZERO }] });
+  assert.deepEqual(got, { next: next('readings'), usage: [{ step: 'opening', model: 'stand-in-opening', cost: 0, ...ZERO }] });
 });
 
 test('a next turn out of order or unreadable fails it', async () => {
-  const request = { lang: 'en' as const, dreams: ['a'], turns: kinds('stoodOut'), kept: [] };
-  for (const text of ['x', JSON.stringify({ next: next('asking') })]) {
+  const request = { lang: 'en' as const, dreams: ['a'], turns: kinds('round', 'round', 'round'), kept: [] };
+  for (const text of ['x', JSON.stringify({ next: roundNext })]) {
     const ask = async () => ({ text, call: { step: 'opening' as const, model: 'stand-in' as const, cost: 0, ...ZERO } });
     await assert.rejects(openNight([], request, ask), text);
   }

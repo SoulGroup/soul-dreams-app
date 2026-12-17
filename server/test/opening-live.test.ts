@@ -13,6 +13,7 @@ import {
   freshState,
   jobOf,
   type Image,
+  type Judged,
   LINE_KEYS,
   type Night,
   NO_LINES,
@@ -21,9 +22,8 @@ import {
   type State,
   stateOf,
   STATE_LIMIT,
-  stoodOutSet,
 } from '../src/opening-live.ts';
-import type { Turn } from '../src/turns.ts';
+import type { RoundTurn, Turn } from '../src/turns.ts';
 import { scripted } from './orchestrate.test.ts';
 
 const marks = { 'TECH·3 English': 'means, symbol of', 'W1 Must': 'rule one' };
@@ -68,155 +68,231 @@ test('D or its check unreadable: every line its stand-in', async () => {
 });
 
 test('the state: as given back, or refused whole', () => {
-  const s: State = { ...freshState(), images: [{ word: 'door', dream: 1 }], shape: 'full', anchors: ['door'], markers: 'failed', f: 'unjudged' };
+  const s: State = { ...freshState(), images: [{ word: 'door', dream: 1 }], shape: 'full', anchors: [['door']], markers: 'failed' };
   assert.deepEqual(stateOf(JSON.parse(JSON.stringify(s))), s);
-  for (const bad of [{ ...s, extra: 1 }, { ...s, seed: 7 }, { ...s, shape: 'x' }, { ...s, images: [{ word: '', dream: 1 }] }, { ...s, stop: 'x' }]) {
+  for (const bad of [{ ...s, extra: 1 }, { ...s, seed: 7 }, { ...s, shape: 'x' }, { ...s, images: [{ word: '', dream: 1 }] }, { ...s, stop: 'x' },
+    { ...s, stop: 'no_yield' }, { ...s, f: null }, { ...s, oneImage: false }, { ...s, anchors: ['door'] }, { ...s, anchors: [[1]] }]) {
     assert.equal(stateOf(bad), undefined);
   }
 });
 
-const night = (turns: Turn[] = [], dreams = ['a door in the field. the bell rang']): Night => ({ lang: 'en', dreams, turns, seed: 7 });
-const ctx = { marks, rulesOf: (id: string) => `[rules ${id}]` };
+const night = (turns: Turn[] = [], dreams = ['a door in the field. the bell rang'], over: Partial<Night> = {}): Night => ({ lang: 'en', dreams, turns, seed: 7, ...over });
+const FLOOR = { exact: ['I'], anyCase: ['me', 'my'] };
+const ctx = {
+  marks,
+  rulesOf: (id: string) => `[rules ${id}]`,
+  nothing: ['none'],
+  labels: ['Jungian'],
+  firstPerson: FLOOR,
+  recompose: { file: 'Again:\n{{broken_rules}}', rules: { E: { E4: 'asks what something means' } } },
+};
 const inv = (images: Image[], shape = 'full') => JSON.stringify({ images, shape });
 const none = JSON.stringify({ missing: [] });
-const t = (kind: Turn['kind'], answer: string, line: string | null = null, image: string | null = null): Turn => ({ kind, line, image, answer });
-const q = (anchor: string, question: string, previous: unknown = null) =>
-  JSON.stringify({ previous, next: { kind: 'frame', anchor, question } });
-const judged = (over: Record<string, unknown> = {}) => ({
+const rq = (n: number, kind: string, word: string, question: string, source = 'account') => ({ n, kind, anchor: { word, source }, question });
+const THREE = [
+  rq(1, 'figure', 'a door', 'What was a door to you?'),
+  rq(2, 'feeling', 'the bell', 'Was the bell calm, sharp or something else?'),
+  rq(3, 'detail', 'the field', 'What was in the field?'),
+];
+const prev = (over: Record<string, unknown> = {}) => ({
+  answers: [{ n: 1, span: null }, { n: 2, span: null }, { n: 3, span: null }],
   new_images: [],
   new_association: false,
   association_image: null,
   asked_about_dream: null,
+  brought_something_new: true,
   thanked: false,
   asked_what_app_is: false,
   ...over,
 });
+const e = (previous: unknown, round: unknown[] | null) => JSON.stringify({ previous, acknowledgement: null, round: round === null ? null : { questions: round } });
+const passed = JSON.stringify({ pass: true, broken: [] });
+const roundTurn = (answer: string, over: Partial<RoundTurn> = {}): RoundTurn => ({
+  kind: 'round',
+  questions: THREE.map((q) => ({ n: q.n, kind: q.kind as RoundTurn['questions'][number]['kind'], question: q.question })),
+  acknowledgement: null,
+  answer,
+  ...over,
+});
+const bridgeTurn = (answer: string): Turn => ({ kind: 'bridge', line: null, image: 'a door', answer });
 
-test('the first call: the inventory, then what stood out', async () => {
+test('the first call: the inventory, then round one', async () => {
   const missing = JSON.stringify({ missing: [{ word: 'the bell', dream: 1 }, { word: 'a cat', dream: 1 }] });
-  const { ask } = scripted({ C: [inv([{ word: 'a door', dream: 1 }])], 'C-check': [missing] });
+  const { ask, asked: sent } = scripted({ C: [inv([{ word: 'a door', dream: 1 }])], 'C-check': [missing], E: [e(null, THREE)], 'E-check': [passed] });
   const opened = await openLive(ask, night(), undefined, ctx);
-  assert.deepEqual(opened.next, { kind: 'stoodOut', line: null, image: null });
-  assert.deepEqual(opened.state.images, [{ word: 'a door', dream: 1 }, { word: 'the bell', dream: 1 }]);
-  assert.equal(opened.usage.length, 2);
-});
-
-test('no prompt holds a kept sentence', async () => {
-  const sentence = 'an invented kept sentence';
-  const { ask, asked } = scripted({
-    C: [inv([{ word: 'a door', dream: 1 }], 'fragment')],
-    'C-check': [none],
-    E: [q('a door', 'Where was it?')],
-    'E-check': [JSON.stringify(pass)],
+  assert.deepEqual(opened.next, {
+    kind: 'round',
+    line: null,
+    image: null,
+    questions: THREE.map((q) => ({ kind: q.kind, question: q.question })),
+    acknowledgement: null,
   });
-  await openLive(ask, { ...night(), kept: [sentence] } as Night, undefined, ctx);
-  assert.ok(asked.length >= 4);
-  assert.equal(asked.some((a) => JSON.stringify(a).includes(sentence)), false);
+  assert.deepEqual(opened.state.images, [{ word: 'a door', dream: 1 }, { word: 'the bell', dream: 1 }]);
+  assert.deepEqual(opened.state.anchors, [['a door', 'the bell', 'the field']]);
+  assert.deepEqual(opened.state.judged, []);
+  assert.deepEqual(sent.map((a) => a.id), ['C', 'C-check', 'E', 'E-check']);
+  assert.equal(JSON.parse(sent[2]?.words ?? '{}').shape, 'full');
+  assert.equal(opened.usage.length, 4);
 });
 
-test('C naming an image not told: again once, then unknown', async () => {
-  const { ask } = scripted({ C: [inv([{ word: 'a cat', dream: 1 }]), 'no'] });
+test('one image or a fragment: round one all the same', async () => {
+  const { ask } = scripted({ C: [inv([{ word: 'a door', dream: 1 }], 'fragment')], 'C-check': [none], E: [e(null, THREE)], 'E-check': [passed] });
+  assert.equal((await openLive(ask, night(), undefined, ctx)).next.kind, 'round');
+});
+
+test('C naming an image not told: again once, round one asked', async () => {
+  const { ask } = scripted({ C: [inv([{ word: 'a cat', dream: 1 }]), 'no'], E: [e(null, THREE)], 'E-check': [passed] });
   const opened = await openLive(ask, night(), undefined, ctx);
   assert.equal(opened.state.images, null);
-  assert.equal(opened.next.kind, 'stoodOut');
+  assert.equal(opened.next.kind, 'round');
 });
 
-test('one image: no stood-out, the first question at once', async () => {
+test('E failing twice at round one: no round, opening goes on', async () => {
   const { ask } = scripted({
-    C: [inv([{ word: 'a door', dream: 1 }], 'fragment')],
+    C: [inv([{ word: 'a door', dream: 1 }])],
     'C-check': [none],
-    E: [q('a door', 'Where was it?')],
-    'E-check': [JSON.stringify(pass)],
+    E: ['no', new ModelFailure(500)],
+    G: [JSON.stringify({ dreams: [] })],
+    I: [JSON.stringify({ W5: 'What does it touch?' })],
   });
   const opened = await openLive(ask, night(), undefined, ctx);
-  assert.deepEqual(opened.next, { kind: 'question', line: 'Where was it?', image: null });
-  assert.equal(opened.state.oneImage, true);
-  assert.deepEqual(opened.state.anchors, ['a door']);
+  assert.equal(opened.state.stop, 'composition_failed');
+  assert.deepEqual(opened.state.chosen, { word: 'a door', dream: 1 });
+  assert.equal(opened.next.kind, 'bridge');
+});
+
+test('no prompt holds kept lines or an earlier night', async () => {
+  const sentence = 'an invented kept sentence';
+  const returning = [{ word: 'red door', dates: ['2026-03-04'] }];
+  const { ask, asked: sent } = scripted({
+    C: [inv([{ word: 'a door', dream: 1 }], 'fragment')],
+    'C-check': [none],
+    E: [e(null, THREE)],
+    'E-check': [passed],
+  });
+  await openLive(ask, { ...night([], undefined, { returning }), kept: [sentence] } as Night, undefined, ctx);
+  assert.ok(sent.length >= 4);
+  assert.equal(sent.some((a) => JSON.stringify(a).includes(sentence)), false);
+  const e0 = JSON.parse(sent.find((a) => a.id === 'E')?.words ?? '{}');
+  assert.deepEqual(e0.returning, returning);
+  assert.deepEqual(Object.keys(e0).sort(), ['account', 'earlier_rounds', 'inventory', 'last_reply', 'returning', 'round_number', 'shape']);
 });
 
 const asked = (over: Partial<State> = {}): State => ({
   ...freshState(),
   images: [{ word: 'a door', dream: 1 }, { word: 'the bell', dream: 1 }],
   shape: 'full',
+  anchors: [['a door', 'the bell', 'the field']],
   ...over,
 });
+const reply = 'the bell was sharp, and a ladder';
+const sharp = prev({ answers: [{ n: 1, span: null }, { n: 2, span: 'the bell was sharp' }, { n: 3, span: null }], new_images: [{ word: 'a ladder', dream: 1 }] });
 
-test('a question checked, composed again once; list words refused', async () => {
-  const { ask } = scripted({
-    E: [q('a door', 'What it means?'), q('a door', 'What colour was it?')],
-    'E-check': [JSON.stringify(pass)],
-  });
-  const opened = await openLive(ask, night([t('stoodOut', 'the door')]), asked(), ctx);
-  assert.equal(opened.next.line, 'What colour was it?');
-  const two = scripted({ E: [q('a door', 'Where? When?'), q('a door', 'Where was it?')], 'E-check': [JSON.stringify(fail), JSON.stringify(pass)] });
-  assert.equal((await openLive(two.ask, night([t('stoodOut', 'x')]), asked(), ctx)).next.kind, 'stance');
+test('a reply read: new image kept, second round asked, anchors kept', async () => {
+  const next = [rq(1, 'follow_up', 'a ladder', 'What was a ladder for?', 'answer'), rq(2, 'detail', 'the bell', 'What was the bell like when it rang?'), rq(3, 'image', 'the field', 'What was in the field at night?')];
+  const { ask } = scripted({ E: [e(sharp, next)], 'E-check': [passed] });
+  const opened = await openLive(ask, night([roundTurn(reply)]), asked(), ctx);
+  assert.equal(opened.next.kind, 'round');
+  assert.deepEqual(opened.state.images?.at(-1), { word: 'a ladder', dream: 1 });
+  assert.equal(opened.state.judged.length, 1);
+  assert.equal(opened.state.judged[0]?.brought, true);
+  assert.deepEqual(opened.state.anchors, [['a door', 'the bell', 'the field'], ['a ladder', 'the bell', 'the field']]);
 });
 
-test('an answer bringing a new image: kept, asked on', async () => {
-  const prev = judged({ new_images: [{ word: 'a ladder', dream: 1 }] });
-  const { ask } = scripted({ E: [q('a ladder', 'Where did it lead?', prev)], 'E-check': [JSON.stringify(pass)] });
-  const turns = [t('stoodOut', 'the door'), t('question', 'there was a ladder too', 'What was there?')];
-  const opened = await openLive(ask, night(turns), asked({ anchors: ['a door'] }), ctx);
-  assert.equal(opened.next.kind, 'question');
-  assert.deepEqual(opened.state.images?.at(-1), { word: 'a ladder', dream: 1 });
+test('a reply brought nothing new: rounds end, markers and bridge follow', async () => {
+  const { ask, asked: sent } = scripted({
+    E: [e(prev({ brought_something_new: false, answers: [{ n: 1, span: 'the bell was sharp' }, { n: 2, span: null }, { n: 3, span: null }] }), THREE)],
+    G: [JSON.stringify({ dreams: [{ dream: 1, images: [{ word: 'a door', markers: [{ marker: 'a', evidence: 'a door in the field' }] }] }] })],
+    'G-check': [JSON.stringify({ fail: [] })],
+    I: [JSON.stringify({ W5: 'What does a door touch?' })],
+    'I-check': [JSON.stringify({ should_hold: false, pass: true, broken: [] })],
+  });
+  const opened = await openLive(ask, night([roundTurn('the bell was sharp')]), asked(), ctx);
+  assert.deepEqual(opened.next, { kind: 'bridge', line: 'What does a door touch?', image: 'a door' });
+  assert.deepEqual(sent.map((a) => a.id), ['E', 'G', 'G-check', 'I', 'I-check']);
+  assert.equal(opened.state.judged.length, 1);
+  assert.equal(opened.state.stop, null);
+  assert.equal(JSON.parse(sent.find((a) => a.id === 'I-check')?.words ?? '{}').rules, '[rules I]');
+});
+
+test('a reply of only "nothing": no E call; the rounds end', async () => {
+  const { ask, asked: sent } = scripted({ G: [JSON.stringify({ dreams: [] })], I: [JSON.stringify({ held_back: true })] });
+  const opened = await openLive(ask, night([roundTurn('Nothing.')]), asked(), ctx);
+  assert.equal(sent.some((a) => a.id === 'E'), false);
+  assert.equal(opened.state.judged[0]?.brought, false);
+  assert.equal(opened.next.kind, 'readings');
+});
+
+test('three rounds answered: E reads the last reply alone, then markers', async () => {
+  const { ask, asked: sent } = scripted({
+    E: [e(prev({ answers: [{ n: 1, span: 'the bell was sharp' }, { n: 2, span: null }, { n: 3, span: null }] }), THREE)],
+    G: [JSON.stringify({ dreams: [] })],
+    I: [JSON.stringify({ held_back: true })],
+  });
+  const turns = [roundTurn('a'), roundTurn('b'), roundTurn('the bell was sharp')];
+  const opened = await openLive(ask, night(turns), asked({ anchors: [['a'], ['b'], ['c']] }), ctx);
+  assert.equal(JSON.parse(sent[0]?.words ?? '{}').round_number, null);
+  assert.equal(opened.next.kind, 'readings', 'no marker, two images: the reading chooses');
   assert.equal(opened.state.judged.length, 1);
 });
 
-test('two dry answers in a row: no_yield, then the stance', async () => {
-  const { ask } = scripted({ E: [q('a door', 'Anything else?', judged())] });
-  const turns = [t('stoodOut', 'x'), t('question', 'no', 'Q1?'), t('question', 'no', 'Q2?')];
-  const state = asked({ anchors: ['a door', 'a door'], judged: [{ newImages: [], association: false, associationImage: null, asked: null, thanked: false }] });
-  const opened = await openLive(ask, night(turns), state, ctx);
-  assert.deepEqual(opened.next, { kind: 'stance', line: null, image: null });
-  assert.equal(opened.state.stop, 'no_yield');
-});
-
-test('E failing twice: composition_failed, then the stance (N20)', async () => {
-  const { ask } = scripted({ E: ['no', new ModelFailure(500)] });
-  const opened = await openLive(ask, night([t('stoodOut', 'x')]), asked(), ctx);
+test('E failing twice at a later round: composition_failed, rounds end', async () => {
+  const { ask } = scripted({ E: ['no', new ModelFailure(500)], G: [JSON.stringify({ dreams: [] })], I: [JSON.stringify({ held_back: true })] });
+  const opened = await openLive(ask, night([roundTurn('the bell was sharp')]), asked(), ctx);
   assert.equal(opened.state.stop, 'composition_failed');
-  assert.equal(opened.next.kind, 'stance');
+  assert.equal(opened.next.kind, 'readings');
 });
 
-test('a night grown past one image: the late stood-out', async () => {
-  const { ask } = scripted({ E: [q('a door', 'More?', judged())] });
-  const state = asked({ oneImage: true, anchors: ['a door', 'a door'], judged: [{ newImages: [], association: false, associationImage: null, asked: null, thanked: false }] });
-  const opened = await openLive(ask, night([t('question', 'no', 'Q1?'), t('question', 'no', 'Q2?')]), state, ctx);
-  assert.equal(opened.next.kind, 'stoodOut');
+test('a stopped opening asks no more rounds', async () => {
+  const { ask, asked: sent } = scripted({ G: [JSON.stringify({ dreams: [] })], I: [JSON.stringify({ held_back: true })] });
+  const opened = await openLive(ask, night([roundTurn('x')]), asked({ stop: 'composition_failed' }), ctx);
+  assert.equal(sent.some((a) => a.id === 'E'), false);
+  assert.equal(opened.next.kind, 'readings');
 });
 
-test('after the stance: F, then the asking', async () => {
-  const f = JSON.stringify({ answers: [{ kind: 'stance', asked_about_dream: 'why the bell?', thanked: true, asked_what_app_is: false }] });
-  const turns = [t('stoodOut', 'x'), t('stance', 'why the bell? thanks')];
-  const { ask } = scripted({ F: [f] });
-  const opened = await openLive(ask, night(turns), asked({ stop: 'no_yield' }), ctx);
-  assert.equal(opened.next.kind, 'asking');
-  assert.deepEqual(opened.state.f, { asked: ['why the bell?'], thanked: true });
-  assert.equal((await openLive(scripted({ F: ['x'] }).ask, night(turns), asked({ stop: 'no_yield' }), ctx)).state.f, 'unjudged');
+test('the bridge answered: the readings, no call', async () => {
+  const { ask, asked: sent } = scripted({});
+  const opened = await openLive(ask, night([roundTurn('x'), bridgeTurn('y')]), asked(), ctx);
+  assert.deepEqual(opened.next, { kind: 'readings', line: null, image: null });
+  assert.equal(sent.length, 0);
 });
 
 const g = JSON.stringify({
   dreams: [{ dream: 1, images: [{ word: 'a door', markers: [{ marker: 'a', evidence: 'a door in the field' }, { marker: 'b', evidence: 'not said' }] }] }],
 });
-const atAsking = [t('stoodOut', 'a door, mostly'), t('stance', 'x'), t('asking', 'y')];
+const atEnd = [roundTurn('a door, mostly. nothing more')];
+const finished = (over: Partial<State> = {}): State => asked({ stop: 'composition_failed', ...over });
 
-test('after the asking: markers, chain, bridge', async () => {
+test('the rounds over: markers, chain, bridge', async () => {
   const { ask, asked: sent } = scripted({
     G: [g],
     'G-check': [JSON.stringify({ fail: [] })],
     I: [JSON.stringify({ W5: 'What does a door touch?' })],
     'I-check': [JSON.stringify({ should_hold: false, pass: true, broken: [] })],
   });
-  const opened = await openLive(ask, night(atAsking), asked({ stop: 'no_yield', f: 'unjudged' }), ctx);
+  const opened = await openLive(ask, night(atEnd), finished(), ctx);
   assert.deepEqual(opened.state.markers, [{ dream: 1, word: 'a door', marker: 'a', evidence: 'a door in the field' }]);
   assert.deepEqual(opened.state.chosen, { word: 'a door', dream: 1 });
   assert.deepEqual(opened.next, { kind: 'bridge', line: 'What does a door touch?', image: 'a door' });
-  assert.equal(JSON.parse(sent.find((a) => a.id === 'I-check')?.words ?? '{}').rules, '[rules I]');
+  const gWords = JSON.parse(sent.find((a) => a.id === 'G')?.words ?? '{}');
+  assert.equal(gWords.answers[0].answer, 'a door, mostly. nothing more');
+  assert.equal(gWords.answers[0].questions.length, 3);
+  assert.deepEqual(gWords.answers[0].anchors, ['a door', 'the bell', 'the field']);
+  assert.equal(gWords.stood_out, null);
+});
+
+test('a round asking a bridge: markers and chain, no bridge', async () => {
+  const asksBridge = roundTurn('a door, mostly', { questions: [{ n: 1, kind: 'bridge', question: 'What does a door touch?' }] });
+  const { ask, asked: sent } = scripted({ G: [g], 'G-check': [JSON.stringify({ fail: [] })] });
+  const opened = await openLive(ask, night([asksBridge]), finished(), ctx);
+  assert.equal(opened.next.kind, 'readings');
+  assert.deepEqual(opened.state.chosen, { word: 'a door', dream: 1 });
+  assert.equal(sent.some((a) => a.id === 'I' || a.id === 'I-check'), false);
 });
 
 test('the bridge held back, or its stand-in with the word', async () => {
   const run = async (more: Record<string, string[]>) =>
-    (await openLive(scripted({ G: [g], 'G-check': [JSON.stringify({ fail: [] })], ...more }).ask, night(atAsking), asked({ stop: 'no_yield' }), ctx)).next;
+    (await openLive(scripted({ G: [g], 'G-check': [JSON.stringify({ fail: [] })], ...more }).ask, night(atEnd), finished(), ctx)).next;
   assert.equal((await run({ I: [JSON.stringify({ held_back: true })] })).kind, 'readings');
   assert.equal(
     (await run({ I: [JSON.stringify({ W5: 'What does a door touch?' })], 'I-check': [JSON.stringify({ should_hold: true, pass: false, broken: [] })] })).kind,
@@ -225,25 +301,25 @@ test('the bridge held back, or its stand-in with the word', async () => {
   assert.deepEqual(await run({ I: [JSON.stringify({ W5: 'What does it touch?' })] }), { kind: 'bridge', line: null, image: 'a door' });
 });
 
-test('G failing twice: the chain stands on what was pointed at', async () => {
+test('G failing twice: the chain stands on the inventory', async () => {
   const { ask } = scripted({ G: ['x', 'y'], I: [JSON.stringify({ held_back: true })] });
-  const opened = await openLive(ask, night(atAsking), asked({ stop: 'no_yield' }), ctx);
+  const opened = await openLive(ask, night(atEnd), finished({ images: [{ word: 'a door', dream: 1 }] }), ctx);
   assert.equal(opened.state.markers, 'failed');
   assert.deepEqual(opened.state.chosen, { word: 'a door', dream: 1 });
 });
 
 test('a night with no image: no bridge', async () => {
   const { ask } = scripted({ G: [JSON.stringify({ dreams: [] })] });
-  const opened = await openLive(ask, night([t('stance', 'x'), t('asking', 'y')]), asked({ images: [], stop: 'no_yield' }), ctx);
+  const opened = await openLive(ask, night(atEnd), finished({ images: [] }), ctx);
   assert.equal(opened.next.kind, 'readings');
 });
 
-test('a Swedish night: no question, the stand-in bridge', async () => {
-  const { ask, asked: sent } = scripted({ G: [g], 'G-check': [JSON.stringify({ fail: [] })] });
-  const sv = { ...night(atAsking), lang: 'sv' as const };
-  assert.deepEqual((await openLive(ask, sv, asked({ stop: null }), ctx)).next, { kind: 'bridge', line: null, image: 'a door' });
+test('a Swedish night: no round, the stand-in bridge', async () => {
+  const { ask, asked: sent } = scripted({ C: [inv([{ word: 'a door', dream: 1 }])], 'C-check': [none], G: [g], 'G-check': [JSON.stringify({ fail: [] })] });
+  const sv = { ...night(), lang: 'sv' as const };
+  const opened = await openLive(ask, sv, undefined, ctx);
+  assert.deepEqual(opened.next, { kind: 'bridge', line: null, image: 'a door' });
   assert.equal(sent.some((a) => a.id === 'E' || a.id === 'I'), false);
-  assert.equal((await openLive(scripted({}).ask, { ...night([t('stoodOut', 'x')]), lang: 'sv' }, asked(), ctx)).next.kind, 'stance');
 });
 
 test('the chain: pointed, came back, the seed; then the spill', () => {
@@ -259,31 +335,34 @@ test('the chain: pointed, came back, the seed; then the spill', () => {
   assert.equal(tie.length, 3);
 });
 
-test('stood out, came back, and the depth score', () => {
+test('what came back, and the depth score', () => {
   const images = [{ word: 'a door', dream: 1 }, { word: 'the bell', dream: 1 }];
-  const turns = [t('stoodOut', 'A door, yes'), t('question', 'then the bell rang', 'What was it like?'), t('asking', 'nothing')];
-  assert.deepEqual(stoodOutSet(images, turns), [images[0]]);
-  assert.deepEqual(returned(images, turns, ['a door']), [images[1]]);
-  assert.deepEqual(returned(images, turns, ['the bell']), []);
+  const turns = [roundTurn('then the bell rang, a door too')];
+  assert.deepEqual(returned(images, turns, [['a door', 'the bell', 'the field']]), [], 'both anchored');
+  const only = [roundTurn('then the bell rang', { questions: [{ n: 1, kind: 'detail', question: 'What was it?' }] })];
+  assert.deepEqual(returned(images, only, [['a door']]), [images[1]]);
+  assert.deepEqual(returned(images, only, [['the bell']]), []);
+  const named = [roundTurn('then the bell rang', { questions: [{ n: 1, kind: 'detail', question: 'What was the bell like?' }] })];
+  assert.deepEqual(returned(images, named, [[]]), [], 'asked about by name');
   const state = asked({ markers: [{ dream: 1, word: 'a door', marker: 'a', evidence: 'x' }, { dream: 1, word: 'a door', marker: 'b', evidence: 'y' }] });
-  assert.equal(depthScore(turns, state), 3);
-  assert.equal(depthScore(turns.slice(0, 2), state), 2);
-  assert.equal(depthScore([], { ...state, markers: 'failed' }), 1);
+  assert.equal(depthScore(state), 2);
+  assert.equal(depthScore({ ...state, markers: 'failed' }), 1);
+  assert.equal(depthScore({ ...state, markers: null }), 1);
 });
 
 // Head's message 52 (question 30): an asking answer the filed list calls none is no asking for K's purchase; the score follows it (head's message 54, item 4).
-test('an asking answer on the nothing list is not an asking', () => {
-  const turns = [t('asking', 'Nothing.')];
-  assert.equal(askingPresent(turns, asked()), true);
-  assert.equal(askingPresent(turns, asked(), ['nothing', 'inga']), false);
-  assert.equal(askingPresent([t('asking', 'the bell')], asked(), ['nothing']), true);
-  assert.equal(askingPresent(turns, asked({ f: { asked: ['was it a bell'], thanked: false } }), ['nothing']), true);
-  // Head's message 54, item 4: an asking of "nothing" adds 0 to the score, by the same test.
-  assert.equal(depthScore(turns, asked({ markers: [] }), ['nothing']), 1);
-  assert.equal(depthScore([t('asking', ' NOTHING!! ')], asked({ markers: [] }), ['nothing']), 1);
-  assert.equal(depthScore([t('asking', 'nothing at all')], asked({ markers: [] }), ['nothing']), 2);
-  assert.equal(depthScore([], asked({ markers: [] }), ['nothing']), 1);
-  assert.equal(depthScore(turns, asked({ markers: [] })), 2, 'until the list is filed, only no answer is none');
+const judgedWith = (over: Partial<Judged>): Judged => ({ newImages: [], association: false, associationImage: null, asked: null, thanked: false, brought: true, asking: null, ...over });
+test('a reply on the nothing list is not an asking', () => {
+  const answered = asked({ judged: [judgedWith({ asking: 'Nothing.' })], markers: [] });
+  assert.equal(askingPresent(answered), true);
+  assert.equal(askingPresent(answered, ['nothing', 'inga']), false);
+  assert.equal(askingPresent(asked({ judged: [judgedWith({ asking: 'the bell' })] }), ['nothing']), true);
+  assert.equal(askingPresent(asked({ judged: [judgedWith({ asking: 'Nothing.', asked: 'was it a bell' })] }), ['nothing']), true, 'a question about the dream is an asking');
+  assert.equal(depthScore(answered, ['nothing']), 1);
+  assert.equal(depthScore(asked({ judged: [judgedWith({ asking: ' NOTHING!! ' })], markers: [] }), ['nothing']), 1);
+  assert.equal(depthScore(asked({ judged: [judgedWith({ asking: 'nothing at all' })], markers: [] }), ['nothing']), 2);
+  assert.equal(depthScore(asked({ markers: [] }), ['nothing']), 1);
+  assert.equal(depthScore(answered), 2, 'until the list is filed, only no answer is none');
 });
 
 test('G-check drops the markers it fails', async () => {
@@ -292,22 +371,29 @@ test('G-check drops the markers it fails', async () => {
   });
   const fails = JSON.stringify({ fail: [{ dream: 1, word: 'a door', marker: 'b', why: 'x' }] });
   const { ask } = scripted({ G: [two], 'G-check': [fails], I: [JSON.stringify({ held_back: true })] });
-  const opened = await openLive(ask, night(atAsking), asked({ stop: 'no_yield' }), ctx);
+  const opened = await openLive(ask, night(atEnd), finished(), ctx);
   assert.deepEqual(opened.state.markers, [{ dream: 1, word: 'a door', marker: 'a', evidence: 'a door in the field' }]);
 });
 
-// The Opus review of the opening (D91): the state read whole, E's stop independent of its next question,
-// the bridge's rule about other images, and what G and E may name.
-test('the state: a bad judgement, marker, F or chosen is refused', () => {
+test('G evidence may stand on a reply to a round', async () => {
+  const said = JSON.stringify({ dreams: [{ dream: 1, images: [{ word: 'a door', markers: [{ marker: 'a', evidence: 'nothing more' }] }] }] });
+  const { ask } = scripted({ G: [said], 'G-check': [JSON.stringify({ fail: [] })], I: [JSON.stringify({ held_back: true })] });
+  const opened = await openLive(ask, night(atEnd), finished(), ctx);
+  assert.equal((opened.state.markers as unknown[]).length, 1);
+});
+
+// The Opus review of the opening (D91): the state read whole, the bridge's rule about other images, and what G may name.
+test('the state: a bad judgement, marker or chosen is refused', () => {
   const s: State = { ...freshState(), images: [{ word: 'door', dream: 1 }], shape: 'full' };
-  const one = { newImages: [], association: false, associationImage: null, asked: null, thanked: false };
+  const one = { newImages: [], association: false, associationImage: null, asked: null, thanked: false, brought: true, asking: null };
   const bad = [
     { ...s, judged: [{ ...one, thanked: 'yes' }] },
     { ...s, judged: [{ ...one, extra: 1 }] },
+    { ...s, judged: [{ ...one, brought: 1 }] },
+    { ...s, judged: [{ ...one, asking: '' }] },
+    { ...s, judged: [{ newImages: [], association: false, associationImage: null, asked: null, thanked: false }] },
     { ...s, markers: [{ dream: 1, word: 'door', marker: 'z', evidence: 'x' }] },
     { ...s, markers: 'maybe' },
-    { ...s, f: { asked: [1], thanked: true } },
-    { ...s, f: 'judged' },
     { ...s, chosen: { word: '', dream: 1 } },
     { ...s, chosen: 'door' },
   ];
@@ -315,29 +401,28 @@ test('the state: a bad judgement, marker, F or chosen is refused', () => {
   assert.deepEqual(stateOf(JSON.parse(JSON.stringify({ ...s, judged: [one] })))?.judged, [one]);
 });
 
-test('a second dry answer stops the questions, whatever E asks next', async () => {
-  const { ask } = scripted({ E: [q('a door', 'Anything else? Or not?', judged())] });
-  const turns = [t('stoodOut', 'x'), t('question', 'no', 'Q1?'), t('question', 'no', 'Q2?')];
-  const state = asked({ anchors: ['a door', 'a door'], judged: [{ newImages: [], association: false, associationImage: null, asked: null, thanked: false }] });
-  const opened = await openLive(ask, night(turns), state, ctx);
-  assert.equal(opened.state.stop, 'no_yield');
-  assert.equal(opened.next.kind, 'stance');
-});
-
 test('the bridge: another image of the same word is no echo', async () => {
-  const twice = night(atAsking, ['a door in the field', 'a door in the hall']);
-  const two = asked({ stop: 'no_yield', images: [{ word: 'a door', dream: 1 }, { word: 'a door', dream: 2 }] });
+  const twice = night(atEnd, ['a door in the field', 'a door in the hall']);
+  const two = finished({ images: [{ word: 'a door', dream: 1 }, { word: 'a door', dream: 2 }] });
   const { ask } = scripted({ G: [g], 'G-check': [JSON.stringify({ fail: [] })], I: [JSON.stringify({ W5: 'What does a door touch?' })], 'I-check': [JSON.stringify({ should_hold: false, pass: true, broken: [] })] });
   assert.equal((await openLive(ask, twice, two, ctx)).next.line, 'What does a door touch?');
 });
 
 test('the bridge: an image inside the chosen words is no echo', async () => {
-  const wide = asked({ stop: 'no_yield', images: [{ word: 'a door in the field', dream: 1 }, { word: 'a door', dream: 1 }] });
+  const wide = finished({ images: [{ word: 'a door in the field', dream: 1 }, { word: 'a door', dream: 1 }] });
   const marks = JSON.stringify({ dreams: [{ dream: 1, images: [{ word: 'a door in the field', markers: [{ marker: 'a', evidence: 'a door in the field' }] }] }] });
   const { ask } = scripted({ G: [marks], 'G-check': [JSON.stringify({ fail: [] })], I: [JSON.stringify({ W5: 'What was a door in the field?' })], 'I-check': [JSON.stringify({ should_hold: false, pass: true, broken: [] })] });
-  const opened = await openLive(ask, night([t('stoodOut', 'x'), t('stance', 'x'), t('asking', 'y')]), wide, ctx);
+  const opened = await openLive(ask, night(atEnd), wide, ctx);
   assert.equal(opened.state.chosen?.word, 'a door in the field');
   assert.equal(opened.next.line, 'What was a door in the field?');
+});
+
+test("the bridge gets the reply to a round anchored on it", async () => {
+  const { ask, asked: sent } = scripted({ G: [g], 'G-check': [JSON.stringify({ fail: [] })], I: [JSON.stringify({ held_back: true })] });
+  await openLive(ask, night([roundTurn('it had a latch')]), finished(), ctx);
+  const words = JSON.parse(sent.find((a) => a.id === 'I')?.words ?? '{}');
+  assert.ok(words.sentences.includes('it had a latch'));
+  assert.ok(words.sentences.includes('a door in the field.'));
 });
 
 test('a marker on an image the inventory lacks is dropped', async () => {
@@ -345,28 +430,18 @@ test('a marker on an image the inventory lacks is dropped', async () => {
     dreams: [{ dream: 1, images: [{ word: 'a door', markers: [{ marker: 'a', evidence: 'a door in the field' }] }, { word: 'a ghost', markers: [{ marker: 'a', evidence: 'the bell rang' }] }] }],
   });
   const { ask } = scripted({ G: [ghost], 'G-check': [JSON.stringify({ fail: [] })], I: [JSON.stringify({ held_back: true })] });
-  const opened = await openLive(ask, night(atAsking), asked({ stop: 'no_yield' }), ctx);
+  const opened = await openLive(ask, night(atEnd), finished(), ctx);
   assert.deepEqual(opened.state.markers, [{ dream: 1, word: 'a door', marker: 'a', evidence: 'a door in the field' }]);
-});
-
-test('E anchors on an inventory or a new image only', async () => {
-  const turns = [t('stoodOut', 'the glass, mostly'), t('question', 'a ladder too', 'What was there?')];
-  const prev = judged({ new_images: [{ word: 'a ladder', dream: 1 }] });
-  const run = async (anchor: string) =>
-    openLive(scripted({ E: [q(anchor, 'Where?', prev), q(anchor, 'Where to?', prev)], 'E-check': [JSON.stringify(pass), JSON.stringify(pass)] }).ask, night(turns), asked({ anchors: ['a door'] }), ctx);
-  assert.equal((await run('a ladder')).next.kind, 'question');
-  assert.equal((await run('the bell')).next.kind, 'question');
-  assert.equal((await run('the glass')).state.stop, 'composition_failed');
 });
 
 // D186 (question 9): the state the phone keeps is bounded, so its next request is never too long.
 test('a state past its bound is refused, or loses its markers', async () => {
   const s: State = { ...freshState(), images: [{ word: 'door', dream: 1 }], shape: 'full' };
-  assert.equal(stateOf({ ...s, anchors: ['x'.repeat(STATE_LIMIT)] }), undefined);
+  assert.equal(stateOf({ ...s, anchors: [['x'.repeat(STATE_LIMIT)]] }), undefined);
   const long = `a door ${'in the field '.repeat(6000)}`.trim();
   const marks = JSON.stringify({ dreams: [{ dream: 1, images: [{ word: 'a door', markers: [{ marker: 'a', evidence: long }] }] }] });
   const { ask } = scripted({ G: [marks], 'G-check': [JSON.stringify({ fail: [] })], I: [JSON.stringify({ held_back: true })] });
-  const opened = await openLive(ask, night(atAsking, [long]), asked({ stop: 'no_yield' }), ctx);
+  const opened = await openLive(ask, night(atEnd, [long]), finished(), ctx);
   assert.equal(opened.state.markers, null);
   assert.deepEqual(opened.state.chosen, { word: 'a door', dream: 1 });
   assert.ok(JSON.stringify(opened.state).length <= STATE_LIMIT);

@@ -11,7 +11,7 @@ import { type ReadingEvent, readingObserver, readLive, sectionFive } from '../sr
 import { seeded } from '../src/orchestrate.ts';
 import type { State } from '../src/opening-live.ts';
 import type { Turn } from '../src/turns.ts';
-import { block, boat, ctx, door, dreams, labels, logged, night, noWith, num, one, pass, no, rank, request, state, t, tag, tailOf, toldOf, type Para, type Row } from './readings-fake.ts';
+import { asking, block, boat, ctx, door, dreams, labels, logged, night, noWith, num, one, pass, no, rank, request, state, t, tag, tailOf, toldOf, type Para, type Row } from './readings-fake.ts';
 
 /** The order K's ranking gives: by degree, ties by the seed from the labels sorted. */
 const orderOf = (groups: string[][], seed = 3): string[] => groups.flatMap((g) => seeded([...g].sort(), seed));
@@ -27,18 +27,18 @@ test("a lens's section 5 alone, for K", () => {
 // ---- K: what it is asked and what it is not
 
 test('K is asked once; its words hold nothing of other turns', async () => {
-  const turns = [t('stoodOut', 'a door mostly'), t('question', 'it was open'), t('stance', 'an invented stance'), t('asking', 'an invented asking'), t('bridge', 'an invented bridge')];
+  const turns = [t('round', 'it was open'), t('bridge', 'an invented bridge')];
   const { ask, asked } = night({ K: [rank([])] });
   await readLive(ask, request(turns), ctx());
   assert.equal(asked.filter((a) => a.id === 'K').length, 1);
   const k = asked.find((a) => a.id === 'K');
   const words = JSON.parse(k?.words ?? '{}');
   assert.deepEqual(Object.keys(words), ['candidates', 'stood_out', 'account', 'answers']);
-  assert.deepEqual(words.stood_out, ['a door']);
+  assert.deepEqual(words.stood_out, []);
   assert.deepEqual(words.answers, ['it was open']);
   assert.deepEqual(words.account, [{ dream: 1, text: dreams[0] }, { dream: 2, text: dreams[1] }]);
   assert.equal(words.candidates[0].word, 'a door');
-  for (const never of ['an invented stance', 'an invented asking', 'an invented bridge', 'a door mostly']) {
+  for (const never of ['an invented bridge']) {
     assert.equal(k?.words.includes(never), false, never);
   }
   assert.equal(k?.more?.blocks?.[0]?.includes('question l11.md'), true);
@@ -98,7 +98,7 @@ test('a night K finds nothing in has three weaker readings', async () => {
 
 test('the depth score sets only the length, never the count', async () => {
   const rows: Row[] = [{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }, { label: 'L3', fit: 'strong' }];
-  for (const [turns, s] of [[[], one], [[t('asking', 'the bell')], state()]] as [Turn[], State][]) {
+  for (const [turns, s] of [[[], one], [[t('round', 'the bell')], asking()]] as [Turn[], State][]) {
     const { ask } = night({ K: [rank(rows)] });
     assert.equal(lensesOf(await readLive(ask, request(turns, s), ctx())).length, 3);
   }
@@ -233,7 +233,7 @@ test('the drawn tradition lost: nobody holds the second paragraph', async () => 
   const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'strong' as const }));
   const drawn = seeded(['L1', 'L2', 'L3'], 3 + 4)[0] as string;
   const { ask } = night({ K: [rank(rows)], N: { [drawn]: [bad, bad] } });
-  const read = await readLive(ask, request([t('asking', 'the bell')]), ctx());
+  const read = await readLive(ask, request([t('round', 'the bell')], asking()), ctx());
   assert.equal(lensesOf(read).includes(num(drawn)), false);
   assert.equal(lensesOf(read).length, 3);
   assert.equal(read.second, null);
@@ -316,7 +316,7 @@ test('score 4 or 5: the seeded draw holds a second paragraph', async () => {
   for (let seed = 0; seed < 8; seed++) {
     const drawn = seeded(['L1', 'L2', 'L3'], seed + 4)[0] as string;
     const { ask, ns } = night({ K: [rank(rows)], N: { [drawn]: [long(drawn)] } });
-    const read = await readLive(ask, request([t('asking', 'the bell')], state(), seed), ctx());
+    const read = await readLive(ask, request([t('round', 'the bell')], asking(), seed), ctx());
     assert.equal(read.second, num(drawn), `seed ${seed}`);
     assert.deepEqual(ns().filter((a) => a.label !== null && a.more?.fills?.['paragraph_budget'] === 'len 4').map((a) => a.label), [drawn]);
     assert.deepEqual(read.readings.filter((r) => r.text.includes('two "a door"')).map((r) => r.lens), [num(drawn)]);
@@ -330,7 +330,7 @@ test('a block outside the draw holds one paragraph; none at 3', async () => {
   const drawn = seeded(['L1', 'L2', 'L3'], 0 + 4)[0] as string;
   const others = ['L1', 'L2', 'L3'].filter((l) => l !== drawn);
   const { ask, ns } = night({ K: [rank(rows)], N: { [others[0] as string]: [long(others[0] as string), block(others[0] as string)] } });
-  const read = await readLive(ask, request([t('asking', 'the bell')], state(), 0), ctx());
+  const read = await readLive(ask, request([t('round', 'the bell')], asking(), 0), ctx());
   assert.equal(ns().filter((a) => a.label === others[0]).length, 2, 'refused, then composed again');
   assert.equal(read.readings.some((r) => r.text.includes('two "a door"')), false);
   const three = night({ K: [rank(rows)] });
@@ -341,7 +341,7 @@ test('a block outside the draw holds one paragraph; none at 3', async () => {
 test('a score-5 night of three weaker fits has no second paragraph', async () => {
   const rows: Row[] = ['L1', 'L2', 'L3'].map((label) => ({ label, fit: 'little' as const }));
   const { ask, ns } = night({ K: [rank(rows)] });
-  const read = await readLive(ask, request([t('asking', 'the bell')]), ctx());
+  const read = await readLive(ask, request([t('round', 'the bell')], asking()), ctx());
   assert.equal(read.second, null);
   assert.equal(ns().some((a) => a.more?.fills?.['paragraph_budget'] === 'len 4'), false);
   assert.equal(lensesOf(read).length, 3);
@@ -663,7 +663,7 @@ test("a possessive of the image's word passes, a plural does not", async () => {
 test("the image's word in another dream's paragraph does not count", async () => {
   const elsewhere: Para[] = [{ dream: 1, span: 'a door', text: 'a gate [L1].' }, { dream: 2, span: 'a boat', text: 'a boat and a door [L1].' }];
   const { ask, ns } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])], N: { L1: [block('L1', elsewhere), block('L1')] } });
-  await readLive(ask, request([t('asking', 'the bell')]), { ...ctx() });
+  await readLive(ask, request([t('round', 'the bell')], asking()), { ...ctx() });
   assert.deepEqual(toldOf(ns().filter((a) => a.label === 'L1')[1]?.words ?? ''), ['image_not_named_in_its_paragraph']);
 });
 
@@ -851,4 +851,15 @@ test('a concept tradition by its label, however the model spells it', async () =
   const read = await readLive(ask, request(), ctx());
   assert.equal(lensesOf(read).includes(1), true);
   assert.deepEqual(JSON.parse(asked.find((a) => a.id === 'N-check')?.words ?? '{}').concepts, [{ tradition: 'L1', name: 'shadow' }]);
+});
+
+test('a reading names its dream from 0; the arc none', async () => {
+  const rows: Row[] = [{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }, { label: 'L3', fit: 'some' }];
+  const { ask } = night({ K: [rank(rows)] });
+  const read = await readLive(ask, request(), ctx());
+  const shown = read.readings.filter((r) => r.kind === 'reading');
+  assert.equal(shown.length, 3);
+  // The default block speaks in the first dream: counted from 0 it is 0, never 1.
+  assert.deepEqual(shown.map((r) => r.dream), [0, 0, 0]);
+  assert.equal(read.readings.filter((r) => r.kind === 'arc').every((r) => r.dream === undefined), true);
 });

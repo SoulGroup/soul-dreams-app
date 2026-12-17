@@ -26,9 +26,9 @@ import {
   placeMarkers,
   returned,
   type State,
-  stoodOutSet,
   unresolved,
 } from './opening-live.ts';
+import { roundsOf } from './turns.ts';
 import { CAP, FITS, type ImageRef, orderByFit, type Outcome, parseRanking, type Ranked, walk } from './selection.ts';
 import {
   type Asker,
@@ -81,6 +81,8 @@ export interface LiveReading {
   readonly text: string;
   readonly kind: 'reading' | 'arc';
   readonly why: null;
+  /** The dream the reading is about, counted from 0 (its first paragraph's); a reading only, never the arc (head's message 65). */
+  readonly dream?: number;
 }
 
 /** What the readings need besides the asker: the inserts, a lens file's text, an entry's built prompt (the checks' rules). */
@@ -221,18 +223,18 @@ export async function readLive(
   if (state.markers === null) state = { ...state, markers: await placeMarkers(ask, night, state, usage) };
   const markers: readonly Marker[] = state.markers === 'failed' ? [] : (state.markers as readonly Marker[]);
   const images = state.images ?? [];
-  const pointed = stoodOutSet(images, turns);
-  const order = chainOrder(markers, pointed, returned(images, turns, state.anchors), seed);
+  // No question asks what stood out any longer (message 65): nothing is pointed at; the chain narrows by what returned.
+  const order = chainOrder(markers, [], returned(images, turns, state.anchors), seed);
   // With no marker and no stood-out image the chain's seeded tie picks among the inventory's images, and that
   // is the chosen image (head's message 57); with no inventory there is none, and no tradition can stand on a
   // recorded image: the order exhausts into a night with no reading (C154-I item 3).
   const found = order.length > 0 ? order : chainOrder([], images, [], seed);
   const chosen = state.chosen !== null && found.some((i) => same(i, state.chosen as Image)) ? state.chosen : (found[0] ?? null);
   const chain = chosen === null ? found : [chosen, ...found.filter((i) => !same(i, chosen))];
-  const score = depthScore(turns, state, nothing);
+  const score = depthScore(state, nothing);
   const spend = budget[String(score) as '1'];
   const evidenced = (m: Marker) => ({ marker: m.marker, evidence: dreams.some((d) => occursIn(m.evidence, d)) ? m.evidence : '' });
-  const answers = turns.filter((t) => t.kind === 'question').map((t) => t.answer);
+  const answers = roundsOf(turns).map((r) => r.answer);
   const sources = [...dreams, ...answers];
 
   // K: all twelve traditions ranked by fit (rule_after (1)): an entry failing the exact check, or K-check, is none.
@@ -242,7 +244,7 @@ export async function readLive(
       id: 'K',
       words: JSON.stringify({
         candidates: chain.map((i) => ({ word: i.word, dream: i.dream, markers: markers.filter((m) => same(m, i)).map(evidenced) })),
-        stood_out: pointed.map((i) => i.word),
+        stood_out: [],
         account: numbered(dreams),
         answers,
       }),
@@ -492,7 +494,13 @@ export async function readLive(
     );
   }
 
-  const readings: LiveReading[] = shown.map((s) => ({ lens: labels.indexOf(s.label), text: textOf(s.block), kind: 'reading', why: null }));
+  const readings: LiveReading[] = shown.map((s) => ({
+    lens: labels.indexOf(s.label),
+    text: textOf(s.block),
+    kind: 'reading',
+    why: null,
+    dream: s.block.paragraphs[0]!.dream - 1,
+  }));
 
   // The arc (Lens Practice §9): a night of several dreams with a reading shown; spoken by a shown tradition with
   // an account of a night, the one the order ranked first.

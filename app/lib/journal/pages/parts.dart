@@ -2,6 +2,7 @@
 // the named stand-ins. No words here: each part is given its line.
 import 'package:flutter/material.dart';
 
+import '../../core/app_line.dart';
 import '../../core/language.dart';
 import '../../design/palette.dart';
 import '../../design/stand_ins.dart';
@@ -188,6 +189,85 @@ class DreamBubble extends StatelessWidget {
   }
 }
 
+/// An app turn of up to three questions, numbered 1, 2, 3 (head's message 65: an opening's round, the close's
+/// reflective questions), in the app's look: its voice, from the page's side margin. The numerals are drawn here and
+/// are no words; nothing marks a question left unanswered.
+class NumberedQuestions extends StatelessWidget {
+  const NumberedQuestions(this.questions, {super.key, this.response = false});
+
+  /// Question [i] of the turn.
+  static Key questionKey(int i) => ValueKey('numbered-question-$i');
+
+  final List<String> questions;
+  final bool response;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = StandIns.voiceApp(Palette.of(context).text);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.pageSide),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, q) in questions.indexed) ...[
+            if (i > 0) const SizedBox(height: StandIns.gap),
+            _numbered(i, q, style),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // The numeral and the question, the pair heard as one thing.
+  Widget _numbered(int i, String q, TextStyle style) {
+    final number = '${i + 1}.'; // not-dreamer-facing: the numeral
+    final spoken = '$number $q';
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(width: StandIns.questionNumber, child: ExcludeSemantics(child: Text(number, style: style))),
+        Expanded(
+          child: Semantics(
+            label: spoken,
+            excludeSemantics: true,
+            child: AppLine(q, key: questionKey(i), style: style, textAlign: TextAlign.start, response: response),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// An opening's round as one app turn: the plain acknowledgement first where the round carries one, then its
+/// questions numbered (head's message 66).
+class RoundTurn extends StatelessWidget {
+  const RoundTurn(this.questions, {super.key, this.acknowledgement, this.response = false});
+
+  static const acknowledgementKey = Key('round-acknowledgement');
+
+  final List<String> questions;
+  final String? acknowledgement;
+  final bool response;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (acknowledgement case final said?) ...[
+          Padding(
+            key: acknowledgementKey,
+            padding: const EdgeInsets.symmetric(horizontal: Spacing.pageSide),
+            child: AppLine(said, style: StandIns.voiceApp(Palette.of(context).text), response: response),
+          ),
+          const SizedBox(height: StandIns.gap),
+        ],
+        NumberedQuestions(questions, response: response),
+      ],
+    );
+  }
+}
+
 /// A reading in the readings' bubble, from the left (Spacing.bubbleTradition;
 /// How the AI Appears §2, §3): white with the surface's edge in the light
 /// theme, the bubble gradient in the dark; its tradition's [label] on a pill
@@ -196,11 +276,15 @@ class DreamBubble extends StatelessWidget {
 /// under each reading; the disclosure that readings come from AI is the
 /// first launch's). The space under the label is a stand-in (StandIns.gap).
 class ReadingBubble extends StatelessWidget {
-  const ReadingBubble({super.key, required this.label, required this.text});
+  const ReadingBubble({super.key, required this.label, required this.text, this.dreamLabel});
 
   static const labelKey = Key('reading-label');
+  static const dreamKey = Key('reading-dream');
 
   final String label;
+
+  /// Under the tradition's name, naming the reading's dream on a night of several; null on none.
+  final String? dreamLabel;
   final String text;
 
   @override
@@ -227,6 +311,10 @@ class ReadingBubble extends StatelessWidget {
                       child: Text(label, style: TypeRoles.button.style(role.text!)),
                     ),
                   ),
+                  if (dreamLabel case final dream?) ...[
+                    const SizedBox(height: StandIns.gap),
+                    Text(dream, key: dreamKey, style: TypeRoles.buttonSmall.style(p.text)),
+                  ],
                   const SizedBox(height: StandIns.gap),
                   Text(text, style: TypeRoles.voiceReadings.style(p.text)),
                 ],

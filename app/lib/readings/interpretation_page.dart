@@ -38,6 +38,7 @@ import '../design/palette.dart';
 import '../design/stand_ins.dart';
 import '../design/tokens.g.dart';
 import '../journal/journal.dart';
+import '../journal/night.dart' show TurnKind;
 import '../journal/pages/parts.dart';
 import '../recording/recording.dart';
 import '../words/lines.g.dart';
@@ -439,7 +440,13 @@ class _InterpretationPageState extends State<InterpretationPage> {
       ],
       for (final (i, t) in opening.turns.indexed) ...[
         const SizedBox(height: Spacing.turnApp),
-        _app(lineOf(t, appLanguage), side, p, key: InterpretationPage.turnKey(i)),
+        if (t.kind == TurnKind.round)
+          KeyedSubtree(
+            key: InterpretationPage.turnKey(i),
+            child: RoundTurn(t.questions, acknowledgement: t.acknowledgement, response: true),
+          )
+        else
+          _app(lineOf(t, appLanguage), side, p, key: InterpretationPage.turnKey(i)),
         if (t.answer case final words?) ...[
           const SizedBox(height: StandIns.gap),
           KeyedSubtree(key: InterpretationPage.answerKey(i), child: DreamBubble(words, onTap: () {})),

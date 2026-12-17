@@ -3,6 +3,7 @@
 // table and schemas are read as they stand; both setups; nothing is sent. The limits are the pages' as the build holds
 // them (structured outputs: objects closed, no numeric or string constraints, no references).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { REQUEST_BYTES_LIMIT, requestOf } from '../src/anthropic.ts';
 import { EFFORTS } from '../src/effort.ts';
@@ -63,4 +64,39 @@ test("each step's real request, in each setup, is shaped as accepted", () => {
       assert.equal(Buffer.byteLength(JSON.stringify(body), 'utf8') < REQUEST_BYTES_LIMIT, true, place);
     }
   }
+});
+
+// Head's message 66: E and E-check changed, V and V-check are new; each is built as a real request in both setups by the
+// loop above, and each holds the schema the table names, the checks on Opus in setup B.
+test('E, E-check, V, V-check: their schemas; the checks on Opus', () => {
+  const byId = new Map(TABLE.map((s) => [s.id, s]));
+  const keys = (id: string): string[] => Object.keys((SCHEMAS[byId.get(id)?.schema ?? ''] as { properties: object }).properties).sort();
+  assert.deepEqual(keys('E'), ['acknowledgement', 'previous', 'round']);
+  assert.deepEqual(keys('E-check'), ['broken', 'pass']);
+  assert.deepEqual(keys('V'), ['questions']);
+  assert.deepEqual(keys('V-check'), ['broken', 'pass']);
+  for (const id of ['E-check', 'V-check']) {
+    assert.equal(byId.get(id)?.setups.B.model, 'claude-opus-5-5', id);
+    assert.equal(byId.get(id)?.setups.A.model, 'claude-opus-5-5', id);
+  }
+  for (const id of ['E', 'V']) assert.equal(byId.get(id)?.setups.B.model, 'claude-sonnet-5-5', id);
+  for (const id of ['E-check', 'V-check']) {
+    const items = ((SCHEMAS[byId.get(id)?.schema ?? ''] as { properties: { broken: { items: { properties: object } } } }).properties.broken.items.properties);
+    assert.deepEqual(Object.keys(items).sort(), ['id', 'question', 'reason'], `${id} names the question a rule is about`);
+  }
+  for (const id of ['E', 'E-check', 'V', 'V-check']) {
+    const step = byId.get(id);
+    assert.ok(step?.cohort0, id);
+    for (const which of ['A', 'B'] as const) {
+      const body = requestOf({ model: step!.setups[which].model, effort: step!.setups[which].effort, maxOutputTokens: step!.maxOutputTokens }, { fixed: ['x'], words: 'x', schema: SCHEMAS[step!.schema ?? ''] }, 'us') as Record<string, unknown>;
+      assert.equal(((body['output_config'] as Record<string, unknown>)['format'] as { type: string }).type, 'json_schema', `${id} ${which}`);
+    }
+  }
+});
+
+test("E-check's and V-check's ids are the rule ids' own", () => {
+  const ids = (id: string): string[] => ((SCHEMAS[id] as { properties: { broken: { items: { properties: { id: { enum: string[] } } } } } }).properties.broken.items.properties.id.enum);
+  const rules = JSON.parse(readFileSync(new URL('check-rule-ids.json', INSTRUCTIONS), 'utf8')) as Record<string, Record<string, string>>;
+  assert.deepEqual(ids('E-check'), Object.keys(rules['E'] ?? {}));
+  assert.deepEqual(ids('V-check'), Object.keys(rules['V'] ?? {}));
 });

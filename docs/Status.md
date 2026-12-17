@@ -2363,6 +2363,28 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   (a hidden `concepts` field in N, P and U-read, checked by rule), Opus in setup B for N-check, P-check and U-check, a
   reflection with no ceiling of words or quotations, and a U-unread that names no tradition and no concept; the
   build holds all of it (plan Part 9). Questions 32, 33, 35 and 36 stand on my leans.
+- D202 (founder, 2026-12-17; head's message 65, Product message 39; the number is proposed by the build): the screens
+  of the rounds and of the close. The opening is up to three rounds, each one app turn with its three questions
+  numbered 1, 2, 3 and one answer in the dreamer's own bubble; Interpret Now is visible at every point and every
+  question is skippable. On a night of several dreams each reading carries a small label under its tradition's name
+  naming its dream ("Dream {n}", a pending line, MP·110 proposed); a one-dream night shows none, and nothing shows
+  rank. After the reflection the close shows three reflective questions numbered 1, 2, 3, the answer field still open
+  and Add to Journal in its place. Of an earlier night only the phone's own match leaves the phone: the returning word
+  as the dreamer spelled it there, and its date or dates, never an account, an answer or a composed line; nothing of
+  recurrence is stored off the phone. The night file's format version 6 is this branch's one storage change and holds
+  the rounds' and the questions' fields (plan Part 10).
+- D203 (founder, 2026-12-17; head's message 65a, Product message 40): every answer after the three reflective questions
+  gets a response that spends none of the three reflections and has no cap; the field stays open and unmarked, and
+  nothing counts, prompts or marks what is left. W21's second state ("The app's part is done") and its unread-night
+  form, and W23's read-night and unread-night lines, are retired from the screen; W21 keeps "The app will still
+  respond" while reflections remain and "This has been entered into the Journal" after Add to Journal.
+- D204 (head's message 66, Model Work's zip ef24fb85, committed 9d7a452): the model side of D202 and D203. E composes
+  three numbered questions with their kinds and an optional plain acknowledgement; round 1 always, rounds 2 and 3 only
+  after an answer beyond "I don't know", E saying it brought something new and E returning a round; Interpret Now ends
+  the rounds; the bridge runs only if no round asked a bridge question. V composes the three reflective questions (read
+  nights only, nothing shows if V fails twice), placed after the first reflection shown or, with none, after the close's
+  invitations; every write after them gets a U-read response given the questions it answers. steps.json's `payload_never`
+  is enforced. E-check, V-check and both U checks run on Opus in setup B.
 
 ## Documents as last imported
 

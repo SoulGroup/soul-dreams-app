@@ -14,6 +14,7 @@ import { PaintingFailure } from '../src/painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from '../src/parameter-names.ts';
 import type { CorrectionRequest } from '../src/correction.ts';
 import type { MirrorRequest, OpeningRequest } from '../src/opening.ts';
+import type { QuestionsRequest } from '../src/questions-live.ts';
 import type { ReflectionRequest } from '../src/reflection.ts';
 import { type ReadingRequest, STAND_IN_BAND, STAND_IN_READINGS } from '../src/reading.ts';
 
@@ -28,10 +29,12 @@ const CORRECTION_USAGE = [{ step: 'correction', model: 'stand-in-correction', ..
 const MIRROR_USAGE = [{ step: 'mirror', model: 'stand-in-mirror', ...ZERO }] as const;
 const SPLITS = [{ recording: 1, starts: ['A field'] }];
 const OPENING_USAGE = [{ step: 'opening', model: 'stand-in-opening', ...ZERO }] as const;
-const NEXT = { kind: 'question', line: '[STAND-IN · question 1]', image: null } as const;
+const NEXT = { kind: 'round', line: null, image: null, questions: [{ kind: 'detail', question: '[STAND-IN · question 1]' }], acknowledgement: null } as const;
 const CORRECTION = { ops: [{ op: 'move', dream: 2, to: 1 }], unapplied: 'left over' } as const;
 const REFLECTION_USAGE = [{ step: 'reflection', model: 'stand-in-reflection', ...ZERO }] as const;
 const REFLECTION = { text: '[STAND-IN · reflection 2]', quotes: [] };
+const QUESTIONS = ['[q1]', '[q2]', '[q3]'] as const;
+const QUESTIONS_USAGE = [{ step: 'V', model: 'claude-sonnet-5-5', ...ZERO }] as const;
 const PROJECT = 'project-key-in-a-test';
 const PAINTED = Buffer.from([0xff, 0xd8, 1, 2, 0xff, 0xd9]);
 const BFL = 'invented-bfl-key';
@@ -61,11 +64,12 @@ interface Calls {
   mirrored: MirrorRequest[];
   opened: OpeningRequest[];
   reflected: ReflectionRequest[];
+  questioned: QuestionsRequest[];
   corrected: CorrectionRequest[];
 }
 
 function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
-  const calls: Calls = { read: [], soniox: [], kept: [], nights: [], painted: [], mirrored: [], opened: [], reflected: [], corrected: [] };
+  const calls: Calls = { read: [], soniox: [], kept: [], nights: [], painted: [], mirrored: [], opened: [], reflected: [], questioned: [], corrected: [] };
   return {
     calls,
     deps: {
@@ -103,6 +107,10 @@ function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
       reflectNight: async (request) => {
         calls.reflected.push(request);
         return { reflection: REFLECTION, usage: REFLECTION_USAGE };
+      },
+      questionNight: async (request) => {
+        calls.questioned.push(request);
+        return { questions: QUESTIONS, usage: QUESTIONS_USAGE };
       },
       now: () => NOW,
       ...over,
@@ -496,7 +504,7 @@ test("a painting: Parameter Store failing: 500, nothing painted", async () => {
 // The mirror and the opening (D164): the night as sent, to their steps;
 // 200 with the answer and its calls; numbers alone logged (R3).
 const dreams = JSON.stringify({ lang: 'en', dreams: ['A red door.', 'A field.'] });
-const turns = [{ kind: 'stoodOut', line: null, image: null, answer: 'The door.' }];
+const turns = [{ kind: 'round', questions: [{ n: 1, kind: 'detail', question: '[q]' }], acknowledgement: null, answer: 'The door.' }];
 const asked = JSON.stringify({ lang: 'en', dreams: ['A red door.'], turns });
 
 test('a mirror: 200, the dreams, the splits, its calls, its count', async () => {
@@ -556,7 +564,7 @@ test('an opening: 200, the next turn, its calls, two numbers', async () => {
   });
   assert.deepEqual(d.calls.opened, [{ lang: 'en', dreams: ['A red door.'], turns, kept: [] }]);
   assert.deepEqual([d.calls.nights, d.calls.mirrored], [[], []]);
-  assert.deepEqual(lines, ['openingGiven 1 1']);
+  assert.deepEqual(lines, ['openingGiven 1 0']);
 });
 
 test('an opening: a bad key refused before the body is read', async () => {
@@ -604,6 +612,72 @@ test('a reflection: 200, the reflection, its calls, given logged', async () => {
   assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);
   assert.deepEqual([d.calls.nights, d.calls.opened, d.calls.mirrored], [[], [], []]);
   assert.deepEqual(lines, ['reflectionGiven 1']);
+});
+
+// The reflective questions (message 66): one read night's whitelisted request, to V; 200 with the three or null, and the calls.
+const askedFor = {
+  lang: 'en',
+  dreams: ['[d0]'],
+  readings: [{ lens: 0, text: '[r0]', kind: 'reading' }],
+  series: null,
+  writes: ['[w0]'],
+  reflection: '[reflection]',
+};
+const QUESTIONS_REQUEST = { ...askedFor, turns: [], inventory: [], returning: [] };
+
+test('questions: 200, the three, its calls, whether three came logged', async () => {
+  const d = deps();
+  const reply = await makeDoor(d.deps)(event('POST', '/questions', `Bearer ${KEY}`, JSON.stringify(askedFor)));
+  assert.deepEqual(reply, {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ questions: QUESTIONS, usage: QUESTIONS_USAGE }),
+  });
+  assert.deepEqual(d.calls.questioned, [QUESTIONS_REQUEST]);
+  assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);
+  assert.deepEqual([d.calls.nights, d.calls.opened, d.calls.mirrored, d.calls.reflected], [[], [], [], []]);
+  assert.deepEqual(lines, ['questionsGiven 1']);
+});
+
+test('questions: none after two tries: 200 with null', async () => {
+  const d = deps({ questionNight: async () => ({ questions: null, usage: QUESTIONS_USAGE }) });
+  const reply = await makeDoor(d.deps)(event('POST', '/questions', `Bearer ${KEY}`, JSON.stringify(askedFor)));
+  assert.equal(reply.statusCode, 200);
+  assert.equal(reply.body, JSON.stringify({ questions: null, usage: QUESTIONS_USAGE }));
+  assert.deepEqual(lines, ['questionsGiven 0']);
+});
+
+test('questions: a bad key refused before the body is read', async () => {
+  const d = deps();
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/questions', 'Bearer short')), { statusCode: 401 });
+  assert.deepEqual(d.calls.questioned, []);
+  assert.deepEqual(lines, ['keyRefused']);
+});
+
+test('questions: refused, nothing composed, its status logged', async () => {
+  for (const [body, status] of [
+    [JSON.stringify({ ...askedFor, kept: [] }), 400],
+    [JSON.stringify({ ...askedFor, readings: [] }), 400],
+    [JSON.stringify({ ...askedFor, account: 'an earlier night' }), 400],
+    ['', 400],
+    [JSON.stringify({ ...askedFor, writes: ['x'.repeat(262144)] }), 413],
+  ] as const) {
+    const d = deps();
+    lines = [];
+    assert.deepEqual(await makeDoor(d.deps)(event('POST', '/questions', `Bearer ${KEY}`, body)), { statusCode: status });
+    assert.deepEqual(d.calls.questioned, []);
+    assert.deepEqual(lines, [`questionsRefused ${status}`]);
+  }
+});
+
+test('questions: the model failing: 502 and a code', async () => {
+  const d = deps({
+    questionNight: async () => {
+      throw new Error('invented failure text');
+    },
+  });
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/questions', `Bearer ${KEY}`, JSON.stringify(askedFor))), { statusCode: 502 });
+  assert.deepEqual(lines, ['questionsFailed ' + UNLISTED_FAILURE]);
 });
 
 test('a reflection: the empty case is null', async () => {
@@ -737,14 +811,14 @@ test("the door reads its own deployment's beta key", async () => {
 // state go out only where composed; a state comes back as given or is refused.
 test('composed: lines, state, kind and why-line go out as made', async () => {
   const lines6 = { W1: '[W1]', W3: null, W4: null, MP21: null, MP22: null, W17: null };
-  const state = { images: null, shape: null, oneImage: false, anchors: [], judged: [], stop: null, f: null, markers: null, chosen: null };
+  const state = { images: null, shape: null, anchors: [], judged: [], stop: null, markers: null, chosen: null };
   const reading = { lens: 2, text: '[text]', kind: 'decline' as const, why: '[why]' };
   const given: unknown[] = [];
   const d = deps({
     mirrorNight: async () => ({ dreams: ['a'], splits: [], usage: [], lines: lines6 }),
     openNight: async (request) => {
       given.push(request.state);
-      return { next: { kind: 'stance', line: null, image: null }, usage: [], state };
+      return { next: { kind: 'readings', line: null, image: null }, usage: [], state };
     },
     readNight: async (request) => {
       given.push(request.state);

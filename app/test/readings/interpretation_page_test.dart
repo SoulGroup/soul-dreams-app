@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:souldreams/core/app_line.dart';
 import 'package:souldreams/design/palette.dart';
 import 'package:souldreams/design/stand_ins.dart';
+import 'package:souldreams/design/tokens.g.dart';
 import 'package:souldreams/journal/night.dart';
 import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/readings/interpretation_page.dart';
@@ -488,6 +489,49 @@ void main() {
     await next(tester, Turn(TurnKind.question, line: '[STAND-IN · question 1]'));
     expect(tester.widget<TextField>(find.byKey(InterpretationPage.fieldKey)).controller!.text, isEmpty);
     expect(lineIn(tester, InterpretationPage.turnKey(1)), '[STAND-IN · question 1]');
+  });
+
+  testWidgets('a round: acknowledgement, numbered questions, one answer', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pump();
+    await next(
+      tester,
+      Turn(
+        TurnKind.round,
+        questions: ['[q1]', '[q2]', '[q3]'],
+        kinds: ['figure', 'feeling', 'detail'],
+        acknowledgement: '[ack]',
+      ),
+    );
+    final turn = find.byKey(InterpretationPage.turnKey(0));
+    expect(turn, findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      expect(find.descendant(of: turn, matching: find.text('${i + 1}.')), findsOneWidget);
+      expect(find.descendant(of: turn, matching: find.text('[q${i + 1}]')), findsOneWidget);
+    }
+    // The acknowledgement first, then the numbered questions, in the app's look from the page's margin.
+    final ack = tester.getRect(find.byKey(RoundTurn.acknowledgementKey));
+    expect(tester.getRect(find.byKey(NumberedQuestions.questionKey(0))).top, greaterThan(ack.bottom));
+    expect(tester.getRect(find.byKey(NumberedQuestions.questionKey(1))).top, greaterThan(tester.getRect(find.byKey(NumberedQuestions.questionKey(0))).bottom));
+    expect(tester.getRect(find.byKey(NumberedQuestions.questionKey(0))).left, greaterThan(Spacing.pageSide));
+    // Interpret Now and the field at every round; no skip control, no count, no mark.
+    expect(find.byKey(InterpretationPage.nowKey), findsOneWidget);
+    expect(find.byKey(InterpretationPage.fieldKey), findsOneWidget);
+    await tester.enterText(find.byKey(InterpretationPage.fieldKey), '[one reply to all]');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(InterpretationPage.answerKey(0)), findsOneWidget);
+    expect(find.byKey(InterpretationPage.answerKey(1)), findsNothing);
+    expect(find.descendant(of: find.byKey(InterpretationPage.answerKey(0)), matching: find.text('[one reply to all]')), findsOneWidget);
+    await next(tester, Turn(TurnKind.round, questions: ['[q4]', '[q5]']));
+    expect(find.byKey(InterpretationPage.turnKey(1)), findsOneWidget);
+    expect(find.byKey(RoundTurn.acknowledgementKey), findsOneWidget, reason: 'only the first round carried one');
+    expect(find.byKey(InterpretationPage.nowKey), findsOneWidget);
+    // The first round's questions stay above its answer.
+    expect(tester.getRect(find.byKey(InterpretationPage.turnKey(0))).bottom, lessThan(tester.getRect(find.byKey(InterpretationPage.answerKey(0))).top));
   });
 
   testWidgets("the bridge's stand-in names its image", (tester) async {

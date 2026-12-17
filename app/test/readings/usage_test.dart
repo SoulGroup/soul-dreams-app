@@ -101,7 +101,7 @@ void main() {
     });
 
     test('the routes, as the log numbers them', () {
-      expect(UsageRoute.values.map((r) => r.name), ['mirror', 'opening', 'correction', 'reading', 'reflection']);
+      expect(UsageRoute.values.map((r) => r.name), ['mirror', 'opening', 'correction', 'reading', 'reflection', 'questions']);
     });
   });
 

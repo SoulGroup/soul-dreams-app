@@ -1,7 +1,8 @@
 // The whole-night script (D187): each invented night, through the DEPLOYED
 // Cohort 0 server's own routes, as the phone sends them: the mirror, the
-// opening's turns (each answered from the night's script in
-// fixtures/invented-nights.json), the readings and the close's reflection.
+// opening's rounds (each answered from the night's script in
+// fixtures/invented-nights.json), the readings, the close's reflection, the three
+// reflective questions and the response to a write that answers them.
 // What each route said, with its status, its time and the calls' counts and
 // costs, goes into a folder to a night (never a log: the log gets numbers
 // only, R3); the key is only a bearer, and nothing else identifies the caller
@@ -11,7 +12,8 @@
 import { CLAUDE_NAMES, type ModelName, STEPS, type Step } from '../src/models.ts';
 import { safeLog } from '../src/safe-log.ts';
 
-export const ROUTES = ['mirror', 'opening', 'reading', 'reflection'] as const;
+// Append only: the routes' places are logged as numbers.
+export const ROUTES = ['mirror', 'opening', 'reading', 'reflection', 'questions'] as const;
 export type Route = (typeof ROUTES)[number];
 
 /** More turns than the opening ever asks: a server that never ends it fails the night. */
@@ -25,15 +27,14 @@ export interface NightFixture {
   readonly dreams: readonly string[];
 }
 
-/** What the dreamer says in a night: an answer to each kind of turn, the words written at the close. */
+/** What the dreamer says in a night: one answer to each round, the bridge's answer, the words written at the close. */
 export interface Scripted {
   readonly answers: {
-    readonly stoodOut: string;
-    /** In the order asked; the last again if more come. */
-    readonly question: readonly string[];
-    readonly stance: string;
-    readonly asking: string;
+    /** One answer to each round, in the order asked; the last again if more come. */
+    readonly rounds: readonly string[];
     readonly bridge: string;
+    /** The one answer to the three reflective questions (head's message 65: an answer field, open). */
+    readonly reflective: string;
   };
   readonly writes: readonly string[];
 }
@@ -83,8 +84,8 @@ export function scriptedOf(x: unknown): Record<string, Scripted> {
   for (const [key, value] of Object.entries(x)) {
     if (!record(value) || !record(value['answers']) || !texts(value['writes'])) throw new Error('no-script');
     const a = value['answers'];
-    if (!filled(a['stoodOut']) || !filled(a['stance']) || !filled(a['asking']) || !filled(a['bridge']) || !texts(a['question'])) throw new Error('no-script');
-    all[key] = { answers: { stoodOut: a['stoodOut'], question: a['question'], stance: a['stance'], asking: a['asking'], bridge: a['bridge'] }, writes: value['writes'] };
+    if (!texts(a['rounds']) || !filled(a['bridge']) || !filled(a['reflective'])) throw new Error('no-script');
+    all[key] = { answers: { rounds: a['rounds'], bridge: a['bridge'], reflective: a['reflective'] }, writes: value['writes'] };
   }
   return all;
 }
@@ -247,9 +248,10 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
     const starts = splits.flatMap((s) => (record(s) && s['recording'] === place && Array.isArray(s['starts']) ? (s['starts'] as unknown[]).filter(filled) : []));
     return cut(text, starts);
   });
-  const turns: { kind: string; line: string | null; image: string | null; answer: string }[] = [];
+  // The answered turns as the phone sends them (message 66): a round carries its questions as shown and its one answer.
+  const turns: Record<string, unknown>[] = [];
   let state: unknown;
-  let asked = 0;
+  let rounds = 0;
   for (;;) {
     if (turns.length >= MAX_TURNS) return false;
     const body: Record<string, unknown> = { lang, dreams, turns, kept: [], seed, ...(state === undefined ? {} : { state }) };
@@ -258,11 +260,20 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
     if ('state' in opened) state = opened['state'];
     const { kind, line, image } = opened['next'];
     if (kind === 'readings') break;
-    const answers = script.answers;
-    const answer =
-      kind === 'question' ? answers.question[Math.min(asked++, answers.question.length - 1)] : kind === 'stoodOut' || kind === 'stance' || kind === 'asking' || kind === 'bridge' ? answers[kind] : undefined;
-    if (answer === undefined || typeof kind !== 'string') return false;
-    turns.push({ kind, line: filled(line) ? line : null, image: filled(image) ? image : null, answer });
+    if (kind === 'round') {
+      const asked = opened['next']['questions'];
+      if (!Array.isArray(asked) || asked.length === 0 || asked.length > 3 || !asked.every((q) => record(q) && filled(q['kind']) && filled(q['question']))) return false;
+      const acknowledgement = opened['next']['acknowledgement'];
+      const answer = script.answers.rounds[Math.min(rounds++, script.answers.rounds.length - 1)] as string;
+      turns.push({
+        kind,
+        questions: asked.map((q, i) => ({ n: i + 1, kind: (q as Record<string, unknown>)['kind'], question: (q as Record<string, unknown>)['question'] })),
+        acknowledgement: filled(acknowledgement) ? acknowledgement : null,
+        answer,
+      });
+    } else if (kind === 'bridge') {
+      turns.push({ kind, line: filled(line) ? line : null, image: filled(image) ? image : null, answer: script.answers.bridge });
+    } else return false;
   }
   const read = await hop('reading', { lang, dreams, kept: [], turns, seed, ...(state === undefined ? {} : { state }) }, 'reading');
   if (read === null || !Array.isArray(read['readings'])) return false;
@@ -270,6 +281,24 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
   const band = record(read['band']) ? read['band'] : {};
   // The night's inventory words, as the opening kept them (D201, question 31): the images' words, none where it kept none.
   const images = record(state) && Array.isArray(state['images']) ? state['images'].filter(record).map((i) => i['word']).filter(filled) : [];
-  const reflected = await hop('reflection', { read: true, lang, dreams, writes: script.writes, from: 0, given: 0, inventory: images, readings, marks: [], series: band['series'] ?? null, quoted: [] }, 'reflection');
-  return reflected !== null;
+  const series = band['series'] ?? null;
+  const first = await hop('reflection', { read: true, lang, dreams, writes: script.writes, from: 0, given: 0, inventory: images, readings, marks: [], series, quoted: [] }, 'reflection');
+  if (first === null) return false;
+  const shown = record(first['reflection']) && filled(first['reflection']['text']) ? first['reflection']['text'] : null;
+  // The three reflective questions are for a read night: one that shows no reading has none to ask (the phone does not ask).
+  if (!readings.some((r) => r.kind !== 'decline')) return true;
+  // Where none came, the night ends here (they are left out, never an error).
+  const questioned = await hop('questions', { lang, dreams, readings, series, writes: script.writes, reflection: shown, inventory: images }, 'questions');
+  if (questioned === null) return false;
+  const questions = questioned['questions'];
+  if (questions === null) return true;
+  if (!Array.isArray(questions) || questions.length !== 3 || !questions.every(filled)) return false;
+  // The write that answers them gets a response of its own: it spends none of the three reflections.
+  const writes = [...script.writes, script.answers.reflective];
+  const answered = await hop(
+    'reflection',
+    { read: true, lang, dreams, writes, from: script.writes.length, given: shown === null ? 0 : 1, inventory: images, readings, marks: [], series, quoted: [], questions },
+    'reflection-answer',
+  );
+  return answered !== null;
 }

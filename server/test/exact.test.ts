@@ -3,7 +3,7 @@
 // only (R2).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { afterYour, firstPersonIn, firstSentence, namedBy, namesWord, outside, quotedIn, speculationIn, unfoundQuote, phraseOutside, sameLabel } from '../src/exact.ts';
+import { afterYour, endsOnQuestion, firstPersonIn, firstSentence, namedBy, namesWord, outside, plainLine, quotedIn, sentenceCount, speculationIn, unfoundQuote, phraseOutside, sameLabel } from '../src/exact.ts';
 
 const FLOOR = { exact: ['I', "I'm", "I'll"], anyCase: ['me', 'my', 'mine', 'we', "let's", 'our'] };
 
@@ -151,4 +151,25 @@ test('two labels alike: case, dashes, apostrophes, whitespace and composition', 
   assert.equal(sameLabel('Jungian', 'jungian'), true);
   assert.equal(sameLabel('Jungian', 'Freudian'), false);
   assert.equal(sameLabel('', ''), false);
+});
+
+test('sentences counted as the first sentence ends them', () => {
+  assert.equal(sentenceCount(''), 0);
+  assert.equal(sentenceCount('  '), 0);
+  assert.equal(sentenceCount('What was the door to you?'), 1);
+  assert.equal(sentenceCount('No stop at all'), 1);
+  assert.equal(sentenceCount('A red door. What was it to you?'), 2);
+  assert.equal(sentenceCount('A red door. A field. What was it?'), 3);
+  assert.equal(sentenceCount('You said "it fell. Then rose" and more. Which was it?'), 2, 'not inside quotation marks');
+  assert.equal(sentenceCount('Mr. Smith or Mrs. Jones?'), 1, 'an abbreviation does not end one');
+});
+
+test('a line compared plainly, and the question mark that ends one', () => {
+  assert.equal(plainLine('  What WAS the door,  to you? '), 'what was the door to you');
+  assert.equal(plainLine('?!'), '');
+  assert.equal(endsOnQuestion('What was it?'), true);
+  assert.equal(endsOnQuestion('Was it "the door?"'), true);
+  assert.equal(endsOnQuestion('What was it? And then'), false);
+  assert.equal(endsOnQuestion('What was it.'), false);
+  assert.equal(endsOnQuestion(''), false);
 });

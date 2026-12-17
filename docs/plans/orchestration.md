@@ -12005,3 +12005,77 @@ balance, the workspace's spend limit or the key), which the API reports as a 400
   and checks the shape (model, effort, cap, closed objects, no unsupported keyword, the format, the size).
 - Rows S971 to S975.
 
+
+## Part 10, head's message 66: the model side of the screens (2026-12-17)
+
+The server side of messages 65, 65a and 66, built beside the app's screens (the app's part is in its own plan). The
+departures and the questions for the head are in `.scratch/for-build-chat/orchestration-questions-4.md` (45 to 62); the
+owner's redeploy and six-night run are in `.scratch/for-build-chat/orchestration-redeploy-live9.md`. Nothing in `app/` or
+`server/instructions/` was changed (R7); nothing was committed.
+
+- **The opening's rounds.** `turns.ts` knows two kinds, `round` (three numbered questions, each with E's kind, an
+  acknowledgement or null, one answer) and `bridge`; at most three rounds, one bridge, none after it, no bridge after a
+  round that asked a bridge-kind question. `rounds-live.ts` composes a round: E (round one always; rounds two and three
+  only when E says the reply brought something new, a span answered beyond the program's "I don't know" list, and E
+  returned a round), its answer read by the exact rules (previous whole, spans and new images in the reply, three
+  numbered questions, kinds, at most two sentences, one `?` ending it, thirty words, the anchor letter for letter in its
+  source, naming by kind, "or something else" for a feeling, the returning word and a date, one danger room, none asked
+  before, the lists and first-person floors with the inventory exempt), then E-check (Opus in B), composed again once
+  with ids and clauses; failing twice means no round. A reply that is only a "nothing" word asks E nothing. `opening-live.ts`
+  runs C, the rounds, G, the chain and the bridge (only if no round asked one); Swedish nights ask no round. F, the stance
+  and asking turns, `no_yield` and the stood-out turn are gone with their rows.
+- **The phone's returning match.** `returning.ts`: `returning` on `/opening` and `/questions` only, at most 10 items of
+  `{word, dates}`, a word of at most 80 characters on one line, one to three distinct ISO dates; anything else is 400.
+  `steps-table.ts` loads steps.json's `payload_never` strictly; `test/payload-never.test.ts` enforces it (a key per route,
+  the match's shape, no kept line in a prompt).
+- **The reflective questions.** `POST /questions` (`questions-live.ts`, `door.ts`, `handler.ts`): request `{lang, dreams,
+  readings, series?, writes, reflection, turns?, inventory?, returning?}`, read nights only (400 with no non-decline
+  reading); V, the exact rules (three numbered questions, `draws_on`, a reading label shown tonight and named, the
+  phone's returning match with its word and a date, at most two sentences, one `?`, thirty words, no TECH·3 word or
+  banned word outside quotation marks, the first-person floor), V-check (Opus in B), composed again once; failing twice
+  answers 200 `{questions: null}`, never an error (`questionsLeftOut 2`). The testers' server answers three
+  `[STAND-IN · question n]` lines. `/reflection` takes one more optional key, `questions` (three strings, read nights
+  only), which U-read is given as `reflective_questions`; the server caps and counts nothing.
+- **Setup B.** E-check, V-check, U-check and N-check are Opus in the table; `provisional.ts` still lists only
+  U-unread-check. `LETTER_STEPS` gained V and V-check at the end (no logged place moved); the log gained
+  `questionsGiven`, `questionsRefused`, `questionsFailed`, `questionsLeftOut`.
+- **The script.** `scripts/night.ts` answers each round from `scripted.answers.rounds`, then the bridge, the readings,
+  the first reflection, `/questions` and, where three came, the response to the one answer (`from` the second write,
+  `given` the reflections shown). The fixtures' `scripted` changed shape (invented). `ROUTES` gained `questions`
+  (place 4); the diagnosis's own retry place is now 5.
+- **Checks.** `npm run check` clean; `npm test` 922 of 922. Rows: `tool/server_rows_66.py`, chained after
+  `server_rows_64.py` (RETIRED 38: the old turn kinds, F, the stood-out and stance paths; REPOINTED 8: S337, S378, S426,
+  S574, S647, S652, S654, S663; NEW S976 to S1112 less S1050, 133 rows), 141 rows run, all caught after seven were
+  corrected (six mutations that did not compile or named a renamed test, one equivalent row dropped). Test names
+  shortened for G4 (D184) in this task; G4 checked over the untracked files with `--walk`.
+- **Not done.** No handler-level live test of `/questions` (parts covered by the door, `questions-live` and live-fills
+  tests); `.scratch/live9` is not run (the owner's); the full mutation run (D126) is for the merge.
+
+### Part 10, the app's side of the rounds and the close (head's messages 65, 65a, 66, 67)
+
+Built in the app (`app/`), test-first, targeted rows A1739 to A1777 and the repaired rows of earlier tasks.
+
+- **The opening.** `Turn` gains a `round` kind: one to three questions with their kinds (E's ten) and an optional plain
+  acknowledgement, answered once. Up to three rounds; a fourth from the server is dropped. `RoundTurn` shows the
+  acknowledgement as a plain app line, then `NumberedQuestions` (1., 2., 3.), on the interpretation page and on the
+  night's page. The reply is one bubble. Interpret Now is as it was, at every point.
+- **The close.** `Close.questions` (exactly three, once met) and `Close.responses` (at most one per write, only with the
+  questions). `CloseSession` asks `/questions` after the first reflection, or after the invitations where none shows
+  (message 67). Every write after them gets a response: no cap, none of the three reflections, whatever the app's part.
+  W21 keeps parts 1 and 3; W21's second state and W23 are not shown.
+- **A reading's dream.** `Reading.dream` (from 0) is kept; on a night of several dreams `dreamLabel` shows the pending
+  line MP·110 (the placeholder `[MP·110] n` until it is filed) under the tradition's name; the arc and a one-dream
+  night show none.
+- **Data (item 4).** What the phone's match needs: tonight's inventory words (the opening state's `images[].word`, kept
+  from the first `/opening` answer) and the other nights' dreams and dates (the journal's own files). `returningFor`
+  makes the match when a request is built: each inventory word as a whole word, any case, in an earlier night's
+  dreams, with that night's spelling (the latest) and at most three dates (`YYYY-MM-DD`, latest first); at most ten
+  words. Only `[{word, dates}]` leaves the phone, on `/opening` (from round 2), `/questions` and nowhere else. It is
+  **not a storage change**: nothing is stored, the match is live, and deleting a night removes it from every later match
+  (R11). Recurrence was off in this branch (D182) and this does not turn it on: no count, no flag, no list is kept.
+- **The wire.** `/opening` turns carry rounds as `{kind:'round', questions:[{n,kind,question}], acknowledgement,
+  answer}`; the answer is `next: {kind:'round', line:null, image:null, questions:[{kind,question}], acknowledgement}`.
+  `/questions` takes `lang, dreams, readings, series?, turns, writes, reflection, returning?, inventory?` and answers
+  `{questions: 3 | null, usage}`. `/reflection` takes the three `questions` once asked, and `given` 0..2.
+- **Storage.** Format version 6, this branch's one storage change (main is at 5); every new key is optional in 6.
+- **Questions.** `.scratch/for-build-chat/orchestration-questions-5.md`, 63 to 72.

@@ -149,6 +149,29 @@ export const phraseFloor = (fileText: string): readonly string[] =>
     .map((p) => p.replace(/"/g, '').trim().toLowerCase())
     .filter((p) => p !== '');
 
+/**
+ * What may never cross the wire (steps.json, top-level `payload_never`; head's message 66): the table's own list of the
+ * things no request or prompt holds, loaded strictly: a list of non-blank strings, none twice, at least one. The build
+ * enforces it where the requests are read and the prompts made (test/payload-never.test.ts); this only reads the list.
+ */
+export function parsePayloadNever(text: string): readonly string[] {
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = null;
+  }
+  const list = record(parsed)['payload_never'];
+  if (!Array.isArray(list) || list.length === 0 || list.some((x) => typeof x !== 'string' || x.trim() === '')) return bad();
+  if (new Set(list).size !== list.length) return bad();
+  return Object.freeze([...(list as string[])]);
+}
+
+/** The payload-never list in [dir], the instructions folder; a missing file or list is an error. */
+export function readPayloadNever(dir: URL): readonly string[] {
+  return parsePayloadNever(readFileSync(new URL(TABLE, dir), 'utf8'));
+}
+
 /** The table in [dir], the instructions folder; a missing file is an error. */
 export function readTable(dir: URL): readonly TableStep[] {
   return parseTable(readFileSync(new URL(TABLE, dir), 'utf8'));

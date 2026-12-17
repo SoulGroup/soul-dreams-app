@@ -20,7 +20,7 @@ const system = (id: string): string => {
   if (entry === undefined) throw new Error('no-entry');
   return systemOf(entry, file, inserts.marks);
 };
-const t = (kind: Turn['kind'], answer: string): Turn => ({ kind, line: null, image: null, answer });
+const t = (answer: string): Turn => ({ kind: 'round', questions: [{ n: 1, kind: 'detail', question: '[question]' }], acknowledgement: null, answer });
 
 test("the bridge fills I's file, one other image to a line", async () => {
   const answers = scripted({
@@ -33,13 +33,26 @@ test("the bridge fills I's file, one other image to a line", async () => {
     filledIn(system(id), more?.fills ?? {});
     return answers.ask(id, words, more);
   };
-  const night: Night = { lang: 'en', dreams: ['a door in the field. the bell rang. a cat sat'], turns: [t('stoodOut', 'a door, mostly'), t('stance', 'x'), t('asking', 'y')], seed: 7 };
+  const night: Night = { lang: 'en', dreams: ['a door in the field. the bell rang. a cat sat'], turns: [t('a door, mostly')], seed: 7 };
   const images = [{ word: 'a door', dream: 1 }, { word: 'the bell', dream: 1 }, { word: 'a cat', dream: 1 }];
-  const state = { ...freshState(), images, shape: 'full' as const, stop: 'no_yield' as const, f: 'unjudged' as const };
+  const state = { ...freshState(), images, shape: 'full' as const, stop: 'composition_failed' as const };
   const rules = (id: string): string => filledIn(system(id), { other_images: 'the bell\na cat' });
-  const opened = await openLive(ask, night, state, { marks: inserts.marks, rulesOf: (id) => system(id) });
+  const opened = await openLive(ask, night, state, { marks: inserts.marks, rulesOf: (id) => system(id), nothing: [], labels: [], firstPerson: { exact: [], anyCase: [] }, recompose: { file: '{{broken_rules}}', rules: {} } });
   assert.deepEqual(opened.next, { kind: 'bridge', line: 'What does a door touch?', image: 'a door' });
   assert.deepEqual(answers.asked.find((a) => a.id === 'I')?.more?.fills, { other_images: 'the bell\na cat' });
   const check = JSON.parse(answers.asked.find((a) => a.id === 'I-check')?.words ?? '{}');
   assert.equal(check.rules, rules('I'));
+});
+
+// Head's message 66: E, E-check, V and V-check build from the copies with nothing left unfilled, and E and V carry the
+// founder's TECH·3 list; the rules each check is given are its composing file's own built prompt.
+test('the rounds and the reflective questions build whole from the copies', () => {
+  for (const id of ['E', 'E-check', 'V', 'V-check']) {
+    const text = system(id);
+    assert.equal(/⟨[^⟩]*⟩/.test(text), false, id);
+    assert.equal(/\{\{[a-z_]+\}\}/.test(text), false, id);
+  }
+  const list = inserts.marks['TECH·3 English'] ?? '';
+  assert.notEqual(list, '');
+  for (const id of ['E', 'V']) assert.ok(system(id).includes(list), id);
 });

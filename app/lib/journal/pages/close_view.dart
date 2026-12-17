@@ -41,6 +41,7 @@ import '../../design/palette.dart';
 import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
 import '../../readings/close.dart';
+import '../../readings/questions.dart' show QuestionSource;
 import '../../recording/recording.dart';
 import '../../words/lines.g.dart';
 import '../journal.dart';
@@ -115,6 +116,7 @@ List<Widget> flowOf(
   required List<String> sent,
   bool before = false,
   GlobalKey? first,
+  int reflectionBase = 0,
 }) {
   final out = <Widget>[];
   var w = 0;
@@ -132,7 +134,7 @@ List<Widget> flowOf(
       continue;
     }
     final given = reflections[r];
-    final key = CloseView.reflectionKey(r, before: before);
+    final key = CloseView.reflectionKey(reflectionBase + r, before: before);
     // A stored reflection with no text shows nothing, never W22 (D201, question 29).
     if (given.text == null) {
       r++;
@@ -173,8 +175,10 @@ class CloseView extends StatefulWidget {
     this.capture,
     this.recording,
     this.reflection,
+    this.questions,
   });
 
+  static const questionsKey = Key('close-questions');
   static const pressKey = Key('close-press');
   static const seriesLabelKey = Key('close-series-label');
   static const seriesKey = Key('close-series');
@@ -186,7 +190,6 @@ class CloseView extends StatefulWidget {
   static const stateKey = Key('close-state');
   static const promiseKey = Key('close-promise');
   static const waitKey = Key('close-wait');
-  static const doneKey = Key('close-done');
 
   /// Invitation [kind]'s line, and the dreamer's answer to it.
   static Key askedKey(AskKind kind) => ValueKey('close-asked-${kind.name}');
@@ -220,6 +223,9 @@ class CloseView extends StatefulWidget {
 
   /// Set on the close's first reflection, for the Reflection jump.
   final GlobalKey? reflection;
+
+  /// Where the three reflective questions come from (head's message 65); null: the close has none.
+  final QuestionSource? questions;
 
   @override
   State<CloseView> createState() => _CloseViewState();
@@ -264,6 +270,7 @@ class _CloseViewState extends State<CloseView> {
       id: widget.id,
       reflect: widget.reflect,
       capture: widget.capture,
+      questions: widget.questions,
     )..addListener(_changed);
     _atFoot = widget.atFoot;
     unawaited(_session.start());
@@ -470,7 +477,21 @@ class _CloseViewState extends State<CloseView> {
           KeyedSubtree(key: CloseView.answerKey(a.kind), child: DreamBubble(words, onTap: () {})),
         ],
       ],
-      if (close != null)
+      if (close != null && close.questions.isNotEmpty) ...[
+        // The reflection first, then the three questions numbered, then each answer with its response (head's
+        // messages 65 and 65a): the responses are not among the three reflections.
+        ...flowOf(p, writes: const [], reflections: close.reflections, dreams: n.dreams, sent: responseOf(close), first: widget.reflection),
+        const SizedBox(height: Spacing.turnApp),
+        KeyedSubtree(key: CloseView.questionsKey, child: NumberedQuestions(close.questions, response: true)),
+        ...flowOf(
+          p,
+          writes: close.writes,
+          reflections: close.responses,
+          dreams: n.dreams,
+          sent: responseOf(close),
+          reflectionBase: close.reflections.length,
+        ),
+      ] else if (close != null)
         ...flowOf(
           p,
           writes: close.writes,
@@ -483,15 +504,13 @@ class _CloseViewState extends State<CloseView> {
         const SizedBox(height: Spacing.turnApp),
         _heardLine(CloseView.waitKey, Lines.AI_5.text(appLanguage), StandIns.voiceApp(p.text)),
       ],
-      if (close != null && close.reflections.length >= maxReflections) ...[
-        const SizedBox(height: Spacing.turnApp),
-        _app(Lines.W23.parts(appLanguage)[0], p, key: CloseView.doneKey),
-      ],
-      if (space || added) ...[
+      // W21: "will still respond" while reflections remain, "entered into the Journal" once added; its second
+      // state and W23's lines are retired (head's message 65a).
+      if (added || space && (close!.questions.isNotEmpty || !_session.ended)) ...[
         const SizedBox(height: Spacing.turnApp),
         _heardLine(
           CloseView.stateKey,
-          Lines.W21.parts(appLanguage)[added ? 2 : (_session.ended ? 1 : 0)],
+          Lines.W21.parts(appLanguage)[added ? 2 : 0],
           TypeRoles.button.style(p.text),
         ),
       ],
@@ -538,12 +557,6 @@ class _CloseViewState extends State<CloseView> {
       if (_session.reflecting) ...[
         const SizedBox(height: Spacing.turnApp),
         _heardLine(CloseView.waitKey, Lines.AI_8.text(appLanguage), StandIns.voiceApp(p.text)),
-      ],
-      if (_session.ended) ...[
-        const SizedBox(height: Spacing.turnApp),
-        _app(Lines.W23.parts(appLanguage)[1], p, key: CloseView.doneKey),
-        const SizedBox(height: Spacing.turnApp),
-        _heardLine(CloseView.stateKey, Lines.W21.parts(appLanguage)[3], TypeRoles.button.style(p.text)),
       ],
       const SizedBox(height: StandIns.gap),
       _fieldBox(p, Lines.MP_19.parts(appLanguage)[1]),

@@ -13,7 +13,8 @@ import type { Lines, State } from './opening-live.ts';
 import { isSeed, stateOf } from './opening-live.ts';
 import { type Ask, type Lang, READING_BODY_LIMIT } from './reading.ts';
 import { safeLog } from './safe-log.ts';
-import { type Kind, type Next, NEXT_KINDS, type Turn, follows, shaped, turnsOf } from './turns.ts';
+import { type Returning, returningOf } from './returning.ts';
+import { askedOf, type Kind, type Next, NEXT_KINDS, type Turn, follows, shaped, turnsOf } from './turns.ts';
 
 export { NEXT_KINDS, follows };
 
@@ -33,6 +34,8 @@ export interface OpeningRequest extends MirrorRequest {
   readonly state?: State;
   /** The night's seed, drawn once on the phone (head's message 50, item 5). */
   readonly seed?: number;
+  /** The phone's own match for what returns from earlier nights (returning.ts): a word and its dates, nothing else of any earlier night. */
+  readonly returning?: readonly Returning[];
 }
 
 type Parsed<T> = { readonly request: T } | { readonly refused: 400 | 413 };
@@ -65,18 +68,21 @@ export function parseMirror(body: string): Parsed<MirrorRequest> {
 
 /** One night's opening request, as sent; or the status that refuses it. */
 export function parseOpening(body: string): Parsed<OpeningRequest> {
-  const json = objectOf(body, ['lang', 'dreams', 'turns', 'kept', 'state', 'seed']);
+  const json = objectOf(body, ['lang', 'dreams', 'turns', 'kept', 'state', 'seed', 'returning']);
   if (typeof json === 'number') return { refused: json };
   const turns = turnsOf(json['turns']);
   const { kept = [] } = json;
   if (turns === null || !strings(kept)) return { refused: 400 };
   if ('seed' in json && !isSeed(json['seed'])) return { refused: 400 };
+  const returning = 'returning' in json ? returningOf(json['returning']) : undefined;
+  if (returning === null) return { refused: 400 };
   const request = {
     lang: json['lang'] as Lang,
     dreams: json['dreams'] as string[],
     turns,
     kept,
     ...('seed' in json ? { seed: json['seed'] as number } : {}),
+    ...(returning === undefined ? {} : { returning }),
   };
   if (!('state' in json)) return { request };
   const state = stateOf(json['state']);
@@ -157,13 +163,23 @@ export function splitsOf(text: string, count: number): Split[] {
 }
 
 const NEXT_KEYS = ['image', 'kind', 'line'].join();
+const ROUND_NEXT_KEYS = ['acknowledgement', 'image', 'kind', 'line', 'questions'].join();
 
 /** The model's text as the next turn, whole; or null. */
 export function parseNext(text: string): Next | null {
   const next = answerOf(text, 'next');
-  if (typeof next !== 'object' || next === null || Object.keys(next).sort().join() !== NEXT_KEYS) return null;
+  if (typeof next !== 'object' || next === null) return null;
+  const keys = Object.keys(next).sort().join();
   const { kind, line, image } = next as Record<string, unknown>;
   if (!(NEXT_KINDS as readonly unknown[]).includes(kind) || !shaped(kind as Kind, line, image)) return null;
+  if (kind === 'round') {
+    const { questions, acknowledgement } = next as Record<string, unknown>;
+    const asked = askedOf(questions);
+    if (keys !== ROUND_NEXT_KEYS || asked === null) return null;
+    if (acknowledgement !== null && (typeof acknowledgement !== 'string' || acknowledgement.trim() === '')) return null;
+    return { kind: 'round', line: null, image: null, questions: asked, acknowledgement: acknowledgement as string | null };
+  }
+  if (keys !== NEXT_KEYS) return null;
   return { kind: kind as Next['kind'], line: line as string | null, image: image as string | null };
 }
 
@@ -233,21 +249,17 @@ const ZERO = Object.freeze({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })
 export const STAND_IN_IMAGE = '[STAND-IN · image]';
 
 /**
- * The opening's stand-in (head's message 33): from the turns' kinds alone,
- * never a word, the next turn: what stood out and the framing lines with
- * no line (the founder's stand-ins show), two placeholder questions,
- * marked, then the bridge with a placeholder image, then the readings.
+ * The opening's stand-in (head's message 33; message 66): from the turns' kinds alone, never a word, the next turn:
+ * two rounds of three placeholder questions, marked, then the bridge with a placeholder image, then the readings.
  */
 export function standInNext(kinds: readonly Kind[]): Next {
   const last = kinds.at(-1);
-  const asked = kinds.filter((k) => k === 'question').length;
-  if (last === undefined) return { kind: 'stoodOut', line: null, image: null };
-  if ((last === 'stoodOut' || last === 'question') && asked < 2) {
-    return { kind: 'question', line: `[STAND-IN · question ${asked + 1}]`, image: null };
+  const asked = kinds.filter((k) => k === 'round').length;
+  if (last === undefined || (last === 'round' && asked < 2)) {
+    const questions = [1, 2, 3].map((n) => ({ kind: 'detail' as const, question: `[STAND-IN · question ${n}]` }));
+    return { kind: 'round', line: null, image: null, questions, acknowledgement: null };
   }
-  if (last === 'stoodOut' || last === 'question') return { kind: 'stance', line: null, image: null };
-  if (last === 'stance') return { kind: 'asking', line: null, image: null };
-  if (last === 'asking') return { kind: 'bridge', line: null, image: STAND_IN_IMAGE };
+  if (last === 'round') return { kind: 'bridge', line: null, image: STAND_IN_IMAGE };
   return { kind: 'readings', line: null, image: null };
 }
 

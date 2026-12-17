@@ -109,65 +109,53 @@
       ]
     }
   ],
-  "scriptedAbout": "What the dreamer says in the whole-night script (scripts/night.ts), one set to a night, by its key: an answer to each kind of turn (the questions in the order asked, the last one again if more come) and the words written at the close. Invented, like everything here.",
+  "scriptedAbout": "What the dreamer says in the whole-night script (scripts/night.ts), one set to a night, by its key: one answer to each round of the opening's questions (in the order asked, the last one again if more come), an answer to the bridge, the words written after the readings, and one answer to the three reflective questions. Invented, like everything here.",
   "scripted": {
     "two-dreams-en": {
       "answers": {
-        "stoodOut": "The lamp turning at noon.",
-        "question": ["It felt endless, the field getting wider.", "The jar that would not close, mostly."],
-        "stance": "Curious, and a little tired.",
-        "asking": "I wonder what the jar is about.",
-        "bridge": "Maybe the new job, a lot of small things to sort."
+        "rounds": ["The lamp turning at noon.", "It felt endless, the field getting wider.", "The jar that would not close, mostly."],
+        "bridge": "Maybe the new job, a lot of small things to sort.",
+        "reflective": "The jar, I think. I never close things properly."
       },
       "writes": ["The lighthouse stayed with me all morning."]
     },
     "framed-opening-en": {
       "answers": {
-        "stoodOut": "The staircase made of water.",
-        "question": ["I was calm, carried along.", "The library felt very old and quiet."],
-        "stance": "Rested, I think.",
-        "asking": "Why would a boat be made of paper?",
-        "bridge": "Walking to work in the cold, maybe."
+        "rounds": ["The staircase made of water.", "I was calm, carried along.", "The library felt very old and quiet."],
+        "bridge": "Walking to work in the cold, maybe.",
+        "reflective": "The staircase, mostly. I was not afraid of it."
       },
       "writes": ["I keep thinking about the quiet library."]
     },
     "one-dream-sv": {
       "answers": {
-        "stoodOut": "Citronträden i vagnarna.",
-        "question": ["Det luktade friskt och sött.", "Tågen var helt genomskinliga."],
-        "stance": "Nyfiken och lite sömnig.",
-        "asking": "Varför just glas?",
-        "bridge": "Kanske flytten och den nya lägenheten."
+        "rounds": ["Citronträden i vagnarna.", "Det luktade friskt och sött.", "Tågen var helt genomskinliga."],
+        "bridge": "Kanske flytten och den nya lägenheten.",
+        "reflective": "Det var nog citronerna. De kändes som hemma."
       },
       "writes": ["Jag tänker på citronerna hela morgonen."]
     },
     "named-three-dreams-sv": {
       "answers": {
-        "stoodOut": "Trappan av glas.",
-        "question": ["Jag var inte rädd, bara förvånad.", "Nyckeln passade överallt."],
-        "stance": "Lugn men vaken.",
-        "asking": "Vad öppnar nyckeln egentligen?",
-        "bridge": "Kanske att vi fick en hund, allt är nytt."
+        "rounds": ["Trappan av glas.", "Jag var inte rädd, bara förvånad.", "Nyckeln passade överallt."],
+        "bridge": "Kanske att vi fick en hund, allt är nytt.",
+        "reflective": "Nyckeln, tror jag. Den var tung i handen."
       },
       "writes": ["Jag skrev ner trappan så att jag inte glömmer den."]
     },
     "long-dream-en": {
       "answers": {
-        "stoodOut": "The tortoises with the lanterns.",
-        "question": ["Nobody looked up, which was strange.", "The bell was always out of reach."],
-        "stance": "Restless, honestly.",
-        "asking": "Why did the oranges keep changing colour?",
-        "bridge": "The exam on Friday, I suppose."
+        "rounds": ["The tortoises with the lanterns.", "Nobody looked up, which was strange.", "The bell was always out of reach."],
+        "bridge": "The exam on Friday, I suppose.",
+        "reflective": "The bell. I kept wanting to be the one who rang it."
       },
       "writes": ["I woke up still reaching for the bell."]
     },
     "one-telling-three-dreams-en": {
       "answers": {
-        "stoodOut": "The fox selling umbrellas.",
-        "question": ["The cups full of sand bothered me most.", "The paper train felt light and quick."],
-        "stance": "Amused, a bit unsettled.",
-        "asking": "Where was the train going?",
-        "bridge": "Nothing in particular from the week."
+        "rounds": ["The fox selling umbrellas.", "The cups full of sand bothered me most.", "The paper train felt light and quick."],
+        "bridge": "Nothing in particular from the week.",
+        "reflective": "The umbrellas. I laughed when I woke up."
       },
       "writes": ["Three dreams in one night, and I wrote them all down."]
     }

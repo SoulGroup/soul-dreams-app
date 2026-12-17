@@ -211,6 +211,31 @@ void main() {
     expect(find.text(Lines.MP_29.text(Lang.en)), findsOneWidget);
   });
 
+  testWidgets("a reading's dream label: several dreams only, never the arc", (tester) async {
+    final named = [Reading(0, '[one]', dream: 1), Reading(1, '[two]', dream: 0), Reading(2, '[arc]', kind: ReadingKind.arc)];
+    await open(tester, read: isRead, readings: named);
+    tester.view.physicalSize = const Size(1170, 9000);
+    await tester.pumpAndSettle();
+    final label = ReadingBubble.dreamKey;
+    expect(find.descendant(of: find.byKey(NightPage.readingKey(0)), matching: find.byKey(label)), findsOneWidget);
+    expect(find.descendant(of: find.byKey(NightPage.readingKey(1)), matching: find.byKey(label)), findsOneWidget);
+    expect(find.descendant(of: find.byKey(NightPage.readingKey(2)), matching: find.byKey(label)), findsNothing);
+    expect(find.descendant(of: find.byKey(NightPage.readingKey(0)), matching: find.text(dreamLabel(named[0], n.dreams.length, Lang.en)!)), findsOneWidget);
+    // Under the tradition's name, above its words.
+    final pill = tester.getRect(find.descendant(of: find.byKey(NightPage.readingKey(0)), matching: find.byKey(ReadingBubble.labelKey)));
+    final small = tester.getRect(find.descendant(of: find.byKey(NightPage.readingKey(0)), matching: find.byKey(label)));
+    final words = tester.getRect(find.descendant(of: find.byKey(NightPage.readingKey(0)), matching: find.text('[one]')));
+    expect(small.top, greaterThan(pill.bottom));
+    expect(words.top, greaterThan(small.bottom));
+  });
+
+  testWidgets('a night of one dream shows no dream label', (tester) async {
+    await open(tester, read: isRead, key: 'one-dream-sv', readings: [Reading(0, '[one]', dream: 0)]);
+    tester.view.physicalSize = const Size(1170, 9000);
+    await tester.pumpAndSettle();
+    expect(find.byKey(ReadingBubble.dreamKey), findsNothing);
+  });
+
   testWidgets('"Dreams" is heard as a heading', (tester) async {
     final handle = tester.ensureSemantics();
     await open(tester);

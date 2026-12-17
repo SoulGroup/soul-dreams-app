@@ -111,6 +111,12 @@ export const LOG_EVENTS = [
   'readingTimed',
   // The schema test call (scripts/schemas-call.ts): the schema's place, the failure code (0 none). Numbers only.
   'schemaCalled',
+  // The reflective questions (head's message 66): given (with 1 where three were composed, 0 where none), refused (with
+  // its status), failed (with the failure's code), left out after two tries (the tries). Numbers only.
+  'questionsGiven',
+  'questionsRefused',
+  'questionsFailed',
+  'questionsLeftOut',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

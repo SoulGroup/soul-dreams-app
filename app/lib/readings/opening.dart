@@ -26,6 +26,8 @@ import '../journal/night.dart';
 import '../words/lines.g.dart';
 import 'correction.dart';
 import 'readings.dart';
+import 'questions.dart';
+import '../journal/returning.dart';
 import 'usage.dart';
 
 /// Step A's split of the recording at [recording] into its dreams (D176;
@@ -101,13 +103,16 @@ typedef CorrectionAnswer = ({List<Op> ops, String unapplied, List<ModelUsage>? u
 /// What the opening sends our server: the mirror, each turn and, where a
 /// build has the mirror's correction, [correct] (step B).
 final class OpeningSend {
-  const OpeningSend({required this.mirror, required this.next, this.correct});
+  const OpeningSend({required this.mirror, required this.next, this.correct, this.questions});
 
   final Future<MirrorAnswer> Function(Map<String, Object?> body) mirror;
   final Future<NextAnswer> Function(Map<String, Object?> body) next;
 
   /// The correction at the mirror; null where a build has none.
   final Future<CorrectionAnswer> Function(Map<String, Object?> body)? correct;
+
+  /// Where the close's three reflective questions come from; null: the close has none.
+  final QuestionSource? questions;
 }
 
 const _mirrorKeys = {'dreams', 'usage'};
@@ -115,6 +120,8 @@ const _splitKeys = {'recording', 'starts'};
 const _nextKeys = {'next', 'usage'};
 const _correctionKeys = {'ops', 'unapplied', 'usage'};
 const _turnKeys = {'kind', 'line', 'image'};
+const _roundTurnKeys = {'kind', 'line', 'image', 'questions', 'acknowledgement'};
+const _questionKeys = {'kind', 'question'};
 final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
 
 /// The mirror's request: the night's language and its dreams in words.
@@ -122,11 +129,12 @@ Map<String, Object?> mirrorRequest(Night night) => {'lang': night.lang.name, 'dr
 
 /// A turn's request: the dreams, the turns answered, and [kept] only when
 /// given (Life Context on).
-Map<String, Object?> openingRequest(Night night, List<String>? kept) => {
+Map<String, Object?> openingRequest(Night night, List<String>? kept, [List<Returning> returning = const []]) => {
   'lang': night.lang.name,
   'dreams': night.dreams,
   'turns': turnsOf(night.opening ?? Opening()),
   'kept': ?kept,
+  if (returning.isNotEmpty) 'returning': returningJson(returning),
   'state': ?night.opening?.state,
   'seed': ?night.seed,
 };
@@ -172,13 +180,16 @@ Future<MirrorAnswer> postMirror(
 }
 
 // The next turn in [x], or (null,) for the readings; null when it is
-// neither.
+// neither. A round holds its questions with their kinds and its plain
+// acknowledgement, or null (head's message 66).
 (Next,)? _nextOf(Object? x) {
-  if (x is! Map<String, Object?> || !setEquals(x.keys.toSet(), _turnKeys)) return null;
+  if (x is! Map<String, Object?>) return null;
+  if (x['kind'] == TurnKind.round.name) return _roundOf(x);
+  if (!setEquals(x.keys.toSet(), _turnKeys)) return null;
   if (x case {'kind': final String kind, 'line': final String? line, 'image': final String? image}) {
     if (kind == 'readings') return line == null && image == null ? (null,) : null;
     final k = TurnKind.values.where((v) => v.name == kind).firstOrNull;
-    if (k == null) return null;
+    if (k == null || k == TurnKind.round) return null;
     try {
       return (Turn(k, line: line, image: image),);
     } on ArgumentError {
@@ -186,6 +197,29 @@ Future<MirrorAnswer> postMirror(
     }
   }
   return null;
+}
+
+(Next,)? _roundOf(Map<String, Object?> x) {
+  if (!setEquals(x.keys.toSet(), _roundTurnKeys) || x['line'] != null || x['image'] != null) return null;
+  final qs = x['questions'];
+  final ack = x['acknowledgement'];
+  if (qs is! List<Object?> || ack != null && ack is! String) return null;
+  final questions = <String>[];
+  final kinds = <String>[];
+  for (final q in qs) {
+    if (q is! Map<String, Object?> || !setEquals(q.keys.toSet(), _questionKeys)) return null;
+    if (q case {'kind': final String kind, 'question': final String text}) {
+      questions.add(text);
+      kinds.add(kind);
+    } else {
+      return null;
+    }
+  }
+  try {
+    return (Turn(TurnKind.round, questions: questions, kinds: kinds, acknowledgement: ack as String?),);
+  } on ArgumentError {
+    return null;
+  }
 }
 
 /// Sends [body] to [server]'s /opening; completes with the next turn. A
@@ -238,6 +272,11 @@ OpeningSend liveOpening({
   final on = server.isNotEmpty && _betaShape.hasMatch(betaKey);
   Uri at() => on ? Uri.parse(server) : throw const ReadingFailure(-2);
   return OpeningSend(
+    questions: (night, returning) async {
+      final body = questionsRequest(night, returning);
+      if (body == null) return null;
+      return postQuestions(at(), betaKey, body, strictUsage: strictUsage);
+    },
     mirror: (body) async {
       final a = await postMirror(at(), betaKey, body, strictUsage: strictUsage);
       return (dreams: a.dreams, splits: a.splits, usage: keepUsage ? a.usage : null, lines: a.lines);
@@ -281,8 +320,8 @@ String lineOf(Turn turn, Lang lang) =>
       TurnKind.stance => Lines.W3.text(lang),
       TurnKind.asking => Lines.W4.text(lang),
       TurnKind.bridge => Lines.W5(pointedImage: turn.image!).text(lang),
-      // A question always has its line (Turn).
-      TurnKind.question => throw StateError('question'),
+      // A question always has its line (Turn); a round shows its questions numbered, never one line.
+      TurnKind.question || TurnKind.round => throw StateError('question'),
     };
 
 /// Where a session stands.
@@ -549,12 +588,15 @@ final class Session extends ChangeNotifier {
     final n = _night!;
     final NextAnswer answer;
     try {
-      answer = await send.next(openingRequest(n, await reader.kept()));
+      answer = await send.next(openingRequest(n, await reader.kept(), returningFor(n, await journal.newestFirst())));
     } on Object catch (e) {
       return _fail(LogEvent.openingFailed, [1, e is ReadingFailure ? e.status : -3]);
     }
     if (_closed) return;
-    final next = answer.next;
+    // A fourth round is never kept: three at most (head's message 65), whatever the server says.
+    final next = answer.next?.kind == TurnKind.round && o.turns.where((t) => t.kind == TurnKind.round).length >= maxRounds
+        ? null
+        : answer.next;
     if (next == null) {
       // The order's first turn is always asked (O12); "readings" before it
       // is not an opening, and the night is not read without one (D170).

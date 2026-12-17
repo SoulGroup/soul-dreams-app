@@ -64,6 +64,8 @@ interface Common {
 
 export interface ReadNightRequest extends Common {
   readonly read: true;
+  /** The three reflective questions a write answers (message 66), where it follows them. */
+  readonly questions?: readonly string[];
   readonly readings: readonly SentReading[];
   readonly marks: readonly Mark[];
   readonly series: Series | null;
@@ -80,6 +82,10 @@ export type ParsedReflection = { readonly request: ReflectionRequest } | { reado
 /** Each kind's whitelist: every key required, no other allowed. */
 export const READ_KEYS = ['dreams', 'from', 'given', 'inventory', 'lang', 'marks', 'quoted', 'read', 'readings', 'series', 'writes'] as const;
 export const UNREAD_KEYS = ['dreams', 'from', 'given', 'inventory', 'lang', 'quoted', 'read', 'writes'] as const;
+
+/** The one optional key: the reflective questions the write answers, on a read night (head's message 66). */
+const QUESTIONS_KEY = 'questions';
+const QUESTION_LIMIT = 400;
 
 const READING_KEYS = ['kind', 'lens', 'text'].join();
 const SPAN_KEYS = ['end', 'reading', 'start'].join();
@@ -167,7 +173,11 @@ export function parseReflection(body: string): ParsedReflection {
   if (!record(json)) return { refused: 400 };
   const { read, lang, dreams, writes, from, given } = json;
   const keys = read === true ? READ_KEYS : read === false ? UNREAD_KEYS : null;
-  if (keys === null || keysOf(json) !== keys.join()) return { refused: 400 };
+  // A read night may add `questions`; no other night may.
+  const asked = read === true && QUESTIONS_KEY in json;
+  if (keys === null || keysOf(json) !== (asked ? [...keys, QUESTIONS_KEY].sort().join() : keys.join())) return { refused: 400 };
+  const questions = asked ? json[QUESTIONS_KEY] : undefined;
+  if (asked && (!Array.isArray(questions) || questions.length !== 3 || !questions.every((q) => filled(q) && q.length <= QUESTION_LIMIT))) return { refused: 400 };
   if (lang !== 'en' && lang !== 'sv') return { refused: 400 };
   if (!texts(dreams) || !texts(writes) || !place(from, writes.length)) return { refused: 400 };
   if (given !== 0 && given !== 1 && given !== 2) return { refused: 400 };
@@ -184,7 +194,7 @@ export function parseReflection(body: string): ParsedReflection {
   const series = seriesOf(json['series']);
   // Marks are not built yet (Q10): the key is sent, always empty.
   if (marks === null || marks.length > 0 || series === undefined) return { refused: 400 };
-  const request = { ...common, read: true as const, readings, marks, series, quoted: [] };
+  const request = { ...common, read: true as const, readings, marks, series, quoted: [], ...(asked ? { questions: questions as string[] } : {}) };
   const quoted = sitesOf(json['quoted'], quotableOf(request));
   return quoted === null ? { refused: 400 } : { request: { ...request, quoted } };
 }

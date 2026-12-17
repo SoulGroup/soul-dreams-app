@@ -173,7 +173,7 @@ test('a connection error is tried once more, by kind', async () => {
   assert.equal(calls, 2);
   assert.deepEqual(waited, [5000]);
   assert.deepEqual(kinds, ['TypeError UND_ERR_CONNECT_TIMEOUT']);
-  assert.deepEqual(lines, ['connectionRetry 4']);
+  assert.deepEqual(lines, ['connectionRetry 5']);
 });
 
 test('a second error, an answer or another error: no retry', async () => {

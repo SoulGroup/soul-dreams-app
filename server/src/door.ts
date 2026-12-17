@@ -21,6 +21,7 @@ import { type Mirrored, type MirrorRequest, type Opened, type OpeningRequest, pa
 import { PaintingFailure, paintingRefused, type Painted } from './painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from './parameter-names.ts';
 import { parseReading, type Read, type ReadingRequest } from './reading.ts';
+import { parseQuestions, type Questioned, type QuestionsRequest } from './questions-live.ts';
 import { parseReflection, type Reflected, type ReflectionRequest } from './reflection.ts';
 import { safeLog } from './safe-log.ts';
 import { SonioxFailure, type TemporaryKey } from './soniox.ts';
@@ -58,6 +59,8 @@ export interface DoorDeps {
   readonly openNight: (request: OpeningRequest) => Promise<Opened>;
   /** One hand-over's reflection or the empty case, and the call (D171). */
   readonly reflectNight: (request: ReflectionRequest) => Promise<Reflected>;
+  /** One read night's three reflective questions, or none where they failed twice, and the calls (message 66). */
+  readonly questionNight: (request: QuestionsRequest) => Promise<Questioned>;
   /** What the dreamer said at the mirror as operations, and the call (step B). */
   readonly correctNight: (request: CorrectionRequest) => Promise<Corrected>;
   readonly now: () => Date;
@@ -66,7 +69,7 @@ export interface DoorDeps {
 }
 
 const BEARER = 'Bearer ';
-const PATHS = new Set(['/', '/feedback', '/reading', '/painting', '/mirror', '/opening', '/reflection', '/correction']);
+const PATHS = new Set(['/', '/feedback', '/reading', '/painting', '/mirror', '/opening', '/reflection', '/questions', '/correction']);
 
 export function makeDoor(deps: DoorDeps): (event: DoorEvent) => Promise<Reply> {
   return async (event) => {
@@ -93,6 +96,7 @@ async function answer(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   if (path === '/mirror') return giveMirror(event, deps);
   if (path === '/opening') return giveOpening(event, deps);
   if (path === '/reflection') return giveReflection(event, deps);
+  if (path === '/questions') return giveQuestions(event, deps);
   if (path === '/correction') return giveCorrection(event, deps);
   return path === '/reading' ? giveReading(event, deps) : givePainting(event, deps);
 }
@@ -295,6 +299,29 @@ async function giveReflection(event: DoorEvent, deps: DoorDeps): Promise<Reply> 
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ reflection: reflected.reflection, left_out: reflected.leftOut === true, usage: reflected.usage }),
+  };
+}
+
+// One read night's reflective questions (message 66): the whitelisted request to V; 200 with the three questions or null
+// where they failed twice (never an error for that) and the calls; whether three came logged, never a word (R3).
+async function giveQuestions(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
+  const parsed = parseQuestions(bodyOf(event));
+  if ('refused' in parsed) {
+    safeLog('questionsRefused', [parsed.refused]);
+    return { statusCode: parsed.refused };
+  }
+  let questioned: Questioned;
+  try {
+    questioned = await deps.questionNight(parsed.request);
+  } catch (failure) {
+    safeLog('questionsFailed', [failureCode(failure)]);
+    return { statusCode: 502 };
+  }
+  safeLog('questionsGiven', [questioned.questions === null ? 0 : 1]);
+  return {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ questions: questioned.questions, usage: questioned.usage }),
   };
 }
 

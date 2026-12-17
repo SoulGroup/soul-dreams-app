@@ -127,6 +127,9 @@ abstract final class StandIns {
   static const bubblePadding = EdgeInsets.symmetric(horizontal: 30, vertical: 30);
   static const double bubbleGap = 12;
 
+  /// The width kept for a numbered question's numeral (head's message 65; TO TRY).
+  static const double questionNumber = 28;
+
   /// Inside the typing field, and around the typing screen's parts.
   static const fieldPadding = EdgeInsets.symmetric(horizontal: 20, vertical: 14);
   static const double gap = 20;

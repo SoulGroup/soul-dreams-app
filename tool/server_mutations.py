@@ -2530,6 +2530,11 @@ from server_rows_64 import applied as applied_64  # noqa: E402
 
 ROWS = applied_64(ROWS)
 
+# Head's message 66: the opening's rounds, the reflective questions, the returning match (server_rows_66.py).
+from server_rows_66 import applied as applied_66  # noqa: E402
+
+ROWS = applied_66(ROWS)
+
 
 def failed_names(output):
     # The names node:test marks as failed, and the files tsc names.

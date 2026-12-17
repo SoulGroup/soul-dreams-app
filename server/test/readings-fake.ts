@@ -53,8 +53,16 @@ export const state = (over: Partial<State> = {}): State => ({
   chosen: door,
   ...over,
 });
+/** [s] with an asking answered: the depth score's one for it (E's reading of a reply to a question of the kind asking). */
+export const asking = (s: State = state()): State => ({
+  ...s,
+  judged: [{ newImages: [], association: false, associationImage: null, asked: null, thanked: false, brought: true, asking: 'the bell' }],
+});
 export const one = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-export const t = (kind: Turn['kind'], answer: string): Turn => ({ kind, line: null, image: null, answer });
+export const t = (kind: Turn['kind'], answer: string): Turn =>
+  kind === 'round'
+    ? { kind, questions: [{ n: 1, kind: 'detail', question: '[question]' }], acknowledgement: null, answer }
+    : { kind, line: null, image: null, answer };
 export const request = (turns: Turn[] = [], s: State = state(), seed = 3) => ({ lang: 'en' as const, dreams, kept: [], turns, state: s, seed });
 
 export type Row = { label: string; fit: 'strong' | 'some' | 'little' | 'none'; image?: { word: string; dream: number }; evidence?: string[]; needs?: string[] };

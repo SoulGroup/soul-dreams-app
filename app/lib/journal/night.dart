@@ -75,6 +75,16 @@ const _beforeKeys = {'writes', 'reflections'};
 const _openKeys = {'mirror', 'built', 'turns', 'now', 'lines', 'state'};
 const _linesKeys = {'W1', 'W3', 'W4', 'MP21', 'MP22', 'W17'};
 const _turnKeys = {'kind', 'line', 'image', 'answer'};
+// A round's turn also holds its questions (the night's new shape; a file's other turns do not).
+const _roundKeys = {..._turnKeys, 'questions'};
+const _roundOptional = {'kinds', 'acknowledgement'};
+/// The kinds a round's question may have (E's output): kept so each answer is kept as what it is.
+const questionKinds = {
+  'figure', 'feeling', 'detail', 'image', 'follow_up', 'returning', 'stance', 'asking', 'bridge', 'danger_room',
+};
+// A reading may name its dream; a close may hold its reflective questions and the responses to the answers.
+const _dreamedKeys = {..._whyKeys, 'dream'};
+const _questionedKeys = {..._closedKeys, 'questions', 'responses'};
 const _usageKeys = {'step', 'model', 'input', 'output', 'cacheRead', 'cacheWrite', 'cost'};
 
 /// A new night's id: 128 bits from the system's secure source, as 32 hex
@@ -148,8 +158,9 @@ enum ReadingKind { reading, arc, decline }
 /// words, its [kind], and (from version 6, D183) its why-line, which W12
 /// heads, or null where it has none (a stand-in; a decline with no paragraph).
 final class Reading {
-  Reading(this.lens, this.text, {this.kind = ReadingKind.reading, this.why}) {
+  Reading(this.lens, this.text, {this.kind = ReadingKind.reading, this.why, this.dream}) {
     if (lens < 0) throw ArgumentError('lens');
+    if (dream != null && dream! < 0) throw ArgumentError('dream');
     if (text.isEmpty) throw ArgumentError('text');
     if (why != null && why!.trim().isEmpty) throw ArgumentError('why');
   }
@@ -159,12 +170,21 @@ final class Reading {
   final ReadingKind kind;
   final String? why;
 
-  @override
-  bool operator ==(Object other) =>
-      other is Reading && other.lens == lens && other.text == text && other.kind == kind && other.why == why;
+  /// The dream the reading is about, counted from 0 in the night's dreams; null where the server named none
+  /// (an arc, an older night's reading). A one-dream night shows none whatever it holds.
+  final int? dream;
 
   @override
-  int get hashCode => Object.hash(lens, text, kind, why);
+  bool operator ==(Object other) =>
+      other is Reading &&
+      other.lens == lens &&
+      other.text == text &&
+      other.kind == kind &&
+      other.why == why &&
+      other.dream == dream;
+
+  @override
+  int get hashCode => Object.hash(lens, text, kind, why, dream);
 }
 
 // At most one arc, and it is last (D171); at most three readings besides it.
@@ -310,9 +330,13 @@ final class ModelUsage {
 
 /// What the opening asks, in its order (O12; main-path.md, The Opening):
 /// what stood out, a question, the stance, the asking, the bridge.
-enum TurnKind { stoodOut, question, stance, asking, bridge }
+enum TurnKind { stoodOut, question, stance, asking, bridge, round }
 
 bool _blank(String text) => text.trim().isEmpty;
+
+/// The most questions a round holds, and the most rounds an opening has (head's message 65).
+const maxRound = 3;
+const maxRounds = 3;
 
 /// One turn of the opening: what the app asked and the dreamer's answer.
 /// [line] is the composed line, or null where the founder's stand-in for
@@ -320,7 +344,27 @@ bool _blank(String text) => text.trim().isEmpty;
 /// bridge has an [image], the word W5 names, and it has one when its line
 /// is the stand-in. [answer] is null while it waits for one.
 final class Turn {
-  Turn(this.kind, {this.line, this.image, this.answer}) {
+  Turn(this.kind, {
+    this.line,
+    this.image,
+    this.answer,
+    List<String> questions = const [],
+    List<String> kinds = const [],
+    this.acknowledgement,
+  })  : questions = List.unmodifiable(questions),
+        kinds = List.unmodifiable(kinds) {
+    if (kind == TurnKind.round) {
+      // A round is one app turn of one to three questions and one answer (head's message 65); no line of its own.
+      if (line != null || image != null || questions.isEmpty || questions.length > maxRound || questions.any(_blank)) {
+        throw ArgumentError('questions');
+      }
+      if (kinds.isNotEmpty && (kinds.length != questions.length || kinds.any((k) => !questionKinds.contains(k)))) {
+        throw ArgumentError('kinds');
+      }
+      if (acknowledgement != null && _blank(acknowledgement!)) throw ArgumentError('acknowledgement');
+    } else if (questions.isNotEmpty || kinds.isNotEmpty || acknowledgement != null) {
+      throw ArgumentError('questions');
+    }
     if (line != null && _blank(line!) || kind == TurnKind.question && line == null) throw ArgumentError('line');
     if (image != null && (kind != TurnKind.bridge || _blank(image!))) throw ArgumentError('image');
     if (kind == TurnKind.bridge && line == null && image == null) throw ArgumentError('image');
@@ -332,17 +376,43 @@ final class Turn {
   final String? image;
   final String? answer;
 
-  /// The same turn, answered with [answer].
-  Turn withAnswer(String answer) => Turn(kind, line: line, image: image, answer: answer);
+  /// A round's questions, in the order the dreamer sees them numbered; empty for every other turn.
+  final List<String> questions;
 
-  Map<String, Object?> toJson() => {'kind': kind.name, 'line': line, 'image': image, 'answer': answer};
+  /// Each question's kind, in order (figure, feeling, ... bridge); empty where none was given.
+  final List<String> kinds;
+
+  /// The plain sentence a round carries beside its questions where the dreamer told of a real danger, or null.
+  final String? acknowledgement;
+
+  /// The same turn, answered with [answer].
+  Turn withAnswer(String answer) =>
+      Turn(kind, line: line, image: image, answer: answer, questions: questions, kinds: kinds, acknowledgement: acknowledgement);
+
+  Map<String, Object?> toJson() => {
+    'kind': kind.name,
+    'line': line,
+    'image': image,
+    'answer': answer,
+    if (kind == TurnKind.round) 'questions': questions,
+    if (kinds.isNotEmpty) 'kinds': kinds,
+    if (acknowledgement != null) 'acknowledgement': acknowledgement,
+  };
 
   @override
   bool operator ==(Object other) =>
-      other is Turn && other.kind == kind && other.line == line && other.image == image && other.answer == answer;
+      other is Turn &&
+      other.kind == kind &&
+      other.line == line &&
+      other.image == image &&
+      other.answer == answer &&
+      listEquals(other.questions, questions) &&
+      listEquals(other.kinds, kinds) &&
+      other.acknowledgement == acknowledgement;
 
   @override
-  int get hashCode => Object.hash(kind, line, image, answer);
+  int get hashCode =>
+      Object.hash(kind, line, image, answer, Object.hashAll(questions), Object.hashAll(kinds), acknowledgement);
 }
 
 /// A night's opening (D164 item 2): while the mirror is corrected, its
@@ -373,6 +443,7 @@ final class Opening {
     for (var i = 0; i < turns.length - 1; i++) {
       if (turns[i].answer == null) throw ArgumentError('turns');
     }
+    if (turns.where((t) => t.kind == TurnKind.round).length > maxRounds) throw ArgumentError('turns');
   }
 
   final List<String>? mirror;
@@ -635,10 +706,14 @@ final class Close {
     List<Mark> marks = const [],
     this.added,
     required this.last,
+    List<String> questions = const [],
+    List<Reflection> responses = const [],
   })  : asked = List.unmodifiable(asked),
         writes = List.unmodifiable(writes),
         reflections = List.unmodifiable(reflections),
-        marks = List.unmodifiable(marks) {
+        marks = List.unmodifiable(marks),
+        questions = List.unmodifiable(questions),
+        responses = List.unmodifiable(responses) {
     if (asked.length > AskKind.values.length) throw ArgumentError('asked');
     for (final (i, a) in asked.indexed) {
       if (a.kind != AskKind.values[i]) throw ArgumentError('asked');
@@ -652,6 +727,14 @@ final class Close {
     }
     if (added != null && (!all || !added!.isUtc)) throw ArgumentError('added');
     if (!last.isUtc) throw ArgumentError('last');
+    // The three reflective questions come once the close is met; each answer after them gets a response, none counted
+    // among the three reflections (head's messages 65 and 65a).
+    if (questions.isNotEmpty && (questions.length != maxRound || !met || questions.any(_blank))) {
+      throw ArgumentError('questions');
+    }
+    if (responses.isNotEmpty && (questions.isEmpty || responses.length > writes.length)) {
+      throw ArgumentError('responses');
+    }
   }
 
   final List<Asked> asked;
@@ -662,6 +745,13 @@ final class Close {
   final DateTime? added;
   final DateTime last;
 
+  /// The three reflective questions asked once the close was met, or none (a night met before them, or built
+  /// without them); in order, numbered 1, 2, 3 where shown.
+  final List<String> questions;
+
+  /// The responses to the answers given after the questions: no cap, not among [reflections].
+  final List<Reflection> responses;
+
   Map<String, Object?> toJson() => {
         'asked': [for (final a in asked) a.toJson()],
         'met': met,
@@ -670,6 +760,8 @@ final class Close {
         'marks': [for (final m in marks) m.toJson()],
         'added': _iso(added),
         'last': last.toIso8601String(),
+        if (questions.isNotEmpty) 'questions': questions,
+        if (questions.isNotEmpty) 'responses': [for (final r in responses) r.toJson()],
       };
 
   @override
@@ -681,11 +773,13 @@ final class Close {
       listEquals(other.reflections, reflections) &&
       listEquals(other.marks, marks) &&
       other.added == added &&
-      other.last == last;
+      other.last == last &&
+      listEquals(other.questions, questions) &&
+      listEquals(other.responses, responses);
 
   @override
   int get hashCode => Object.hash(Object.hashAll(asked), met, Object.hashAll(writes), Object.hashAll(reflections),
-      Object.hashAll(marks), added, last);
+      Object.hashAll(marks), added, last, Object.hashAll(questions), Object.hashAll(responses));
 }
 
 /// What was written in a night's space before it was read, and the
@@ -964,7 +1058,10 @@ Uint8List encodeNight(Night n) => utf8.encode(jsonEncode({
       ],
       'readings': switch (n.readings) {
         null => null,
-        final readings => [for (final r in readings) {'lens': r.lens, 'text': r.text, 'kind': r.kind.name, 'why': r.why}],
+        final readings => [
+          for (final r in readings)
+            {'lens': r.lens, 'text': r.text, 'kind': r.kind.name, 'why': r.why, if (r.dream != null) 'dream': r.dream},
+        ],
       },
       'usage': n.usage?.map((u) => u.toJson()).toList(),
       'opening': n.opening?.toJson(),
@@ -997,14 +1094,18 @@ Dream? _dreamOf(Object? x, int version) {
   final keys = version >= formatVersion ? _whyKeys : (version == _fifthVersion ? _kindKeys : _readingKeys);
   final readings = <Reading>[];
   for (final r in x) {
-    if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), keys)) return null;
+    // A version-6 reading may also name its dream.
+    final named = version >= formatVersion && r is Map<String, Object?> && r.containsKey('dream');
+    if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), named ? _dreamedKeys : keys)) return null;
     final lens = r['lens'];
     final text = r['text'];
     final why = r['why'];
+    final dream = r['dream'];
+    if (named && (dream is! int || dream < 0)) return null;
     final kind = version >= _fifthVersion ? ReadingKind.values.where((k) => k.name == r['kind']).firstOrNull : ReadingKind.reading;
     if (lens is! int || lens < 0 || text is! String || text.isEmpty) return null;
     if (kind == null || (why != null && (why is! String || why.trim().isEmpty))) return null;
-    readings.add(Reading(lens, text, kind: kind, why: why as String?));
+    readings.add(Reading(lens, text, kind: kind, why: why as String?, dream: named ? dream as int : null));
   }
   return _arcLast(readings) ? (readings,) : null;
 }
@@ -1110,7 +1211,8 @@ Mark? _markOf(Object? x) {
 (Close?,)? _closeOf(Object? x, List<Reading>? readings) {
   if (x == null) return (null,);
   if (readings == null) return null;
-  if (_exactly(x, _closedKeys)
+  final questioned = x is Map<String, Object?> && x.containsKey('questions');
+  if (_exactly(x, questioned ? _questionedKeys : _closedKeys)
       case {
         'asked': final Object? a,
         'met': final bool met,
@@ -1120,6 +1222,10 @@ Mark? _markOf(Object? x) {
         'added': final Object? added,
         'last': final Object? last,
       }) {
+    final qs = questioned ? x['questions'] : const <Object?>[];
+    if (qs is! List<Object?> || qs.any((q) => q is! String)) return null;
+    final rs = questioned ? _listOf(x['responses'], _reflectionOf) : const <Reflection>[];
+    if (rs == null) return null;
     final asked = _listOf(a, _askedOf);
     final writes = _listOf(w, _writeOf);
     final reflections = _listOf(r, _reflectionOf);
@@ -1130,7 +1236,8 @@ Mark? _markOf(Object? x) {
     if (added != null && addedAt == null) return null;
     if (!_marksFit(marks, readings)) return null;
     final close = _made(() => Close(
-        asked: asked, met: met, writes: writes, reflections: reflections, marks: marks, added: addedAt, last: lastAt));
+        asked: asked, met: met, writes: writes, reflections: reflections, marks: marks, added: addedAt, last: lastAt,
+        questions: qs.cast<String>(), responses: rs));
     return close == null ? null : (close,);
   }
   return null;
@@ -1151,13 +1258,31 @@ Mark? _markOf(Object? x) {
 
 // One turn as its file holds it, or null when it is not one whole turn.
 Turn? _turnOf(Object? x) {
-  if (x is! Map<String, Object?> || !setEquals(x.keys.toSet(), _turnKeys)) return null;
+  if (x is! Map<String, Object?>) return null;
+  final round = x['kind'] == TurnKind.round.name;
+  final keys = x.keys.toSet();
+  if (round ? !keys.containsAll(_roundKeys) || !{..._roundKeys, ..._roundOptional}.containsAll(keys) : !setEquals(keys, _turnKeys)) {
+    return null;
+  }
   if (x case {'kind': final String kind, 'line': final String? line, 'image': final String? image,
       'answer': final String? answer}) {
     final k = TurnKind.values.where((v) => v.name == kind).firstOrNull;
-    if (k == null) return null;
+    final qs = x['questions'];
+    final ks = x['kinds'];
+    final ack = x['acknowledgement'];
+    if (k == null || qs != null && (qs is! List<Object?> || qs.any((q) => q is! String))) return null;
+    if (ks != null && (ks is! List<Object?> || ks.any((q) => q is! String))) return null;
+    if (ack != null && ack is! String) return null;
     try {
-      return Turn(k, line: line, image: image, answer: answer);
+      return Turn(
+        k,
+        line: line,
+        image: image,
+        answer: answer,
+        questions: [...?(qs as List<Object?>?)?.cast<String>()],
+        kinds: [...?(ks as List<Object?>?)?.cast<String>()],
+        acknowledgement: ack as String?,
+      );
     } on ArgumentError {
       return null;
     }

@@ -30,7 +30,9 @@ import '../core/safe_log.dart';
 import '../journal/journal.dart';
 import '../journal/night.dart';
 import '../journal/night_rules.dart' show isEmptyText;
+import '../journal/returning.dart';
 import 'readings.dart';
+import 'questions.dart';
 import 'usage.dart';
 
 /// A reflection's answer: its paragraph, null where there was nothing to
@@ -172,13 +174,14 @@ Map<String, Object?>? reflectionRequest(Night night) {
       'from': from,
       'quoted': _quoted(before.reflections),
       'given': before.reflections.length,
-      'inventory': _inventory(night),
+      'inventory': inventoryOf(night),
     };
   }
   final close = night.close;
   if (close == null || !close.met) return null;
   final writes = responseOf(close);
-  final from = _from(writes.length - close.writes.length, close.writes, close.reflections);
+  final all = givenOf(close);
+  final from = _from(writes.length - close.writes.length, close.writes, all);
   final sent = [
     for (final r in readings)
       if (r.kind != ReadingKind.decline) {'lens': r.lens, 'text': r.text, 'kind': r.kind.name},
@@ -193,17 +196,23 @@ Map<String, Object?>? reflectionRequest(Night night) {
     'series': night.band?.series?.toJson(),
     'writes': writes,
     'from': from,
-    'quoted': _quoted(close.reflections),
-    'given': close.reflections.length,
-    'inventory': _inventory(night),
+    'quoted': _quoted(all),
+    // The server counts three at most (0 to 2 given): the responses to the answers after the questions spend none.
+    'given': close.reflections.length.clamp(0, maxReflections - 1),
+    // The three reflective questions the writes answer, once asked (head's message 66 item 3).
+    if (close.questions.isNotEmpty) 'questions': close.questions,
+    'inventory': inventoryOf(night),
   };
 }
+
+/// Every reflection and response given in [close], in time order.
+List<Reflection> givenOf(Close close) => [...close.reflections, ...close.responses]..sort((a, b) => a.at.compareTo(b.at));
 
 /// The night's inventory words, as the opening's state kept them: the
 /// images' words, none where it kept none (D201, question 31). The server
 /// uses them to exempt a word of the dreamer's own from its first-person
 /// floor; they are the dreamer's words and go nowhere else.
-List<String> _inventory(Night night) {
+List<String> inventoryOf(Night night) {
   final images = night.opening?.state?['images'];
   if (images is! List) return const [];
   return [
@@ -228,7 +237,7 @@ DateTime _later(DateTime a, DateTime b) => a.isBefore(b) ? b : a;
 /// One night's close (a read night) or its space before the readings (an
 /// unread one).
 final class CloseSession extends ChangeNotifier {
-  CloseSession({required this.journal, required this.id, this.reflect, this.capture, DateTime Function()? now})
+  CloseSession({required this.journal, required this.id, this.reflect, this.capture, this.questions, DateTime Function()? now})
       : _now = now ?? journal.now;
 
   final Journal journal;
@@ -241,6 +250,10 @@ final class CloseSession extends ChangeNotifier {
 
   /// Life Context's capture (C159-I item 1), which keeps nothing while Off.
   final Future<int> Function(String night, String text)? capture;
+
+  /// Where the three reflective questions come from, asked once the close is met and its reflection is over; null:
+  /// none, and the close is as it was (head's message 65).
+  final QuestionSource? questions;
 
   final DateTime Function() _now;
 
@@ -379,7 +392,7 @@ final class CloseSession extends ChangeNotifier {
 
   static Close _closeOf(Close was,
           {List<Asked>? asked, bool? met, List<Write>? writes, List<Reflection>? reflections, DateTime? added,
-          required DateTime last}) =>
+          List<String>? questions, List<Reflection>? responses, required DateTime last}) =>
       Close(
         asked: asked ?? was.asked,
         met: met ?? was.met,
@@ -388,6 +401,8 @@ final class CloseSession extends ChangeNotifier {
         marks: was.marks,
         added: added ?? was.added,
         last: last,
+        questions: questions ?? was.questions,
+        responses: responses ?? was.responses,
       );
 
   // [asked] with [kind] answered by [answer] (null for Next), its line
@@ -417,7 +432,27 @@ final class CloseSession extends ChangeNotifier {
     if (!await _keepClose(close)) return false;
     if (text != null) await _capture(text);
     if (met && live) await _reflect();
+    if (met) await _askQuestions();
     return true;
+  }
+
+  // The three reflective questions, once, after the reflection (head's message 65): kept in the close, shown
+  // numbered. A source that fails or gives other than three leaves the close without them.
+  Future<void> _askQuestions() async {
+    final source = questions;
+    if (source == null || _closed) return;
+    final n = await _fresh();
+    final c = n?.close;
+    if (n == null || c == null || !c.met || c.questions.isNotEmpty) return;
+    final List<String>? asked;
+    try {
+      asked = await source(n, returningFor(n, await journal.newestFirst()));
+    } on Object {
+      SafeLog.event(LogEvent.closeFailed, [2, -3]);
+      return;
+    }
+    if (_closed || asked == null || asked.length != maxRound || asked.any(isEmptyText)) return;
+    await _keep(() => journal.keepClose(id, _closeOf(c, questions: asked, last: c.last)));
   }
 
   // When a write is handed over: [now], in order after the writes and
@@ -433,11 +468,64 @@ final class CloseSession extends ChangeNotifier {
     final was = _night!.close!;
     final now = _now();
     final live = !closeEnded(was, now);
-    final write = Write(text, _writtenAt(was.writes, was.reflections, now));
+    final write = Write(text, _writtenAt(was.writes, givenOf(was), now));
     if (!await _keepClose(_closeOf(was, writes: [...was.writes, write], last: _last(was, now)))) return false;
     await _capture(text);
-    if (live) await _reflect();
+    // After the questions every answer gets a response, whatever the app's part: it spends none of the three
+    // reflections and has no cap (head's message 65a).
+    if (was.questions.isNotEmpty) {
+      await _respond();
+    } else if (live) {
+      await _reflect();
+    }
     return true;
+  }
+
+  // The night as it stands, read again first when a failed read left it stale; null when that read fails.
+  Future<Night?> _fresh() async {
+    if (_stale && !await _refresh()) return null;
+    return _night;
+  }
+
+  // [answer] as a reflection given now, in order after [writes], with the words it quotes.
+  Reflection _given(ReflectAnswer answer, List<Write> writes) {
+    final now = _now();
+    return Reflection(answer.text, writes.isEmpty ? now : _later(now, writes.last.at), quotes: answer.quotes);
+  }
+
+  // The response to the answers not yet answered, kept beside the reflections, never among them (head's message 65a).
+  Future<void> _respond() async {
+    final send = reflect;
+    if (send == null) return;
+    final n = await _fresh();
+    if (_closed || n == null) return;
+    final body = reflectionRequest(n);
+    if (body == null) return;
+    _reflecting = true;
+    notifyListeners();
+    final Reflection given;
+    try {
+      final answer = await send(body);
+      if (answer.leftOut || answer.text == null) {
+        _reflecting = false;
+        notifyListeners();
+        return;
+      }
+      given = _given(answer, n.close?.writes ?? const <Write>[]);
+    } on Object catch (e) {
+      _reflecting = false;
+      if (_closed) return;
+      SafeLog.event(LogEvent.closeFailed, [0, e is ReadingFailure ? e.status : -3]);
+      notifyListeners();
+      return;
+    }
+    _reflecting = false;
+    if (_closed) return;
+    final kept = await _keep(() {
+      final c = _night!.close!;
+      return journal.keepClose(id, _closeOf(c, responses: [...c.responses, given], last: c.last));
+    });
+    if (kept) SafeLog.event(LogEvent.reflectionRead);
   }
 
   Future<bool> _writtenBefore(String text) async {
@@ -499,8 +587,7 @@ final class CloseSession extends ChangeNotifier {
   Future<void> _reflect() async {
     final send = reflect;
     if (send == null) return;
-    if (_stale && !await _refresh()) return;
-    final n = _night;
+    final n = await _fresh();
     if (_closed || n == null || reflections.length >= maxReflections) return;
     final body = reflectionRequest(n);
     if (body == null) return;
@@ -517,9 +604,7 @@ final class CloseSession extends ChangeNotifier {
         notifyListeners();
         return;
       }
-      final writes = (unread ? n.before?.writes : n.close?.writes) ?? const <Write>[];
-      final now = _now();
-      given = Reflection(answer.text, writes.isEmpty ? now : _later(now, writes.last.at), quotes: answer.quotes);
+      given = _given(answer, (unread ? n.before?.writes : n.close?.writes) ?? const <Write>[]);
     } on Object catch (e) {
       _reflecting = false;
       if (_closed) return;

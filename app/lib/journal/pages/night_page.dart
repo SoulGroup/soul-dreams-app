@@ -101,6 +101,15 @@ String readingLabel(Reading r, Lang lang, {String? flavor = appFlavor}) {
   return r.kind == ReadingKind.arc ? Lines.MP_52(tradition: tradition).text(lang) : tradition;
 }
 
+/// The small label under a reading's tradition on a night of several dreams, naming its dream (head's message 65
+/// item 2): the pending line MP·110, "Dream {n}" / "Dröm {n}", n counted from 1. Null on a night of one dream, on
+/// the arc and where the server named no dream. Until the owner files MP·110 in the pending lines its handle stands.
+String? dreamLabel(Reading r, int dreams, Lang lang) {
+  final at = r.dream;
+  if (dreams < 2 || r.kind != ReadingKind.reading || at == null || at >= dreams) return null;
+  return '[MP·110] ${at + 1}'; // not-dreamer-facing: the handle of a pending line shows until it is filed (R1)
+}
+
 /// A reading's words as its bubble shows them (D199): its paragraphs alone, a blank line between. Its why-line is
 /// kept in the night's record and not shown, and nothing heads it (W12 is not used).
 String readingText(Reading r) => r.text;
@@ -712,6 +721,7 @@ class _NightPageState extends State<NightPage> {
       capture: widget.capture,
       recording: widget.recording,
       reflection: _reflection,
+      questions: widget.send?.questions,
     );
   }
 
@@ -735,11 +745,20 @@ class _NightPageState extends State<NightPage> {
   List<Widget> _turns(Night n, Palette p, EdgeInsets side) => [
         for (final (i, t) in (n.opening?.turns ?? const <Turn>[]).indexed) ...[
           const SizedBox(height: Spacing.turnApp),
-          Padding(
-            key: NightPage.turnKey(i),
-            padding: side,
-            child: AppLine(key: i == 0 ? _questions : null, lineOf(t, appLanguage), style: StandIns.voiceApp(p.text)),
-          ),
+          if (t.kind == TurnKind.round)
+            KeyedSubtree(
+              key: NightPage.turnKey(i),
+              child: KeyedSubtree(
+                key: i == 0 ? _questions : null,
+                child: RoundTurn(t.questions, acknowledgement: t.acknowledgement),
+              ),
+            )
+          else
+            Padding(
+              key: NightPage.turnKey(i),
+              padding: side,
+              child: AppLine(key: i == 0 ? _questions : null, lineOf(t, appLanguage), style: StandIns.voiceApp(p.text)),
+            ),
           if (t.answer case final words?) ...[
             const SizedBox(height: StandIns.gap),
             DreamBubble(words, onTap: () {}),
@@ -775,6 +794,7 @@ class _NightPageState extends State<NightPage> {
           ReadingBubble(
             key: NightPage.readingKey(i),
             label: readingLabel(r, appLanguage),
+            dreamLabel: dreamLabel(r, n.dreams.length, appLanguage),
             text: readingText(r),
           ),
           const SizedBox(height: StandIns.bubbleGap),

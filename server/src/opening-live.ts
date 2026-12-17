@@ -1,21 +1,16 @@
-// The opening composed at run time (head's message 48 item 4; the plan's
-// Tasks 8 and 9; The Opening Draft 8): what Draft 2's entries A to I do for
-// the mirror and the opening's turns, in the order the table's `runs` say,
-// each with its check. The mirror's six composed lines (D, D-check) come
-// with the mirror; a line that fails is null, and the phone shows its
-// register stand-in. The opening's turns: the inventory (C, C-check) at the
-// first call after Looks right; what stood out; each question (E, E-check)
-// under The Opening's two brakes; the stance; the asking; the answers'
-// judgement (F); the markers (G, G-check), the chain's image (Lens Practice
-// §3.3) and the bridge (I, I-check). The server keeps nothing between calls:
-// what the next call needs travels as the opening's `state`, which the phone
-// keeps in the night and sends back (the plan's question 11), and which no
-// later night reads. Every word a model composed reaches the phone only
-// where it passed its check; nothing is logged but codes and numbers (R3).
+// The opening composed at run time (head's message 48 item 4; the plan's Tasks 8 and 9; The Opening Draft 8; head's
+// messages 65 and 66): what Draft 2's entries A to I do for the mirror and the opening's turns, in the order the
+// table's `runs` say, each with its check. The mirror's six composed lines (D, D-check) come with the mirror; a line
+// that fails is null, and the phone shows its register stand-in. The opening's turns: the inventory (C, C-check) at
+// the first call after Looks right; then up to three rounds of three questions (E, E-check: rounds-live.ts), whose
+// replies E reads in the same call that composes the next round; then the markers (G, G-check), the chain's image
+// (Lens Practice §3.3) and the bridge (I, I-check), which is never run where a round asked a question of the kind
+// "bridge". The server keeps nothing between calls: what the next call needs travels as the opening's `state`, which
+// the phone keeps in the night and sends back (the plan's question 11), and which no later night reads. Every word a
+// model composed reaches the phone only where it passed its check; nothing is logged but codes and numbers (R3).
 import type { Call } from './models.ts';
 import {
   type Asker,
-  type Check,
   filled,
   filledIn,
   holdsListWord,
@@ -28,8 +23,10 @@ import {
   seeded,
 } from './orchestrate.ts';
 import type { Lang } from './reading.ts';
+import type { Returning } from './returning.ts';
+import { composeRound, type RoundsContext } from './rounds-live.ts';
 import { safeLog } from './safe-log.ts';
-import type { Next, Turn } from './turns.ts';
+import { askedBridge, type Next, roundsOf, type Turn } from './turns.ts';
 
 // ---------------------------------------------------------------- the lines
 
@@ -117,7 +114,7 @@ export const SHAPES = ['fragment', 'events_without_texture', 'already_interprete
 export type Shape = (typeof SHAPES)[number];
 export const MARKERS = ['a', 'b', 'c1', 'c2', 'd'] as const;
 export type MarkerKind = (typeof MARKERS)[number];
-export const STOPS = ['no_yield', 'composition_failed'] as const;
+export const STOPS = ['composition_failed'] as const;
 export type Stop = (typeof STOPS)[number];
 
 /** A marker G placed and G-check left standing, with the dreamer's words that show it. */
@@ -128,36 +125,31 @@ export interface Marker {
   readonly evidence: string;
 }
 
-/** E's judgement of one answer to a question. */
+/** E's reading of the reply to one round (E's `previous`). */
 export interface Judged {
   readonly newImages: readonly Image[];
   readonly association: boolean;
   readonly associationImage: string | null;
   readonly asked: string | null;
   readonly thanked: boolean;
-}
-
-/** F's judgement of the stood-out and stance answers, or 'unjudged' where it failed. */
-export interface FJudged {
-  readonly asked: readonly string[];
-  readonly thanked: boolean;
+  /** E says the reply brought something new: of the dream, or of what it is to the dreamer. */
+  readonly brought: boolean;
+  /** The span that answered a question of the kind "asking", where one was asked and answered. */
+  readonly asking: string | null;
 }
 
 /**
- * What the opening carries between calls (the plan's question 11): the
- * inventory (null: "inventory unknown") and the shape, whether the
- * night held one image at the mirror, each question's anchor, E's judgement
- * of each answer, why the questions stopped, F's judgement, the markers
+ * What the opening carries between calls (the plan's question 11): the inventory (null: "inventory unknown") and the
+ * shape, the anchor words of each round's questions, E's judgement of each reply, why the rounds stopped, the markers
  * (null: not yet; 'failed': G failed twice), the image chosen.
  */
 export interface State {
   readonly images: readonly Image[] | null;
   readonly shape: Shape | null;
-  readonly oneImage: boolean;
-  readonly anchors: readonly string[];
+  /** For each round asked, the anchor words of its questions, in order. */
+  readonly anchors: readonly (readonly string[])[];
   readonly judged: readonly Judged[];
   readonly stop: Stop | null;
-  readonly f: FJudged | 'unjudged' | null;
   readonly markers: readonly Marker[] | 'failed' | null;
   readonly chosen: Image | null;
 }
@@ -169,7 +161,7 @@ export const STATE_LIMIT = 65536;
 const bounded = (state: State): State =>
   JSON.stringify(state).length <= STATE_LIMIT || !Array.isArray(state.markers) ? state : { ...state, markers: null };
 
-const STATE_KEYS = ['anchors', 'chosen', 'f', 'images', 'judged', 'markers', 'oneImage', 'shape', 'stop'].join();
+const STATE_KEYS = ['anchors', 'chosen', 'images', 'judged', 'markers', 'shape', 'stop'].join();
 const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
 const whole = (x: unknown, least: number): x is number => Number.isInteger(x) && (x as number) >= least;
 
@@ -192,20 +184,21 @@ const markerOf = (x: unknown): Marker | null =>
     ? { dream: x['dream'] as number, word: x['word'], marker: x['marker'] as MarkerKind, evidence: x['evidence'] }
     : null;
 const judgedOf = (x: unknown): Judged | null => {
-  if (!isRecord(x) || keysOf(x) !== 'asked,association,associationImage,newImages,thanked') return null;
+  if (!isRecord(x) || keysOf(x) !== 'asked,asking,association,associationImage,brought,newImages,thanked') return null;
   const newImages = imagesOf(x['newImages']);
-  const { association, associationImage, asked, thanked } = x;
-  if (newImages === null || typeof association !== 'boolean' || typeof thanked !== 'boolean') return null;
+  const { association, associationImage, asked, asking, brought, thanked } = x;
+  if (newImages === null || typeof association !== 'boolean' || typeof thanked !== 'boolean' || typeof brought !== 'boolean') return null;
   if (associationImage !== null && !filled(associationImage)) return null;
   if (asked !== null && !filled(asked)) return null;
-  return { newImages, association, associationImage, asked, thanked };
+  if (asking !== null && !filled(asking)) return null;
+  return { newImages, association, associationImage, asked, thanked, brought, asking };
 };
 
 /** [x] as the opening's state, checked whole, or undefined; the phone sends it back as it was given. */
 export function stateOf(x: unknown): State | undefined {
   if (!isRecord(x) || keysOf(x) !== STATE_KEYS || JSON.stringify(x).length > STATE_LIMIT) return undefined;
-  const { images, shape, oneImage, anchors, judged, stop, f, markers, chosen } = x;
-  if (typeof oneImage !== 'boolean' || !strings(anchors)) return undefined;
+  const { images, shape, anchors, judged, stop, markers, chosen } = x;
+  if (!Array.isArray(anchors) || !anchors.every(strings)) return undefined;
   const imgs = images === null ? null : imagesOf(images);
   if (images !== null && imgs === null) return undefined;
   if (shape !== null && !(SHAPES as readonly unknown[]).includes(shape)) return undefined;
@@ -213,12 +206,6 @@ export function stateOf(x: unknown): State | undefined {
   if (!Array.isArray(judged)) return undefined;
   const js = judged.map(judgedOf);
   if (js.some((j) => j === null)) return undefined;
-  let fj: FJudged | 'unjudged' | null = null;
-  if (f === 'unjudged') fj = 'unjudged';
-  else if (f !== null) {
-    if (!isRecord(f) || keysOf(f) !== 'asked,thanked' || !strings(f['asked']) || typeof f['thanked'] !== 'boolean') return undefined;
-    fj = { asked: f['asked'], thanked: f['thanked'] };
-  }
   let ms: Marker[] | 'failed' | null = null;
   if (markers === 'failed') ms = 'failed';
   else if (markers !== null) {
@@ -232,11 +219,9 @@ export function stateOf(x: unknown): State | undefined {
   return {
     images: imgs,
     shape: shape as Shape | null,
-    oneImage,
-    anchors,
+    anchors: anchors as string[][],
     judged: js as Judged[],
     stop: stop as Stop | null,
-    f: fj,
     markers: ms,
     chosen: ch,
   };
@@ -246,11 +231,9 @@ export function stateOf(x: unknown): State | undefined {
 export const freshState = (): State => ({
   images: null,
   shape: null,
-  oneImage: false,
   anchors: [],
   judged: [],
   stop: null,
-  f: null,
   markers: null,
   chosen: null,
 });
@@ -267,40 +250,40 @@ export interface Night {
   readonly dreams: readonly string[];
   readonly turns: readonly Turn[];
   readonly seed: number;
+  /** The phone's own match for what returns from earlier nights (returning.ts): a word and its dates, nothing else of any earlier night. */
+  readonly returning?: readonly Returning[];
 }
 
 /** Whether [x] is a night's seed: a whole number of 32 bits. */
 export const isSeed = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 2 ** 32;
 
 const numbered = (dreams: readonly string[]) => dreams.map((text, i) => ({ dream: i + 1, text }));
-const inDreams = (span: string, dreams: readonly string[]): boolean => dreams.some((d) => occursIn(span, d));
 const inDream = (span: string, dreams: readonly string[], n: number): boolean => occursIn(span, dreams[n - 1] ?? '');
 const lower = (s: string): string => s.toLowerCase();
 const mentions = (text: string, word: string): boolean =>
   ` ${lower(text).replace(/[^\p{L}\p{N}'’]+/gu, ' ')} `.includes(` ${lower(word).replace(/[^\p{L}\p{N}'’]+/gu, ' ')} `);
 
-/** The question turns, each with its answer. */
-const questions = (turns: readonly Turn[]): readonly Turn[] => turns.filter((t) => t.kind === 'question');
-const answerOf = (turns: readonly Turn[], kind: Turn['kind']): string | null => turns.find((t) => t.kind === kind)?.answer ?? null;
+/** The questions of one answered round as the markers' and the bridge's tails give them, with the round's one answer. */
+const answersOf = (turns: readonly Turn[], anchors: readonly (readonly string[])[]) =>
+  roundsOf(turns).map((r, i) => ({
+    questions: r.questions.map((q) => ({ n: q.n, kind: q.kind, question: q.question })),
+    anchors: anchors[i] ?? [],
+    answer: r.answer,
+  }));
 
 /**
- * The stood-out set (Lens Practice §1 item 3): the images of the inventory
- * the stood-out answer names in their own words. Never a ranking.
+ * Returns (The Opening, "Returns, for every image"; Lens Practice §1 item 9): an image the dreamer raised in a
+ * round's reply that none of the round's questions asked about, named or anchored on. Presence only.
  */
-export function stoodOutSet(images: readonly Image[], turns: readonly Turn[]): Image[] {
-  const answer = answerOf(turns, 'stoodOut');
-  return answer === null ? [] : images.filter((i) => mentions(answer, i.word));
-}
-
-/**
- * Returns (The Opening, "Returns, for every image"; Lens Practice §1 item
- * 9): an image the dreamer raised in an answer to a question that neither
- * asked about it nor named it. Presence only.
- */
-export function returned(images: readonly Image[], turns: readonly Turn[], anchors: readonly string[]): Image[] {
-  const qs = questions(turns);
+export function returned(images: readonly Image[], turns: readonly Turn[], anchors: readonly (readonly string[])[]): Image[] {
+  const rounds = roundsOf(turns);
   return images.filter((img) =>
-    qs.some((q, i) => mentions(q.answer, img.word) && !mentions(q.line ?? '', img.word) && lower(anchors[i] ?? '') !== lower(img.word)),
+    rounds.some(
+      (r, i) =>
+        mentions(r.answer, img.word) &&
+        !r.questions.some((q) => mentions(q.question, img.word)) &&
+        !(anchors[i] ?? []).some((a) => lower(a) === lower(img.word)),
+    ),
   );
 }
 
@@ -339,17 +322,14 @@ export function chainOrder(
 }
 
 /**
- * Whether the asking is present (The Opening, "The asking"): an asking
- * answer, or a question the dreamer put about the dream. An answer the
- * filed list of "none" words holds is no asking (head's message 52,
- * question 30); [nothing] is empty until that list is filed, and the depth
- * score never passes it.
+ * Whether the asking is present (The Opening, "The asking"): a reply span that answered a question of the kind
+ * "asking", or a question the dreamer put about the dream. An answer the filed list of "none" words holds is no
+ * asking (head's message 52, question 30); [nothing] is empty until that list is filed, and the depth score never
+ * passes it.
  */
-export function askingPresent(turns: readonly Turn[], state: State, nothing: readonly string[] = []): boolean {
-  const said = answerOf(turns, 'asking');
-  if (said !== null && !isNone(said, nothing)) return true;
-  if (state.judged.some((j) => j.asked !== null)) return true;
-  return state.f !== null && state.f !== 'unjudged' && state.f.asked.length > 0;
+export function askingPresent(state: State, nothing: readonly string[] = []): boolean {
+  if (state.judged.some((j) => j.asking !== null && !isNone(j.asking, nothing))) return true;
+  return state.judged.some((j) => j.asked !== null);
 }
 
 /** Whether [answer] is one of the "none" words: the same words, case aside, bare of the marks around them. */
@@ -359,19 +339,12 @@ const isNone = (answer: string, nothing: readonly string[]): boolean => {
 };
 
 /** The depth score (The Opening, "The depth score"): min(5, 1 + unresolved images + asking). */
-export function depthScore(turns: readonly Turn[], state: State, nothing: readonly string[] = []): number {
+export function depthScore(state: State, nothing: readonly string[] = []): number {
   const images = state.markers === null || state.markers === 'failed' ? 0 : unresolved(state.markers).length;
-  return Math.min(5, 1 + images + (askingPresent(turns, state, nothing) ? 1 : 0));
+  return Math.min(5, 1 + images + (askingPresent(state, nothing) ? 1 : 0));
 }
 
 // ---------------------------------------------------------------- the steps
-
-/** What the opening needs besides the asker: the marks' texts, the composing files (the checks' rules). */
-export interface OpeningContext {
-  readonly marks: Readonly<Record<string, string>>;
-  /** An entry's system prompt as built, for a check whose tail holds "rules". */
-  readonly rulesOf: (id: string) => string;
-}
 
 /** C, then C-check, which may only add images the account names word for word (the plan's question 17); twice failed: unknown. */
 async function inventory(ask: Asker, night: Night, usage: Call[]): Promise<{ images: Image[]; shape: Shape } | null> {
@@ -395,144 +368,14 @@ async function inventory(ask: Asker, night: Night, usage: Call[]): Promise<{ ima
   return { images: unique([...ran.value.images, ...added]), shape: ran.value.shape };
 }
 
-const KINDS = ['frame', 'seam', 'feeling_in_dream', 'association'] as const;
-
-interface Composed {
-  readonly judged: Judged | null;
-  readonly kind: string;
-  readonly anchor: string;
-  readonly question: string;
-}
-
-/** Whether a judged answer brought nothing: no new image, no new association. */
-const dry = (j: Judged): boolean => j.newImages.length === 0 && !j.association;
-
-/** Where an anchor's words came from, for E-check: the account, or an answer and the question it answered. */
-function sourceOf(anchor: string, night: Night): { from: string; question?: string } {
-  if (inDreams(anchor, night.dreams)) return { from: 'account' };
-  const q = questions(night.turns).find((t) => occursIn(anchor, t.answer));
-  if (q !== undefined) return { from: 'answer', question: q.line ?? '' };
-  return { from: 'stood_out' };
-}
-
-/**
- * E and E-check: the judgement of the last answer and the next question,
- * composed again once; null where it failed. Where the judgement ends the
- * questions (a second answer in a row that brought nothing), the question is
- * never asked, so it is not checked.
- */
-async function question(ask: Asker, night: Night, state: State, ctx: OpeningContext, usage: Call[]): Promise<Composed | null> {
-  const qs = questions(night.turns);
-  const last = night.turns.at(-1)?.kind === 'question' ? (qs.at(-1) ?? null) : null;
-  const stood = answerOf(night.turns, 'stoodOut');
-  const list = ctx.marks['TECH·3 English'] ?? '';
-  const words = {
-    account: numbered(night.dreams),
-    answers: qs.map((q, i) => ({ question: q.line, anchor: state.anchors[i] ?? null, answer: q.answer })),
-    inventory: state.images ?? [],
-    shape: state.shape,
-    stood_out: { status: stood === null ? 'not asked' : 'answered', text: stood, images: stoodOutSet(state.images ?? [], night.turns) },
-    earlier_turns: night.turns.map((t) => ({ kind: t.kind, line: t.line, answer: t.answer })),
-    last_answer: last?.answer ?? null,
-  };
-  // Where the inventory is known, an anchor is one of its images or a new one
-  // this answer brought (E's OUTPUT); where it is not, any words the dreamer said tonight.
-  const known = (word: string, brought: readonly Image[]): boolean =>
-    state.images === null
-      ? inDreams(word, night.dreams) || qs.some((q) => occursIn(word, q.answer)) || (stood !== null && occursIn(word, stood))
-      : [...state.images, ...brought].some((i) => lower(i.word) === lower(word));
-  // E's judgement of the last answer: null where there was none to judge, undefined where it is not readable.
-  const judgement = (a: Record<string, unknown>): Judged | null | undefined => {
-    const p = a['previous'];
-    if (last === null) return p === null ? null : undefined;
-    if (!isRecord(p) || keysOf(p) !== 'asked_about_dream,asked_what_app_is,association_image,new_association,new_images,thanked') return undefined;
-    const newImages = imagesOf(p['new_images']);
-    const { new_association: association, association_image: image, asked_about_dream: asked, thanked } = p;
-    if (newImages === null || !newImages.every((i) => occursIn(i.word, last.answer))) return undefined;
-    if (typeof association !== 'boolean' || typeof thanked !== 'boolean' || typeof p['asked_what_app_is'] !== 'boolean') return undefined;
-    if (image !== null && !filled(image)) return undefined;
-    if (asked !== null && (!filled(asked) || !occursIn(asked, last.answer))) return undefined;
-    return { newImages, association, associationImage: image, asked, thanked };
-  };
-  const parse = (a: Record<string, unknown>): Composed | null => {
-      if (keysOf(a) !== 'next,previous') return null;
-      const judged = judgement(a);
-      if (judged === undefined) return null;
-      const next = a['next'];
-      if (!isRecord(next) || keysOf(next) !== 'anchor,kind,question') return null;
-      const { kind, anchor, question: q } = next;
-      if (!(KINDS as readonly unknown[]).includes(kind) || !filled(anchor) || !filled(q)) return null;
-      if ((q.match(/\?/g) ?? []).length !== 1 || holdsListWord(q, list) || !known(anchor, judged?.newImages ?? [])) return null;
-      if (qs.some((t) => (t.line ?? '').trim() === q.trim())) return null;
-      return { judged, kind: kind as string, anchor, question: q };
-    };
-  const check: Check<Composed> = {
-      id: 'E-check',
-      words: (c: Composed) =>
-        JSON.stringify({
-          question: c.question,
-          kind: c.kind,
-          anchor: c.anchor,
-          source: sourceOf(c.anchor, night),
-          previous: last === null ? null : { question: last.line, answer: last.answer },
-        }),
-      passes: (a: Record<string, unknown>) => passOf(a),
-    };
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const e = await once(ask, 'E', JSON.stringify(words));
-    usage.push(...e.calls);
-    // A second dry answer in a row ends the questions, whatever E then asks: its next is never used.
-    const heard = e.answer !== null && keysOf(e.answer) === 'next,previous' ? judgement(e.answer) : undefined;
-    if (heard && dry(heard) && state.judged.length > 0 && dry(state.judged.at(-1) as Judged)) return { judged: heard, kind: '', anchor: '', question: '' };
-    const composed = e.answer === null ? null : parse(e.answer);
-    if (composed === null) continue;
-    const verdict = await once(ask, check.id, check.words(composed));
-    usage.push(...verdict.calls);
-    if (verdict.answer !== null && check.passes(verdict.answer) === true) return composed;
-  }
-  return null;
-}
-
-/** F on the stood-out and stance answers; 'unjudged' where it failed. */
-async function judgeAnswers(ask: Asker, turns: readonly Turn[], usage: Call[]): Promise<FJudged | 'unjudged'> {
-  const stood = answerOf(turns, 'stoodOut');
-  const stance = answerOf(turns, 'stance');
-  const ran = await run(ask, {
-    id: 'F',
-    words: JSON.stringify({ stood_out: stood, stance }),
-    tries: 1,
-    parse: (a) => {
-      const list = a['answers'];
-      if (keysOf(a) !== 'answers' || !Array.isArray(list)) return null;
-      const asked: string[] = [];
-      let thanked = false;
-      for (const x of list) {
-        if (!isRecord(x) || keysOf(x) !== 'asked_about_dream,asked_what_app_is,kind,thanked') return null;
-        const text = x['kind'] === 'stood_out' ? stood : x['kind'] === 'stance' ? stance : undefined;
-        if (text === undefined || text === null) return null;
-        const q = x['asked_about_dream'];
-        if (q !== null && (!filled(q) || !occursIn(q, text))) return null;
-        if (typeof x['thanked'] !== 'boolean' || typeof x['asked_what_app_is'] !== 'boolean') return null;
-        if (q !== null) asked.push(q);
-        thanked ||= x['thanked'];
-      }
-      return { asked, thanked };
-    },
-  });
-  usage.push(...ran.calls);
-  return ran.value ?? 'unjudged';
-}
-
 /** G and G-check: the markers standing, composed again once where G or its check gives nothing readable; else 'failed'. */
 export async function placeMarkers(ask: Asker, night: Night, state: State, usage: Call[]): Promise<Marker[] | 'failed'> {
-  const qs = questions(night.turns);
-  const stood = answerOf(night.turns, 'stoodOut');
-  const sources = [...night.dreams, ...qs.map((q) => q.answer)];
+  const sources = [...night.dreams, ...roundsOf(night.turns).map((r) => r.answer)];
   const words = JSON.stringify({
     account: numbered(night.dreams),
     inventory: state.images ?? [],
-    answers: qs.map((q, i) => ({ question: q.line, anchor: state.anchors[i] ?? null, answer: q.answer })),
-    stood_out: stood,
+    answers: answersOf(night.turns, state.anchors),
+    stood_out: null,
     associations: state.judged.filter((j) => j.association).map((j) => j.associationImage),
   });
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -566,11 +409,9 @@ export async function placeMarkers(ask: Asker, night: Night, state: State, usage
         for (const m of img['markers'] as unknown[]) {
           seen.offered++;
           const marker = markerOf(isRecord(m) ? { ...m, dream: d['dream'], word: img['word'] } : null);
-          // Closed: evidence that is not the dreamer's own words is not a marker
-          // (c1 alone may stand on the stood-out answer).
-          const words = marker?.marker === 'c1' && stood !== null ? [...sources, stood] : sources;
+          // Closed: evidence that is not the dreamer's own words is not a marker.
           if (marker === null) seen.badMarker++;
-          else if (!words.some((s) => occursIn(marker.evidence, s))) seen.notTheirs++;
+          else if (!sources.some((s) => occursIn(marker.evidence, s))) seen.notTheirs++;
           else placed.push(marker);
         }
       }
@@ -598,10 +439,12 @@ async function bridge(
   ctx: OpeningContext,
   usage: Call[],
 ): Promise<{ held: true } | { line: string | null }> {
-  const qs = questions(night.turns);
+  // The dreamer's sentences about the image: the account's, and the reply to a round that anchored a question on it.
   const sentences = [
     ...night.dreams.flatMap((d) => d.split(/(?<=[.!?])\s+/)).filter((s) => mentions(s, chosen.word)),
-    ...qs.filter((_q, i) => lower(state.anchors[i] ?? '') === lower(chosen.word)).map((q) => q.answer),
+    ...roundsOf(night.turns)
+      .filter((_r, i) => (state.anchors[i] ?? []).some((a) => lower(a) === lower(chosen.word)))
+      .map((r) => r.answer),
   ];
   const others = (state.images ?? []).filter((i) => !same(i, chosen)).map((i) => i.word);
   // An image whose words the chosen one holds (the same word in another dream, or a part of its phrase) is no echo of it.
@@ -639,12 +482,13 @@ export interface OpenedLive {
 
 const turn = (kind: Next['kind'], line: string | null = null, image: string | null = null): Next => ({ kind, line, image });
 
-/** After the questions: the late stood-out where the night grew past one image (The Opening, "What stood out"), else the stance. */
-function afterQuestions(night: Night, state: State): Next {
-  const asked = night.turns.some((t) => t.kind === 'stoodOut');
-  if (!asked && state.oneImage && (state.images?.length ?? 0) > 1 && questions(night.turns).length > 0) return turn('stoodOut');
-  return turn('stance');
-}
+/** The rounds' context: the lists, the labels, the floor and the rules the rounds are composed and checked under. */
+export type OpeningContext = {
+  /** The marks' texts. */
+  readonly marks: Readonly<Record<string, string>>;
+  /** An entry's system prompt as built, for a check whose tail holds "rules". */
+  readonly rulesOf: (id: string) => string;
+} & Omit<RoundsContext, 'list' | 'rules'>;
 
 /** The opening's next turn for [night], run as the table says, from [given] (the phone's state) or a fresh one. */
 export async function openLive(ask: Asker, night: Night, given: State | undefined, ctx: OpeningContext): Promise<OpenedLive> {
@@ -654,57 +498,52 @@ export async function openLive(ask: Asker, night: Night, given: State | undefine
   const english = night.lang === 'en';
   const done = (next: Next): OpenedLive => ({ next, usage, state: bounded(state) });
 
-  // The first call, after Looks right: the inventory, then what stood out
-  // unless the night holds one image (The Opening, "Where the night holds
-  // one image"; N17: an unknown inventory still asks it).
+  // The bridge is answered: the readings.
+  if (last?.kind === 'bridge') return done(turn('readings'));
+
+  // The first call, after Looks right: the inventory.
   if (last === undefined) {
     const inv = await inventory(ask, night, usage);
-    const oneImage = inv !== null && (inv.shape === 'fragment' || inv.images.length <= 1);
-    state = { ...state, images: inv?.images ?? null, shape: inv?.shape ?? null, oneImage };
-    if (!oneImage) return done(turn('stoodOut'));
+    state = { ...state, images: inv?.images ?? null, shape: inv?.shape ?? null };
   }
 
-  // The questions: E judges the last answer and composes the next; two
-  // turns in a row without a new image or association end them, and so does
-  // E failing twice (composition_failed). A Swedish night asks none (Q18).
-  const questioning =
-    last === undefined || last.kind === 'question' || (last.kind === 'stoodOut' && !night.turns.some((t) => t.kind === 'question'));
-  if (questioning && state.stop === null) {
-    if (!english) return done(afterQuestions(night, state));
-    const composed = await question(ask, night, state, ctx, usage);
-    if (composed === null) {
-      state = { ...state, stop: 'composition_failed' };
-      return done(afterQuestions(night, state));
+  // The rounds: E reads the last reply and composes the next round, under the program's rules (rounds-live.ts). A
+  // Swedish night asks none (Q18: the table's language is English); E failing twice ends them (composition_failed).
+  if (english && state.stop === null) {
+    const list = ctx.marks['TECH·3 English'] ?? '';
+    const result = await composeRound(
+      ask,
+      { dreams: night.dreams, rounds: roundsOf(night.turns), images: state.images, shape: state.shape, returning: night.returning ?? [] },
+      { ...ctx, list, rules: ctx.rulesOf('E') },
+      usage,
+    );
+    if (result.judged !== null) {
+      const images = state.images === null ? null : unique([...state.images, ...result.judged.newImages]);
+      state = { ...state, judged: [...state.judged, result.judged], images };
     }
-    if (composed.judged !== null) {
-      const judged = [...state.judged, composed.judged];
-      const images = state.images === null ? null : unique([...state.images, ...composed.judged.newImages]);
-      state = { ...state, judged, images };
-      if (judged.length >= 2 && judged.slice(-2).every(dry)) {
-        state = { ...state, stop: 'no_yield' };
-        return done(afterQuestions(night, state));
-      }
+    if (result.failed) state = { ...state, stop: 'composition_failed' };
+    if (result.round !== null) {
+      state = { ...state, anchors: [...state.anchors, result.round.questions.map((q) => q.anchor.word)] };
+      return done({
+        kind: 'round',
+        line: null,
+        image: null,
+        questions: result.round.questions.map((q) => ({ kind: q.kind, question: q.question })),
+        acknowledgement: result.round.acknowledgement,
+      });
     }
-    state = { ...state, anchors: [...state.anchors, composed.anchor] };
-    return done(turn('question', composed.question));
   }
-  if (last === undefined || last.kind === 'question' || last.kind === 'stoodOut') return done(afterQuestions(night, state));
-  if (last.kind === 'stance') {
-    state = { ...state, f: await judgeAnswers(ask, night.turns, usage) };
-    return done(turn('asking'));
-  }
-  if (last.kind === 'asking') {
-    const markers = await placeMarkers(ask, night, state, usage);
-    state = { ...state, markers };
-    const order = chainOrder(markers === 'failed' ? [] : markers, stoodOutSet(state.images ?? [], night.turns), returned(state.images ?? [], night.turns, state.anchors), night.seed);
-    const chosen = order[0] ?? (state.images?.length === 1 ? (state.images[0] as Image) : null);
-    state = { ...state, chosen };
-    // No image: no bridge (The Opening, "The bridge").
-    if (chosen === null) return done(turn('readings'));
-    if (!english) return done(turn('bridge', null, chosen.word));
-    const b = await bridge(ask, night, chosen, state, ctx, usage);
-    if ('held' in b) return done(turn('readings'));
-    return done(turn('bridge', b.line, chosen.word));
-  }
-  return done(turn('readings'));
+
+  // The rounds are over: the markers, the chain's image, and the bridge (never where a round asked one).
+  const markers = await placeMarkers(ask, night, state, usage);
+  state = { ...state, markers };
+  const order = chainOrder(markers === 'failed' ? [] : markers, [], returned(state.images ?? [], night.turns, state.anchors), night.seed);
+  const chosen = order[0] ?? (state.images?.length === 1 ? (state.images[0] as Image) : null);
+  state = { ...state, chosen };
+  // No image: no bridge (The Opening, "The bridge").
+  if (chosen === null || askedBridge(night.turns)) return done(turn('readings'));
+  if (!english) return done(turn('bridge', null, chosen.word));
+  const b = await bridge(ask, night, chosen, state, ctx, usage);
+  if ('held' in b) return done(turn('readings'));
+  return done(turn('bridge', b.line, chosen.word));
 }

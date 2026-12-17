@@ -132,3 +132,23 @@ export function phraseOutside(text: string, phrases: readonly string[], account:
   }
   return null;
 }
+
+/**
+ * How many sentences [text] holds (the rounds' and the reflective questions' "at most two sentences"): by
+ * [firstSentence]'s own rule, a stop inside quotation marks or an abbreviation's not ending one; blank text holds none.
+ */
+export function sentenceCount(text: string): number {
+  let rest = text.trim();
+  let count = 0;
+  while (rest !== '') {
+    count++;
+    rest = rest.slice(firstSentence(rest).length).trim();
+  }
+  return count;
+}
+
+/** [text] as one comparable line: lower case, every run of anything but letters and digits one space, trimmed. */
+export const plainLine = (text: string): string => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Whether [text] ends in a question mark, followed by nothing but closing quotation marks or brackets. */
+export const endsOnQuestion = (text: string): boolean => /\?["'’”«»›)\]}]*$/u.test(text.trim());

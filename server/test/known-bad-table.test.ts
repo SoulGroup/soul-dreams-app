@@ -65,7 +65,7 @@ test('every check has a known-bad output in the copy', () => {
     .sort();
   // K-check (head's message 54) and U-unread-check (message 63) are new and the documents give them no known-bad
   // output yet: owed, asked of the head.
-  const owed = ['K-check', 'U-unread-check'];
+  const owed = ['K-check', 'U-unread-check', 'V-check'];
   assert.deepEqual([...table().keys()].sort(), checks.filter((c) => !owed.includes(c)));
   assert.deepEqual(checks, Object.keys(STEP_RUNS).filter((s) => s.endsWith('-check')).sort());
 });

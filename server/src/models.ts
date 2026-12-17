@@ -31,6 +31,8 @@ export const LETTER_STEPS = [
   'K-check',
   // The unread night's reflection check (head's message 63).
   'U-unread-check',
+  // The three reflective questions and their check (head's message 66), last so no logged place moves.
+  'V', 'V-check',
 ] as const;
 
 /**
