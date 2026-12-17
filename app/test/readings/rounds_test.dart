@@ -17,6 +17,7 @@ import 'package:souldreams/readings/readings.dart';
 import 'package:souldreams/readings/questions.dart';
 import 'package:souldreams/journal/returning.dart';
 import 'package:souldreams/words/lines.g.dart';
+import 'package:souldreams/words/pending.g.dart';
 
 import '../fixtures.dart';
 import '../journal/memory_journal_files.dart';
@@ -206,8 +207,11 @@ void main() {
   group("a reading's dream label", () {
     test('a dream label: several dreams only, counted from 1', () {
       final r = Reading(0, '[x]', dream: 1);
-      expect(dreamLabel(r, 3, Lang.en), '[MP·110] 2');
-      expect(dreamLabel(Reading(0, '[x]', dream: 0), 2, Lang.en), '[MP·110] 1');
+      // The pending line, a space, the number counted from 1: its words in SoulDreams Dev, its handle elsewhere.
+      expect(dreamLabel(r, 3, Lang.en, flavor: 'dev'), 'Dream 2');
+      expect(dreamLabel(Reading(0, '[x]', dream: 0), 2, Lang.sv, flavor: 'dev'), 'Dröm 1');
+      expect(dreamLabel(r, 3, Lang.en, flavor: 'tester'), '[MP·110] 2');
+      expect(dreamLabel(r, 3, Lang.en), '${PendingLines.MP_110.text(Lang.en)} 2');
       expect(dreamLabel(r, 1, Lang.en), isNull, reason: 'a one-dream night shows none');
       expect(dreamLabel(Reading(0, '[x]', dream: 0), 1, Lang.en), isNull);
       expect(dreamLabel(Reading(0, '[x]'), 3, Lang.en), isNull);

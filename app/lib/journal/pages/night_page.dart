@@ -61,6 +61,7 @@ import '../../design/palette.dart';
 import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
 import '../../words/lines.g.dart';
+import '../../words/pending.g.dart';
 import '../../readings/interpretation_page.dart';
 import '../../readings/close.dart';
 import '../../readings/opening.dart';
@@ -102,12 +103,13 @@ String readingLabel(Reading r, Lang lang, {String? flavor = appFlavor}) {
 }
 
 /// The small label under a reading's tradition on a night of several dreams, naming its dream (head's message 65
-/// item 2): the pending line MP·110, "Dream {n}" / "Dröm {n}", n counted from 1. Null on a night of one dream, on
-/// the arc and where the server named no dream. Until the owner files MP·110 in the pending lines its handle stands.
-String? dreamLabel(Reading r, int dreams, Lang lang) {
+/// item 2): the pending line MP·110, "Dream" / "Dröm", a space, then the dream's number counted from 1 (D207). Null
+/// on a night of one dream, on the arc and where the server named no dream. The pending line's words show in
+/// SoulDreams Dev only; elsewhere its handle stands (the number is not a word).
+String? dreamLabel(Reading r, int dreams, Lang lang, {String? flavor = appFlavor}) {
   final at = r.dream;
   if (dreams < 2 || r.kind != ReadingKind.reading || at == null || at >= dreams) return null;
-  return '[MP·110] ${at + 1}'; // not-dreamer-facing: the handle of a pending line shows until it is filed (R1)
+  return [PendingLines.MP_110.text(lang, flavor: flavor), (at + 1).toString()].join(' ');
 }
 
 /// A reading's words as its bubble shows them (D199): its paragraphs alone, a blank line between. Its why-line is

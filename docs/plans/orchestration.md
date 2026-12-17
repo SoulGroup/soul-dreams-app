@@ -12064,7 +12064,7 @@ Built in the app (`app/`), test-first, targeted rows A1739 to A1777 and the repa
   (message 67). Every write after them gets a response: no cap, none of the three reflections, whatever the app's part.
   W21 keeps parts 1 and 3; W21's second state and W23 are not shown.
 - **A reading's dream.** `Reading.dream` (from 0) is kept; on a night of several dreams `dreamLabel` shows the pending
-  line MP·110 (the placeholder `[MP·110] n` until it is filed) under the tradition's name; the arc and a one-dream
+  line MP·110 ("Dream" / "Dröm", D207), a space and the number, under the tradition's name; the arc and a one-dream
   night show none.
 - **Data (item 4).** What the phone's match needs: tonight's inventory words (the opening state's `images[].word`, kept
   from the first `/opening` answer) and the other nights' dreams and dates (the journal's own files). `returningFor`

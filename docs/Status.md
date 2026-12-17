@@ -2391,6 +2391,9 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
 - D206 (owner, on question 74): if the three reflective questions were never received (app killed, network), they are
   asked for again the next time the night's close opens, once; the ask is counted before the request goes
   (`questionsTries` in the close, an optional key of version 6). None from the server ends it.
+- D207 (owner, on question 79, option (a)): MP·110 is filed as the word alone, "Dream" / "Dröm" (a pending line holds
+  no slot); the label under a reading's tradition is that line, a space and the dream's number from 1. Its words show
+  in SoulDreams Dev only, its handle elsewhere.
 
 ## Documents as last imported
 
