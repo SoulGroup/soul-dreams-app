@@ -2385,6 +2385,12 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   nights only, nothing shows if V fails twice), placed after the first reflection shown or, with none, after the close's
   invitations; every write after them gets a U-read response given the questions it answers. steps.json's `payload_never`
   is enforced. E-check, V-check and both U checks run on Opus in setup B.
+- D205 (owner, on question 76): the phone stops sending Life Context's kept lines on every request until a step uses
+  them (data minimisation; kept words stay out until Interpretation's check). They stay stored; nothing sends them.
+  MP·111 (MP·68's first sentence, pending) stays as approved and describes the future state.
+- D206 (owner, on question 74): if the three reflective questions were never received (app killed, network), they are
+  asked for again the next time the night's close opens, once; the ask is counted before the request goes
+  (`questionsTries` in the close, an optional key of version 6). None from the server ends it.
 
 ## Documents as last imported
 

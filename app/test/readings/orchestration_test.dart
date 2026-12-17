@@ -171,7 +171,7 @@ void main() {
       reader: Reader((body) async {
         sent.add(('reading', jsonDecode(jsonEncode(body)) as Map<String, Object?>));
         return (readings: [Reading(0, '[one]', why: '[why]')], band: Band(), usage: null);
-      }, () async => null),
+      }),
     );
 
     Future<Night> kept(Night n) async => (await journal.night(n.id))!;

@@ -38,7 +38,7 @@ void main() {
     journal: journal,
     id: night.id,
     send: liveOpening(betaKey: beta, server: server.url.toString()),
-    reader: Reader(liveReading(betaKey: beta, server: server.url.toString()), () async => null),
+    reader: Reader(liveReading(betaKey: beta, server: server.url.toString())),
   );
 
   Future<Night> kept() async => (await journal.night(night.id))!;

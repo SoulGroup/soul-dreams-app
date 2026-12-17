@@ -85,6 +85,11 @@ const questionKinds = {
 // A reading may name its dream; a close may hold its reflective questions and the responses to the answers.
 const _dreamedKeys = {..._whyKeys, 'dream'};
 const _questionedKeys = {..._closedKeys, 'questions', 'responses'};
+const _triedKey = 'questionsTries';
+
+/// How many times the close's questions may be asked for: once when the close is met, once more on a later open
+/// when the first never came back (D206).
+const maxQuestionsTries = 2;
 const _usageKeys = {'step', 'model', 'input', 'output', 'cacheRead', 'cacheWrite', 'cost'};
 
 /// A new night's id: 128 bits from the system's secure source, as 32 hex
@@ -708,6 +713,7 @@ final class Close {
     required this.last,
     List<String> questions = const [],
     List<Reflection> responses = const [],
+    this.questionsTries = 0,
   })  : asked = List.unmodifiable(asked),
         writes = List.unmodifiable(writes),
         reflections = List.unmodifiable(reflections),
@@ -735,6 +741,9 @@ final class Close {
     if (responses.isNotEmpty && (questions.isEmpty || responses.length > writes.length)) {
       throw ArgumentError('responses');
     }
+    if (questionsTries < 0 || questionsTries > maxQuestionsTries || questionsTries > 0 && !met) {
+      throw ArgumentError('questionsTries');
+    }
   }
 
   final List<Asked> asked;
@@ -752,6 +761,10 @@ final class Close {
   /// The responses to the answers given after the questions: no cap, not among [reflections].
   final List<Reflection> responses;
 
+  /// How many times the questions were asked for, kept before the request goes so that a kill is counted (D206); 2
+  /// also where the server answered with none. 0 where they were never asked for.
+  final int questionsTries;
+
   Map<String, Object?> toJson() => {
         'asked': [for (final a in asked) a.toJson()],
         'met': met,
@@ -762,6 +775,7 @@ final class Close {
         'last': last.toIso8601String(),
         if (questions.isNotEmpty) 'questions': questions,
         if (questions.isNotEmpty) 'responses': [for (final r in responses) r.toJson()],
+        if (questionsTries > 0) _triedKey: questionsTries,
       };
 
   @override
@@ -775,11 +789,12 @@ final class Close {
       other.added == added &&
       other.last == last &&
       listEquals(other.questions, questions) &&
-      listEquals(other.responses, responses);
+      listEquals(other.responses, responses) &&
+      other.questionsTries == questionsTries;
 
   @override
   int get hashCode => Object.hash(Object.hashAll(asked), met, Object.hashAll(writes), Object.hashAll(reflections),
-      Object.hashAll(marks), added, last, Object.hashAll(questions), Object.hashAll(responses));
+      Object.hashAll(marks), added, last, Object.hashAll(questions), Object.hashAll(responses), questionsTries);
 }
 
 /// What was written in a night's space before it was read, and the
@@ -1212,7 +1227,8 @@ Mark? _markOf(Object? x) {
   if (x == null) return (null,);
   if (readings == null) return null;
   final questioned = x is Map<String, Object?> && x.containsKey('questions');
-  if (_exactly(x, questioned ? _questionedKeys : _closedKeys)
+  final tried = x is Map<String, Object?> && x.containsKey(_triedKey);
+  if (_exactly(x, {...(questioned ? _questionedKeys : _closedKeys), if (tried) _triedKey})
       case {
         'asked': final Object? a,
         'met': final bool met,
@@ -1226,6 +1242,8 @@ Mark? _markOf(Object? x) {
     if (qs is! List<Object?> || qs.any((q) => q is! String)) return null;
     final rs = questioned ? _listOf(x['responses'], _reflectionOf) : const <Reflection>[];
     if (rs == null) return null;
+    final tries = tried ? x[_triedKey] : 0;
+    if (tries is! int || tried && tries < 1) return null;
     final asked = _listOf(a, _askedOf);
     final writes = _listOf(w, _writeOf);
     final reflections = _listOf(r, _reflectionOf);
@@ -1237,7 +1255,7 @@ Mark? _markOf(Object? x) {
     if (!_marksFit(marks, readings)) return null;
     final close = _made(() => Close(
         asked: asked, met: met, writes: writes, reflections: reflections, marks: marks, added: addedAt, last: lastAt,
-        questions: qs.cast<String>(), responses: rs));
+        questions: qs.cast<String>(), responses: rs, questionsTries: tries));
     return close == null ? null : (close,);
   }
   return null;

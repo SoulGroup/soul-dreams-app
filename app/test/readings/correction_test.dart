@@ -1070,7 +1070,7 @@ void main() {
               }
             : null,
       ),
-      reader: Reader((body) async => throw const ReadingFailure(502), () async => null),
+      reader: Reader((body) async => throw const ReadingFailure(502)),
     );
 
     Future<Night> kept(Night n) async => (await journal.night(n.id))!;

@@ -71,7 +71,7 @@ final class FailingFiles extends MemoryJournalFiles {
 }
 
 // Never called in these tests: the close needs only the means to be there.
-final _reader = Reader((_) async => throw const ReadingFailure(-9), () async => null);
+final _reader = Reader((_) async => throw const ReadingFailure(-9));
 
 void main() {
   late Harness h;

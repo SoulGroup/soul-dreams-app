@@ -229,11 +229,10 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
     });
   }
 
-  // A night's reader: the night with what Life Context gives at that
-  // moment, nothing kept while it is off (D134).
+  // A night's reader: the night as it is, no kept lines of Life Context (D205).
   Reader? get _reader => switch (widget.readNight) {
     null => null,
-    final send => Reader(send, () => keptFor(widget.lifeContext)),
+    final send => Reader(send),
   };
 
   Future<void> _push(Widget page) async {

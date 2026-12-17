@@ -53,16 +53,16 @@ const _bandKeys = {'press', 'series'};
 const _seriesKeys = {'lens', 'text'};
 
 /// The request for [night]: its language and its dreams in words, with
-/// its opening's turns answered when it has an opening (D164 item 2), and
-/// [kept] only when given (Life Context on).
-Map<String, Object?> requestOf(Night night, List<String>? kept) => {
+/// its opening's turns answered when it has an opening (D164 item 2). Life
+/// Context's kept lines are not sent: they stay out until a step uses them
+/// (D205, data minimisation; steps.json's payload_never).
+Map<String, Object?> requestOf(Night night) => {
   'lang': night.lang.name,
   'dreams': night.dreams,
   'turns': ?switch (night.opening) {
     null => null,
     final o => turnsOf(o),
   },
-  'kept': ?kept,
   'state': ?night.opening?.state,
   'seed': ?night.seed,
 };
@@ -205,8 +205,9 @@ SendNight liveReading({
   };
 }
 
-/// What Life Context gives a reading (D134): while on, the sentences in
-/// the Recent window, word for word; while off, or with none, nothing.
+/// What Life Context would give a reading (D134): while on, the sentences in
+/// the Recent window, word for word; while off, or with none, nothing. Held:
+/// no request carries it until a step uses it (D205).
 Future<List<String>?> keptFor(LifeContext? life) async {
   if (life == null || !life.on) return null;
   final recent = await life.recent();
@@ -217,13 +218,9 @@ Future<List<String>?> keptFor(LifeContext? life) async {
 
 /// Reads a night: its request made at the moment of reading.
 final class Reader {
-  Reader(this._send, this._kept);
+  Reader(this._send);
 
   final SendNight _send;
-  final Future<List<String>?> Function() _kept;
 
-  Future<NightAnswer> read(Night night) async => _send(requestOf(night, await _kept()));
-
-  /// What Life Context gives at this moment (D134).
-  Future<List<String>?> kept() => _kept();
+  Future<NightAnswer> read(Night night) async => _send(requestOf(night));
 }

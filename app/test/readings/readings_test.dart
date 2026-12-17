@@ -110,12 +110,10 @@ void main() {
   }
 
   group('the request', () {
-    test("the night's language and dreams in words; kept only when given", () {
+    test("the night's language and dreams in words, and nothing else (D205)", () {
       final n = nightsFromFixtures()[1];
       final night = n.withEntries([...n.entries, Waiting('e' * 32)]);
-      expect(requestOf(night, null), {'lang': n.lang.name, 'dreams': n.dreams});
-      expect(requestOf(night, []), {'lang': n.lang.name, 'dreams': n.dreams, 'kept': <String>[]});
-      expect(requestOf(night, ['a', 'b']), {'lang': n.lang.name, 'dreams': n.dreams, 'kept': ['a', 'b']});
+      expect(requestOf(night), {'lang': n.lang.name, 'dreams': n.dreams});
     });
 
     test('one POST to /reading: beta key and the night alone', () async {
@@ -299,19 +297,19 @@ void main() {
       expect(await keptFor(null), isNull);
     });
 
-    test("the Reader sends what Life Context gives when it reads", () async {
+    test("the Reader never sends Life Context's kept lines", () async {
       final (_, settings, life, nights) = await open();
       await life.capture(nights.first.id, passages.first.text);
       final sent = <Map<String, Object?>>[];
       final reader = Reader((body) async {
         sent.add(body);
         return answer;
-      }, () => keptFor(life));
+      });
       same(await reader.read(nights[1]), answer);
       await settings.answer(Consent.lifeContext, false);
       await reader.read(nights[1]);
-      expect(sent, [requestOf(nights[1], passages.first.sentences), requestOf(nights[1], null)]);
-      expect(sent.last.containsKey('kept'), isFalse);
+      expect(sent, [requestOf(nights[1]), requestOf(nights[1])]);
+      expect(sent.any((b) => b.containsKey('kept')), isFalse);
     });
   });
 

@@ -2,6 +2,7 @@
 // answer each, a reading's dream, the close's three reflective questions and the response to every answer after them;
 // the night file that holds them (this branch's one storage change, docs/workflow.md (c)). Every word is a placeholder
 // or an invented night's (R2).
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -28,6 +29,7 @@ Night? readFile(Map<String, Object?> json) => decodeNight(utf8.encode(jsonEncode
 final t0 = DateTime.utc(2026, 10, 12, 9);
 
 Close metClose({
+  int tries = 0,
   List<String> questions = const [],
   List<Write> writes = const [],
   List<Reflection> reflections = const [],
@@ -40,6 +42,7 @@ Close metClose({
   last: t0.add(const Duration(minutes: 30)),
   questions: questions,
   responses: responses,
+  questionsTries: tries,
 );
 
 void main() {
@@ -153,6 +156,39 @@ void main() {
       json = copy();
       (json['close']! as Map).remove('responses');
       expect(readFile(json), isNull);
+    });
+
+    test('the tries at the questions are kept, when used', () {
+      for (final tries in [1, 2]) {
+        final n = several().withReadings([Reading(0, '[x]')]).withClose(metClose(tries: tries));
+        final json = fileOf(n);
+        expect((json['close']! as Map)['questionsTries'], tries);
+        expect((json['close']! as Map).containsKey('questions'), isFalse);
+        expect(readFile(json)!.close!.questionsTries, tries);
+        expect(readFile(json), n);
+      }
+      final both = several().withReadings([Reading(0, '[x]')]).withClose(
+        metClose(tries: 2, questions: ['[c1]', '[c2]', '[c3]']),
+      );
+      expect(readFile(fileOf(both)), both);
+      expect((fileOf(several().withReadings([Reading(0, '[x]')]).withClose(metClose()))['close']! as Map).containsKey('questionsTries'), isFalse);
+    });
+
+    test('tries outside 1 and 2, or not met, are refused', () {
+      expect(() => metClose(tries: 3), throwsArgumentError);
+      expect(() => metClose(tries: -1), throwsArgumentError);
+      expect(
+        () => Close(asked: [Asked(AskKind.response)], last: t0, questionsTries: 1),
+        throwsArgumentError,
+      );
+      final n = several().withReadings([Reading(0, '[x]')]).withClose(metClose(tries: 1));
+      Map<String, Object?> copy() => jsonDecode(jsonEncode(fileOf(n))) as Map<String, Object?>;
+      expect(readFile(copy()), n);
+      for (final bad in [0, 3, -1, 1.5, '1', null]) {
+        final json = copy();
+        (json['close']! as Map)['questionsTries'] = bad;
+        expect(readFile(json), isNull, reason: '$bad');
+      }
     });
 
     test('a close holds questions once met, responses with them', () {
@@ -325,8 +361,8 @@ void main() {
       );
       expect(returningFor(itself, [itself]), isEmpty);
       expect(returningFor(several(), [earlier(n, 'a', ['a fox'], 3)]), isEmpty);
-      expect(openingRequest(n, null).containsKey('returning'), isFalse);
-      expect(openingRequest(n, null, [(word: 'fox', dates: ['2020-09-03'])])['returning'], [
+      expect(openingRequest(n).containsKey('returning'), isFalse);
+      expect(openingRequest(n, [(word: 'fox', dates: ['2020-09-03'])])['returning'], [
         {'word': 'fox', 'dates': ['2020-09-03']},
       ]);
     });
@@ -443,7 +479,7 @@ void main() {
       reader: Reader((body) async {
         sent.add(('reading', body));
         return (readings: [Reading(0, '[x]')], band: Band(), usage: null);
-      }, () async => null),
+      }),
       capture: (night, text) async {
         captured.add(text);
         return 1;
@@ -680,6 +716,94 @@ void main() {
       await fake.write('[w2]');
       expect((await close()).responses.length, 1);
       expect(bodies.last['from'], 1);
+    });
+
+    test('questions never received are asked for once more', () async {
+      var calls = 0;
+      Future<List<String>?> flaky(Night n, List<Returning> r) async {
+        calls++;
+        if (calls == 1) throw StateError('network');
+        return ['[c1]', '[c2]', '[c3]'];
+      }
+
+      final s = await open(questions: flaky);
+      await meet(s);
+      expect((await close()).questions, isEmpty);
+      expect((await close()).questionsTries, 1);
+      expect(calls, 1);
+      await open(questions: flaky);
+      expect(calls, 2);
+      expect((await close()).questions, ['[c1]', '[c2]', '[c3]']);
+      await open(questions: flaky);
+      expect(calls, 2, reason: 'questions in hand are not asked for again');
+    });
+
+    test('the second try is the last', () async {
+      var calls = 0;
+      Future<List<String>?> never(Night n, List<Returning> r) async {
+        calls++;
+        throw StateError('network');
+      }
+
+      final s = await open(questions: never);
+      await meet(s);
+      await open(questions: never);
+      expect(calls, 2);
+      expect((await close()).questionsTries, 2);
+      await open(questions: never);
+      await open(questions: never);
+      expect(calls, 2);
+      expect((await close()).questions, isEmpty);
+    });
+
+    test('none from the server is an answer: not asked for again', () async {
+      var calls = 0;
+      Future<List<String>?> none(Night n, List<Returning> r) async {
+        calls++;
+        return null;
+      }
+
+      final s = await open(questions: none);
+      await meet(s);
+      expect((await close()).questionsTries, 2);
+      await open(questions: none);
+      expect(calls, 1);
+    });
+
+    test('a kill mid-request leaves the mark: the next open asks', () async {
+      var calls = 0;
+      final hung = Completer<List<String>?>();
+      Future<List<String>?> source(Night n, List<Returning> r) {
+        calls++;
+        return calls == 1 ? hung.future : Future.value(['[c1]', '[c2]', '[c3]']);
+      }
+
+      final s = await open(questions: source);
+      unawaited(meet(s));
+      for (var i = 0; i < 200 && calls == 0; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(calls, 1);
+      expect((await close()).questionsTries, 1, reason: 'kept before the request goes');
+      await open(questions: source);
+      expect(calls, 2);
+      expect((await close()).questions, ['[c1]', '[c2]', '[c3]']);
+    });
+
+    test('a night not met, or no source, is not asked', () async {
+      var calls = 0;
+      Future<List<String>?> source(Night n, List<Returning> r) async {
+        calls++;
+        return ['[c1]', '[c2]', '[c3]'];
+      }
+
+      await open(questions: source);
+      expect(calls, 0);
+      final s = await open(questions: null);
+      await meet(s);
+      expect((await close()).questionsTries, 0);
+      await open(questions: source);
+      expect(calls, 0, reason: 'no source, no mark to retry from');
     });
 
     test('what returns is given to the source, asked once', () async {

@@ -63,22 +63,21 @@ void main() {
       expect(mirrorRequest(night), {'lang': 'sv', 'dreams': n.dreams});
     });
 
-    test("a turn's: the dreams, the turns answered, kept when given", () {
+    test("a turn's: the dreams and the turns answered only", () {
       final n = nightsFromFixtures()[0].withOpening(asked);
       final turns = [
         {'kind': 'stoodOut', 'line': null, 'image': null, 'answer': '[stood out]'},
       ];
-      expect(openingRequest(n, null), {'lang': 'en', 'dreams': n.dreams, 'turns': turns});
-      expect(openingRequest(n, ['a']), {'lang': 'en', 'dreams': n.dreams, 'turns': turns, 'kept': ['a']});
+      expect(openingRequest(n), {'lang': 'en', 'dreams': n.dreams, 'turns': turns});
     });
 
     test("the readings': the turns answered, only with an opening", () {
       final n = nightsFromFixtures()[0];
-      expect(requestOf(n, null).containsKey('turns'), isFalse);
-      expect(requestOf(n.withOpening(asked), null)['turns'], [
+      expect(requestOf(n).containsKey('turns'), isFalse);
+      expect(requestOf(n.withOpening(asked))['turns'], [
         {'kind': 'stoodOut', 'line': null, 'image': null, 'answer': '[stood out]'},
       ]);
-      expect(requestOf(n.withOpening(Opening()), null)['turns'], isEmpty);
+      expect(requestOf(n.withOpening(Opening()))['turns'], isEmpty);
     });
   });
 
@@ -415,7 +414,7 @@ void main() {
           )),
           next: (body) => step('opening', body, () => (next: script.removeAt(0), usage: openingUsage, state: null)),
         ),
-        reader: Reader((body) => step('reading', body, () => (readings: readings, band: band, usage: null)), () async => null),
+        reader: Reader((body) => step('reading', body, () => (readings: readings, band: band, usage: null))),
         capture: (night, text) async {
           captured.add((night, text));
           return 1;
@@ -460,7 +459,7 @@ void main() {
           },
           next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
         ),
-        reader: Reader((body) async => (readings: readings, band: band, usage: null), () async => null),
+        reader: Reader((body) async => (readings: readings, band: band, usage: null)),
       );
       final boxes = [for (final p in [told.substring(0, told.indexOf(first)), told.substring(told.indexOf(first), told.indexOf(second)), told.substring(told.indexOf(second))]) p.trim()];
       final s = cut();
@@ -627,7 +626,7 @@ void main() {
       expect(night.usage, [...mirrorUsage, ...openingUsage]);
       expect(s.stage, Stage.turn);
       expect(sent.last.$1, 'opening');
-      expect(sent.last.$2, openingRequest(night.withOpening(Opening()), null));
+      expect(sent.last.$2, openingRequest(night.withOpening(Opening())));
     });
 
     test('each answer kept, then the next turn asked with it', () async {
@@ -677,7 +676,7 @@ void main() {
       expect(night.opening, opening);
       expect(night.usage, [...mirrorUsage, ...openingUsage, ...openingUsage, ...openingUsage, ...openingUsage]);
       expect(sent.last.$1, 'reading');
-      expect(sent.last.$2, requestOf(night, null));
+      expect(sent.last.$2, requestOf(night));
       expect(captured, [(night.id, '[stood out]'), (night.id, '[answer]'), (night.id, '[bridge]')]);
       expect(lines.last, 'readingRead 1');
     });
@@ -709,7 +708,7 @@ void main() {
           mirror: (body) async => (dreams: nights[0].dreams, splits: const <MirrorSplit>[], usage: null, lines: null),
           next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
         ),
-        reader: Reader(liveReading(betaKey: beta, server: '${server.url}'), () async => null),
+        reader: Reader(liveReading(betaKey: beta, server: '${server.url}')),
       );
       await s.start();
       await s.looksRight();
@@ -840,7 +839,7 @@ void main() {
         reader: Reader((body) async {
           files.failing = true;
           return (readings: readings, band: band, usage: null);
-        }, () async => null),
+        }),
       );
       await s.start();
       await s.looksRight();
@@ -975,7 +974,7 @@ void main() {
     // C159-I item 1; D164 item 2; D134: the answers, sentence by
     // sentence, while Life Context is On; nothing while it is Off.
     for (final on in [true, false]) {
-      test('Life Context ${on ? 'On' : 'Off'}: answers kept or not', () async {
+      test('Life Context ${on ? 'On' : 'Off'}: answers kept, none sent', () async {
         final settings = SettingsController(
           journal,
           consents: Consents.answered({Consent.readings: true, Consent.lifeContext: on}, DateTime.utc(2026, 11, 22)),
@@ -994,7 +993,7 @@ void main() {
               return (next: script.removeAt(0), usage: null, state: null);
             },
           ),
-          reader: Reader((body) async => (readings: readings, band: band, usage: null), () => keptFor(life)),
+          reader: Reader((body) async => (readings: readings, band: band, usage: null)),
           capture: life.capture,
         );
         script = [Turn(TurnKind.stoodOut), null];
@@ -1003,7 +1002,7 @@ void main() {
         await s.answer(waking.text);
         expect(s.stage, Stage.read);
         expect([for (final k in await journal.kept()) k.text], on ? waking.sentences : isEmpty);
-        expect(asks.first.containsKey('kept'), on);
+        expect(asks.any((b) => b.containsKey('kept')), isFalse);
       });
     }
 

@@ -12078,4 +12078,8 @@ Built in the app (`app/`), test-first, targeted rows A1739 to A1777 and the repa
   `/questions` takes `lang, dreams, readings, series?, turns, writes, reflection, returning?, inventory?` and answers
   `{questions: 3 | null, usage}`. `/reflection` takes the three `questions` once asked, and `given` 0..2.
 - **Storage.** Format version 6, this branch's one storage change (main is at 5); every new key is optional in 6.
-- **Questions.** `.scratch/for-build-chat/orchestration-questions-5.md`, 63 to 72.
+- **D205.** No request carries Life Context's kept lines (`requestOf` and `openingRequest` take no `kept`; `Reader`
+  has no hook for them); `keptFor` stays, tested, uncalled.
+- **D206.** `Close.questionsTries` (0 to 2), written only when above 0 and kept before the questions' request goes;
+  `CloseSession.start` asks once more when it finds 1 with no questions; none from the server sets 2.
+- **Questions.** `.scratch/for-build-chat/orchestration-questions-5.md`, 63 to 81.

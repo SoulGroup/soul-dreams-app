@@ -50,7 +50,7 @@ final class Held {
     next: (body) async => await _next('opening', body).future as NextAnswer,
   );
 
-  Reader get reader => Reader((body) async => await _next('reading', body).future as NightAnswer, () async => null);
+  Reader get reader => Reader((body) async => await _next('reading', body).future as NightAnswer);
 }
 
 void main() {

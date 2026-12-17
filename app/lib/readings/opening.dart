@@ -127,13 +127,12 @@ final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
 /// The mirror's request: the night's language and its dreams in words.
 Map<String, Object?> mirrorRequest(Night night) => {'lang': night.lang.name, 'dreams': night.dreams};
 
-/// A turn's request: the dreams, the turns answered, and [kept] only when
-/// given (Life Context on).
-Map<String, Object?> openingRequest(Night night, List<String>? kept, [List<Returning> returning = const []]) => {
+/// A turn's request: the dreams and the turns answered, and what returns from
+/// earlier nights. No kept lines of Life Context (D205).
+Map<String, Object?> openingRequest(Night night, [List<Returning> returning = const []]) => {
   'lang': night.lang.name,
   'dreams': night.dreams,
   'turns': turnsOf(night.opening ?? Opening()),
-  'kept': ?kept,
   if (returning.isNotEmpty) 'returning': returningJson(returning),
   'state': ?night.opening?.state,
   'seed': ?night.seed,
@@ -588,7 +587,7 @@ final class Session extends ChangeNotifier {
     final n = _night!;
     final NextAnswer answer;
     try {
-      answer = await send.next(openingRequest(n, await reader.kept(), returningFor(n, await journal.newestFirst())));
+      answer = await send.next(openingRequest(n, returningFor(n, await journal.newestFirst())));
     } on Object catch (e) {
       return _fail(LogEvent.openingFailed, [1, e is ReadingFailure ? e.status : -3]);
     }

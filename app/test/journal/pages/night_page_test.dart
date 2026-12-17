@@ -1060,7 +1060,7 @@ void main() {
       reader: Reader((body) async {
         sent.add('reading');
         return (readings: readings ?? three, band: Band(), usage: null);
-      }, () async => null),
+      }),
     );
   }
 

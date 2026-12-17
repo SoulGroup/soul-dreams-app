@@ -47,7 +47,7 @@ List<Returning> returningFor(Night tonight, Iterable<Night> others) {
     for (final i in images)
       if (i is Map && i['word'] is String && (i['word'] as String).trim().isNotEmpty) (i['word'] as String).trim(),
   ];
-  final earlier = [...others.where((n) => n.id != tonight.id && n.firstRecorded.isBefore(tonight.firstRecorded))]
+  final earlier = [...others.where((n) => n.firstRecorded.isBefore(tonight.firstRecorded))]
     ..sort((a, b) => b.firstRecorded.compareTo(a.firstRecorded));
   final out = <Returning>[];
   final seen = <String>{};

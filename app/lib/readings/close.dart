@@ -326,6 +326,16 @@ final class CloseSession extends ChangeNotifier {
     }
     if (_closed) return;
     _to(_stageOf(_night));
+    // Questions asked for and never received (the app killed, the network gone) are asked for once more now (D206).
+    if (_night?.close case final c? when c.met && c.questions.isEmpty && c.questionsTries == 1) {
+      _busy = true;
+      try {
+        await _askQuestions(again: true);
+      } finally {
+        _busy = false;
+        if (!_closed) notifyListeners();
+      }
+    }
   }
 
   AskKind? get _asking => switch (_stage) {
@@ -392,7 +402,7 @@ final class CloseSession extends ChangeNotifier {
 
   static Close _closeOf(Close was,
           {List<Asked>? asked, bool? met, List<Write>? writes, List<Reflection>? reflections, DateTime? added,
-          List<String>? questions, List<Reflection>? responses, required DateTime last}) =>
+          List<String>? questions, List<Reflection>? responses, int? questionsTries, required DateTime last}) =>
       Close(
         asked: asked ?? was.asked,
         met: met ?? was.met,
@@ -403,6 +413,7 @@ final class CloseSession extends ChangeNotifier {
         last: last,
         questions: questions ?? was.questions,
         responses: responses ?? was.responses,
+        questionsTries: questionsTries ?? was.questionsTries,
       );
 
   // [asked] with [kind] answered by [answer] (null for Next), its line
@@ -438,12 +449,16 @@ final class CloseSession extends ChangeNotifier {
 
   // The three reflective questions, once, after the reflection (head's message 65): kept in the close, shown
   // numbered. A source that fails or gives other than three leaves the close without them.
-  Future<void> _askQuestions() async {
+  // Each ask is counted before the request goes, so that a kill is counted too: the second, on a later open, is the
+  // last (D206). None from the server is an answer and ends it.
+  Future<void> _askQuestions({bool again = false}) async {
     final source = questions;
     if (source == null || _closed) return;
     final n = await _fresh();
     final c = n?.close;
     if (n == null || c == null || !c.met || c.questions.isNotEmpty) return;
+    if (c.questionsTries != (again ? 1 : 0)) return;
+    if (!await _keepClose(_closeOf(c, questionsTries: c.questionsTries + 1, last: c.last))) return;
     final List<String>? asked;
     try {
       asked = await source(n, returningFor(n, await journal.newestFirst()));
@@ -451,8 +466,19 @@ final class CloseSession extends ChangeNotifier {
       SafeLog.event(LogEvent.closeFailed, [2, -3]);
       return;
     }
-    if (_closed || asked == null || asked.length != maxRound || asked.any(isEmptyText)) return;
-    await _keep(() => journal.keepClose(id, _closeOf(c, questions: asked, last: c.last)));
+    if (_closed) return;
+    if (asked == null) {
+      await _keep(() {
+        final now = _night!.close!;
+        return journal.keepClose(id, _closeOf(now, questionsTries: maxQuestionsTries, last: now.last));
+      });
+      return;
+    }
+    if (asked.length != maxRound || asked.any(isEmptyText)) return;
+    await _keep(() {
+      final now = _night!.close!;
+      return journal.keepClose(id, _closeOf(now, questions: asked, last: now.last));
+    });
   }
 
   // When a write is handed over: [now], in order after the writes and

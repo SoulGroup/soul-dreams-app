@@ -719,7 +719,7 @@ void main() {
     // Life Context absent: nothing kept is sent.
     // The night's seed, drawn once at Start Interpretation, goes with it (head's message 50, item 5).
     final seed = (await h.journal.night(n.id))!.seed!;
-    expect(sent, [requestOf(n.withOpening(Opening(turns: [Turn(TurnKind.stoodOut)], now: true)).withSeed(seed), null)]);
+    expect(sent, [requestOf(n.withOpening(Opening(turns: [Turn(TurnKind.stoodOut)], now: true)).withSeed(seed))]);
     expect((await h.journal.night(n.id))!.readings, [Reading(0, '[STAND-IN · 1]')]);
     await tester.tap(find.byKey(BackControl.buttonKey));
     await tester.pumpAndSettle();
