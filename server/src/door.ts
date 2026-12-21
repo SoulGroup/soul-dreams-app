@@ -192,7 +192,6 @@ async function giveReading(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
     return { statusCode: 502 };
   }
   safeLog('readingGiven', [read.readings.length]);
-  if (typeof read.second === 'number') safeLog('secondParagraphDrawn', [read.second]);
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
@@ -303,7 +302,7 @@ async function giveReflection(event: DoorEvent, deps: DoorDeps): Promise<Reply> 
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ reflection: reflected.reflection, left_out: reflected.leftOut === true, usage: reflected.usage }),
+    body: JSON.stringify({ reflection: reflected.reflection, left_out: reflected.leftOut === true, ...(reflected.grounding === undefined ? {} : { grounding: reflected.grounding }), usage: reflected.usage }),
   };
 }
 
@@ -326,7 +325,7 @@ async function giveQuestions(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ questions: questioned.questions, usage: questioned.usage }),
+    body: JSON.stringify({ questions: questioned.questions, ...(questioned.grounding === undefined ? {} : { grounding: questioned.grounding }), usage: questioned.usage }),
   };
 }
 

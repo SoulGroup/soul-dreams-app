@@ -353,14 +353,6 @@ test('a reading: 200, the readings and band, the night as sent', async () => {
   assert.deepEqual(lines, ['readingGiven 3']);
 });
 
-// D186 (question 3): the lens given the second paragraph is recorded as a number, and never sent on.
-test('a reading that drew a second paragraph logs the lens place', async () => {
-  const d = deps({ readNight: async () => ({ readings: STAND_IN_READINGS, band: STAND_IN_BAND, usage: USAGE, second: 4 }) });
-  const reply = await makeDoor(d.deps)(event('POST', '/reading', `Bearer ${KEY}`, night));
-  assert.equal(JSON.parse(reply.body ?? '').second, undefined);
-  assert.deepEqual(lines, ['readingGiven 3', 'secondParagraphDrawn 4']);
-});
-
 test('a reading: a base64 body is read as its text', async () => {
   const d = deps();
   const body = Buffer.from(night, 'utf8').toString('base64');
@@ -620,18 +612,17 @@ test('a reflection: 200, the reflection, its calls, given logged', async () => {
   assert.deepEqual(lines, ['reflectionGiven 1']);
 });
 
-// The reflective questions (message 66): one read night's whitelisted request, to V; 200 with the three or null, and the calls.
+// The reflective questions (messages 66 and 73): one read night's whitelisted request, to V; 200 with the questions or null, and the calls.
 const askedFor = {
   lang: 'en',
   dreams: ['[d0]'],
   readings: [{ lens: 0, text: '[r0]', kind: 'reading' }],
-  series: null,
   writes: ['[w0]'],
   reflection: '[reflection]',
 };
-const QUESTIONS_REQUEST = { ...askedFor, turns: [], inventory: [], returning: [] };
+const QUESTIONS_REQUEST = { ...askedFor, turns: [], inventory: [], returning: [], groundingOffered: false, kept: [] };
 
-test('questions: 200, the three, its calls, whether three came logged', async () => {
+test('questions: 200, the questions, its calls, a count logged', async () => {
   const d = deps();
   const reply = await makeDoor(d.deps)(event('POST', '/questions', `Bearer ${KEY}`, JSON.stringify(askedFor)));
   assert.deepEqual(reply, {
@@ -643,6 +634,30 @@ test('questions: 200, the three, its calls, whether three came logged', async ()
   assert.deepEqual(d.calls.read, [BETA_KEY_PARAMETER]);
   assert.deepEqual([d.calls.nights, d.calls.opened, d.calls.mirrored, d.calls.reflected], [[], [], [], []]);
   assert.deepEqual(lines, ['questionsGiven 1']);
+});
+
+test('questions: grounding, kept words and what was offered pass through', async () => {
+  const kept = [{ text: 'An invented kept line.', date: '3 December' }];
+  const seen: unknown[] = [];
+  const d = deps({ questionNight: async (request) => (seen.push(request), { questions: QUESTIONS, grounding: true, usage: QUESTIONS_USAGE }) });
+  const body = { ...askedFor, grounding_offered: true, kept };
+  const reply = await makeDoor(d.deps)(event('POST', '/questions', `Bearer ${KEY}`, JSON.stringify(body)));
+  assert.equal(reply.body, JSON.stringify({ questions: QUESTIONS, grounding: true, usage: QUESTIONS_USAGE }), 'grounding returned');
+  assert.deepEqual(seen, [{ ...QUESTIONS_REQUEST, groundingOffered: true, kept }]);
+  const none = deps({ questionNight: async () => ({ questions: QUESTIONS, grounding: false, usage: QUESTIONS_USAGE }) });
+  const unmarked = await makeDoor(none.deps)(event('POST', '/questions', `Bearer ${KEY}`, JSON.stringify(askedFor)));
+  assert.equal(JSON.parse(unmarked.body ?? '').grounding, false, 'false is returned too');
+});
+
+test('a reflection: the grounding flag returned on a read night', async () => {
+  const read = { lang: 'en', read: true, dreams: ['[d0]'], readings: [{ lens: 0, text: '[r0]', kind: 'reading' }], marks: [], responses: [], writes: ['[w0]'], from: 0, quoted: [], inventory: [], grounding_due: true };
+  for (const flag of [true, false]) {
+    const seen: { groundingDue?: boolean }[] = [];
+    const d = deps({ reflectNight: async (request) => (seen.push(request as { groundingDue?: boolean }), { reflection: REFLECTION, grounding: flag, usage: REFLECTION_USAGE }) });
+    const reply = await makeDoor(d.deps)(event('POST', '/reflection', `Bearer ${KEY}`, JSON.stringify(read)));
+    assert.deepEqual(JSON.parse(reply.body ?? ''), { reflection: REFLECTION, left_out: false, grounding: flag, usage: REFLECTION_USAGE });
+    assert.equal(seen[0]?.groundingDue, true, 'grounding_due reaches the reflection');
+  }
 });
 
 test('questions: none after two tries: 200 with null', async () => {
@@ -662,7 +677,8 @@ test('questions: a bad key refused before the body is read', async () => {
 
 test('questions: refused, nothing composed, its status logged', async () => {
   for (const [body, status] of [
-    [JSON.stringify({ ...askedFor, kept: [] }), 400],
+    [JSON.stringify({ ...askedFor, series: null }), 400],
+    [JSON.stringify({ ...askedFor, grounding_offered: 'yes' }), 400],
     [JSON.stringify({ ...askedFor, readings: [] }), 400],
     [JSON.stringify({ ...askedFor, account: 'an earlier night' }), 400],
     ['', 400],
@@ -842,15 +858,15 @@ test("the door reads its own deployment's beta key", async () => {
 // The orchestration (Tasks 8, 9, 11): the mirror's lines and the opening's
 // state go out only where composed; a state comes back as given or is refused.
 test('composed: lines, state, kind and why-line go out as made', async () => {
-  const lines6 = { W1: '[W1]', W3: null, W4: null, MP21: null };
-  const state = { images: null, shape: null, anchors: [], judged: [], stop: null, markers: null, chosen: null };
+  const lines6 = { MP21: '[MP21]' };
+  const state = { images: null, shape: null, judged: [], stop: null, chosen: null };
   const reading = { lens: 2, text: '[text]', kind: 'decline' as const, why: '[why]' };
   const given: unknown[] = [];
   const d = deps({
     mirrorNight: async () => ({ dreams: ['a'], splits: [], usage: [], lines: lines6 }),
     openNight: async (request) => {
       given.push(request.state);
-      return { next: { kind: 'readings', line: null, image: null }, usage: [], state };
+      return { next: { kind: 'readings' }, usage: [], state };
     },
     readNight: async (request) => {
       given.push(request.state);

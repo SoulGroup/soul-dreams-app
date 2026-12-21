@@ -1,36 +1,44 @@
 // The fake the readings' tests share (placeholders only, R2): K's ranking, N's blocks tagged by tradition, and an
-// asker that answers by tradition, so what is asked in parallel cannot change what a test sees.
+// asker that answers by tradition, so what is asked in parallel cannot change what a test sees. The pruned set
+// (message 73): no markers, no chain, no arc, no divergence; N answers a grounding, paragraphs, concepts, returning,
+// kept quotes and sources.
 import type { Inserts } from '../src/instructions.ts';
 import type { Call } from '../src/models.ts';
-import { freshState, type State } from '../src/opening-live.ts';
+import { freshState, type Judged, type State } from '../src/opening-live.ts';
 import type { Asker } from '../src/orchestrate.ts';
 import { setSink } from '../src/safe-log.ts';
 import type { Turn } from '../src/turns.ts';
 
 export const labels = Array.from({ length: 12 }, (_, i) => `L${i}`);
 export const num = (label: string): number => Number(label.slice(1));
-export const inserts = (night: number[] = [], nothing: string[] = []): Inserts => ({
+export const inserts = (nothing: string[] = []): Inserts => ({
   marks: {},
   nothing,
   pending: {},
-  lenses: labels.map((label, i) => ({ label, file: `l${i}.md`, night: night.includes(i), waking: null })),
-  budget: Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }])) as Inserts['budget'],
+  lenses: labels.map((label, i) => ({ label, file: `l${i}.md`, night: false, waking: null })),
 });
 /** The second try's file and the ids and clauses of the checks, as the build reads them (message 63): placeholders. */
 export const RECOMPOSE = 'AGAIN\n{{broken_rules}}';
 export const RULES = {
   N: { N1: 'clause one', N2: 'clause two', N7: 'clause seven' },
-  P: { P1: 'arc clause one', P7: 'arc clause seven' },
   U: { U2: 'u clause two', U9: 'u clause nine' },
   'U-unread': { U23: 'unread clause', U2: 'u clause two' },
 };
-export const ctx = (night: number[] = [], nothing: string[] = [], speculation: string[] = [], extras: Record<string, unknown> = {}) => ({
-  inserts: inserts(night, nothing),
+/** The floors N holds (steps.json, `floors`), as placeholders a test sets in a text of its own; none appears in a default one. */
+export const FLOORS = {
+  firstPerson: { exact: ['I'], anyCase: ['mine'] },
+  picture: ['you seem'],
+  ranking: ['fit better'],
+  remembering: ['last time'],
+  rememberingN: ['you told me'],
+};
+export type NFloors = typeof FLOORS;
+export const ctx = (floors: Partial<NFloors> = {}, extras: Record<string, unknown> = {}) => ({
+  inserts: inserts(),
   lensText: (file: string) => ['## 3. A', `account ${file}`, '## 4. V', `words ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
   rulesOf: (id: string) => `[rules ${id}]`,
-  speculation,
+  floors: { ...FLOORS, ...floors },
   ...extras,
-  firstPerson: { reading: { exact: [] as string[], anyCase: [] as string[] }, arc: { exact: [] as string[], anyCase: [] as string[] } },
   recompose: { file: RECOMPOSE, rules: RULES },
 });
 /** The request's own tail: N's words as first asked, whatever a second try added after them. */
@@ -43,27 +51,11 @@ export const toldOf = (words: string): string[] | null => {
 export const dreams = ['a door in the field', 'a boat on the sea'];
 export const door = { word: 'a door', dream: 1 };
 export const boat = { word: 'a boat', dream: 2 };
-export const state = (over: Partial<State> = {}): State => ({
-  ...freshState(),
-  images: [door, boat],
-  shape: 'full',
-  markers: [
-    { ...door, marker: 'a', evidence: 'a door in the field' },
-    { ...boat, marker: 'b', evidence: 'a boat on the sea' },
-  ],
-  chosen: door,
-  ...over,
-});
-/** [s] with an asking answered: the depth score's one for it (E's reading of a reply to a question of the kind asking). */
-export const asking = (s: State = state()): State => ({
-  ...s,
-  judged: [{ newImages: [], association: false, associationImage: null, asked: null, thanked: false, brought: true, asking: 'the bell' }],
-});
-export const one = state({ markers: [{ ...door, marker: 'a', evidence: 'a door in the field' }] });
-export const t = (kind: Turn['kind'], answer: string): Turn =>
-  kind === 'round'
-    ? { kind, questions: [{ n: 1, kind: 'detail', question: '[question]' }], acknowledgement: null, answer }
-    : { kind, line: null, image: null, answer };
+export const state = (over: Partial<State> = {}): State => ({ ...freshState(), images: [door, boat], shape: 'full', chosen: door, ...over });
+/** E's reading of one reply: nothing new, [standOut] the image the dreamer said stood out. */
+export const judging = (standOut: { word: string; dream: number } | null): Judged => ({ newImages: [], association: false, associationImage: null, asked: null, thanked: false, brought: false, standOut });
+/** An answered round, the only kind of turn (message 73). */
+export const t = (answer: string): Turn => ({ kind: 'round', questions: [{ n: 1, kind: 'detail', question: '[question]' }], acknowledgement: null, answer });
 export const request = (turns: Turn[] = [], s: State = state(), seed = 3) => ({ lang: 'en' as const, dreams, kept: [], turns, state: s, seed });
 
 export type Row = { label: string; fit: 'strong' | 'some' | 'little' | 'none'; image?: { word: string; dream: number }; evidence?: string[]; needs?: string[] };
@@ -78,35 +70,39 @@ export const rank = (rows: Row[]): string =>
     }),
   });
 export const tag = (label: string) => `[${label}]`;
-export type Para = { dream: number; span: string; text: string };
-/** A block whose words carry their tradition's tag, so a check can be answered by tradition. */
-export const block = (label: string, paragraphs?: Para[], grounding: Record<string, unknown> = {}, concepts: { tradition: string; name: string }[] = [], extra: Record<string, unknown> = {}) =>
+export type Para = { text: string };
+/** One paragraph of [text]. */
+export const para = (text: string): Para[] => [{ text }];
+/** A block whose words carry their tradition's tag, so a check can be answered by tradition; the door's, unless [image] is given. */
+export const block = (
+  label: string,
+  paragraphs?: Para[],
+  grounding: Record<string, unknown> = {},
+  concepts: { tradition: string; name: string }[] = [],
+  extra: Record<string, unknown> = {},
+  image: { word: string; dream: number } = door,
+) =>
   JSON.stringify({
-    grounding: { dream: 1, marker: 'a', span: 'a door', ...grounding },
+    grounding: { dream: image.dream, span: image.word, ...grounding },
     concepts,
     returning: [],
     kept_quotes: [],
-    paragraphs: paragraphs ?? [{ dream: 1, span: 'a door', text: `reads "a door" ${tag(label)}.` }],
+    paragraphs: paragraphs ?? para(`reads "${image.word}" ${tag(label)}.`),
+    sources: [],
     ...extra,
   });
 export const pass = JSON.stringify({ pass: true, broken: [] });
 /** A check's refusal naming rules, as message 63 has them: an id and a reason each. */
 export const noWith = (...ids: string[]) => JSON.stringify({ pass: false, broken: ids.map((id) => ({ id, reason: 'invented reason' })) });
 export const no = noWith('N1');
-export const diverges = '{"diverges":null}';
 
 export interface Script {
   K?: (string | Error)[];
   'K-check'?: (string | Error)[];
-  /** N's answers, by tradition, one for each try; the default is a reading. */
+  /** N's answers, by tradition, one for each try; the default is a reading on the image it was asked. */
   N?: Record<string, (string | Error)[]>;
   /** N-check's answers, by tradition. */
   'N-check'?: Record<string, string[]>;
-  O?: string[];
-  P?: string[];
-  'P-check'?: string[];
-  G?: string[];
-  'G-check'?: string[];
   /** How long each tradition's N takes, in milliseconds. */
   delay?: Record<string, number>;
 }
@@ -129,15 +125,12 @@ export function night(script: Script) {
     asked.push({ id, words, more, label });
     let next: string | Error;
     if (id === 'N' && label !== null) {
-      next = take(`N:${label}`, script.N?.[label], block(label));
+      // The default answer stands on the image N was asked (its request's `image`), word and dream.
+      const image = (JSON.parse(words.split('\n\nAGAIN\n')[0] as string) as { image: { word: string; dream: number } }).image;
+      next = take(`N:${label}`, script.N?.[label], block(label, undefined, {}, [], {}, image));
       const ms = script.delay?.[label] ?? 0;
       if (ms > 0) await new Promise((r) => setTimeout(r, ms));
     } else if (id === 'N-check' && label !== null) next = take(`N-check:${label}`, script['N-check']?.[label], pass);
-    else if (id === 'O') {
-      next = take('O', script.O, diverges);
-      const ms = script.delay?.['O'] ?? 0;
-      if (ms > 0) await new Promise((r) => setTimeout(r, ms));
-    }
     else if (id === 'K-check') next = take('K-check', script['K-check'], '{"fail":[]}');
     else {
       const queue = (script as Record<string, (string | Error)[] | undefined>)[id];
@@ -154,4 +147,3 @@ export const logged = () => {
   const restore = setSink((l) => lines.push(l));
   return { lines, restore };
 };
-

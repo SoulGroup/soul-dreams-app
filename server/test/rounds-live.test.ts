@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type Call, ModelFailure, STEPS } from '../src/models.ts';
 import { setSink } from '../src/safe-log.ts';
-import type { Judged } from '../src/opening-live.ts';
-import { DONT_KNOW, E_FAILURES, NOTHING_JUDGED, ROUND_BANNED, type RoundInput, type RoundsContext, composeRound, isNothing } from '../src/rounds-live.ts';
+import { ANCHOR_SOURCES, DONT_KNOW, E_FAILURES, NOTHING_JUDGED, type RoundInput, type RoundsContext, composeRound, isNothing } from '../src/rounds-live.ts';
 import type { RoundTurn, TurnQuestion } from '../src/turns.ts';
 import { scripted } from './orchestrate.test.ts';
 
@@ -15,6 +14,7 @@ const ctx: RoundsContext = {
   list: 'means, symbol of',
   labels: ['Jungian', 'Freudian'],
   nothing: ['none'],
+  banned: ['why', 'predicted', 'pattern'],
   firstPerson: FLOOR,
   rules: '[rules E]',
   recompose: { file: 'Again:\n{{broken_rules}}', rules: { E: { E4: 'asks what something means', E9: 'is why in other words' } } },
@@ -25,8 +25,10 @@ const pass = JSON.stringify({ pass: true, broken: [] });
 const failed = (id: string, question = 1) => JSON.stringify({ pass: false, broken: [{ id, question, reason: 'r' }] });
 
 const rq = (n: number, kind: string, word: string, question: string, source = 'account') => ({ n, kind, anchor: { word, source }, question });
+// Round one holds the question of what stood out; its anchor may be none.
+const STOOD = { n: 1, kind: 'stood_out', anchor: null, question: 'What stood out to you most?' };
 const THREE = [
-  rq(1, 'figure', 'a door', 'What was a door to you?'),
+  STOOD,
   rq(2, 'feeling', 'the bell', 'Was the bell calm, sharp or something else?'),
   rq(3, 'detail', 'the field', 'What was in the field?'),
 ];
@@ -39,6 +41,7 @@ const previous = (over: Record<string, unknown> = {}) => ({
   brought_something_new: true,
   thanked: false,
   asked_what_app_is: false,
+  stood_out_image: null,
   ...over,
 });
 const e = (prev: unknown, round: unknown[] | null, acknowledgement: string | null = null): string =>
@@ -49,7 +52,6 @@ const input = (rounds: RoundTurn[] = [], over: Partial<RoundInput> = {}): RoundI
   dreams: DREAMS,
   rounds,
   images: IMAGES,
-  shape: 'full',
   returning: [],
   ...over,
 });
@@ -66,7 +68,8 @@ test('round one: E composes three, E-check passes, no reply to read', async () =
   assert.equal(got.round?.acknowledgement, null);
   assert.deepEqual(sent.map((s) => s.id), ['E', 'E-check']);
   const words = JSON.parse(sent[0]?.words ?? '{}');
-  assert.equal(words.round_number, 1);
+  assert.deepEqual(Object.keys(words).sort(), ['account', 'earlier_rounds', 'inventory', 'last_reply', 'returning'], 'no round number, no shape');
+  assert.deepEqual(words.inventory, IMAGES);
   assert.equal(words.last_reply, null);
   assert.deepEqual(words.earlier_rounds, []);
   const check = JSON.parse(sent[1]?.words ?? '{}');
@@ -102,11 +105,10 @@ test('round two: reply read, new images kept, a second round asked', async () =>
     asked: null,
     thanked: false,
     brought: true,
-    asking: null,
+    standOut: null,
   });
   assert.equal(got.round?.questions.length, 3);
   const words = JSON.parse(sent[0]?.words ?? '{}');
-  assert.equal(words.round_number, 2);
   assert.equal(words.last_reply, reply);
   assert.equal(words.earlier_rounds[0].answer, reply);
 });
@@ -178,7 +180,30 @@ test('after round three, E reads the reply alone, asks none', async () => {
   assert.equal(got.failed, false);
   assert.equal(got.judged?.brought, true);
   assert.deepEqual(sent.map((s) => s.id), ['E']);
-  assert.equal(JSON.parse(sent[0]?.words ?? '{}').round_number, null);
+});
+
+test('after round three only `previous` is read', async () => {
+  const prev = previous({ answers: spanned('the bell was sharp', null, null), stood_out_image: { word: 'the bell', dream: 1 } });
+  const rubbish = [{ n: 1, kind: 'detail', anchor: null, question: 'Why was it there, for me?' }];
+  const { ask, asked: sent } = scripted({ E: [e(prev, rubbish, 'That was told to me.')] });
+  const rounds = [round('a'), round('b'), round('the bell was sharp')];
+  const got = await composeRound(ask, input(rounds), ctx, []);
+  assert.equal(got.failed, false);
+  assert.equal(got.round, null);
+  assert.deepEqual(got.judged?.standOut, { word: 'the bell', dream: 1 }, 'the last reply still names what stood out');
+  assert.deepEqual(sent.map((s) => s.id), ['E']);
+  const none = scripted({ E: [e(prev, null)] });
+  assert.equal((await composeRound(none.ask, input(rounds), ctx, [])).failed, false, 'a null round is as good');
+});
+
+test('a round not to be asked is never read', async () => {
+  const rubbish = [{ n: 1, kind: 'detail', anchor: null, question: 'Why was it there, for me?' }];
+  const prev = previous({ answers: spanned('the bell was sharp', null, null), brought_something_new: false });
+  const { ask, asked: sent } = scripted({ E: [e(prev, rubbish, 'That was told to me.')] });
+  const got = await composeRound(ask, input([round('the bell was sharp')]), ctx, []);
+  assert.equal(got.failed, false);
+  assert.equal(got.round, null);
+  assert.equal(sent.length, 1);
 });
 
 test('E-check failing: composed again once, told the id and its clause', async () => {
@@ -233,118 +258,131 @@ const bad = async (answer: string, rounds: RoundTurn[] = [], over: Partial<Round
   assert.equal(sent.some((s) => s.id === 'E-check'), false, 'a round the exact rules refuse is never checked');
   return sent.find((s) => s.id === 'E' && s.words.includes('Again:'))?.words.split('Again:\n')[1] ?? '';
 };
+const stands = async (answer: string, rounds: RoundTurn[] = [], over: Partial<RoundInput> = {}): Promise<boolean> => {
+  const { ask } = scripted({ E: [answer], 'E-check': [pass] });
+  const got = await composeRound(ask, input(rounds, over), ctx, []);
+  return !got.failed && got.round !== null;
+};
 const with3 = (i: number, over: Record<string, unknown>) => THREE.map((q, k) => (k === i ? { ...q, ...over } : q));
 
-test('refused: the output not whole, the round not three numbered questions', async () => {
+test('refused: the output not whole, the round not numbered questions', async () => {
   assert.equal(await bad(JSON.stringify({ previous: null, round: { questions: THREE } })), 'not_the_output');
   assert.equal(await bad(JSON.stringify({ previous: null, acknowledgement: null, round: { questions: THREE }, more: 1 })), 'not_the_output');
-  assert.equal(await bad(e(null, THREE.slice(0, 2))), 'not_three_numbered_questions');
-  assert.equal(await bad(e(null, [...THREE, { ...THREE[0], n: 4 }])), 'not_three_numbered_questions');
-  assert.equal(await bad(e(null, [THREE[1], THREE[0], THREE[2]])), 'not_three_numbered_questions');
-  assert.equal(await bad(e(null, with3(0, { extra: 1 }))), 'not_three_numbered_questions');
-  assert.equal(await bad(e(null, with3(0, { anchor: { word: 'a door' } }))), 'not_three_numbered_questions');
-  assert.equal(await bad(e(null, with3(0, { anchor: { word: 'a door', source: 'dream' } }))), 'not_three_numbered_questions');
-  assert.equal(await bad(e(null, with3(0, { question: ' ' }))), 'not_three_numbered_questions');
-  assert.equal(await bad(JSON.stringify({ previous: null, acknowledgement: null, round: { questions: THREE, more: 1 } })), 'not_three_numbered_questions');
+  assert.equal(await bad(e(null, [])), 'not_numbered_questions', 'none');
+  assert.equal(await bad(e(null, [...THREE, { ...THREE[1], n: 4 }])), 'not_numbered_questions', 'four');
+  assert.equal(await bad(e(null, [THREE[1], THREE[0], THREE[2]])), 'not_numbered_questions');
+  assert.equal(await bad(e(null, with3(0, { extra: 1 }))), 'not_numbered_questions');
+  assert.equal(await bad(e(null, with3(1, { anchor: { word: 'a door' } }))), 'not_numbered_questions');
+  assert.equal(await bad(e(null, with3(1, { anchor: { word: 'a door', source: 'dream' } }))), 'not_numbered_questions');
+  assert.equal(await bad(e(null, with3(1, { anchor: { word: ' ', source: 'account' } }))), 'not_numbered_questions');
+  assert.equal(await bad(e(null, with3(1, { question: ' ' }))), 'not_numbered_questions');
+  assert.equal(await bad(JSON.stringify({ previous: null, acknowledgement: null, round: { questions: THREE, more: 1 } })), 'not_numbered_questions');
+  assert.equal(await bad(JSON.stringify({ previous: null, acknowledgement: null, round: { questions: 'THREE' } })), 'not_numbered_questions');
 });
 
-test('refused: unknown kind; question too long, not one, or no mark', async () => {
-  assert.equal(await bad(e(null, with3(0, { kind: 'why' }))), 'question_kind_not_known');
-  assert.equal(await bad(e(null, with3(0, { question: 'What was a door? Or a wall? Or a gate?' }))), 'question_too_long_or_not_one_question');
-  assert.equal(await bad(e(null, with3(0, { question: 'What was a door? Why?' }))), 'question_too_long_or_not_one_question');
-  assert.equal(await bad(e(null, with3(0, { question: 'What was a door.' }))), 'question_too_long_or_not_one_question');
-  assert.equal(await bad(e(null, with3(0, { question: 'What was a door? To you' }))), 'question_too_long_or_not_one_question', 'one mark, not last');
-  assert.equal(await bad(e(null, with3(0, { question: ['What was a door to you, in the field, at night,', 'with the bell, in the mist, as it rang, and then', 'when it stopped, and the water came, and the long', 'grey light fell over all of it?'].join(' ') }))), 'question_too_long_or_not_one_question');
-  assert.equal(await bad(e(null, with3(0, { question: 'A door. A bell. What was a door to you?' }))), 'question_too_long_or_not_one_question');
+test('a round of one, two or three questions stands', async () => {
+  assert.equal(await stands(e(null, [STOOD])), true);
+  assert.equal(await stands(e(null, [STOOD, THREE[1]])), true);
+  assert.equal(await stands(e(null, THREE)), true);
 });
 
-test('a question of thirty words and two sentences stands', async () => {
-  const thirty = ['A door stood in the field near the old gate.', 'What was a door to you in the field', 'when the bell rang there once more at night today then?'].join(' ');
-  assert.equal(thirty.split(' ').length, 30);
-  const { ask } = scripted({ E: [e(null, with3(0, { question: thirty }))], 'E-check': [pass] });
-  assert.equal((await composeRound(ask, input(), ctx, [])).failed, false);
-  const over = thirty.replace('today then?', 'today then now?');
-  assert.equal(await bad(e(null, with3(0, { question: over }))), 'question_too_long_or_not_one_question');
-});
-
-test('refused: anchor not in its source; kind not naming it', async () => {
-  assert.equal(await bad(e(null, with3(0, { anchor: { word: 'a cat', source: 'account' }, question: 'What was a cat to you?' }))), 'anchor_not_in_its_source');
-  assert.equal(await bad(e(null, with3(0, { anchor: { word: 'a door', source: 'answer' } })), []), 'anchor_not_in_its_source');
-  assert.equal(await bad(e(null, with3(0, { anchor: { word: 'a door', source: 'returning' } }))), 'anchor_not_in_its_source');
-  for (const kind of ['figure', 'detail', 'image', 'bridge']) {
-    assert.equal(await bad(e(null, with3(0, { kind, question: 'What was it to you?' }))), 'question_does_not_name_its_anchor', kind);
+test('refused: an unknown kind', async () => {
+  assert.equal(await bad(e(null, with3(1, { kind: 'why' }))), 'question_kind_not_known');
+  for (const kind of ['stood_out', 'session_asking', 'asking', 'bridge', 'follow_up', 'stance']) {
+    assert.equal(await stands(e(null, with3(1, { kind }))), true, kind);
   }
-  assert.equal(await bad(e(null, with3(0, { question: 'What was an doorway to you?' }))), 'question_does_not_name_its_anchor', 'a whole word');
 });
 
-test('an anchor in any case; an earlier reply stands for "answer"', async () => {
-  const q = with3(0, { question: 'What was A DOOR to you?' });
-  const one = scripted({ E: [e(null, q)], 'E-check': [pass] });
-  assert.equal((await composeRound(one.ask, input(), ctx, [])).failed, false);
+test("the anchors' sources are the schema's five", () => {
+  assert.deepEqual([...ANCHOR_SOURCES], ['account', 'correction', 'addition', 'answer', 'returning']);
+});
+
+test('refused: an anchor not in its source, letter for letter', async () => {
+  const anchored = (word: string, source: string) => e(null, with3(1, { kind: 'detail', anchor: { word, source }, question: 'What was it to you?' }));
+  assert.equal(await bad(anchored('a cat', 'account')), 'anchor_not_in_its_source');
+  assert.equal(await bad(anchored('A door', 'account')), 'anchor_not_in_its_source', 'case is the dreamer\'s own');
+  assert.equal(await bad(anchored('a door', 'answer')), 'anchor_not_in_its_source', 'no reply yet');
+  assert.equal(await bad(anchored('a door', 'returning')), 'anchor_not_in_its_source', 'no match from the phone');
+  assert.equal(await stands(anchored('a door', 'account')), true);
+  // The correction and the addition are of the night's own words, read as its dreams are.
+  assert.equal(await stands(anchored('a door', 'correction')), true);
+  assert.equal(await stands(anchored('a door', 'addition')), true);
+});
+
+test('an anchor may be none; an earlier reply stands for "answer"', async () => {
+  assert.equal(await stands(e(null, [STOOD, { ...THREE[1], anchor: null }, { ...THREE[2], anchor: null }])), true);
   const prev = previous({ answers: spanned('the ladder', null, null) });
-  const next = with3(0, { kind: 'follow_up', anchor: { word: 'the ladder', source: 'answer' }, question: 'What was the ladder for?' });
+  const next = with3(1, { kind: 'follow_up', anchor: { word: 'the ladder', source: 'answer' }, question: 'What was the ladder for?' });
   const two = scripted({ E: [e(prev, next)], 'E-check': [pass] });
   assert.equal((await composeRound(two.ask, input([round('the ladder')]), ctx, [])).failed, false);
+  const later = [{ ...THREE[0], kind: 'detail', anchor: null }, THREE[1], THREE[2]];
+  const nulls = scripted({ E: [e(prev, later)], 'E-check': [pass] });
+  assert.equal((await composeRound(nulls.ask, input([round('the ladder')]), ctx, [])).failed, false, 'no anchor on a later round');
 });
 
-test('refused: a feeling question without "or something else"', async () => {
-  assert.equal(await bad(e(null, with3(1, { question: 'Was the bell calm or sharp?' }))), 'feeling_question_without_or_something_else');
-  const ok = scripted({ E: [e(null, with3(1, { question: 'Was the bell calm or sharp, or SOMETHING ELSE?' }))], 'E-check': [pass] });
-  assert.equal((await composeRound(ok.ask, input(), ctx, [])).failed, false);
-});
-
-test("a returning question: its word, a date, only the phone's match", async () => {
+test("a returning anchor: the phone's match, in any case", async () => {
   const returning = [{ word: 'red door', dates: ['4 March', '9 May'] }];
-  const ret = (question: string, over: Record<string, unknown> = {}) =>
-    with3(2, { kind: 'returning', anchor: { word: 'red door', source: 'returning' }, question, ...over });
-  const good = scripted({ E: [e(null, ret('Did a red door come back on 9 May?'))], 'E-check': [pass] });
+  const ret = (word: string) => with3(2, { kind: 'returning', anchor: { word, source: 'returning' }, question: 'Did it come back on 9 May?' });
+  const good = scripted({ E: [e(null, ret('Red Door'))], 'E-check': [pass] });
   const got = await composeRound(good.ask, input([], { returning }), ctx, []);
   assert.equal(got.failed, false);
   assert.deepEqual(JSON.parse(good.asked[0]?.words ?? '{}').returning, returning);
   assert.deepEqual(JSON.parse(good.asked[1]?.words ?? '{}').returning, returning);
-  for (const [answer, over] of [
-    [e(null, ret('Did a red door come back?')), { returning }],
-    [e(null, ret('Did a red door come back on 1 June?')), { returning }],
-    [e(null, ret('Did a door come back on 9 May?', { anchor: { word: 'a door', source: 'account' } })), { returning }],
-    [e(null, with3(2, { anchor: { word: 'red door', source: 'returning' }, question: 'What was the red door in the field?' })), { returning }],
-    // The word is the phone's match, but the question says it came from the account: a returning question is sourced there.
-    [e(null, ret('Did a red door come back on 9 May?', { anchor: { word: 'red door', source: 'account' } })), { returning, dreams: [...DREAMS, 'a red door in the field'] }],
-  ] as const) {
-    assert.equal(await bad(answer, [], over), 'returning_question_wrong', answer);
-  }
+  assert.equal(await bad(e(null, ret('blue door')), [], { returning }), 'anchor_not_in_its_source');
+  assert.equal(await bad(e(null, ret('red door')), [], { returning: [] }), 'anchor_not_in_its_source');
 });
 
-test('a returning question that leaves out its word names no anchor', async () => {
-  const returning = [{ word: 'red door', dates: ['4 March'] }];
-  const q = with3(2, { kind: 'returning', anchor: { word: 'red door', source: 'returning' }, question: 'Did a door come back on 4 March?' });
-  assert.equal(await bad(e(null, q), [], { returning }), 'question_does_not_name_its_anchor');
-  const none = with3(2, { kind: 'returning', anchor: { word: 'red door', source: 'returning' }, question: 'Did a red door come back on 4 March?' });
-  assert.equal(await bad(e(null, none), [], { returning: [] }), 'anchor_not_in_its_source', 'no match from the phone, no returning question');
+test('refused: a feeling question without "or something else"', async () => {
+  assert.equal(await bad(e(null, with3(1, { question: 'Was the bell calm or sharp?' }))), 'feeling_question_without_or_something_else');
+  assert.equal(await stands(e(null, with3(1, { question: 'Was the bell calm or sharp, or SOMETHING ELSE?' }))), true);
+  // Only a feeling question holds the open door: another kind needs none.
+  assert.equal(await stands(e(null, with3(1, { kind: 'detail', question: 'Was the bell calm or sharp?' }))), true);
+  // And in a later round as in the first.
+  const prev = previous({ answers: spanned('the bell was sharp', null, null) });
+  const { ask } = scripted({ E: [e(prev, with3(1, { question: 'Was the bell calm or sharp?' })), e(prev, with3(1, { question: 'Was the bell calm or sharp?' }))] });
+  assert.equal((await composeRound(ask, input([round('the bell was sharp')]), ctx, [])).failed, true);
 });
 
-test('refused: two danger rooms; a question asked before, or twice', async () => {
-  assert.equal(await bad(e(null, [with3(0, { kind: 'danger_room' })[0], with3(1, { kind: 'danger_room' })[1], THREE[2]])), 'more_than_one_danger_room');
-  const one = scripted({ E: [e(null, with3(0, { kind: 'danger_room' }))], 'E-check': [pass] });
-  assert.equal((await composeRound(one.ask, input(), ctx, [])).failed, false);
-  assert.equal(await bad(e(null, [{ ...THREE[2], n: 1 }, THREE[1], { ...THREE[2], question: 'WHAT was in the field' + '?' }])), 'question_asked_before');
-  const prior = [round('x', [{ n: 1, kind: 'figure', question: 'What was a door to you?' }])];
-  const prev = previous({ answers: spanned('x') });
-  const again = { ...THREE[0] };
-  const { ask } = scripted({ E: [e({ ...prev }, [again, THREE[1], THREE[2]]), e({ ...prev }, [again, THREE[1], THREE[2]])] });
-  assert.equal((await composeRound(ask, input(prior), ctx, [])).failed, true);
+test('refused: round one without a question of what stood out', async () => {
+  const none = THREE.map((q, i) => (i === 0 ? { ...q, kind: 'figure', anchor: { word: 'a door', source: 'account' }, question: 'What was a door to you?' } : q));
+  assert.equal(await bad(e(null, none)), 'round_one_without_stood_out');
+  assert.equal(await bad(e(null, [none[0]])), 'round_one_without_stood_out', 'a round of one');
+  // The question may stand anywhere in the round.
+  assert.equal(await stands(e(null, [none[0], none[1], { ...THREE[0], n: 3 }])), true);
+  // A later round needs none.
+  const prev = previous({ answers: spanned('the bell was sharp', null, null) });
+  assert.equal(await stands(e(prev, none), [round('the bell was sharp')]), true);
 });
 
 test('refused: a word outside quotes, the first person; quoted words stand', async () => {
   const word = (question: string, kind = 'detail') => with3(2, { kind, question });
-  for (const question of ['What does the field symbolise?', 'What was in the field, if it means?', 'Why was the field there?', 'Was the field a pattern?',
-    'Does the field represents it?', 'What was the field, a symbol of what?', 'What did the Jungian say of the field?']) {
+  // TECH·3 (the list), a tradition's label, the words of PATTERN and BEFORE_READINGS (`banned`).
+  for (const question of ['What was in the field, if it means?', 'What was the field, a symbol of what?', 'What did the Jungian say of the field?',
+    'Why was the field there?', 'Was the field a pattern?', 'Did the field predicted it?']) {
     assert.equal(await bad(e(null, word(question))), 'word_outside_quotation_marks', question);
   }
   assert.equal(await bad(e(null, word('What was in the field, for me?'))), 'first_person_outside_quotation_marks');
   assert.equal(await bad(e(null, word('What was in the field, a "symbol" of me?'))), 'first_person_outside_quotation_marks');
-  const ok = scripted({ E: [e(null, word('What was in the field you called "a symbol of mine"?'))], 'E-check': [pass] });
-  assert.equal((await composeRound(ok.ask, input(), ctx, [])).failed, false, 'inside quotation marks');
-  assert.ok(ROUND_BANNED.includes('why') && ROUND_BANNED.includes('predicted'));
+  assert.equal(await stands(e(null, word('What was in the field you called "a symbol of mine"?'))), true, 'inside quotation marks');
+  assert.equal(await stands(e(null, word('What was in the field you called "why"?'))), true, 'a banned word, quoted');
+});
+
+test("the floors read a later round's question too", async () => {
+  const prev = previous({ answers: spanned('the bell was sharp', null, null) });
+  const worded = with3(2, { kind: 'detail', question: 'Why was the field there, for me?' });
+  const { ask } = scripted({ E: [e(prev, worded), e(prev, worded)] });
+  assert.equal((await composeRound(ask, input([round('the bell was sharp')]), ctx, [])).failed, true);
+});
+
+test('the floors come from the context\'s own list', async () => {
+  const plus: RoundsContext = { ...ctx, list: 'means, symbol of, session', banned: ['hunch'] };
+  const run = async (question: string): Promise<boolean> => {
+    const { ask } = scripted({ E: [e(null, with3(2, { kind: 'detail', question })), e(null, with3(2, { kind: 'detail', question }))], 'E-check': [pass, pass] });
+    return (await composeRound(ask, input(), plus, [])).failed;
+  };
+  assert.equal(await run('What was the session like?'), true);
+  assert.equal(await run('Was there a hunch in the field?'), true);
+  assert.equal(await run('Was there a pattern in the field?'), false, 'this context bans other words');
 });
 
 test('an inventory word holding a floor word is exempt', async () => {
@@ -355,16 +393,33 @@ test('an inventory word holding a floor word is exempt', async () => {
   assert.equal(await bad(e(null, q)), 'first_person_outside_quotation_marks');
 });
 
-test('the acknowledgement: one plain sentence, no question mark, same floors', async () => {
+test('the acknowledgement: null or a sentence, under the same floors', async () => {
   for (const [ack, why] of [
-    ['That was told. And more.', 'acknowledgement_not_one_plain_sentence'],
-    ['Was that told?', 'acknowledgement_not_one_plain_sentence'],
-    ['', 'acknowledgement_not_one_plain_sentence'],
+    ['', 'not_the_output'],
     ['That was told, and it means much.', 'word_outside_quotation_marks'],
+    ['Was that why it rang?', 'word_outside_quotation_marks'],
     ['That was told to me.', 'first_person_outside_quotation_marks'],
   ] as const) {
     assert.equal(await bad(e(null, THREE, ack)), why, ack);
   }
+  const plain = scripted({ E: [e(null, THREE, 'That was plainly told.')], 'E-check': [pass] });
+  assert.equal((await composeRound(plain.ask, input(), ctx, [])).round?.acknowledgement, 'That was plainly told.');
+});
+
+test('the retired form rules refuse nothing', async () => {
+  const long = ['A door stood in the field near the old gate,', 'and the bell rang there.', 'What was a door to you in the field', 'when the bell rang there once more at night today then?', 'And what else?'].join(' ');
+  const dated = with3(2, { kind: 'detail', question: 'What was a door to you on 2026-03-04?' });
+  const round1 = [STOOD, { ...THREE[1], kind: 'detail', question: long }, dated[2]];
+  const { ask } = scripted({ E: [e(null, round1, 'Was that told? And more.')], 'E-check': [pass] });
+  const got = await composeRound(ask, input(), ctx, []);
+  assert.equal(got.failed, false);
+  assert.equal(got.round?.acknowledgement, 'Was that told? And more.');
+  // A question asked before, and one that names no anchor.
+  const prior = [round('x', [{ n: 1, kind: 'figure', question: 'What was a door to you?' }])];
+  const prev = previous({ answers: spanned('x') });
+  const again = [{ n: 1, kind: 'figure', anchor: { word: 'a door', source: 'account' }, question: 'What was a door to you?' }, { ...THREE[2], n: 2, question: 'What was it to you?' }];
+  const two = scripted({ E: [e(prev, again)], 'E-check': [pass] });
+  assert.equal((await composeRound(two.ask, input(prior), ctx, [])).failed, false);
 });
 
 test("E's reading of the reply: its spans and new images", async () => {
@@ -387,6 +442,35 @@ test("E's reading of the reply: its spans and new images", async () => {
   assert.equal(await bad(e(previous(), THREE)), 'previous_not_whole');
 });
 
+test('the stood-out image: an inventory word of its dream, or none', async () => {
+  const reply = 'the bell was sharp';
+  const run = (stood: unknown) => bad(e(previous({ answers: spanned(reply, null, null), stood_out_image: stood }), THREE), [round(reply)]);
+  assert.equal(await run({ word: 'the harbour', dream: 1 }), 'stood_out_image_not_in_the_inventory');
+  assert.equal(await run({ word: 'the bell', dream: 2 }), 'stood_out_image_not_in_the_inventory', 'a word of the other dream');
+  assert.equal(await run({ word: 'the bell', dream: 9 }), 'stood_out_image_not_in_the_inventory');
+  assert.equal(await run({ word: 'the bell' }), 'previous_not_whole');
+  assert.equal(await run({ word: 'the bell', dream: 1.5 }), 'previous_not_whole');
+  assert.equal(await run({ word: '', dream: 1 }), 'previous_not_whole');
+  assert.equal(await run('the bell'), 'previous_not_whole');
+  // The key is part of `previous`.
+  const { stood_out_image: _gone, ...without } = previous({ answers: spanned(reply, null, null) });
+  assert.equal(await bad(e(without, THREE), [round(reply)]), 'previous_not_whole');
+});
+
+test("the stood-out image: the inventory's spelling, or newly added", async () => {
+  const reply = 'the bell was sharp';
+  const held = previous({ answers: spanned(reply, null, null), stood_out_image: { word: 'THE BELL', dream: 1 } });
+  const one = scripted({ E: [e(held, THREE)], 'E-check': [pass] });
+  const got = await composeRound(one.ask, input([round(reply)]), ctx, []);
+  assert.deepEqual(got.judged?.standOut, { word: 'the bell', dream: 1 }, "the inventory's own spelling");
+  const said = 'a ladder, the ladder stood out';
+  const added = previous({ answers: spanned(said, null, null), new_images: [{ word: 'a ladder', dream: 1 }], stood_out_image: { word: 'a ladder', dream: 1 } });
+  const two = scripted({ E: [e(added, THREE)], 'E-check': [pass] });
+  assert.deepEqual((await composeRound(two.ask, input([round(said)]), ctx, [])).judged?.standOut, { word: 'a ladder', dream: 1 });
+  const none = scripted({ E: [e(previous({ answers: spanned(reply, null, null) }), THREE)], 'E-check': [pass] });
+  assert.equal((await composeRound(none.ask, input([round(reply)]), ctx, [])).judged?.standOut, null);
+});
+
 test("a span with other whitespace stands; a dreamer's question is kept", async () => {
   const reply = 'the  bell\nwas sharp. was it a bell?';
   const prev = previous({ answers: spanned('the bell was sharp', null, null), asked_about_dream: 'was it a bell?', thanked: true });
@@ -396,21 +480,10 @@ test("a span with other whitespace stands; a dreamer's question is kept", async 
   assert.equal(got.judged?.thanked, true);
 });
 
-test('the answer to an asking question is kept as the asking', async () => {
-  const qs = [{ n: 1, kind: 'figure' as const, question: '[a]' }, { n: 2, kind: 'asking' as const, question: '[b]' }, { n: 3, kind: 'detail' as const, question: '[c]' }];
-  const prev = previous({ answers: spanned('a bell', 'a worry about work', null), brought_something_new: true });
-  const reply = 'a bell. a worry about work';
-  const { ask } = scripted({ E: [e(prev, THREE)], 'E-check': [pass] });
-  const got = await composeRound(ask, input([round(reply, qs)]), ctx, []);
-  assert.equal((got.judged as Judged).asking, 'a worry about work');
-  const none = scripted({ E: [e(previous({ answers: spanned('a bell', 'no', null) }), THREE)], 'E-check': [pass] });
-  assert.equal(((await composeRound(none.ask, input([round('a bell. no', qs)]), ctx, [])).judged as Judged).asking, null);
-});
-
 test('a number logged for each refusal, never a word', async () => {
   const lines: string[] = [];
   const restore = setSink((l) => lines.push(l));
-  const { ask } = scripted({ E: [e(null, with3(0, { kind: 'why' })), e(null, THREE)], 'E-check': [failed('E4', 2)] });
+  const { ask } = scripted({ E: [e(null, with3(1, { kind: 'why' })), e(null, THREE)], 'E-check': [failed('E4', 2)] });
   const got = await composeRound(ask, input(), ctx, []);
   restore();
   assert.equal(got.failed, true);
@@ -421,46 +494,8 @@ test('a number logged for each refusal, never a word', async () => {
 test('every refusal has its own place in the list, append-only', () => {
   assert.equal(new Set(E_FAILURES).size, E_FAILURES.length);
   assert.equal(E_FAILURES[0], 'not_the_output');
-  assert.equal(E_FAILURES.length, 19);
+  assert.equal(E_FAILURES.length, 13);
   // The order is the log's own: a place that moves changes what an old line means.
-  assert.deepEqual(E_FAILURES.slice(0, 6), ['not_the_output', 'previous_not_whole', 'span_not_in_the_reply', 'new_image_not_in_the_reply', 'round_missing_or_not_allowed', 'not_three_numbered_questions']);
-  assert.deepEqual(E_FAILURES.slice(-5), ['word_outside_quotation_marks', 'first_person_outside_quotation_marks', 'acknowledgement_not_one_plain_sentence', 'iso_date_in_text', 'question_echoes_the_telling']);
-});
-
-// Head's message 72 item 5: dates only as the phone writes them; an ISO date fails; a question never echoes the telling.
-test('refused: an ISO date anywhere in the round or its acknowledgement', async () => {
-  const returning = [{ word: 'red door', dates: ['4 March'] }];
-  const ret = (question: string) => with3(2, { kind: 'returning', anchor: { word: 'red door', source: 'returning' }, question });
-  assert.equal(await bad(e(null, ret('Did a red door come back ' + 'on 4 March, or on 2026-03-04?')), [], { returning }), 'iso_date_in_text');
-  assert.equal(await bad(e(null, with3(0, { question: 'What was a door to you on 2026-03-04?' }))), 'iso_date_in_text');
-  assert.equal(await bad(e(null, THREE, 'That was on 2026-03-04.')), 'iso_date_in_text');
-});
-
-test('refused: a question that carries a returning word without its date', async () => {
-  const returning = [{ word: 'red door', dates: ['4 March'] }];
-  const carried = with3(0, { question: 'What was a red door to you?', anchor: { word: 'red door', source: 'account' } });
-  assert.equal(await bad(e(null, carried), [], { returning, dreams: [...DREAMS, 'a red door in the field'] }), 'returning_question_wrong');
-  const dated = with3(0, { question: 'What was a red door to you, as on 4 March?', anchor: { word: 'red door', source: 'account' } });
-  const ok = scripted({ E: [e(null, dated)], 'E-check': [pass] });
-  assert.equal((await composeRound(ok.ask, input([], { returning, dreams: [...DREAMS, 'a red door in the field'] }), ctx, [])).failed, false);
-});
-
-test('refused: a first sentence echoing the telling; one sentence is free', async () => {
-  const echo = 'A door in the field, you ' + 'said. What was the bell to you?';
-  assert.equal(await bad(e(null, with3(1, { kind: 'detail', anchor: { word: 'the bell', source: 'account' }, question: echo }))), 'question_echoes_the_telling');
-  const answered = round('the water was grey and still');
-  const echoReply = 'The water was grey and still. ' + 'What was the boat to you?';
-  // After a reply the reply stays read, and a round the rules refuse leaves no round, never an echoing one.
-  const twice = e(previous(), with3(1, { kind: 'figure', anchor: { word: 'a boat', source: 'account' }, question: echoReply }));
-  const sentTwice = scripted({ E: [twice, twice], 'E-check': [pass, pass] });
-  const got = await composeRound(sentTwice.ask, input([answered]), ctx, []);
-  assert.equal(got.round, null);
-  assert.equal(got.judged?.brought, true);
-  assert.equal(sentTwice.asked.some((x) => x.id === 'E-check'), false);
-  const fresh = with3(1, { kind: 'figure', anchor: { word: 'the bell', source: 'account' }, question: 'A bell, you say. What was the bell to you?' });
-  const ok = scripted({ E: [e(null, fresh)], 'E-check': [pass] });
-  assert.equal((await composeRound(ok.ask, input(), ctx, [])).failed, false);
-  const single = with3(1, { kind: 'detail', anchor: { word: 'the bell', source: 'account' }, question: 'A door in the field, you said, ' + 'but what was the bell to you?' });
-  const one = scripted({ E: [e(null, single)], 'E-check': [pass] });
-  assert.equal((await composeRound(one.ask, input(), ctx, [])).failed, false, 'one sentence: the rule reads the first of two');
+  assert.deepEqual(E_FAILURES.slice(0, 6), ['not_the_output', 'previous_not_whole', 'span_not_in_the_reply', 'new_image_not_in_the_reply', 'stood_out_image_not_in_the_inventory', 'round_missing_or_not_allowed']);
+  assert.deepEqual(E_FAILURES.slice(-5), ['anchor_not_in_its_source', 'round_one_without_stood_out', 'feeling_question_without_or_something_else', 'word_outside_quotation_marks', 'first_person_outside_quotation_marks']);
 });

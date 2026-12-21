@@ -66,8 +66,11 @@ test('every check has a known-bad output in the copy', () => {
   // K-check (head's message 54) and U-unread-check (message 63) are new and the documents give them no known-bad
   // output yet: owed, asked of the head.
   const owed = ['K-check', 'U-unread-check', 'V-check', 'Y-check', 'Z-check'];
-  // The recurrence document still gives X-check a row; X retired (message 34), so no step carries it.
-  assert.deepEqual([...table().keys()].filter((c) => c !== 'X-check').sort(), checks.filter((c) => !owed.includes(c)));
+  // The documents still give rows to checks whose steps retired: X (message 34) and G, I, L, P and Q (message 73).
+  // No step carries them, so none is run.
+  const retired = ['X-check', 'G-check', 'I-check', 'L-check', 'P-check', 'Q-check'];
+  assert.deepEqual([...table().keys()].filter((c) => !retired.includes(c)).sort(), checks.filter((c) => !owed.includes(c)));
+  for (const id of retired) assert.equal(checks.includes(id), false, id);
   assert.deepEqual(checks, Object.keys(STEP_RUNS).filter((s) => s.endsWith('-check')).sort());
 });
 

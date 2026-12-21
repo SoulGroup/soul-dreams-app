@@ -126,62 +126,85 @@ export interface FirstPerson {
   readonly anyCase: readonly string[];
 }
 
-const FIRST_PERSON = /the first-person floor: none of (.+?) \(case-sensitive\), nor of (.+?) \(any case\)/;
+/** The floors of steps.json's top-level `floors` (head's message 73): read once, each as the table words it. */
+export interface Floors {
+  /** FIRST_PERSON: the words never said outside a quotation (the exact ones as written, the others in any case). */
+  readonly firstPerson: FirstPerson;
+  /** PICTURE: the phrases that picture the dreamer. */
+  readonly picture: readonly string[];
+  /** RANKING: the phrases the table lists itself (TECH·7 but 'first' is the founder's list, not filed yet). */
+  readonly ranking: readonly string[];
+  /** PATTERN: the words of a diagnosis of patterns. */
+  readonly pattern: readonly string[];
+  /** BEFORE_READINGS: the words, beside every tradition's label, that hint a meaning before the readings. */
+  readonly beforeReadings: readonly string[];
+  /** UNREAD: the words, beside every label, an unread night never holds. */
+  readonly unread: readonly string[];
+  /** TECH3: the words added to the founder's list for the dreamer's night ('session', 'sessions'). */
+  readonly tech3Plus: readonly string[];
+  /** REMEMBERING: the phrases that speak as if the app remembers the dreamer; N's list holds more. */
+  readonly remembering: readonly string[];
+  readonly rememberingN: readonly string[];
+}
+
+const SINGLE_QUOTED = /'([^']+)'/g;
 
 /** A list of words each between single quotation marks, the marks and the commas between them taken off; null if not so. */
 const quoted = (list: string): string[] | null =>
   list.length > 2 && list.startsWith("'") && list.endsWith("'") ? list.slice(1, -1).split("', '") : null;
 
-/** The first-person floor [entry]'s exact check holds; none where it holds none. */
-export function firstPersonFloor(entry: TableStep): FirstPerson {
-  const m = entry.exactCheck === null ? null : FIRST_PERSON.exec(entry.exactCheck);
-  if (m === null) return { exact: [], anyCase: [] };
-  const exact = quoted(m[1] as string);
-  const anyCase = quoted(m[2] as string);
-  if (exact === null || anyCase === null) return bad();
-  return { exact, anyCase };
-}
+const lowerAll = (list: readonly string[]): string[] => list.map((p) => p.toLowerCase());
+const singles = (text: string): string[] => [...text.matchAll(SINGLE_QUOTED)].map((m) => (m[1] as string).toLowerCase());
+const commas = (text: string): string[] => text.split(', ').map((p) => p.trim().toLowerCase()).filter((p) => p !== '');
+const after = (text: string, mark: string): string => {
+  const at = text.indexOf(mark);
+  return at === -1 ? bad() : text.slice(at + mark.length);
+};
 
-const SINGLE_QUOTED = /'([^']+)'/g;
-const DISCLAIMER_FLOOR = /DISCLAIMER FLOOR[^:]*: outside quotations, none of ((?:'[^']+', )*'[^']+') \(any case\)/;
-/** N's own kept-words sentence: the phrases it never holds outside a quotation, with Life Context on. */
-const N_KEPT_NEVER = /outside quotations, none of: ([^;]+);/;
-/** U-read's: the phrases never held outside a quotation, and those never within ten words before a kept quotation. */
-const U_KEPT = /WITH LIFE CONTEXT ON:.*?outside quotations, none of: ([^;]+); none of ([^;]+?) within the ten words before a kept quotation/s;
-
-const phrases = (list: string): string[] => list.split(', ').map((p) => p.trim().toLowerCase()).filter((p) => p !== '');
-
-/** The phrases N's exact check forbids as a closing disclaimer, lower case; none where the entry holds none. */
-export function disclaimerFloor(entry: TableStep): readonly string[] {
-  const m = entry.exactCheck === null ? null : DISCLAIMER_FLOOR.exec(entry.exactCheck);
-  return m === null ? [] : [...(m[1] as string).matchAll(SINGLE_QUOTED)].map((x) => (x[1] as string).toLowerCase());
-}
-
-/**
- * What the kept-words checks hold for [entry] (steps.json; head's message 72): the phrases never outside a quotation
- * (`never`), and those never within ten words before a kept quotation (`before`). N's table words one list in its
- * Life Context addition; U-read's two in its exact check. None for any other entry.
- */
-export function keptFloors(entry: TableStep): { readonly never: readonly string[]; readonly before: readonly string[] } {
-  if (entry.lifeContextCheck !== null) {
-    const m = N_KEPT_NEVER.exec(entry.lifeContextCheck);
-    return { never: m === null ? [] : phrases(m[1] as string), before: [] };
+/** The floors of [text], steps.json, loaded strictly: anything it does not say plainly is an error. */
+export function parseFloors(text: string): Floors {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return bad();
   }
-  const m = entry.exactCheck === null ? null : U_KEPT.exec(entry.exactCheck);
-  return m === null ? { never: [], before: [] } : { never: phrases(m[1] as string), before: phrases(m[2] as string) };
+  const floors = record(record(parsed)['floors']);
+  const words = (name: string): string => {
+    const w = record(floors[name])['words'];
+    return typeof w === 'string' && w !== '' ? w : bad();
+  };
+  const person = /^(.+?) \(case-sensitive\); (.+)$/.exec(words('FIRST_PERSON'));
+  const exact = person === null ? null : quoted(person[1] as string);
+  const anyCase = person === null ? null : quoted(person[2] as string);
+  if (exact === null || anyCase === null) return bad();
+  const remembering = words('REMEMBERING');
+  const ranking = singles(after(words('RANKING'), '; and '));
+  const tech3Plus = singles(after(words('TECH3'), 'plus ').split(', and their')[0] as string);
+  const beforeReadings = singles(after(words('BEFORE_READINGS'), '; '));
+  const pattern = singles(words('PATTERN'));
+  const unread = singles(after(words('UNREAD'), '; '));
+  const [general, own] = remembering.split('; in N also: ');
+  if (own === undefined || general === undefined) return bad();
+  const lists = [ranking, tech3Plus, beforeReadings, pattern, unread, commas(general), commas(own)];
+  if (lists.some((l) => l.length === 0)) return bad();
+  return Object.freeze({
+    firstPerson: { exact, anyCase: lowerAll(anyCase) },
+    picture: commas(words('PICTURE')),
+    ranking,
+    pattern,
+    beforeReadings,
+    unread,
+    tech3Plus,
+    remembering: commas(general),
+    rememberingN: commas(own),
+  });
 }
 
-const PHRASES = /never ((?:"[^"]+", )+"[^"]+")/;
-
-/**
- * The phrases a composing file lists as speculation about the dreamer ("never "perhaps you", "it may be that you", ..."),
- * lower case: the filed table does not list them, so they are read from the sentence of N's or P's own file.
- */
-export const phraseFloor = (fileText: string): readonly string[] =>
-  (PHRASES.exec(fileText)?.[1] ?? '')
-    .split('", "')
-    .map((p) => p.replace(/"/g, '').trim().toLowerCase())
-    .filter((p) => p !== '');
+/** The floors in [dir], the instructions folder. */
+export function readFloors(dir: URL): Floors {
+  return parseFloors(readFileSync(new URL(TABLE, dir), 'utf8'));
+}
 
 /**
  * What may never cross the wire (steps.json, top-level `payload_never`; head's message 66): the table's own list of the

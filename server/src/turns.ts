@@ -1,12 +1,11 @@
-// The opening's turns (main-path.md, The Opening; D164; head's messages 65 and 66): each one the app asked, in
+// The opening's turns (main-path.md, The Opening; D164; head's messages 65, 66, 73): each one the app asked, in
 // order, with the dreamer's answer. A turn is a round of up to three numbered questions, each with the kind E gave it
-// (a round's one answer is the dreamer's own reply to all of them, never blank), or the bridge: the line the model
-// composed (null where the founder's stand-in shows: W5), its image (W5's slot) and the answer. Up to three rounds,
-// then at most one bridge, then the readings; the bridge is never asked where a round already asked a question of
-// the kind "bridge". Nothing here logs or keeps anything (R3).
+// (a round's one answer is the dreamer's own reply to all of them, never blank). Up to three rounds, then the
+// readings. The bridge is a kind of question, no longer a turn of its own (message 73: I retired). Nothing here
+// logs or keeps anything (R3).
 
 /** The kinds of turn, in the opening's order. */
-export const KINDS = ['round', 'bridge'] as const;
+export const KINDS = ['round'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** What may come next: a turn, or the readings. */
@@ -15,6 +14,7 @@ export type NextKind = (typeof NEXT_KINDS)[number];
 
 /** The kinds of question E gives (schemas.json, E): each answer is kept as what it is. */
 export const QUESTION_KINDS = [
+  'stood_out',
   'figure',
   'feeling',
   'detail',
@@ -22,6 +22,7 @@ export const QUESTION_KINDS = [
   'follow_up',
   'returning',
   'stance',
+  'session_asking',
   'asking',
   'bridge',
   'danger_room',
@@ -43,11 +44,9 @@ export interface TurnQuestion extends AskedQuestion {
   readonly n: number;
 }
 
-/** A turn to be asked: a round (its questions and any acknowledgement) or the bridge (its line or null, its image). */
+/** A turn to be asked: a round (its questions and any acknowledgement) or the readings. */
 export interface Next {
   readonly kind: NextKind;
-  readonly line: string | null;
-  readonly image: string | null;
   /** Only a round has them: one to three, as E gave them. */
   readonly questions?: readonly AskedQuestion[];
   /** Only a round has it: E's one plain sentence, or null. */
@@ -62,15 +61,7 @@ export interface RoundTurn {
   readonly answer: string;
 }
 
-/** The answered bridge. */
-export interface BridgeTurn {
-  readonly kind: 'bridge';
-  readonly line: string | null;
-  readonly image: string | null;
-  readonly answer: string;
-}
-
-export type Turn = RoundTurn | BridgeTurn;
+export type Turn = RoundTurn;
 
 const filled = (x: unknown): x is string => typeof x === 'string' && x.trim() !== '';
 const lineOrNull = (x: unknown): x is string | null => x === null || filled(x);
@@ -79,39 +70,11 @@ const isQuestionKind = (x: unknown): x is QuestionKind => (QUESTION_KINDS as rea
 /** The rounds among [turns]. */
 export const roundsOf = (turns: readonly Turn[]): readonly RoundTurn[] => turns.filter((t): t is RoundTurn => t.kind === 'round');
 
-/** Whether a round of [turns] asked a question of the kind "bridge": the bridge (I) is then never run. */
-export const askedBridge = (turns: readonly Turn[]): boolean => roundsOf(turns).some((r) => r.questions.some((q) => q.kind === 'bridge'));
-
-/**
- * Whether [line] and [image] fit [kind]: a bridge has its line or, for W5's slot, its image; only a bridge has an
- * image; a round has neither (its questions are its words); the readings have neither.
- */
-export function shaped(kind: NextKind, line: unknown, image: unknown): boolean {
-  if (!lineOrNull(line) || !lineOrNull(image)) return false;
-  if (image !== null && kind !== 'bridge') return false;
-  if (kind === 'bridge') return line !== null || image !== null;
-  return line === null;
-}
-
-/**
- * Whether [next] may follow [turns] (O12; message 65): up to three rounds, one at a time; then the bridge once, or
- * not at all (where a round asked one, or the night held no image); the readings after any of them. A question
- * asked of kind "bridge" takes the bridge's place.
- */
+/** Whether [next] may follow [turns] (O12; message 65): up to three rounds, one at a time, then the readings. */
 export function follows(turns: readonly Turn[], next: Next): boolean {
-  const kinds = turns.map((t) => t.kind);
-  const last = kinds.at(-1);
-  switch (next.kind) {
-    case 'round':
-      return last !== 'bridge' && roundsOf(turns).length < MAX_ROUNDS;
-    case 'bridge':
-      return (last === undefined || last === 'round') && !askedBridge(turns);
-    case 'readings':
-      return true;
-  }
+  return next.kind === 'readings' || roundsOf(turns).length < MAX_ROUNDS;
 }
 
-const BRIDGE_KEYS = ['answer', 'image', 'kind', 'line'].join();
 const ROUND_KEYS = ['acknowledgement', 'answer', 'kind', 'questions'].join();
 const QUESTION_KEYS = ['kind', 'n', 'question'].join();
 
@@ -150,19 +113,11 @@ export function turnsOf(x: unknown): Turn[] | null {
     const keys = Object.keys(t).sort().join();
     const json = t as Record<string, unknown>;
     if (!filled(json['answer'])) return null;
-    let turn: Turn;
-    if (json['kind'] === 'round' && keys === ROUND_KEYS) {
-      const questions = turnQuestionsOf(json['questions']);
-      if (questions === null || !lineOrNull(json['acknowledgement'])) return null;
-      turn = { kind: 'round', questions, acknowledgement: json['acknowledgement'], answer: json['answer'] };
-    } else if (json['kind'] === 'bridge' && keys === BRIDGE_KEYS) {
-      const { line, image } = json;
-      if (!shaped('bridge', line, image)) return null;
-      turn = { kind: 'bridge', line: line as string | null, image: image as string | null, answer: json['answer'] };
-    } else {
-      return null;
-    }
-    if (!follows(turns, { kind: turn.kind, line: null, image: null })) return null;
+    if (json['kind'] !== 'round' || keys !== ROUND_KEYS) return null;
+    const questions = turnQuestionsOf(json['questions']);
+    if (questions === null || !lineOrNull(json['acknowledgement'])) return null;
+    const turn: Turn = { kind: 'round', questions, acknowledgement: json['acknowledgement'], answer: json['answer'] };
+    if (!follows(turns, { kind: turn.kind })) return null;
     turns.push(turn);
   }
   return turns;

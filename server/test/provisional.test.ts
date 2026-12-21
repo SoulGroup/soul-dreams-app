@@ -22,7 +22,7 @@ test('the build overrides no entry of the table', () => {
   assert.deepEqual(provisional(real), real);
   log.restore();
   assert.deepEqual(log.lines, []);
-  for (const id of ['N-check', 'P-check', 'U-check', 'E-check', 'V-check']) {
+  for (const id of ['N-check', 'U-check', 'E-check', 'V-check']) {
     assert.equal(real.find((e) => e.id === id)?.setups.B.model, 'claude-opus-5-5', `the filed table holds Opus for ${id}`);
   }
   assert.equal(real.find((e) => e.id === 'U-unread-check')?.setups.B.model, 'claude-haiku-5-5');
@@ -34,7 +34,7 @@ test("a named entry takes setup A's setting in B", () => {
   const log = logged();
   const made = provisional(real, ['U-unread-check']);
   log.restore();
-  for (const id of ['N-check', 'P-check', 'U-check', 'E-check', 'V-check']) {
+  for (const id of ['N-check', 'U-check', 'E-check', 'V-check']) {
     assert.equal(real.find((e) => e.id === id)?.setups.B.model, 'claude-opus-5-5', `the filed table holds Opus for ${id}`);
     assert.deepEqual(made.find((e) => e.id === id), real.find((e) => e.id === id), id);
   }

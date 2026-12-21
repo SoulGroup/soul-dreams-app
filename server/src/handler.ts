@@ -54,7 +54,7 @@ import {
   standInSceneryCaller,
 } from './models.ts';
 import { type Mirrored, mirrorNight, type Opened, type OpeningRequest, openNight, standInMirrorCaller, standInOpeningCaller } from './opening.ts';
-import { composeLines, openLive } from './opening-live.ts';
+import { composeLines, LIST_MARK, openLive } from './opening-live.ts';
 import { type Asker, filledIn } from './orchestrate.ts';
 import { follows } from './turns.ts';
 import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } from './painting.ts';
@@ -70,7 +70,7 @@ import { LETTERS, checkLetters, instructionsFor } from './steps.ts';
 import { readRuleIds, type RuleIds } from './rule-ids.ts';
 import { readSchemas, type Schemas } from './schemas.ts';
 import { provisional } from './provisional.ts';
-import { disclaimerFloor, firstPersonFloor, keptFloors, liveEntry, phraseFloor, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
+import { type Floors, liveEntry, readFloors, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
 
 /** The stand-in's three questions: marked placeholders, as the reflection's stand-in is (message 66). */
 export const STAND_IN_QUESTIONS = Object.freeze(['[STAND-IN · question 1]', '[STAND-IN · question 2]', '[STAND-IN · question 3]'] as const);
@@ -80,6 +80,8 @@ export interface Cohort0Wiring {
   readonly models: Cohort0Models;
   readonly send: AnthropicSend;
   readonly table: () => readonly TableStep[];
+  /** The floors of the table (steps.json, `floors`; head's message 73): read once, each as the table words it. */
+  readonly floors: () => Floors;
   /** The entries of the table that take setup A's setting in setup B, provisionally (provisional.ts); those of PROVISIONAL where none. */
   readonly overrides?: readonly string[];
   readonly inserts: () => Inserts;
@@ -113,6 +115,7 @@ export function wire(
     models: COHORT0_MODELS,
     send: anthropicFetch,
     table: () => readTable(INSTRUCTIONS),
+    floors: () => readFloors(INSTRUCTIONS),
     inserts: () => readInserts(INSTRUCTIONS),
     schemas: () => readSchemas(INSTRUCTIONS),
     ruleIds: () => readRuleIds(INSTRUCTIONS),
@@ -186,13 +189,14 @@ export function wire(
       if (entry === undefined) throw new Error('no-entry');
       return systemOf(entry, file, marks());
     };
-    // The first-person floor of a table entry (message 63), and what a second try is told: _recompose.md and the rules by id.
-    const entryOf = (id: string) => {
-      const entry = tableOf().find((e) => e.id === id && e.cohort0);
-      if (entry === undefined) throw new Error('no-entry');
-      return entry;
+    // The table's floors, and what a second try is told: _recompose.md and the rules by id (message 63).
+    const floors = (): Floors => cohort0.floors();
+    // TECH·3 as the inserts carry it, with the words the table's TECH3 floor adds (steps.json, floors).
+    const listOf = (): string => {
+      const list = marks()[LIST_MARK];
+      if (list === undefined) throw new Error('no-list');
+      return [list, ...floors().tech3Plus].join(', ');
     };
-    const floorOf = (id: string) => firstPersonFloor(entryOf(id));
     const recomposition = () => ({ file: file('_recompose.md'), rules: cohort0.ruleIds() });
     const asker: Asker = (id, words, more = {}) => {
       const step = (id === 'A' ? 'mirror' : id === 'B' ? 'correction' : id) as Step;
@@ -209,7 +213,7 @@ export function wire(
       mirror: async (request) => {
         const [mirrored, composed] = await Promise.all([
           mirrorNight(of('mirror'), request, asking),
-          composeLines(asker, request.lang, { marks: marks(), dFile: file('D.md') }),
+          composeLines(asker, request.lang, { marks: marks(), dFile: file('D.md'), listPlus: floors().tech3Plus, firstPerson: floors().firstPerson }),
         ]);
         return { ...mirrored, usage: [...mirrored.usage, ...composed.usage], lines: composed.lines };
       },
@@ -221,10 +225,12 @@ export function wire(
         const opened = await openLive(asker, night, request.state, {
           marks: marks(),
           rulesOf: system,
-          // E's rules: the founder's "nothing" words, the traditions' labels, N's first-person floor (steps.json: "as N's").
+          // E's rules: the founder's "nothing" words, the traditions' labels, the floors (steps.json, floors).
           nothing: inserts.nothing,
           labels: inserts.lenses.map((l) => l.label),
-          firstPerson: floorOf('N'),
+          listPlus: floors().tech3Plus,
+          banned: [...floors().beforeReadings, ...floors().pattern],
+          firstPerson: floors().firstPerson,
           recompose: recomposition(),
         });
         if (!follows(request.turns, opened.next)) throw new Error('opening-unreadable');
@@ -234,17 +240,22 @@ export function wire(
       kept: (request) => keptLonger(asker, request),
       // The close's reflection, composed (Task 10); its readings in a fresh seeded order per call.
       reflect: (request) =>
-        reflectLive(asker, request, { lenses: cohort0.inserts().lenses, lensText: cohort0.lens, rulesOf: system, firstPerson: { read: floorOf('U-read'), unread: floorOf('U-unread') }, kept: { instruction: file('U-kept-words.md'), floors: keptFloors(entryOf('U-read')) }, recompose: recomposition() }, randomInt(2 ** 32)),
+        reflectLive(asker, request, { lenses: cohort0.inserts().lenses, lensText: cohort0.lens, rulesOf: system, list: listOf(), firstPerson: { read: floors().firstPerson, unread: floors().firstPerson }, kept: { instruction: file('U-kept-words.md'), floors: { never: floors().remembering } }, recompose: recomposition() }, randomInt(2 ** 32)),
       // The reflective questions, composed (message 66): V, then V-check, on a read night.
       questions: (request) => {
         const inserts = cohort0.inserts();
-        const list = marks()['TECH·3 English'];
-        if (list === undefined) throw new Error('no-list');
-        return questionsLive(
-          asker,
-          request,
-          { list, labels: labelsOf(inserts.lenses), firstPerson: floorOf('N'), rules: system('V'), recompose: recomposition() },
-        );
+        const f = floors();
+        return questionsLive(asker, request, {
+          list: listOf(),
+          labels: labelsOf(inserts.lenses),
+          // RANKING (and 'best', 'right', 'fits') and PATTERN: V's floors (steps.json).
+          banned: [...f.ranking, 'best', 'right', 'fits', ...f.pattern],
+          firstPerson: f.firstPerson,
+          rules: system('V'),
+          remembering: f.remembering,
+          kept: { instruction: file('U-kept-words.md'), floors: { never: f.remembering } },
+          recompose: recomposition(),
+        });
       },
       // The readings' chain, composed (Task 11).
       read: (request) =>
@@ -252,14 +263,10 @@ export function wire(
           inserts: cohort0.inserts(),
           lensText: cohort0.lens,
           rulesOf: system,
-          // The phrases of the floor stand in N's own file (the table does not list them); the first-person floors
-          // are the table's, one for N and one for P (message 63).
-          speculation: phraseFloor(file('N.md')),
-          // Head's message 72: the disclaimer floor and the kept-words floors are the table's own words; the kept-words
-          // files go with a request only when it carried kept words (reading-live.ts).
-          disclaimer: disclaimerFloor(entryOf('N')),
-          kept: { instruction: file('N-kept-words.md'), rules: '\n\n' + file('N-check-kept-words.md'), floors: keptFloors(entryOf('N')) },
-          firstPerson: { reading: floorOf('N'), arc: floorOf('P') },
+          // The floors are the table's own (steps.json, floors); the kept-words files go with a request only when it
+          // carried kept words (reading-live.ts).
+          floors: floors(),
+          kept: { instruction: file('N-kept-words.md'), rules: '\n\n' + file('N-check-kept-words.md') },
           recompose: recomposition(),
         }),
     };

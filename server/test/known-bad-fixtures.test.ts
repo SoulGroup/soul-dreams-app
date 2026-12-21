@@ -17,51 +17,58 @@ import { main } from '../scripts/run.ts';
 
 const DRAFT2 = new URL('../scripts/draft2/', import.meta.url);
 const INSTRUCTIONS = new URL('../instructions/', import.meta.url);
-const dFile = [' W1 — its first job ⟨a⟩', ' W3 — its third job', ' W4 — its fourth job', ' MP21 — a close job'].join('\n');
+const dFile = 'TASK. Compose MP21, a close job. \u27e8a\u27e9';
 const marks = Object.fromEntries(Object.values(LINE_RULES).flat().map((m) => [m, `[${m}]`]));
 
 const tail = (input: string | undefined): Record<string, unknown> => JSON.parse(input ?? 'null') as Record<string, unknown>;
 
-test('a D-check row becomes one tail to each quoted line', () => {
-  const row = 'W1 "one line" (steers); W3 "another line"; MP21 same, reworded';
+test('a D-check row: one tail per quoted MP·21 line', () => {
+  const row = 'MP21 "one line" (steers); MP21 "another line"; MP21 same, reworded';
   const made = fixturesFrom(new Map([['D-check', [row]]]), dFile, marks);
   const inputs = made.fixtures['D-check']?.inputs ?? [];
   assert.equal(inputs.length, 2);
-  assert.deepEqual(tail(inputs[0]), {
-    W1: { line: 'one line', job: 'its first job', rules: LINE_RULES.W1.map((m) => `[${m}]`) },
-    W1_tonight: null,
-  });
-  assert.deepEqual(tail(inputs[1]), {
-    W3: { line: 'another line', job: 'its third job', rules: LINE_RULES.W3.map((m) => `[${m}]`) },
-    W1_tonight: null,
-  });
+  assert.deepEqual(tail(inputs[0]), { MP21: { line: 'one line', job: 'a close job.', rules: LINE_RULES.MP21.map((m) => `[${m}]`) } });
+  assert.deepEqual(tail(inputs[1]), { MP21: { line: 'another line', job: 'a close job.', rules: LINE_RULES.MP21.map((m) => `[${m}]`) } });
 });
 
-test("tonight's first line is none: no good one is written here", () => {
+test("D-check's tail is composeLines': MP·21 alone", () => {
   const made = fixturesFrom(new Map([['D-check', ['MP21 "a close line"']]]), dFile, marks);
-  assert.equal(tail(made.fixtures['D-check']?.inputs[0])['W1_tonight'], null);
+  assert.deepEqual(Object.keys(tail(made.fixtures['D-check']?.inputs[0])), ['MP21']);
+});
+
+test('the retired lines of a row are neither made nor counted', () => {
+  const row = ['W1 "a first line" (steers)', 'W3 "a third line"', 'W17 "a last line"', 'MP21 "a close line"'].join('; ');
+  const made = fixturesFrom(new Map([['D-check', [row]]]), dFile, marks);
+  assert.equal(made.fixtures['D-check']?.inputs.length, 1);
+  assert.deepEqual(made.left, []);
+  const only = fixturesFrom(new Map([['D-check', ['W1 "a first line"; W4 described only']]]), dFile, marks);
+  assert.deepEqual(only.fixtures, {});
+  assert.deepEqual(only.left, []);
 });
 
 test('an output that is a description is left, and counted', () => {
   const made = fixturesFrom(new Map([['D-check', ['W3 "a line"; MP21 identical in sense, reworded']]]), dFile, marks);
-  assert.equal(made.fixtures['D-check']?.inputs.length, 1);
+  assert.deepEqual(made.fixtures, {});
   assert.deepEqual(made.left, [{ check: 'D-check', outputs: 1, why: 'description' }]);
+  const some = fixturesFrom(new Map([['D-check', ['MP21 "a line"; MP21 identical in sense, reworded']]]), dFile, marks);
+  assert.equal(some.fixtures['D-check']?.inputs.length, 1);
+  assert.deepEqual(some.left, [{ check: 'D-check', outputs: 1, why: 'description' }]);
 });
 
 test('a check without its tail in the tables is left', () => {
-  const made = fixturesFrom(new Map([['E-check', ['"a question" (meaning); "another" (present)']], ['D-check', ['W1 "x"']]]), dFile, marks);
+  const made = fixturesFrom(new Map([['E-check', ['"a question" (meaning); "another" (present)']], ['D-check', ['MP21 "x"']]]), dFile, marks);
   assert.deepEqual(Object.keys(made.fixtures), ['D-check']);
   assert.deepEqual(made.left, [{ check: 'E-check', outputs: 2, why: 'tail' }]);
 });
 
 test('a D-check row with no quoted line makes no fixture', () => {
-  const made = fixturesFrom(new Map([['D-check', ['only a description']]]), dFile, marks);
+  const made = fixturesFrom(new Map([['D-check', ['MP21 only a description']]]), dFile, marks);
   assert.deepEqual(made.fixtures, {});
   assert.deepEqual(made.left, [{ check: 'D-check', outputs: 1, why: 'description' }]);
 });
 
 test("a line whose job D's file does not give is refused", () => {
-  assert.throws(() => fixturesFrom(new Map([['D-check', ['W3 "a line"']]]), ' W1 — only the first', marks), /no-job/);
+  assert.throws(() => fixturesFrom(new Map([['D-check', ['MP21 "a line"']]]), 'TASK. Compose W1, only the first', marks), /no-job/);
 });
 
 test("Draft 2's tables give D-check fixtures, and no other", () => {
@@ -69,20 +76,16 @@ test("Draft 2's tables give D-check fixtures, and no other", () => {
   const made = fixturesFrom(knownBadTables(DRAFT2), dReal, readInserts(INSTRUCTIONS).marks);
   assert.deepEqual(Object.keys(made.fixtures), ['D-check']);
   const inputs = made.fixtures['D-check']?.inputs ?? [];
-  assert.ok(inputs.length >= 4, `${inputs.length} inputs`); // W17 retired with MP·22 (message 72)
-  for (const input of inputs) {
-    const keys = Object.keys(tail(input));
-    assert.equal(keys.length, 2);
-    assert.equal(keys[1], 'W1_tonight');
-  }
+  assert.ok(inputs.length >= 1, `${inputs.length} inputs`); // W1, W3, W4 and W17 retired (messages 70 to 73)
+  for (const input of inputs) assert.deepEqual(Object.keys(tail(input)), ['MP21']);
   assert.ok(made.left.some((l) => l.check === 'E-check' && l.why === 'tail'));
   assert.ok(made.left.some((l) => l.check === 'D-check' && l.why === 'description'));
 });
 
 test("D-check's verdict is read line by line", () => {
-  assert.equal(rejects('D-check', JSON.stringify({ W1: { pass: false, broken: ['a rule'] } })), true);
-  assert.equal(rejects('D-check', JSON.stringify({ W1: { pass: true, broken: [] }, W3: { pass: false, broken: [] } })), true);
-  assert.equal(rejects('D-check', JSON.stringify({ W1: { pass: true, broken: [] } })), false);
+  assert.equal(rejects('D-check', JSON.stringify({ MP21: { pass: false, broken: ['a rule'] } })), true);
+  assert.equal(rejects('D-check', JSON.stringify({ MP21: { pass: true, broken: [] } })), false);
+  assert.equal(rejects('D-check', JSON.stringify({ MP21: { pass: true, broken: [] }, X: { pass: false, broken: [] } })), true, 'any line');
   assert.equal(rejects('D-check', JSON.stringify({ pass: false, broken: ['a rule'] })), false);
   assert.equal(rejects('D-check', 'not json'), false);
 });
@@ -92,7 +95,7 @@ test('the known-bad run makes its folder and says what was left', async () => {
   const send: AnthropicSend = async (_url, init) => {
     const body = JSON.parse(init.body) as { messages: { content: string }[] };
     sent.push(String(body.messages[0]?.content));
-    const text = JSON.stringify({ W1: { pass: false, broken: ['x'] }, MP21: { pass: false, broken: ['x'] }, W3: { pass: false, broken: ['x'] }, W4: { pass: false, broken: ['x'] } });
+    const text = JSON.stringify({ MP21: { pass: false, broken: ['x'] } });
     return { status: 200, json: async () => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 5, inference_geo: 'us' } }) };
   };
   const out = mkdtempSync(join(tmpdir(), 'kb-'));
@@ -105,8 +108,8 @@ test('the known-bad run makes its folder and says what was left', async () => {
     restore();
   }
   assert.deepEqual(readdirSync(join(out, 'known-bad-fixtures')), ['D-check.json']);
-  assert.ok(sent.length >= 6);
-  assert.ok(sent.every((s) => s.includes('W1_tonight')));
+  assert.ok(sent.length >= 2);
+  assert.ok(sent.every((s) => s.includes('MP21')));
   const report = JSON.parse(readFileSync(join(out, 'known-bad-report.json'), 'utf8')) as { shown: string[]; missing: string[]; left: { check: string; why: string }[] };
   assert.deepEqual(report.shown, ['D-check']);
   assert.ok(report.missing.includes('E-check'));
@@ -121,7 +124,7 @@ test('a fixtures folder given overrides the made one, check by check', async () 
   const sent: string[] = [];
   const send: AnthropicSend = async (_url, init) => {
     sent.push(String((JSON.parse(init.body) as { messages: { content: string }[] }).messages[0]?.content));
-    const text = JSON.stringify({ pass: false, broken: ['x'], W1: { pass: false, broken: ['x'] }, W3: { pass: false, broken: ['x'] }, W4: { pass: false, broken: ['x'] }, MP21: { pass: false, broken: ['x'] } });
+    const text = JSON.stringify({ pass: false, broken: ['x'], MP21: { pass: false, broken: ['x'] } });
     return { status: 200, json: async () => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1, inference_geo: 'us' } }) };
   };
   const out = mkdtempSync(join(tmpdir(), 'kb-'));
@@ -132,5 +135,5 @@ test('a fixtures folder given overrides the made one, check by check', async () 
     restore();
   }
   assert.ok(sent.includes('an own tail'));
-  assert.ok(sent.some((s) => s.includes('W1_tonight')));
+  assert.ok(sent.some((s) => s.includes('MP21')));
 });

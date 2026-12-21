@@ -4,8 +4,8 @@
 // on each model the setups name for it. Its system prompt is built as the
 // server builds it (steps-table.ts systemOf, the inserts filled). A check's
 // answer is read as its verdict (D182, the plan's question 21): `pass`
-// false, or C-check's `missing` and G-check's `fail` not empty, or
-// I-check's `should_hold` true, is a rejection; no fail marker. Head's
+// false, or C-check's `missing` not empty, is a rejection (G-check and I-check
+// retired with their steps, head's message 73); no fail marker. Head's
 // message 49: a check stays on Haiku in setup B only if Haiku rejects every
 // one of its fixtures; the report names each that did not (haikuMissed).
 // The fixtures are Interpretation's (`<check id>.json`: {"inputs": [...]}),
@@ -47,8 +47,6 @@ export function rejects(id: string, text: string): boolean {
   // D-check answers one verdict to each line it was given, not one of its own.
   if (id === 'D-check') return Object.values(a).some((v) => typeof v === 'object' && v !== null && !Array.isArray(v) && passOf(v as Record<string, unknown>) === false);
   if (id === 'C-check') return Array.isArray(a['missing']) && a['missing'].length > 0;
-  if (id === 'G-check') return Array.isArray(a['fail']) && a['fail'].length > 0;
-  if (id === 'I-check' && a['should_hold'] === true) return true;
   return passOf(a) === false;
 }
 

@@ -8,7 +8,6 @@ import { setSink } from '../src/safe-log.ts';
 import {
   MIRROR_LIMIT,
   NEXT_KINDS,
-  STAND_IN_IMAGE,
   follows,
   mirrorNight,
   openNight,
@@ -22,14 +21,12 @@ import {
   standInOpeningCaller,
 } from '../src/opening.ts';
 import type { Kind, Turn } from '../src/turns.ts';
-import { askedBridge, turnsOf } from '../src/turns.ts';
+import { turnsOf } from '../src/turns.ts';
 
 const ZERO = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const QUESTIONS = [1, 2, 3].map((n) => ({ n, kind: 'detail', question: `[q${n}]` }));
 const turn = (kind: Kind, over: Record<string, unknown> = {}): Turn =>
-  (kind === 'round'
-    ? { kind, questions: QUESTIONS, acknowledgement: null, answer: 'A red door.', ...over }
-    : { kind, line: null, image: '[i]', answer: 'A red door.', ...over }) as Turn;
+  ({ kind, questions: QUESTIONS, acknowledgement: null, answer: 'A red door.', ...over }) as Turn;
 const mirror = (over: Record<string, unknown> = {}): string => JSON.stringify({ lang: 'en', dreams: ['a', 'b'], ...over });
 const opening = (over: Record<string, unknown> = {}): string =>
   JSON.stringify({ lang: 'en', dreams: ['a'], turns: [], ...over });
@@ -190,11 +187,10 @@ test('step A not read: a number logged, never its words', async () => {
   assert.deepEqual(lines, [`answerRefused ${place} 0 14 96 96`, `answerRefused ${place} 1`, `answerRefused ${place} 1`, `answerRefused ${place} 2`]);
 });
 
-test('a turn: a round with numbered questions, one answer, or bridge', () => {
-  const walk = [turn('round'), turn('round', { acknowledgement: '[a]', questions: [QUESTIONS[0]] }), turn('bridge', { line: '[b]' })];
+test('a turn: a round with numbered questions and one answer', () => {
+  const walk = [turn('round'), turn('round', { acknowledgement: '[a]', questions: [QUESTIONS[0]] })];
   assert.deepEqual(turnsOf(walk), walk);
   assert.deepEqual(turnsOf([]), []);
-  const late = (t: Turn): Turn[] => [turn('round'), t];
   for (const bad of [
     'x',
     [null],
@@ -210,10 +206,6 @@ test('a turn: a round with numbered questions, one answer, or bridge', () => {
     [turn('round', { more: 1 })],
     [turn('round', { line: null, image: null })],
     [{ kind: 'round', questions: QUESTIONS, answer: 'x' }],
-    late(turn('bridge', { image: null })),
-    late(turn('bridge', { image: ' ' })),
-    late(turn('bridge', { image: '[i]', more: 1 })),
-    [{ kind: 'bridge', line: null, image: null }],
     [turn('stoodOut' as Kind)],
     [turn('question' as Kind)],
     [turn('readings' as Kind)],
@@ -222,22 +214,31 @@ test('a turn: a round with numbered questions, one answer, or bridge', () => {
   }
 });
 
-test('at most three rounds, one bridge, no round after it', () => {
+// The bridge retired (head's message 73): it is a kind of question in a round, never a turn.
+test('a bridge turn is refused, however it is shaped', () => {
+  for (const bad of [
+    [{ kind: 'bridge', line: null, image: '[i]', answer: 'x' }],
+    [{ kind: 'bridge', line: '[b]', image: '[i]', answer: 'x' }],
+    [turn('round'), { kind: 'bridge', line: null, image: null, answer: 'x' }],
+    [turn('round'), turn('bridge' as Kind)],
+    [{ ...turn('round'), kind: 'bridge' }],
+  ]) {
+    assert.equal(turnsOf(bad), null, JSON.stringify(bad));
+  }
+});
+
+test('the question kinds of a turn, stood_out among them', () => {
+  for (const kind of ['stood_out', 'session_asking', 'asking', 'bridge', 'follow_up', 'returning', 'stance']) {
+    const asked = turn('round', { questions: [{ n: 1, kind, question: '[q]' }] });
+    assert.deepEqual(turnsOf([asked]), [asked], kind);
+  }
+});
+
+test('at most three rounds', () => {
   const rounds = (n: number): Turn[] => Array.from({ length: n }, () => turn('round'));
   assert.equal(turnsOf(rounds(3))?.length, 3);
   assert.equal(turnsOf(rounds(4)), null);
-  assert.equal(turnsOf([...rounds(3), turn('bridge')])?.length, 4);
-  assert.equal(turnsOf([turn('bridge'), turn('bridge')]), null);
-  assert.equal(turnsOf([turn('bridge'), turn('round')]), null);
-  assert.equal(turnsOf([turn('bridge')])?.length, 1);
-});
-
-test('a bridge never follows a round that asked a bridge question', () => {
-  const asked = turn('round', { questions: [{ n: 1, kind: 'bridge', question: '[q]' }] });
-  assert.equal(askedBridge([asked]), true);
-  assert.equal(askedBridge([turn('round')]), false);
-  assert.equal(turnsOf([asked, turn('bridge')]), null);
-  assert.equal(turnsOf([asked, turn('round')])?.length, 2);
+  assert.equal(turnsOf(rounds(1))?.length, 1);
 });
 
 test("an opening's request: the night, its turns in order, kept", () => {
@@ -246,12 +247,20 @@ test("an opening's request: the night, its turns in order, kept", () => {
   assert.deepEqual(parseOpening(opening({ turns, kept: ['k'] })), {
     request: { lang: 'en', dreams: ['a'], turns, kept: ['k'] },
   });
-  for (const body of ['', '[]', opening({ turns: undefined }), opening({ turns: [turn('bridge'), turn('round')] }),
+  for (const body of ['', '[]', opening({ turns: undefined }), opening({ turns: [turn('round'), turn('bridge' as Kind)] }),
     opening({ turns: [turn('round', { answer: '' })] }), opening({ kept: 'k' }), opening({ dreams: [] }),
     opening({ lang: 'de' }), opening({ id: 'x' })]) {
     assert.deepEqual(parseOpening(body), { refused: 400 }, body);
   }
   assert.deepEqual(parseOpening(`${opening({ dreams: ['a'.repeat(MIRROR_LIMIT)] })}`), { refused: 413 });
+});
+
+test("an opening's state: new shape read, markers refused", () => {
+  const state = { images: [{ word: 'a door', dream: 1 }], shape: 'full', judged: [], stop: null, chosen: null };
+  assert.deepEqual(parseOpening(opening({ state })), { request: { lang: 'en', dreams: ['a'], turns: [], kept: [], state } });
+  assert.deepEqual(parseOpening(opening({ state: { ...state, markers: null } })), { refused: 400 });
+  assert.deepEqual(parseOpening(opening({ state: { ...state, anchors: [] } })), { refused: 400 });
+  assert.deepEqual(parseOpening(opening({ state: { images: state.images, shape: 'full', judged: [], stop: null, markers: null, anchors: [], chosen: null } })), { refused: 400 });
 });
 
 test("an opening may carry the returning match and nothing more", () => {
@@ -297,56 +306,50 @@ test("an opening may carry the returning match and nothing more", () => {
 });
 
 const kinds = (...k: Kind[]): Turn[] => k.map((x) => turn(x));
-const next = (kind: (typeof NEXT_KINDS)[number]) => ({ kind, line: null, image: null });
-const roundNext = { kind: 'round' as const, line: null, image: null, questions: [{ kind: 'detail' as const, question: '[q]' }], acknowledgement: null };
+const next = (kind: (typeof NEXT_KINDS)[number]) => ({ kind });
+const roundNext = { kind: 'round' as const, questions: [{ kind: 'detail' as const, question: '[q]' }], acknowledgement: null };
 
-test('the order: rounds, the bridge, the readings', () => {
+test('the order: up to three rounds, then the readings', () => {
+  assert.deepEqual([...NEXT_KINDS], ['round', 'readings']);
   assert.ok(follows([], roundNext));
   assert.ok(follows(kinds('round'), roundNext));
   assert.ok(follows(kinds('round', 'round'), roundNext));
-  assert.ok(follows([], { kind: 'bridge', line: null, image: '[i]' }));
-  assert.ok(follows(kinds('round'), { kind: 'bridge', line: null, image: '[i]' }));
   assert.ok(follows([], next('readings')));
   assert.ok(follows(kinds('round'), next('readings')));
-  assert.ok(follows(kinds('round', 'bridge'), next('readings')));
+  assert.ok(follows(kinds('round', 'round', 'round'), next('readings')));
 });
 
-test('nothing out of order, and nothing past its number', () => {
+test('nothing past its number', () => {
   assert.ok(!follows(kinds('round', 'round', 'round'), roundNext));
-  assert.ok(!follows(kinds('bridge'), roundNext));
-  assert.ok(!follows(kinds('bridge'), { kind: 'bridge', line: null, image: '[i]' }));
-  assert.ok(!follows(kinds('round', 'bridge'), { kind: 'bridge', line: null, image: '[i]' }));
-  const asked = turn('round', { questions: [{ n: 1, kind: 'bridge', question: '[q]' }] });
-  assert.ok(!follows([asked], { kind: 'bridge', line: null, image: '[i]' }));
-  assert.ok(follows([asked], next('readings')));
 });
 
-test("the model's next turn: a round, the bridge, or the readings", () => {
+test("the model's next turn: a round or the readings", () => {
   const n = (x: unknown) => JSON.stringify({ next: x });
   assert.deepEqual(parseNext(n(roundNext)), roundNext);
   assert.deepEqual(parseNext(n({ ...roundNext, acknowledgement: '[a]' })), { ...roundNext, acknowledgement: '[a]' });
   assert.deepEqual(parseNext(n(next('readings'))), next('readings'));
-  assert.deepEqual(parseNext(n({ kind: 'bridge', line: null, image: '[i]' })), { kind: 'bridge', line: null, image: '[i]' });
+  const kind = (k: string) => n({ ...roundNext, questions: [{ kind: k, question: '[q]' }] });
+  for (const k of ['stood_out', 'session_asking', 'asking', 'bridge']) assert.equal(parseNext(kind(k))?.kind, 'round', k);
   for (const text of ['x', '[]', n(null), n({ ...roundNext, questions: [] }), n({ ...roundNext, questions: [{ kind: 'x', question: '[q]' }] }),
     n({ ...roundNext, questions: Array.from({ length: 4 }, () => roundNext.questions[0]) }),
     n({ ...roundNext, acknowledgement: ' ' }), n({ ...roundNext, more: 1 }), n({ ...roundNext, questions: [{ kind: 'detail', question: '[q]', more: 1 }] }),
-    n({ ...roundNext, line: '[x]' }), n({ ...roundNext, image: '[i]' }),
-    n({ kind: 'round', line: null, image: null }), n({ ...next('readings'), questions: roundNext.questions }),
-    n({ kind: 'bridge', line: null, image: null }), n({ kind: 'readings', line: '[x]', image: null }),
-    n({ kind: 'other', line: null, image: null }), n({ ...next('readings'), more: 1 }),
+    // A line or an image is the retired bridge's: no turn carries one now.
+    n({ ...roundNext, line: '[x]' }), n({ ...roundNext, image: '[i]' }), n({ ...roundNext, line: null, image: null }),
+    n({ kind: 'round' }), n({ ...next('readings'), questions: roundNext.questions }),
+    n({ kind: 'bridge' }), n({ kind: 'bridge', line: null, image: '[i]' }), n({ kind: 'readings', line: '[x]', image: null }),
+    n({ kind: 'readings', line: null, image: null }), n({ kind: 'other' }), n({ ...next('readings'), more: 1 }),
     JSON.stringify({ next: next('readings'), more: 1 }), n({ kind: 'question', line: '[q]', image: null })]) {
     assert.equal(parseNext(text), null, text);
   }
 });
 
-test("the opening's stand-in: two rounds of placeholders, then the rest", () => {
+test("the opening's stand-in: two rounds of placeholders, then the readings", () => {
   const stand = (n: number) => ({ kind: 'detail', question: `[STAND-IN · question ${n}]` });
-  const round = { kind: 'round', line: null, image: null, questions: [stand(1), stand(2), stand(3)], acknowledgement: null };
+  const round = { kind: 'round', questions: [stand(1), stand(2), stand(3)], acknowledgement: null };
   assert.deepEqual(standInNext([]), round);
   assert.deepEqual(standInNext(['round']), round);
-  assert.deepEqual(standInNext(['round', 'round']), { kind: 'bridge', line: null, image: STAND_IN_IMAGE });
-  assert.deepEqual(standInNext(['round', 'round', 'bridge']), next('readings'));
-  assert.equal(STAND_IN_IMAGE, '[STAND-IN · image]');
+  assert.deepEqual(standInNext(['round', 'round']), next('readings'));
+  assert.deepEqual(standInNext(['round', 'round', 'round']), next('readings'));
 });
 
 test("the stand-in's whole walk follows the order", () => {
@@ -355,13 +358,9 @@ test("the stand-in's whole walk follows the order", () => {
     const n = standInNext(done.map((t) => t.kind));
     assert.ok(follows(done, n), n.kind);
     if (n.kind === 'readings') break;
-    done.push(
-      n.kind === 'round'
-        ? { kind: 'round', questions: (n.questions ?? []).map((q, i) => ({ n: i + 1, ...q })), acknowledgement: null, answer: 'x' }
-        : { kind: 'bridge', line: n.line, image: n.image, answer: 'x' },
-    );
+    done.push({ kind: 'round', questions: (n.questions ?? []).map((q, i) => ({ n: i + 1, ...q })), acknowledgement: null, answer: 'x' });
   }
-  assert.deepEqual(done.map((t) => t.kind), ['round', 'round', 'bridge']);
+  assert.deepEqual(done.map((t) => t.kind), ['round', 'round']);
   assert.deepEqual(turnsOf(JSON.parse(JSON.stringify(done))), done);
 });
 

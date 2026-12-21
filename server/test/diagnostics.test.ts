@@ -1,68 +1,39 @@
-// What a night's readings were chosen from, as numbers only (D188): what G's
-// markers became, and the readings' plan. Placeholder words (R2, R3).
+// What a night's readings were chosen from, as numbers only (D188): the readings' plan. Placeholder words (R2, R3).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ModelFailure, STEPS } from '../src/models.ts';
 import { objectIn, passOf, run } from '../src/orchestrate.ts';
-import { freshState, placeMarkers } from '../src/opening-live.ts';
 import { readingObserver, readLive } from '../src/reading-live.ts';
-import { reflectLive } from '../src/reflection-live.ts';
+import { reflectLive, U_FAILURES } from '../src/reflection-live.ts';
 import type { ReflectionRequest } from '../src/reflection.ts';
 import { setSink } from '../src/safe-log.ts';
 import { scripted } from './orchestrate.test.ts';
 import { block, ctx, inserts, night as asNight, no, pass, rank, RECOMPOSE, request, RULES, state, type Row } from './readings-fake.ts';
 
-const dreams = ['a door in the field', 'a boat on the sea'];
-const door = { word: 'a door', dream: 1 };
-const boat = { word: 'a boat', dream: 2 };
-const night = { lang: 'en' as const, dreams, turns: [], seed: 3 };
 
 function logged(): { lines: string[]; restore: () => void } {
   const lines: string[] = [];
   return { lines, restore: setSink((l) => lines.push(l)) };
 }
 
-const marks = (images: unknown[]) => JSON.stringify({ dreams: [{ dream: 1, images }] });
-
-test('G markers counted: offered, placed, and each drop', async () => {
-  const g = marks([
-    { word: 'a door', markers: [{ marker: 'a', evidence: 'a door in the field' }, { marker: 'b', evidence: 'not theirs' }, { marker: 'zz', evidence: 'a door' }] },
-    { word: 'a ghost', markers: [{ marker: 'a', evidence: 'a door' }] },
-  ]);
-  const { ask } = scripted({ G: [g], 'G-check': [JSON.stringify({ fail: [] })] });
-  const log = logged();
-  const placed = await placeMarkers(ask, night, { ...freshState(), images: [door, boat] }, []);
-  log.restore();
-  assert.equal(Array.isArray(placed) ? placed.length : -1, 1);
-  assert.deepEqual(log.lines, ['markersPlaced 0 1 2 3 1 1 1 1']);
-});
-
-test('a G answer not shaped is counted, once for each try', async () => {
-  const { ask } = scripted({ G: [marks([{ word: 'a door' }]), marks([{ word: 'a door' }])] });
-  const log = logged();
-  const placed = await placeMarkers(ask, night, { ...freshState(), images: [door] }, []);
-  log.restore();
-  assert.equal(placed, 'failed');
-  assert.deepEqual(log.lines, ['markersPlaced 0 0 0 0 0 0 0 0', 'markersPlaced 1 0 0 0 0 0 0 0']);
-});
-
 const rows1: Row[] = [{ label: 'L1', fit: 'strong' }];
 
-test('the readings plan is logged as numbers: score, chain, second, weaker', async () => {
+test('the readings plan is logged as numbers only', async () => {
   const { ask } = asNight({ K: [rank([{ label: 'L1', fit: 'strong' }, { label: 'L2', fit: 'strong' }])] });
   const log = logged();
   await readLive(ask, request(), ctx());
   log.restore();
-  assert.ok(log.lines.includes('readingPlan 3 2 2 -1 1'), log.lines.join('|'));
+  // Two images in the inventory; the third of the three offered is a none, the one weaker fit.
+  assert.ok(log.lines.includes('readingPlan 2 1'), log.lines.join('|'));
 });
 
 test('no inventory: no K, no place composed, the plan still logged', async () => {
-  const bare = state({ markers: [], chosen: null, images: [] });
+  const bare = state({ chosen: null, images: [] });
   const { ask, asked } = asNight({});
   const log = logged();
   await readLive(ask, request([], bare), ctx());
   log.restore();
-  assert.ok(log.lines.includes('readingPlan 1 0 0 -1 3'), log.lines.join('|'));
+  assert.ok(log.lines.includes('readingPlan 0 3'), log.lines.join('|'));
   assert.equal(asked.length, 0);
 });
 
@@ -189,13 +160,14 @@ const handOver: ReflectionRequest = {
   inventory: [],
 };
 const reflected = (quotes: unknown[], text = 'You wrote "I keep walking." ' + 'In the dream: "a door in the field".') =>
-  JSON.stringify({ reflection: text, quotes: (quotes as object[]).map((q) => ({ label: null, sentence_id: null, ...q })), concepts: [], returning: [], kept_quotes: [], thanked: false, asked_what_app_is: false });
+  JSON.stringify({ reflection: text, quotes: (quotes as object[]).map((q) => ({ label: null, sentence_id: null, ...q })), concepts: [], grounding: false, returning: [], kept_quotes: [], thanked: false, asked_what_app_is: false });
 const response = { text: 'I keep walking', from: 'response' };
 const dreamQuote = { text: 'a door in the field', from: 'dream' };
 const rctx = {
   lenses: inserts().lenses,
   rulesOf: (id: string) => `[rules ${id}]`,
   lensText: (file: string) => ['## 3. A', `account ${file}`, '## 4. V', `words ${file}`, '## 5. Q', 'q'].join('\n\n'),
+  list: 'invented, placeholder',
   firstPerson: { read: { exact: [], anyCase: [] }, unread: { exact: [], anyCase: [] } },
   recompose: { file: RECOMPOSE, rules: RULES },
 };
@@ -212,28 +184,25 @@ const reasonOf = async (u: string): Promise<string[]> => {
 
 test('a reflection refused says by which rule', async () => {
   const u = place('U-read');
-  const flags = JSON.stringify({ reflection: 'x.', quotes: [{ ...response, label: null, sentence_id: null }], concepts: [], returning: [], kept_quotes: [], thanked: 'yes', asked_what_app_is: false });
-  assert.deepEqual(await reasonOf(flags), [`answerRefused ${u} 1 1`]);
-  assert.deepEqual(await reasonOf(JSON.stringify({ thanked: false, asked_what_app_is: false, more: 1 })), [`answerRefused ${u} 1 2`]);
-  assert.deepEqual(await reasonOf(JSON.stringify({ ...JSON.parse(reflected([response])), reflection: '' })), [`answerRefused ${u} 1 3`]);
-  // The three ways a paragraph's words fail, each with the words counted and the codes of its last two characters
-  // (a full stop inside a closing quotation mark ends 46 34 the other way round); the 120 words and the first
-  // quotation from the dreamer are retired (message 72).
-  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking"')), [`answerRefused ${u} 1 9 5 34 103`]);
-  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking". Why?.')), [`answerRefused ${u} 1 10 6 46 63`]);
-  assert.deepEqual(await reasonOf(reflected([response, { text: 'a cat', from: 'dream' }])), [`answerRefused ${u} 1 6`]);
-  assert.deepEqual(await reasonOf(reflected([response, dreamQuote], 'You wrote "I keep walking." And more.')), [`answerRefused ${u} 1 7`]);
-  assert.deepEqual(await reasonOf(reflected([response, response])), [`answerRefused ${u} 1 8`]);
-  // The concepts (messages 63 and 64): the rule's number alone, never a name or a span.
+  // The rule's place in U_FAILURES, by its code: the number logged is that place, then (for the floors) the words
+  // counted and the codes of the last two characters.
+  const at = (code: (typeof U_FAILURES)[number]) => U_FAILURES.indexOf(code);
+  const flags = JSON.stringify({ reflection: 'x.', quotes: [{ ...response, label: null, sentence_id: null }], concepts: [], grounding: false, returning: [], kept_quotes: [], thanked: 'yes', asked_what_app_is: false });
+  assert.deepEqual(await reasonOf(flags), [`answerRefused ${u} 1 ${at('flags_not_given')}`]);
+  assert.deepEqual(await reasonOf(JSON.stringify({ thanked: false, asked_what_app_is: false, more: 1 })), [`answerRefused ${u} 1 ${at('the_answer_not_whole')}`]);
+  assert.deepEqual(await reasonOf(JSON.stringify({ ...JSON.parse(reflected([response])), reflection: '' })), [`answerRefused ${u} 1 ${at('paragraph_or_quotations_wrong')}`]);
+  // The floors: a question outside quotation marks, with the words counted and the codes of its last two characters.
+  assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking". Why?.')), [`answerRefused ${u} 1 ${at('question_mark_in_the_paragraph')} 6 46 63`]);
+  assert.deepEqual(await reasonOf(reflected([response, { text: 'a cat', from: 'dream' }])), [`answerRefused ${u} 1 ${at('quotation_not_found_in_its_source')}`]);
+  assert.deepEqual(await reasonOf(reflected([response, dreamQuote], 'You wrote "I keep walking." And more.')), [`answerRefused ${u} 1 ${at('quotation_not_in_the_paragraph')}`]);
+  // The concepts (messages 63 and 64): the rule's place alone, never a name or a span.
   const spoken = 'The door stands open. The shadow falls near it. ' + 'You wrote "I keep walking."';
   const hidden = (concepts: unknown[], text = spoken) => JSON.stringify({ ...JSON.parse(reflected([response], text)), concepts });
   const c = { tradition: rctx.lenses[2]?.label ?? '', name: 'shadow', dreamer_span: 'I keep walking' };
-  assert.deepEqual(await reasonOf(hidden([{ ...c, name: 'anima' }])), [`answerRefused ${u} 1 13`]);
-  assert.deepEqual(await reasonOf(hidden([c], spoken.replace('The shadow', 'Your shadow'))), [`answerRefused ${u} 1 14`]);
-  assert.deepEqual(await reasonOf(hidden([{ ...c, tradition: 'L99' }])), [`answerRefused ${u} 1 15`]);
-  assert.deepEqual(await reasonOf(hidden([{ ...c, dreamer_span: 'a door' }])), [`answerRefused ${u} 1 16`]);
-  assert.deepEqual(await reasonOf(hidden([c], spoken.replace('The door stands open', 'The shadow stands open'))), [`answerRefused ${u} 1 17`]);
-  assert.deepEqual(await reasonOf(hidden([c, { ...c, name: 'near' }])), [`answerRefused ${u} 1 18`]);
+  assert.deepEqual(await reasonOf(hidden([{ ...c, name: 'anima' }])), [`answerRefused ${u} 1 ${at('concept_name_not_in_the_text')}`]);
+  assert.deepEqual(await reasonOf(hidden([c], spoken.replace('The shadow', 'Your shadow'))), [`answerRefused ${u} 1 ${at('concept_after_your')}`]);
+  assert.deepEqual(await reasonOf(hidden([{ ...c, tradition: 'L99' }])), [`answerRefused ${u} 1 ${at('concept_tradition_not_shown')}`]);
+  assert.deepEqual(await reasonOf(hidden([{ ...c, dreamer_span: 'a door' }])), [`answerRefused ${u} 1 ${at('concept_span_not_from_the_dreamer')}`]);
 });
 
 test('a reflection whose check says no: the check logged', async () => {

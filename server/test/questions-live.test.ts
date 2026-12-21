@@ -1,18 +1,20 @@
-// The reflective questions (head's message 66; steps.json V and V-check; V.md): three numbered questions on a read night,
-// each read by the exact rules, then judged by V-check, composed again once, and nothing where they fail twice. No model:
-// every answer is recorded here, placeholders only (R2).
+// The reflective questions (head's messages 66, 72 and 73; steps.json V and V-check; V.md): one to three numbered
+// questions on a read night, each read by the exact floors, then judged by V-check, composed again once, and nothing
+// where they fail twice. No model: every answer is recorded here, placeholders only (R2).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { STEPS } from '../src/models.ts';
-import { V_BANNED, V_FAILURES, type QuestionsContext, parseQuestions, questionsLive } from '../src/questions-live.ts';
+import { V_FAILURES, type QuestionsContext, parseQuestions, questionsLive } from '../src/questions-live.ts';
 import type { QuestionsRequest } from '../src/questions-live.ts';
 import { setSink } from '../src/safe-log.ts';
 import { scripted } from './orchestrate.test.ts';
 
 const ctx: QuestionsContext = {
-  list: 'means, symbol of',
+  list: 'means, symbol of, session, sessions',
   labels: ['Jungian', 'Freudian', 'Gestalt'],
+  banned: ['another reading', 'fit better', 'fits better', 'best', 'right', 'fits', 'series', 'pattern', 'patterns', 'predict', 'predicted'],
   firstPerson: { exact: ['I'], anyCase: ['me', 'my', 'mine'] },
+  remembering: ['last time', 'you once', 'as you know'],
   rules: '[rules V]',
   recompose: { file: 'Again:\n{{broken_rules}}', rules: { V: { V2: 'opens fewer than two possibilities' } } },
 };
@@ -20,52 +22,84 @@ const request = (over: Partial<QuestionsRequest> = {}): QuestionsRequest => ({
   lang: 'en',
   dreams: ['a door in the field. the bell rang'],
   readings: [{ lens: 0, text: 'A reading of the door.', kind: 'reading' }, { lens: 1, text: 'Another of the bell.', kind: 'reading' }],
-  series: null,
   writes: ['it felt like the house I grew up in'],
   reflection: 'A reflection on the house.',
   turns: [],
   inventory: ['a door', 'the bell'],
   returning: [],
+  groundingOffered: false,
+  kept: [],
   ...over,
 });
 const pass = JSON.stringify({ pass: true, broken: [] });
 const failed = (id: string) => JSON.stringify({ pass: false, broken: [{ id, question: 1, reason: 'r' }] });
-const q = (n: number, question: string, over: Record<string, unknown> = {}) => ({ n, question, draws_on: ['dream'], reading: null, returning: null, grounding: n === 1, ...over });
+const q = (n: number, question: string, over: Record<string, unknown> = {}) => ({ n, question, draws_on: ['dream'], reading: null, returning: null, grounding: false, ...over });
 const THREE = [
   q(1, 'Was the door a way in, or a way out?'),
   q(2, 'Does the Jungian reading of the bell sit beside the house?', { draws_on: ['reading', 'said'], reading: 'Jungian' }),
   q(3, 'Is the house a place you still visit, or one left?', { draws_on: ['waking_life'] }),
 ];
-const v = (questions: unknown[]): string => JSON.stringify({ questions });
+const v = (questions: unknown[], kept_quotes: unknown[] = []): string => JSON.stringify({ kept_quotes, questions });
+const KEPT = [{ text: 'My aunt died in September.', date: '3 December' }];
+const KEPT_V = { instruction: '[V kept words]', floors: { never: ['as it was'] } };
 
-test('three questions, V-check passes: the three strings, in order', async () => {
+test('questions, V-check passes: the strings, in order', async () => {
   const { ask, asked } = scripted({ V: [v(THREE)], 'V-check': [pass] });
   const got = await questionsLive(ask, request(), ctx);
   assert.deepEqual(got.questions, THREE.map((x) => x.question));
   assert.equal(got.usage.length, 2);
   assert.deepEqual(asked.map((a) => a.id), ['V', 'V-check']);
   const words = JSON.parse(asked[0]?.words ?? '{}');
-  assert.deepEqual(Object.keys(words).sort(), ['account', 'arc', 'opening_answers', 'reflection', 'returning', 'said', 'readings'].sort());
-  assert.deepEqual(words.readings, [{ label: 'Jungian', text: 'A reading of the door.' }, { label: 'Freudian', text: 'Another of the bell.' }]);
-  assert.equal(words.arc, null);
+  assert.deepEqual(Object.keys(words), ['account', 'readings', 'opening_answers', 'said', 'first_response', 'returning', 'plain_possibility_offered']);
+  assert.deepEqual(words.readings, [{ label: 'Jungian', text: 'A reading of the door.', concepts: [] }, { label: 'Freudian', text: 'Another of the bell.', concepts: [] }]);
   assert.deepEqual(words.said, ['it felt like the house I grew up in']);
-  assert.equal(words.reflection, 'A reflection on the house.');
+  assert.equal(words.first_response, 'A reflection on the house.');
   const check = JSON.parse(asked[1]?.words ?? '{}');
   assert.deepEqual(check.questions, THREE);
   assert.equal(check.rules, '[rules V]');
-  assert.deepEqual(Object.keys(check).sort(), ['account', 'arc', 'opening_answers', 'questions', 'readings', 'reflection', 'returning', 'rules', 'said']);
+  assert.deepEqual(Object.keys(check), ['questions', 'account', 'readings', 'said', 'first_response', 'returning', 'plain_possibility_offered', 'rules']);
+  assert.deepEqual(asked[0]?.more, {}, 'no kept words, no addition to the system');
 });
 
-test("the arc and opening answers go in; a decline never does", async () => {
+test('one to three questions stand; none or four do not', async () => {
+  for (const n of [1, 2, 3]) {
+    const { ask } = scripted({ V: [v(THREE.slice(0, n))], 'V-check': [pass] });
+    assert.equal((await questionsLive(ask, request(), ctx)).questions?.length, n, String(n));
+  }
+  assert.equal(await bad(v([])), 'not_numbered_questions', 'none');
+  assert.equal(await bad(v([...THREE, q(4, 'Was it the field, or the gate?')])), 'not_numbered_questions', 'four');
+});
+
+test('the plain possibility: returned as grounding, from the marked question', async () => {
+  const marked = THREE.map((x, i) => ({ ...x, grounding: i === 1 }));
+  const yes = scripted({ V: [v(marked)], 'V-check': [pass] });
+  assert.equal((await questionsLive(yes.ask, request(), ctx)).grounding, true);
+  const no = scripted({ V: [v(THREE)], 'V-check': [pass] });
+  assert.equal((await questionsLive(no.ask, request(), ctx)).grounding, false);
+  // Nothing shows, nothing is marked: no grounding comes back for a set left out.
+  const left = scripted({ V: [v(marked), v(marked)], 'V-check': [failed('V2'), failed('V2')] });
+  const out = await questionsLive(left.ask, request(), ctx);
+  assert.deepEqual([out.questions, out.grounding], [null, undefined]);
+});
+
+test('plain_possibility_offered carries the request value to V and V-check', async () => {
+  for (const offered of [true, false]) {
+    const { ask, asked } = scripted({ V: [v(THREE)], 'V-check': [pass] });
+    await questionsLive(ask, request({ groundingOffered: offered }), ctx);
+    assert.equal(JSON.parse(asked[0]?.words ?? '{}').plain_possibility_offered, offered);
+    assert.equal(JSON.parse(asked[1]?.words ?? '{}').plain_possibility_offered, offered);
+  }
+});
+
+test('readings carry their hidden concepts; a decline never goes in', async () => {
   const rd = request({
-    readings: [{ lens: 0, text: 'R.', kind: 'reading' }, { lens: 1, text: 'D.', kind: 'decline' }, { lens: 2, text: 'The arc.', kind: 'arc' }],
+    readings: [{ lens: 0, text: 'R.', kind: 'reading', concepts: ['shadow', 'threshold'] }, { lens: 1, text: 'D.', kind: 'decline' }],
     turns: [{ kind: 'round', questions: [{ n: 1, kind: 'figure', question: '[q]' }], acknowledgement: null, answer: 'an invented answer' }],
   });
-  const { ask, asked } = scripted({ V: [v(THREE)], 'V-check': [pass] });
+  const { ask, asked } = scripted({ V: [v(THREE.slice(0, 1))], 'V-check': [pass] });
   await questionsLive(ask, rd, ctx);
   const words = JSON.parse(asked[0]?.words ?? '{}');
-  assert.deepEqual(words.readings, [{ label: 'Jungian', text: 'R.' }]);
-  assert.deepEqual(words.arc, { label: 'Gestalt', text: 'The arc.' });
+  assert.deepEqual(words.readings, [{ label: 'Jungian', text: 'R.', concepts: ['shadow', 'threshold'] }]);
   assert.deepEqual(words.opening_answers, [{ questions: [{ n: 1, kind: 'figure', question: '[q]' }], answer: 'an invented answer' }]);
 });
 
@@ -97,89 +131,128 @@ test('failing twice: no questions, never an error', async () => {
   assert.equal((await questionsLive(broken.ask, request(), ctx)).questions, null);
 });
 
-const bad = async (answer: string, over: Partial<QuestionsRequest> = {}): Promise<string> => {
+const bad = async (answer: string, over: Partial<QuestionsRequest> = {}, context: QuestionsContext = ctx): Promise<string> => {
   const { ask, asked } = scripted({ V: [answer, answer], 'V-check': [pass, pass] });
-  const got = await questionsLive(ask, request(over), ctx);
+  const got = await questionsLive(ask, request(over), context);
   assert.equal(got.questions, null);
   assert.equal(asked.some((a) => a.id === 'V-check'), false, 'a set the exact rules refuse is never checked');
   return asked.find((a) => a.id === 'V' && a.words.includes('Again:'))?.words.split('Again:\n')[1] ?? '';
 };
+const accepted = async (answer: string, over: Partial<QuestionsRequest> = {}, context: QuestionsContext = ctx): Promise<boolean> => {
+  const { ask } = scripted({ V: [answer], 'V-check': [pass] });
+  return (await questionsLive(ask, request(over), context)).questions !== null;
+};
 const with3 = (i: number, over: Record<string, unknown>) => THREE.map((x, k) => (k === i ? { ...x, ...over } : x));
 
-test('refused: not exactly three, not numbered, keys not whole', async () => {
-  assert.equal(await bad(JSON.stringify({ questions: THREE, more: 1 })), 'not_the_output');
-  assert.equal(await bad(v(THREE.slice(0, 2))), 'not_three_numbered_questions');
-  assert.equal(await bad(v([...THREE, q(4, 'Another one?')])), 'not_three_numbered_questions');
-  assert.equal(await bad(v([THREE[1], THREE[0], THREE[2]])), 'not_three_numbered_questions');
-  assert.equal(await bad(v(with3(0, { extra: 1 }))), 'not_three_numbered_questions');
-  assert.equal(await bad(v(with3(0, { question: ' ' }))), 'not_three_numbered_questions');
-  assert.equal(await bad(v(with3(0, { draws_on: [] }))), 'draws_on_missing_or_not_known');
-  assert.equal(await bad(v(with3(0, { draws_on: ['dream', 'guess'] }))), 'draws_on_missing_or_not_known');
-  assert.equal(await bad(v(with3(0, { draws_on: 'dream' }))), 'draws_on_missing_or_not_known');
+test('refused: keys not whole, not numbered, grounding not a boolean', async () => {
+  assert.equal(await bad(JSON.stringify({ kept_quotes: [], questions: THREE, more: 1 })), 'not_the_output');
+  assert.equal(await bad(JSON.stringify({ questions: THREE })), 'not_the_output', 'kept_quotes is always sent');
+  assert.equal(await bad(v([THREE[1], THREE[0], THREE[2]])), 'not_numbered_questions');
+  assert.equal(await bad(v(with3(0, { extra: 1 }))), 'not_numbered_questions');
+  assert.equal(await bad(v(with3(0, { question: ' ' }))), 'not_numbered_questions');
+  assert.equal(await bad(v(with3(0, { grounding: 'true' }))), 'not_numbered_questions');
+  assert.equal(await bad(v(THREE.map(({ grounding, ...rest }) => rest))), 'not_numbered_questions', 'the grounding key is required');
 });
 
-test('refused: not short, not one question, not ending with its mark', async () => {
-  assert.equal(await bad(v(with3(0, { question: 'Was it a way in? Or out?' }))), 'question_too_long_or_not_one_question');
-  assert.equal(await bad(v(with3(0, { question: 'A door. A bell. Was it a way in, or out?' }))), 'question_too_long_or_not_one_question');
-  assert.equal(await bad(v(with3(0, { question: 'Was the door a way in, or out.' }))), 'question_too_long_or_not_one_question');
-  assert.equal(await bad(v(with3(0, { question: 'Was the door a way in? Or out' }))), 'question_too_long_or_not_one_question', 'one mark, not last');
-  const thirty = ['A door stood in the field near the old gate.', 'Was a door a way in or a way out', 'when the bell rang there once more at night today?'].join(' ');
-  assert.equal(thirty.split(' ').length, 30);
-  const ok = scripted({ V: [v(with3(0, { question: thirty }))], 'V-check': [pass] });
-  assert.equal((await questionsLive(ok.ask, request(), ctx)).questions?.length, 3);
-  assert.equal(await bad(v(with3(0, { question: thirty.replace('today?', 'today then?') }))), 'question_too_long_or_not_one_question');
+test('refused: draws_on not known, a reading not shown', async () => {
+  assert.equal(await bad(v(with3(0, { draws_on: ['dream', 'guess'] }))), 'draws_on_not_known');
+  assert.equal(await bad(v(with3(0, { draws_on: 'dream' }))), 'draws_on_not_known');
+  assert.equal(await bad(v(with3(1, { reading: 'Gestalt' }))), 'reading_not_shown', 'no such reading tonight');
+  assert.equal(await bad(v(with3(1, { reading: 'Lacanian' }))), 'reading_not_shown');
+  const decline = request({ readings: [{ lens: 0, text: 'R.', kind: 'reading' }, { lens: 2, text: 'D.', kind: 'decline' }] });
+  assert.equal(await bad(v(with3(1, { reading: 'Gestalt' })), decline), 'reading_not_shown', 'a decline shows no tradition');
+  assert.equal(await accepted(v(with3(1, { reading: 'jungian' }))), true, 'the label as the model spells it');
 });
 
-test("refused: a reading not shown, or a returning not the phone's", async () => {
-  assert.equal(await bad(v(with3(1, { reading: 'Gestalt', question: 'Does the Gestalt reading of the bell sit beside the house?' }))), 'reading_not_shown_or_not_in_the_question', 'no such reading tonight');
-  assert.equal(await bad(v(with3(1, { reading: 'Jungian', question: 'Does the reading of the bell sit beside the house?' }))), 'reading_not_shown_or_not_in_the_question');
-  assert.equal(await bad(v(with3(1, { reading: 'Lacanian' }))), 'reading_not_shown_or_not_in_the_question');
+test("refused: a returning not the phone's own", async () => {
   const returning = [{ word: 'red door', dates: ['4 March', '9 May'] }];
-  const ret = (question: string, r: unknown = { word: 'red door', dates: ['4 March', '9 May'] }) =>
-    v(with3(2, { draws_on: ['returning'], returning: r, question }));
-  const good = scripted({ V: [ret('Did a red door come back on 9 May, or another?')], 'V-check': [pass] });
-  assert.equal((await questionsLive(good.ask, request({ returning }), ctx)).questions?.length, 3);
+  const ret = (r: unknown) => v(with3(2, { draws_on: ['returning'], returning: r }));
+  assert.equal(await accepted(ret({ word: 'red door', dates: ['4 March', '9 May'] }), { returning }), true);
+  const good = scripted({ V: [ret({ word: 'red door', dates: ['4 March', '9 May'] })], 'V-check': [pass] });
+  await questionsLive(good.ask, request({ returning }), ctx);
   assert.deepEqual(JSON.parse(good.asked[0]?.words ?? '{}').returning, returning);
-  assert.equal(await bad(ret('Did a red door come back, or was it another?'), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'no date');
-  assert.equal(await bad(ret('Did a door come back on ' + '9 May, or was it another?'), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'no word');
-  assert.equal(await bad(ret('Did a red door come back on 9 May, or another?', { word: 'red door', dates: ['9 May'] }), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'not exactly the match');
-  assert.equal(await bad(ret('Did a red door come back on 9 May, or another?', { word: 'blue door', dates: ['9 May'] }), { returning }), 'returning_not_the_phones_or_not_in_the_question');
-  assert.equal(await bad(ret('Did a red door come back on 9 May, or another?'), { returning: [] }), 'returning_not_the_phones_or_not_in_the_question', 'the phone sent no match');
-  assert.equal(await bad(ret('Did a red door come back on 4 March, or another?', { word: 'red door', dates: ['4 March'] }), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'some of its dates only');
-  assert.equal(await bad(ret('Did a red door come back on 9 May, or another?', { word: 'red door', dates: ['4 March', '9 May'], more: 1 }), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'a key beside word and dates');
-  // A series question's tradition counts as shown tonight, though no reading of it does.
-  const series = scripted({ V: [v(with3(1, { reading: 'Gestalt', question: 'Does the Gestalt reading of the bell sit beside the house?' }))], 'V-check': [pass] });
-  assert.equal((await questionsLive(series.ask, request({ series: { lens: 2, text: 'A series question.' } }), ctx)).questions?.length, 3, 'shown by the series question');
+  assert.equal(await bad(ret({ word: 'red door', dates: ['9 May'] }), { returning }), 'returning_not_the_phones', 'not exactly the match');
+  assert.equal(await bad(ret({ word: 'red door', dates: ['4 March'] }), { returning }), 'returning_not_the_phones', 'some of its dates only');
+  assert.equal(await bad(ret({ word: 'blue door', dates: ['4 March', '9 May'] }), { returning }), 'returning_not_the_phones');
+  assert.equal(await bad(ret({ word: 'red door', dates: ['4 March', '9 May'] }), { returning: [] }), 'returning_not_the_phones', 'the phone sent no match');
+  assert.equal(await bad(ret({ word: 'red door', dates: ['4 March', '9 May'], more: 1 }), { returning }), 'returning_not_the_phones', 'a key beside word and dates');
 });
 
-test('refused: a word outside quotation marks, the first person; inventory exempt', async () => {
+// Message 73: the retired exact rules are gone; only the floors and the shape hold.
+test('only the floors and the shape hold, no count or length', async () => {
+  const long = 'A door stood in the field near the old gate. ' + 'The bell rang there once more at night. ' + 'Was it a way in, or a way out?';
+  assert.equal(await accepted(v([q(1, long)])), true, 'long, two sentences');
+  assert.equal(await accepted(v([q(1, 'A door and a bell.')])), true, 'no question mark');
+  assert.equal(await accepted(v([q(1, 'Was it a way in?'), q(2, 'Was it a way out?', { grounding: true }), q(3, 'Was it neither?', { grounding: true })])), true, 'any number of grounding marks');
+  assert.equal(await accepted(v([q(1, 'Is the house where it stood on 2026-03-04?')])), true, 'a date as written');
+  assert.equal(await accepted(v(with3(1, { reading: 'Jungian', question: 'Does the bell sit beside the house?' }))), true, 'a reading need not be named in the question');
+});
+
+// The floors (steps.json, floors): each tripped by a question that holds no other floor's word.
+test('floor TECH3: a list word outside quotation marks, never inside', async () => {
   const word = (question: string) => v(with3(2, { question }));
-  for (const question of ['Is the house a best place, or one you left?', 'Is the house right for you, or one you left?', 'Is it a pattern, or a house you left?',
-    'Does the house fit, or is it a symbol of home?', 'Does it fits, or not?', 'Was the series a house, or a place you left?', 'Will it be predicted, or left?',
-    'Is it what the house means, or what you left?']) {
+  assert.equal(await bad(word('Is it what the house means, or what you left?')), 'word_outside_quotation_marks');
+  assert.equal(await bad(word('Is the house a symbol of home, or a place left?')), 'word_outside_quotation_marks');
+  assert.equal(await bad(word('Was it a session of the bell, or of the field?')), 'word_outside_quotation_marks', "the table's plus words");
+  assert.equal(await accepted(word('Is the house "a symbol of home", or a place left?')), true, 'inside quotation marks');
+  assert.equal(await accepted(word('Is the house a place you still visit, or one left?')), true);
+});
+
+test('floor RANKING: the phrases and best, right, fits', async () => {
+  const word = (question: string) => v(with3(2, { question }));
+  for (const question of ['Does another reading sit beside the house?', 'Does it fit better, or the house?', 'Is the house a best place, or one you left?',
+    'Is the house right for you, or one you left?', 'Does the house fit, or does it fits?', 'Does it fits the field, or not?']) {
     assert.equal(await bad(word(question)), 'word_outside_quotation_marks', question);
   }
+  assert.equal(await accepted(word('Is the house "the right place", or one you left?')), true, 'inside quotation marks');
+});
+
+test('floor PATTERN: series, pattern, predict', async () => {
+  const word = (question: string) => v(with3(2, { question }));
+  for (const question of ['Was the series a house, or a place you left?', 'Is it a pattern, or a house you left?', 'Are those patterns of the house, or the field?',
+    'Will it be predicted, or left?', 'Does it predict the house, or the field?']) {
+    assert.equal(await bad(word(question)), 'word_outside_quotation_marks', question);
+  }
+});
+
+test('floor REMEMBERING: the app never speaks as if it remembers', async () => {
+  const word = (question: string) => v(with3(2, { question }));
+  assert.equal(await bad(word('Did the bell ring last time, or only now?')), 'word_outside_quotation_marks');
+  assert.equal(await bad(word('Was the house a place left, or as you know it?')), 'word_outside_quotation_marks');
+  const none: QuestionsContext = { ...ctx, remembering: [] };
+  assert.equal(await accepted(word('Did the bell ring last time, or only now?'), {}, none), true, 'the floor is the table list');
+});
+
+test('floor FIRST_PERSON: outside quotation marks; inventory words exempt', async () => {
+  const word = (question: string) => v(with3(2, { question }));
   assert.equal(await bad(word('Is the house my place, or one you left?')), 'first_person_outside_quotation_marks');
-  const mine = scripted({ V: [word('What was in the field of mine, or the door?')], 'V-check': [pass] });
-  assert.equal((await questionsLive(mine.ask, request({ inventory: ['field of mine'] }), ctx)).questions?.length, 3, 'an inventory word holding a floor word');
+  assert.equal(await bad(word('I wonder, is the house a place or a home?')), 'first_person_outside_quotation_marks');
   assert.equal(await bad(word('What was in the field of mine, or the door?')), 'first_person_outside_quotation_marks');
-  const ok = scripted({ V: [word('Is the house "the right place", or one you left?')], 'V-check': [pass] });
-  assert.equal((await questionsLive(ok.ask, request(), ctx)).questions?.length, 3, 'inside quotation marks');
-  const inv = scripted({ V: [word('Was the right hand the one that held the bell?')], 'V-check': [pass] });
-  assert.equal((await questionsLive(inv.ask, request({ inventory: ['a right hand'] }), ctx)).questions?.length, 3, 'a dream can hold a right hand');
+  assert.equal(await accepted(word('What was in the field of mine, or the door?'), { inventory: ['field of mine'] }), true, 'an inventory word holding a floor word');
+  assert.equal(await accepted(word('Is the house "my place", or one you left?')), true, 'inside quotation marks');
+  assert.equal(await accepted(word('Was the right hand the one that held the bell?'), { inventory: ['a right hand'] }), true, 'a dream can hold a right hand');
   assert.equal(await bad(word('Was the right hand the one that held the bell?')), 'word_outside_quotation_marks');
-  assert.deepEqual([...V_BANNED].sort(), ['best', 'fits', 'pattern', 'patterns', 'predict', 'predicted', 'right', 'series']);
+});
+
+test('floor YOUR_CONCEPT: a reading\'s concept directly after "your"', async () => {
+  const concepts = request({ readings: [{ lens: 0, text: 'A reading.', kind: 'reading', concepts: ['shadow', 'golden threshold'] }, { lens: 1, text: 'Another.', kind: 'reading' }] });
+  const word = (question: string) => v(with3(2, { question }));
+  assert.equal(await bad(word('Is the door your shadow, or only a door?'), concepts), 'concept_after_your');
+  assert.equal(await bad(word('Is the door your Golden Threshold, or only a door?'), concepts), 'concept_after_your', 'any case, a name of two words');
+  assert.equal(await accepted(word('Is the shadow by the door, or only a door?'), concepts), true, 'the name without "your"');
+  assert.equal(await accepted(word('Is the door "your shadow", or only a door?'), concepts), true, 'inside quotation marks');
+  assert.equal(await accepted(word('Is the door your shadow, or only a door?')), true, 'no concept listed, no floor');
 });
 
 test('a number logged per refusal, the questions left out, no words', async () => {
   const lines: string[] = [];
   const restore = setSink((l) => lines.push(l));
-  const { ask } = scripted({ V: [v(with3(0, { draws_on: [] })), v(THREE)], 'V-check': [failed('V2')] });
+  const { ask } = scripted({ V: [v(with3(0, { draws_on: ['guess'] })), v(THREE)], 'V-check': [failed('V2')] });
   const got = await questionsLive(ask, request(), ctx);
   restore();
   assert.equal(got.questions, null);
   assert.deepEqual(lines, [
-    `answerRefused ${STEPS.indexOf('V')} 1 ${V_FAILURES.indexOf('draws_on_missing_or_not_known')}`,
+    `answerRefused ${STEPS.indexOf('V')} 1 ${V_FAILURES.indexOf('draws_on_not_known')}`,
     `answerRefused ${STEPS.indexOf('V-check')} 3`,
     'questionsLeftOut 2',
   ]);
@@ -190,33 +263,66 @@ test('every refusal has its own place, append-only', () => {
   assert.equal(V_FAILURES[0], 'not_the_output');
   assert.deepEqual([...V_FAILURES], [
     'not_the_output',
-    'not_three_numbered_questions',
-    'draws_on_missing_or_not_known',
-    'question_too_long_or_not_one_question',
-    'reading_not_shown_or_not_in_the_question',
-    'returning_not_the_phones_or_not_in_the_question',
+    'not_numbered_questions',
+    'draws_on_not_known',
+    'reading_not_shown',
+    'returning_not_the_phones',
     'word_outside_quotation_marks',
     'first_person_outside_quotation_marks',
-    'grounding_not_exactly_one',
-    'iso_date_in_text',
+    'concept_after_your',
+    'kept_quotes_not_the_kept_sentences',
+    'kept_quote_not_quoted',
+    'kept_sentence_quoted_unlisted',
+    'remembering_outside_a_quotation',
   ]);
 });
 
-// Head's message 72: V carries one grounding question every read night; no ISO date anywhere.
-test('refused: grounding not exactly one question, or not a boolean', async () => {
-  for (const flags of [[false, false, false], [true, true, false], [true, true, true], [false, true, true]]) {
-    const made = THREE.map((x, i) => ({ ...x, grounding: flags[i] }));
-    assert.equal(await bad(v(made)), 'grounding_not_exactly_one', JSON.stringify(flags));
-  }
-  assert.equal(await bad(v(with3(0, { grounding: 'true' }))), 'not_three_numbered_questions');
-  assert.equal(await bad(v(THREE.map(({ grounding, ...rest }) => rest))), 'not_three_numbered_questions', 'the key is required');
-  const middle = THREE.map((x, i) => ({ ...x, grounding: i === 2 }));
-  const ok = scripted({ V: [v(middle)], 'V-check': [pass] });
-  assert.equal((await questionsLive(ok.ask, request(), ctx)).questions?.length, 3, 'any one of the three may ground');
+// ---------------------------------------------------------------- kept words (message 72, 73)
+
+const keptQuestion = 'On 3 December, "My aunt died in September." ' + 'sits beside the door. Is it a way in, or out?';
+const withKept = (over: Partial<QuestionsContext> = {}): QuestionsContext => ({ ...ctx, kept: KEPT_V, ...over });
+
+test('kept words: last in V and V-check, instruction appended', async () => {
+  const { ask, asked } = scripted({ V: [v(with3(0, { question: keptQuestion }).slice(0, 1), KEPT)], 'V-check': [pass] });
+  const got = await questionsLive(ask, request({ kept: KEPT }), withKept());
+  assert.equal(got.questions?.length, 1);
+  const sent = JSON.parse(asked[0]?.words ?? '{}');
+  assert.equal(Object.keys(sent).at(-1), 'kept', 'the last block of the words');
+  assert.deepEqual(sent.kept, KEPT);
+  assert.deepEqual(asked[0]?.more?.system, ['[V kept words]']);
+  assert.deepEqual(JSON.parse(asked[1]?.words ?? '{}').kept, KEPT, 'V-check is given them with their dates');
 });
 
-test('refused: an ISO date anywhere in a question', async () => {
-  assert.equal(await bad(v(with3(2, { question: 'Is the house a place you ' + 'left on 2026-03-04, or one still held?' }))), 'iso_date_in_text');
+test('kept words: none sent, no instruction, where Life Context is off', async () => {
+  // The request carried none: nothing in the words, nothing appended, and nothing quoted may be listed.
+  const none = scripted({ V: [v(THREE)], 'V-check': [pass] });
+  await questionsLive(none.ask, request(), withKept());
+  for (const a of none.asked) {
+    assert.equal(a.more?.system, undefined);
+    assert.equal(a.words.includes('"kept"'), false);
+  }
+  // The request carried kept sentences but the build was given no instruction for them: they are never sent.
+  const off = scripted({ V: [v(THREE)], 'V-check': [pass] });
+  await questionsLive(off.ask, request({ kept: KEPT }), ctx);
+  for (const a of off.asked) {
+    assert.equal(a.more?.system, undefined);
+    assert.equal(a.words.includes('My aunt'), false);
+  }
+  assert.equal(await bad(v(THREE, KEPT), {}, withKept()), 'kept_quotes_not_the_kept_sentences', 'listed with none sent');
+});
+
+test('kept words refused: each with its own code', async () => {
+  const quote = (question: string) => v([q(1, question)], KEPT);
+  const open = request({ kept: KEPT });
+  assert.equal(await accepted(quote(keptQuestion), open, withKept()), true);
+  assert.equal(await bad(v([q(1, keptQuestion)], [{ text: 'My aunt died.', date: '3 December' }]), open, withKept()), 'kept_quotes_not_the_kept_sentences', 'not a kept sentence');
+  assert.equal(await bad(v([q(1, keptQuestion)], [{ text: 'My aunt died in September.', date: '9 May' }]), open, withKept()), 'kept_quotes_not_the_kept_sentences', 'not its date');
+  assert.equal(await bad(quote('Is the aunt "a way in", or a way out?'), open, withKept()), 'kept_quote_not_quoted', 'listed, not quoted');
+  assert.equal(await accepted(quote('A quiet field, "My aunt died in September." ' + 'and then more words fill ' + 'the gap, 3 December.'), open, withKept()), true, 'its date need not be near');
+  assert.equal(await bad(v([q(1, keptQuestion)], []), open, withKept()), 'kept_sentence_quoted_unlisted', 'quoted, not listed');
+  assert.equal(await bad(quote(keptQuestion + ' As it was, or not?'), open, withKept()), 'remembering_outside_a_quotation', 'the kept floor');
+  // The kept floor is for kept words: without kept sentences the same words stand.
+  assert.equal(await accepted(v([q(1, 'Is it as it was, or a way in, or out?')])), true);
 });
 
 // ---------------------------------------------------------------- the request
@@ -226,7 +332,6 @@ const body = (over: Record<string, unknown> = {}): string =>
     lang: 'en',
     dreams: ['a'],
     readings: [{ lens: 0, text: 'A reading.', kind: 'reading' }],
-    series: null,
     writes: ['w'],
     reflection: 'r',
     ...over,
@@ -243,22 +348,31 @@ test('the questions request: missing keys, a blank reflection, too much inventor
   assert.deepEqual(parseQuestions(body({ inventory: Array.from({ length: 201 }, () => 'a door') })), { refused: 400 });
 });
 
-test("a questions request: the whitelist and the returning match only", () => {
+test('a questions request: the whitelist, the defaults, the match only', () => {
   const ok = parseQuestions(body());
   assert.ok('request' in ok);
   const r = 'request' in ok ? ok.request : null;
-  assert.deepEqual(r, { lang: 'en', dreams: ['a'], readings: [{ lens: 0, text: 'A reading.', kind: 'reading' }], series: null, writes: ['w'], reflection: 'r', turns: [], inventory: [], returning: [] });
+  assert.deepEqual(r, { lang: 'en', dreams: ['a'], readings: [{ lens: 0, text: 'A reading.', kind: 'reading' }], writes: ['w'], reflection: 'r', turns: [], inventory: [], returning: [], groundingOffered: false, kept: [] });
   const full = parseQuestions(body({
     reflection: null,
-    series: { lens: 2, text: 'A series question.' },
+    writes: [],
     inventory: ['a door'],
     returning: [{ word: 'fox', dates: ['31 January'] }],
+    grounding_offered: true,
+    kept: [{ text: 'An invented kept line.', date: '3 December' }],
+    readings: [{ lens: 0, text: 'A reading.', kind: 'reading', concepts: ['shadow'] }],
     turns: [{ kind: 'round', questions: [{ n: 1, kind: 'detail', question: '[q]' }], acknowledgement: null, answer: 'x' }],
   }));
   assert.ok('request' in full);
+  if ('request' in full) {
+    assert.equal(full.request.groundingOffered, true);
+    assert.deepEqual(full.request.kept, [{ text: 'An invented kept line.', date: '3 December' }]);
+    assert.deepEqual(full.request.readings[0]?.concepts, ['shadow']);
+    assert.deepEqual(full.request.writes, [], 'the dreamer may write nothing');
+  }
   for (const bad of [
     body({ extra: 1 }),
-    body({ kept: [] }),
+    body({ series: null }),
     body({ account: 'an earlier night' }),
     body({ earlier: ['x'] }),
     body({ answers: ['x'] }),
@@ -267,16 +381,22 @@ test("a questions request: the whitelist and the returning match only", () => {
     body({ dreams: [] }),
     body({ readings: [] }),
     body({ readings: [{ lens: 0, text: 'D.', kind: 'decline' }] }),
+    body({ readings: [{ lens: 0, text: 'A.', kind: 'arc' }] }),
     body({ readings: [{ lens: 0, text: 'R.', kind: 'reading', why: 'x' }] }),
-    body({ writes: [] }),
+    body({ readings: [{ lens: 0, text: 'R.', kind: 'reading', concepts: 'shadow' }] }),
     body({ writes: [' '] }),
+    body({ writes: 'w' }),
     body({ reflection: '' }),
     body({ reflection: 3 }),
-    body({ series: { lens: 'x', text: 'y' } }),
     body({ inventory: [3] }),
+    body({ grounding_offered: 'yes' }),
+    body({ grounding_offered: null }),
+    body({ kept: [{ text: 'x', date: '2026-12-03' }] }),
+    body({ kept: ['x'] }),
     body({ returning: [{ word: 'fox', dates: ['31 January'], account: 'x' }] }),
     body({ returning: [{ word: 'fox', dates: ['2026-01-31'] }] }),
     body({ turns: [{ kind: 'stoodOut', line: null, image: null, answer: 'x' }] }),
+    body({ turns: [{ kind: 'bridge', line: null, image: null, answer: 'x' }] }),
     '',
     '[]',
     'x',

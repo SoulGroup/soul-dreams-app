@@ -11,7 +11,6 @@ const all = [
   { name: 'U-read.md', text: 'read' },
   { name: 'U-unread.md', text: 'unread' },
   { name: 'U-check.md', text: 'u check' },
-  { name: 'Q-vectors.md', text: 'vectors' },
   { name: 'A.md', text: 'a' },
   { name: 'B.md', text: 'b' },
   { name: 'Z.md', text: 'z' },
@@ -40,7 +39,6 @@ test('the reflection steps and their check each get their own file', () => {
   assert.deepEqual(instructionsFor('U-read', all, own), [{ name: 'U-read.md', text: 'read' }]);
   assert.deepEqual(instructionsFor('U-unread', all, own), [{ name: 'U-unread.md', text: 'unread' }]);
   assert.deepEqual(instructionsFor('U-check', all, own), [{ name: 'U-check.md', text: 'u check' }]);
-  assert.deepEqual(instructionsFor('Q', all, { 'Q-vectors': 'Q' } as never), [{ name: 'Q-vectors.md', text: 'vectors' }]);
 });
 
 test('two letters on one step are refused (message 44)', () => {

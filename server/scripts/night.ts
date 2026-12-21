@@ -27,13 +27,12 @@ export interface NightFixture {
   readonly dreams: readonly string[];
 }
 
-/** What the dreamer says in a night: one answer to each round, the bridge's answer, the words written at the close. */
+/** What the dreamer says in a night: one answer to each round, the words written at the close (the bridge retired as a turn, message 73). */
 export interface Scripted {
   readonly answers: {
     /** One answer to each round, in the order asked; the last again if more come. */
     readonly rounds: readonly string[];
-    readonly bridge: string;
-    /** The one answer to the three reflective questions (head's message 65: an answer field, open). */
+    /** The one answer to the reflective questions (head's message 65: an answer field, open). */
     readonly reflective: string;
   };
   readonly writes: readonly string[];
@@ -84,8 +83,8 @@ export function scriptedOf(x: unknown): Record<string, Scripted> {
   for (const [key, value] of Object.entries(x)) {
     if (!record(value) || !record(value['answers']) || !texts(value['writes'])) throw new Error('no-script');
     const a = value['answers'];
-    if (!texts(a['rounds']) || !filled(a['bridge']) || !filled(a['reflective'])) throw new Error('no-script');
-    all[key] = { answers: { rounds: a['rounds'], bridge: a['bridge'], reflective: a['reflective'] }, writes: value['writes'] };
+    if (!texts(a['rounds']) || !filled(a['reflective'])) throw new Error('no-script');
+    all[key] = { answers: { rounds: a['rounds'], reflective: a['reflective'] }, writes: value['writes'] };
   }
   return all;
 }
@@ -258,7 +257,7 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
     const opened = await hop('opening', body, `opening-${turns.length + 1}`);
     if (opened === null || !record(opened['next'])) return false;
     if ('state' in opened) state = opened['state'];
-    const { kind, line, image } = opened['next'];
+    const { kind } = opened['next'];
     if (kind === 'readings') break;
     if (kind === 'round') {
       const asked = opened['next']['questions'];
@@ -271,28 +270,24 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
         acknowledgement: filled(acknowledgement) ? acknowledgement : null,
         answer,
       });
-    } else if (kind === 'bridge') {
-      turns.push({ kind, line: filled(line) ? line : null, image: filled(image) ? image : null, answer: script.answers.bridge });
     } else return false;
   }
   const read = await hop('reading', { lang, dreams, kept: [], turns, seed, ...(state === undefined ? {} : { state }) }, 'reading');
   if (read === null || !Array.isArray(read['readings'])) return false;
   const readings = read['readings'].filter(record).map((r) => ({ lens: r['lens'], text: r['text'], kind: typeof r['kind'] === 'string' ? r['kind'] : 'reading' }));
-  const band = record(read['band']) ? read['band'] : {};
   // The night's inventory words, as the opening kept them (D201, question 31): the images' words, none where it kept none.
   const images = record(state) && Array.isArray(state['images']) ? state['images'].filter(record).map((i) => i['word']).filter(filled) : [];
-  const series = band['series'] ?? null;
   const first = await hop('reflection', { read: true, lang, dreams, writes: script.writes, from: 0, responses: [], inventory: images, readings, marks: [], quoted: [] }, 'reflection');
   if (first === null) return false;
   const shown = record(first['reflection']) && filled(first['reflection']['text']) ? first['reflection']['text'] : null;
-  // The three reflective questions are for a read night: one that shows no reading has none to ask (the phone does not ask).
+  // The reflective questions are for a read night: one that shows no reading has none to ask (the phone does not ask).
   if (!readings.some((r) => r.kind !== 'decline')) return true;
   // Where none came, the night ends here (they are left out, never an error).
-  const questioned = await hop('questions', { lang, dreams, readings, series, writes: script.writes, reflection: shown, inventory: images }, 'questions');
+  const questioned = await hop('questions', { lang, dreams, readings, writes: script.writes, reflection: shown, inventory: images }, 'questions');
   if (questioned === null) return false;
   const questions = questioned['questions'];
   if (questions === null) return true;
-  if (!Array.isArray(questions) || questions.length !== 3 || !questions.every(filled)) return false;
+  if (!Array.isArray(questions) || questions.length < 1 || questions.length > 3 || !questions.every(filled)) return false;
   // The write that answers them gets a response of its own: every write is answered, no count (message 72).
   const writes = [...script.writes, script.answers.reflective];
   const answered = await hop(

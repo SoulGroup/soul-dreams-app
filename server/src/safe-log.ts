@@ -23,9 +23,6 @@ export const LOG_EVENTS = [
   'readingGiven',
   'readingRefused',
   'readingFailed',
-  // The lens given a night's second paragraph (ruling 7): its place in the
-  // lenses, a number only.
-  'secondParagraphDrawn',
   // Every model call (head's message 34): its step and model (their places
   // in STEPS and MODELS), its input, output, cache-read and cache-written
   // tokens, and its cost in millionths of a dollar. Numbers only.
@@ -81,11 +78,8 @@ export const LOG_EVENTS = [
   // The whole-night script (D187): a route that did not answer whole (its
   // place in the routes, the night's place, its status; 0 where none came).
   'routeFailed',
-  // Why a reading has the traditions it has (D188): what G's markers became
-  // (attempt, shaped, images, offered, placed, dropped for the inventory, the
-  // shape, the evidence) and the readings' plan (depth score, unresolved
-  // images, chain, the second paragraph's tradition or -1, weaker fits among the three). Numbers only.
-  'markersPlaced',
+  // Why a reading has the traditions it has (D188): the readings' plan (the inventory's images, weaker fits among
+  // the three). The markers and the depth score retired at message 73. Numbers only.
   'readingPlan',
   // A try the build refused (D190): the step's place in STEPS, then 0 its answer
   // was no object, 1 its shape or rules refused it, 2 a check's verdict was

@@ -73,7 +73,7 @@ test('E, E-check, V, V-check: their schemas; the checks on Opus', () => {
   const keys = (id: string): string[] => Object.keys((SCHEMAS[byId.get(id)?.schema ?? ''] as { properties: object }).properties).sort();
   assert.deepEqual(keys('E'), ['acknowledgement', 'previous', 'round']);
   assert.deepEqual(keys('E-check'), ['broken', 'pass']);
-  assert.deepEqual(keys('V'), ['questions']);
+  assert.deepEqual(keys('V'), ['kept_quotes', 'questions']);
   assert.deepEqual(keys('V-check'), ['broken', 'pass']);
   for (const id of ['E-check', 'V-check']) {
     assert.equal(byId.get(id)?.setups.B.model, 'claude-opus-5-5', id);
@@ -99,4 +99,12 @@ test("E-check's and V-check's ids are the rule ids' own", () => {
   const rules = JSON.parse(readFileSync(new URL('check-rule-ids.json', INSTRUCTIONS), 'utf8')) as Record<string, Record<string, string>>;
   assert.deepEqual(ids('E-check'), Object.keys(rules['E'] ?? {}));
   assert.deepEqual(ids('V-check'), Object.keys(rules['V'] ?? {}));
+});
+
+// Head's message 73: U-read's answer holds the plain possibility's flag; U-unread's does not.
+test("U-read's schema holds grounding, U-unread's does not", () => {
+  const byId = new Map(TABLE.map((s) => [s.id, s]));
+  const keys = (id: string): string[] => Object.keys((SCHEMAS[byId.get(id)?.schema ?? ''] as { properties: object }).properties).sort();
+  assert.ok(keys('U-read').includes('grounding'));
+  assert.equal(keys('U-unread').includes('grounding'), false);
 });

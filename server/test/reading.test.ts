@@ -197,11 +197,12 @@ test('an answer that is not readings fails the night', async () => {
 // words, last; in order and whole, or the request is refused.
 test("a night's turns go with it, in order and whole", () => {
   const round = (answer = 'A red door.') => ({ kind: 'round', questions: [{ n: 1, kind: 'detail', question: '[q]' }], acknowledgement: null, answer });
+  // The bridge is a kind of question in a round, no longer a turn of its own (message 73): such a turn is refused.
   const bridge = { kind: 'bridge', line: null, image: '[i]', answer: 'A red door.' };
-  const turns = [round(), round(), bridge];
+  const turns = [round(), round(), round()];
   assert.deepEqual(parseReading(night({ turns })), { request: { lang: 'en', dreams: ['a', 'b'], kept: [], turns } });
   assert.deepEqual(parseReading(night({ turns: [] })), { request: { lang: 'en', dreams: ['a', 'b'], kept: [], turns: [] } });
-  for (const bad of [null, 'x', [bridge, round()], [{ ...round(), answer: '' }], [{ ...bridge, kind: 'asking' }], [{ ...bridge, kind: 'question' }]]) {
+  for (const bad of [null, 'x', [round(), bridge], [bridge], [{ ...round(), answer: '' }], [{ ...round(), kind: 'asking' }], [round(), round(), round(), round()]]) {
     assert.deepEqual(parseReading(night({ turns: bad })), { refused: 400 }, JSON.stringify(bad));
   }
 });

@@ -16,14 +16,16 @@ import { type KeptSentence, keptOf } from './kept.ts';
 import { type Ask, type Lang, READING_BODY_LIMIT } from './reading.ts';
 import { type Returning, returningOf } from './returning.ts';
 
-/** A reading as the night holds it: a reading, the arc (last) or a decline. */
-export const READING_KINDS = ['reading', 'arc', 'decline'] as const;
+/** A reading as the night holds it: a reading or a decline (the arc retired with P, message 73). */
+export const READING_KINDS = ['reading', 'decline'] as const;
 export type ReadingKind = (typeof READING_KINDS)[number];
 
 export interface SentReading {
   readonly lens: number;
   readonly text: string;
   readonly kind: ReadingKind;
+  /** The names of the concepts the reading listed (hidden, never shown): V's YOUR_CONCEPT floor reads them; none where not sent. */
+  readonly concepts?: readonly string[];
 }
 
 /** A marked span of a reading (never a decline): character offsets, end excluded. */
@@ -77,6 +79,8 @@ export interface ReadNightRequest extends Common {
   readonly returning?: readonly Returning[];
   /** The kept sentences, with Life Context on only; tonight's night is not among them. */
   readonly kept?: readonly KeptSentence[];
+  /** The program's rule (steps.json, grounding_program): once V has shown with no turn marked, the next response is told the plain possibility is due. */
+  readonly groundingDue?: boolean;
 }
 
 export interface UnreadNightRequest extends Common {
@@ -93,14 +97,15 @@ export type ParsedReflection = { readonly request: ReflectionRequest } | { reado
 export const READ_KEYS = ['dreams', 'from', 'inventory', 'lang', 'marks', 'quoted', 'read', 'readings', 'responses', 'writes'] as const;
 export const UNREAD_KEYS = ['dreams', 'from', 'given', 'inventory', 'lang', 'quoted', 'read', 'writes'] as const;
 
-/** The optional keys of a read night: the reflective questions the write answers (head's message 66), what returns, the kept sentences (message 72). */
+/** The optional keys of a read night: the reflective questions the write answers (head's message 66), what returns, the kept sentences (message 72), and whether the plain possibility is due (message 73). */
 const QUESTIONS_KEY = 'questions';
-const OPTIONAL_KEYS = [QUESTIONS_KEY, 'returning', 'kept'] as const;
+const OPTIONAL_KEYS = [QUESTIONS_KEY, 'returning', 'kept', 'grounding_due'] as const;
 const QUESTION_LIMIT = 400;
 const RESPONSE_LIMIT = 4000;
 const RESPONSES = 200;
 
 const READING_KEYS = ['kind', 'lens', 'text'].join();
+const WITH_CONCEPTS_KEYS = ['concepts', 'kind', 'lens', 'text'].join();
 const SPAN_KEYS = ['end', 'reading', 'start'].join();
 const SITE_KEYS = ['end', 'source', 'start'].join();
 const SOURCE_KEYS = ['index', 'list'].join();
@@ -113,21 +118,20 @@ const place = (x: unknown, length: number): x is number => Number.isInteger(x) &
 const within = (start: unknown, end: unknown, text: string): boolean =>
   Number.isInteger(start) && Number.isInteger(end) && (start as number) >= 0 && (start as number) < (end as number) && (end as number) <= text.length;
 
-/** [x] as none to three whole readings and an arc, only last; or null. */
+/** [x] as none to three whole readings, each with its hidden concepts where the phone sent them; or null. */
 export function readingsOf(x: unknown): SentReading[] | null {
-  // A read night with no reading is a night (D194): none to three readings, an arc only last.
-  if (!Array.isArray(x) || x.length > 4) return null;
+  // A read night with no reading is a night (D194): none to three readings.
+  if (!Array.isArray(x) || x.length > 3) return null;
   const readings: SentReading[] = [];
   for (const r of x as unknown[]) {
-    if (!record(r) || keysOf(r) !== READING_KEYS) return null;
-    const { lens, text, kind } = r;
+    if (!record(r) || (keysOf(r) !== READING_KEYS && keysOf(r) !== WITH_CONCEPTS_KEYS)) return null;
+    const { lens, text, kind, concepts } = r;
     if (!Number.isInteger(lens) || (lens as number) < 0 || !filled(text)) return null;
     if (!(READING_KINDS as readonly unknown[]).includes(kind)) return null;
-    readings.push({ lens: lens as number, text, kind: kind as ReadingKind });
+    if (concepts !== undefined && (!Array.isArray(concepts) || concepts.length > 40 || !concepts.every((c) => filled(c) && c.length <= 200))) return null;
+    readings.push({ lens: lens as number, text, kind: kind as ReadingKind, ...(concepts === undefined ? {} : { concepts: concepts as string[] }) });
   }
-  const arc = readings.findIndex((r) => r.kind === 'arc');
-  if (arc === -1) return readings.length <= 3 ? readings : null;
-  return arc === readings.length - 1 ? readings : null;
+  return readings;
 }
 
 /** [x] as marks, each inside its reading's text and never on a decline; or null. */
@@ -191,7 +195,7 @@ export function parseReflection(body: string): ParsedReflection {
   if (keys === null || keysOf(json) !== [...keys, ...added].sort().join()) return { refused: 400 };
   const asked = added.includes(QUESTIONS_KEY);
   const questions = asked ? json[QUESTIONS_KEY] : undefined;
-  if (asked && (!Array.isArray(questions) || questions.length !== 3 || !questions.every((q) => filled(q) && q.length <= QUESTION_LIMIT))) return { refused: 400 };
+  if (asked && (!Array.isArray(questions) || questions.length < 1 || questions.length > 3 || !questions.every((q) => filled(q) && q.length <= QUESTION_LIMIT))) return { refused: 400 };
   if (lang !== 'en' && lang !== 'sv') return { refused: 400 };
   if (!texts(dreams) || !texts(writes) || !place(from, writes.length)) return { refused: 400 };
   const inventory = json['inventory'];
@@ -208,6 +212,8 @@ export function parseReflection(body: string): ParsedReflection {
   const returning = added.includes('returning') ? returningOf(json['returning']) : undefined;
   const kept = added.includes('kept') ? keptOf(json['kept']) : undefined;
   if (returning === null || kept === null) return { refused: 400 };
+  const due = added.includes('grounding_due') ? json['grounding_due'] : undefined;
+  if (due !== undefined && typeof due !== 'boolean') return { refused: 400 };
   const readings = readingsOf(json['readings']);
   if (readings === null) return { refused: 400 };
   const marks = marksOf(json['marks'], readings);
@@ -223,6 +229,7 @@ export function parseReflection(body: string): ParsedReflection {
     ...(asked ? { questions: questions as string[] } : {}),
     ...(returning === undefined ? {} : { returning }),
     ...(kept === undefined ? {} : { kept }),
+    ...(due === undefined ? {} : { groundingDue: due }),
   };
   const quoted = sitesOf(json['quoted'], quotableOf(request));
   return quoted === null ? { refused: 400 } : { request: { ...request, quoted } };
@@ -327,6 +334,8 @@ export interface Reflected {
   readonly reflection: Reflection | null;
   /** True where the reflection was composed and failed twice and is left out (D197): the phone shows nothing and counts none. */
   readonly leftOut?: boolean;
+  /** Whether this response carries the plain possibility (U-read's `grounding`): the phone records the turn as marked (message 73). */
+  readonly grounding?: boolean;
   readonly usage: readonly Call[];
 }
 

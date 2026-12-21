@@ -19,7 +19,8 @@ const INSTRUCTIONS = new URL('../instructions/', import.meta.url);
 test("the table's list is read strictly, the filed one holds six", () => {
   const list = readPayloadNever(INSTRUCTIONS);
   assert.equal(list.length, 6);
-  assert.ok(list.some((x) => x.includes('kept words') && x.includes('only N and U-read')));
+  assert.ok(list.some((x) => x.includes('kept words') && x.includes('only N, U-read and V') && x.includes('only with Life Context on')));
+  assert.ok(list.some((x) => x.includes("never tonight's own night")));
   assert.ok(list[0]?.startsWith('kept lines'));
   assert.ok(list.some((x) => x.includes('an earlier night') && x.includes('reflections')));
   assert.ok(list.some((x) => x.includes('the phone\'s match')));
@@ -39,7 +40,7 @@ const night = { lang: 'en', dreams: ['a door'] };
 const reading = { lens: 0, text: 'A reading.', kind: 'reading' };
 const read = { ...night, read: true, writes: ['w'], from: 0, quoted: [], responses: [], inventory: [], readings: [reading], marks: [] };
 const unread = { ...night, read: false, writes: ['w'], from: 0, quoted: [], given: 0, inventory: [] };
-const questions = { ...night, readings: [reading], series: null, writes: ['w'], reflection: null };
+const questions = { ...night, readings: [reading], writes: ['w'], reflection: null };
 const ROUTES: Record<string, { body: Record<string, unknown>; parse: (b: string) => object }> = {
   mirror: { body: night, parse: parseMirror },
   opening: { body: { ...night, turns: [] }, parse: parseOpening },
@@ -97,7 +98,7 @@ const MATCH = [{ word: 'red door', dates: ['4 March'] }];
 test('the match is sent as it came, the kept lines never', async () => {
   const words = ['one', 'two', 'three'];
   const nth = (n: number): string => words[n - 1] as string;
-  const round = words.map((w, i) => ({ n: i + 1, kind: i === 0 ? 'figure' : 'detail', anchor: { word: 'a door', source: 'account' }, question: `What was a door like, number ${w}?` }));
+  const round = words.map((w, i) => ({ n: i + 1, kind: i === 0 ? 'stood_out' : 'detail', anchor: { word: 'a door', source: 'account' }, question: `What was a door like, number ${w}?` }));
   const opening = scripted({
     C: [JSON.stringify({ images: [{ word: 'a door', dream: 1 }], shape: 'fragment' })],
     'C-check': [JSON.stringify({ missing: [] })],
@@ -109,18 +110,19 @@ test('the match is sent as it came, the kept lines never', async () => {
     rulesOf: (id: string) => `[rules ${id}]`,
     nothing: [],
     labels: ['Jungian'],
+    banned: [],
     firstPerson: { exact: ['I'], anyCase: ['me'] },
     recompose: { file: '{{broken_rules}}', rules: {} },
   };
   await openLive(opening.ask, { lang: 'en', dreams: ['a door in the field'], turns: [], seed: 1, returning: MATCH, ...{ kept: [CANARY] } } as never, undefined, ctx);
   const q = scripted({
-    V: [JSON.stringify({ questions: [1, 2, 3].map((n) => ({ n, question: `Was the red door in, or out, on 4 March ${nth(n)}?`, draws_on: ['returning'], reading: null, grounding: n === 1, returning: n === 1 ? { word: 'red door', dates: ['4 March'] } : null })) })],
+    V: [JSON.stringify({ kept_quotes: [], questions: [1, 2, 3].map((n) => ({ n, question: `Was the red door in, or out, on 4 March ${nth(n)}?`, draws_on: ['returning'], reading: null, grounding: n === 1, returning: n === 1 ? { word: 'red door', dates: ['4 March'] } : null })) })],
     'V-check': [JSON.stringify({ pass: true, broken: [] })],
   });
   const asked = await questionsLive(
     q.ask,
-    { lang: 'en', dreams: ['a door'], readings: [{ lens: 0, text: 'A reading.', kind: 'reading' }], series: null, writes: ['w'], reflection: null, turns: [], inventory: [], returning: MATCH },
-    { list: 'means', labels: ['Jungian'], firstPerson: { exact: ['I'], anyCase: ['me'] }, rules: '[rules V]', recompose: { file: '{{broken_rules}}', rules: {} } },
+    { lang: 'en', dreams: ['a door'], readings: [{ lens: 0, text: 'A reading.', kind: 'reading' }], writes: ['w'], reflection: null, turns: [], inventory: [], returning: MATCH, groundingOffered: false, kept: [] },
+    { list: 'means', labels: ['Jungian'], banned: [], remembering: [], firstPerson: { exact: ['I'], anyCase: ['me'] }, rules: '[rules V]', recompose: { file: '{{broken_rules}}', rules: {} } },
   );
   assert.equal(asked.questions?.length, 3);
   for (const sent of [...opening.asked, ...q.asked]) {
@@ -132,14 +134,29 @@ test('the match is sent as it came, the kept lines never', async () => {
   assert.ok(opening.asked.some((a) => a.id === 'E-check') && q.asked.some((a) => a.id === 'V-check'));
 });
 
-// Head's message 72 item 2: the dreamer's kept sentences, with their dates as people say them, arrive on exactly two
-// routes (N's reading, U-read's read night): no other route, and never an unread night, has a key for them.
-test('kept sentences go to the reading and a read reflection only', () => {
+// Head's messages 72 and 73: the dreamer's kept sentences, with their dates as people say them, arrive on exactly three
+// routes (N's reading, U-read's read night, V's questions): no other route, and never an unread night, has a key for them.
+test('kept sentences go to three routes only', () => {
   const kept = [{ text: 'An invented kept line.', date: '3 December' }];
   for (const [route, { body, parse }] of Object.entries(ROUTES)) {
     const got = parse(JSON.stringify({ ...body, kept }));
-    const takes = route === 'reading' || route === 'reflection (read)';
+    const takes = route === 'reading' || route === 'reflection (read)' || route === 'questions';
     assert.equal('request' in got, takes, route);
     if (!takes) assert.deepEqual(got, { refused: 400 }, route);
   }
+});
+
+// V receives them only with Life Context on (the instruction given beside them), as the last block of its words.
+test('the questions hold kept sentences only with Life Context on', async () => {
+  const kept = [{ text: CANARY, date: '3 December' }];
+  const answer = JSON.stringify({ kept_quotes: [], questions: [{ n: 1, question: 'Was it a way in, or out?', draws_on: ['dream'], reading: null, returning: null, grounding: false }] });
+  const request = { lang: 'en' as const, dreams: ['a door'], readings: [{ lens: 0, text: 'A reading.', kind: 'reading' as const }], writes: ['w'], reflection: null, turns: [], inventory: [], returning: [], groundingOffered: false, kept };
+  const base = { list: 'means', labels: ['Jungian'], banned: [], remembering: [], firstPerson: { exact: ['I'], anyCase: ['me'] }, rules: '[rules V]', recompose: { file: '{{broken_rules}}', rules: {} } };
+  const on = scripted({ V: [answer], 'V-check': [JSON.stringify({ pass: true, broken: [] })] });
+  await questionsLive(on.ask, request, { ...base, kept: { instruction: '[kept]', floors: { never: [] } } });
+  assert.deepEqual(Object.keys(JSON.parse(on.asked[0]?.words ?? '{}')).at(-1), 'kept');
+  assert.equal(on.asked[0]?.words.includes(CANARY), true);
+  const off = scripted({ V: [answer], 'V-check': [JSON.stringify({ pass: true, broken: [] })] });
+  await questionsLive(off.ask, request, base);
+  for (const sent of off.asked) assert.equal(JSON.stringify(sent).includes(CANARY), false, sent.id);
 });

@@ -38,7 +38,7 @@ import { provisional } from '../src/provisional.ts';
 import { type LogEvent, safeLog, setSink } from '../src/safe-log.ts';
 import { readRuleIds } from '../src/rule-ids.ts';
 import { readSchemas } from '../src/schemas.ts';
-import { readTable, setupsFrom } from '../src/steps-table.ts';
+import { readFloors, readTable, setupsFrom } from '../src/steps-table.ts';
 import { runCases } from './cases.ts';
 import { localFetch, mixedTable, refusalsFile, retrying, Tally } from './diagnose.ts';
 import { exportRefusals } from './export-model-work.ts';
@@ -231,6 +231,7 @@ async function diagnose(argv: readonly string[], reach?: Reach): Promise<number>
       models: 'anthropic',
       send: retrying(r.anthropicSend, undefined, (kind) => void (connection[kind] = (connection[kind] ?? 0) + 1)),
       table: () => table,
+      floors: () => readFloors(INSTRUCTIONS),
       inserts: () => readInserts(INSTRUCTIONS),
       schemas: () => readSchemas(INSTRUCTIONS),
       ruleIds: () => readRuleIds(INSTRUCTIONS),

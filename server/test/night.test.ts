@@ -11,8 +11,8 @@ import { main } from '../scripts/run.ts';
 import { setSink } from '../src/safe-log.ts';
 
 const scripted = {
-  'n-one': { answers: { rounds: ['first answer', 'second answer'], bridge: 'a bridge', reflective: 'a reflective answer' }, writes: ['a write'] },
-  'n-two': { answers: { rounds: ['qa'], bridge: 'sd', reflective: 'ra' }, writes: ['wa'] },
+  'n-one': { answers: { rounds: ['first answer', 'second answer'], reflective: 'a reflective answer' }, writes: ['a write'] },
+  'n-two': { answers: { rounds: ['qa'], reflective: 'ra' }, writes: ['wa'] },
 };
 const nights = [
   { key: 'n-one', lang: 'en' as const, dreams: ['alpha beta gamma delta'] },
@@ -23,7 +23,6 @@ const round = (...questions: string[]) => ({ kind: 'round', line: null, image: n
 const SEQUENCE = [
   round('a question', 'another question', 'a third question'),
   { ...round('a later question'), acknowledgement: 'an acknowledgement' },
-  { kind: 'bridge', line: null, image: 'an image' },
   { kind: 'readings', line: null, image: null },
 ];
 const QUESTIONS = ['first reflective?', 'second reflective?', 'third reflective?'];
@@ -48,7 +47,7 @@ function fake(over: Partial<Record<Route, (body: Record<string, unknown>, n: num
       const turns = b['turns'] as unknown[];
       return ok({ next: SEQUENCE[turns.length], usage: [call('opening')], state: { at: turns.length } });
     }
-    if (route === 'reading') return ok({ readings: [{ lens: 1, text: 'a reading', kind: 'reading', why: 'a why' }], band: { press: null, series: null }, usage: [call('readings'), call('readings')] });
+    if (route === 'reading') return ok({ readings: [{ lens: 1, text: 'a reading', kind: 'reading', why: 'a why' }], usage: [call('readings'), call('readings')] });
     if (route === 'questions') return ok({ questions: QUESTIONS, usage: [call('questions')] });
     return ok({ reflection: { text: 'a reflection', quotes: [] }, left_out: false, usage: [call('reflection')] });
   };
@@ -82,8 +81,8 @@ test('a night: mirror, rounds, reading, reflection, questions, answer, saved', a
   const result = await runNights({ ...d, only: ['n-one'] });
   log.restore();
   assert.deepEqual(result, { nights: 1, failed: 0, mismatched: 0 });
-  assert.deepEqual(server.seen.map((s) => s.route), ['mirror', ...Array<string>(4).fill('opening'), 'reading', 'reflection', 'questions', 'reflection']);
-  assert.deepEqual(saved.map(([, name]) => name), ['mirror', 'opening-1', 'opening-2', 'opening-3', 'opening-4', 'reading', 'reflection', 'questions', 'reflection-answer', 'summary']);
+  assert.deepEqual(server.seen.map((s) => s.route), ['mirror', ...Array<string>(3).fill('opening'), 'reading', 'reflection', 'questions', 'reflection']);
+  assert.deepEqual(saved.map(([, name]) => name), ['mirror', 'opening-1', 'opening-2', 'opening-3', 'reading', 'reflection', 'questions', 'reflection-answer', 'summary']);
   assert.ok(saved.every(([night]) => night === 'n-one'));
 });
 
@@ -103,7 +102,6 @@ test("each turn is answered from the script, a round as sent", async () => {
       answer: 'first answer',
     },
     { kind: 'round', questions: [{ n: 1, kind: 'detail', question: 'a later question' }], acknowledgement: 'an acknowledgement', answer: 'second answer' },
-    { kind: 'bridge', line: null, image: 'an image', answer: 'a bridge' },
   ]);
 });
 
@@ -123,7 +121,7 @@ test('the state comes back as given; seed and keys stay', async () => {
   assert.deepEqual(Object.keys(opening[2] ?? {}).sort(), ['dreams', 'kept', 'lang', 'seed', 'state', 'turns']);
   const reading = server.seen.find((s) => s.route === 'reading')?.body ?? {};
   assert.deepEqual(Object.keys(reading).sort(), ['dreams', 'kept', 'lang', 'seed', 'state', 'turns']);
-  assert.deepEqual(reading['state'], { at: 3 });
+  assert.deepEqual(reading['state'], { at: 2 });
   const seeds = new Set(server.seen.filter((s) => s.route === 'opening' || s.route === 'reading').map((s) => s.body['seed']));
   assert.deepEqual([...seeds], [100]);
   assert.deepEqual(reading['kept'], []);
@@ -135,7 +133,7 @@ test("the reflection's inventory: the state's images' words", async () => {
   const kept = fake({ reading: () => ({ status: 200, body: { readings: [], band: {}, usage: [] }, ms: 1 }) });
   await runNights({ ...deps(kept.send).d, only: ['n-one'] });
   assert.deepEqual(kept.seen.find((x) => x.route === 'reflection')?.body['inventory'], []);
-  const server = fake({ opening: (b) => ((b['turns'] as unknown[]).length < 3 ? (undefined as never) : { status: 200, body: { next: { kind: 'readings', line: null, image: null }, usage: [], state }, ms: 1 }) });
+  const server = fake({ opening: (b) => ((b['turns'] as unknown[]).length < 2 ? (undefined as never) : { status: 200, body: { next: { kind: 'readings' }, usage: [], state }, ms: 1 }) });
   await runNights({ ...deps(server.send).d, only: ['n-one'] });
   for (const route of ['reflection', 'questions'] as const) assert.deepEqual(server.seen.find((x) => x.route === route)?.body['inventory'], ['a door', 'a boat'], route);
 });
@@ -156,10 +154,9 @@ test("the mirror's splits cut the recording as the phone does", async () => {
   assert.deepEqual(cut('one two', ['one']), ['one two']);
 });
 
-test("the reflection takes the readings, never the series question", async () => {
-  const series = { question: 'x' };
+test('the reflection takes the readings, kind and no more', async () => {
   const server = fake({
-    reading: () => ({ status: 200, body: { readings: [{ lens: 2, text: 'r', kind: 'reading', why: 'w' }, { lens: 9, text: 'a', kind: 'arc', why: 'v' }], band: { press: null, series }, usage: [] }, ms: 1 }),
+    reading: () => ({ status: 200, body: { readings: [{ lens: 2, text: 'r', kind: 'reading', why: 'w' }, { lens: 9, text: 'a', kind: 'decline', why: 'v' }], usage: [] }, ms: 1 }),
   });
   await runNights({ ...deps(server.send).d, only: ['n-one'] });
   const body = server.seen.find((s) => s.route === 'reflection')?.body ?? {};
@@ -171,7 +168,7 @@ test("the reflection takes the readings, never the series question", async () =>
     from: 0,
     responses: [],
     inventory: [],
-    readings: [{ lens: 2, text: 'r', kind: 'reading' }, { lens: 9, text: 'a', kind: 'arc' }],
+    readings: [{ lens: 2, text: 'r', kind: 'reading' }, { lens: 9, text: 'a', kind: 'decline' }],
     marks: [],
     quoted: [],
   });
@@ -185,7 +182,6 @@ test('the questions follow the reflection, nothing of an earlier night', async (
     lang: 'en',
     dreams: ['alpha beta gamma delta'],
     readings: [{ lens: 1, text: 'a reading', kind: 'reading' }],
-    series: null,
     writes: ['a write'],
     reflection: 'a reflection',
     inventory: [],
@@ -213,8 +209,13 @@ test('questions left out: night done; a refused route fails it', async () => {
   assert.equal((await runNights({ ...deps(bad.send).d, only: ['n-one'] })).failed, 1);
   l2.restore();
   assert.ok(l2.lines.includes('routeFailed 4 0 502'));
-  const odd = fake({ questions: () => ({ status: 200, body: { questions: ['one', 'two'], usage: [] }, ms: 1 }) });
-  assert.equal((await runNights({ ...deps(odd.send).d, only: ['n-one'] })).failed, 1);
+  // One to three questions are a set; none or four are not (message 73).
+  for (const [questions, failed] of [[['one'], 0], [['one', 'two'], 0], [[], 1], [['a', 'b', 'c', 'd'], 1], [['one', ' '], 1]] as const) {
+    const odd = fake({ questions: () => ({ status: 200, body: { questions, usage: [] }, ms: 1 }) });
+    const l3 = logged();
+    assert.equal((await runNights({ ...deps(odd.send).d, only: ['n-one'] })).failed, failed, JSON.stringify(questions));
+    l3.restore();
+  }
 });
 
 test('a night showing no reading asks no reflective questions', async () => {
@@ -275,7 +276,7 @@ test('the calls are counted in the summary and the log', async () => {
   await runNights({ ...d, only: ['n-one'] });
   log.restore();
   const summary = saved.find(([, name]) => name === 'summary')?.[2] as { calls: number; input: number; output: number; cost: number; done: boolean; setup: string };
-  assert.deepEqual([summary.calls, summary.input, summary.output, summary.cost, summary.done, summary.setup], [10, 100, 50, 700, true, 'B']);
+  assert.deepEqual([summary.calls, summary.input, summary.output, summary.cost, summary.done, summary.setup], [9, 90, 45, 630, true, 'B']);
   assert.ok(log.lines.every((l) => /^[A-Za-z]+( -?\d+)*$/.test(l)), log.lines.join('|'));
   assert.ok(log.lines.some((l) => l.startsWith('scriptStep ')));
   assert.ok(log.lines.some((l) => l === 'scriptEnd 1 0'));
@@ -307,8 +308,9 @@ test('the scripts of the real nights are whole', () => {
 });
 
 test('a script with a blank answer is refused', () => {
-  const blank = { x: { answers: { ...scripted['n-one'].answers, bridge: ' ' }, writes: ['w'] } };
+  const blank = { x: { answers: { ...scripted['n-one'].answers, reflective: ' ' }, writes: ['w'] } };
   assert.throws(() => scriptedOf(blank), /no-script/);
+  assert.deepEqual(Object.keys(scriptedOf({ x: { answers: scripted['n-one'].answers, writes: ['w'] } })['x']?.answers ?? {}), ['rounds', 'reflective'], 'no bridge answer');
   assert.throws(() => scriptedOf({ x: { answers: scripted['n-one'].answers, writes: [] } }), /no-script/);
   assert.throws(() => scriptedOf({ x: { answers: { ...scripted['n-one'].answers, rounds: [] }, writes: ['w'] } }), /no-script/);
   assert.throws(() => scriptedOf({ x: { answers: { ...scripted['n-one'].answers, reflective: '' }, writes: ['w'] } }), /no-script/);

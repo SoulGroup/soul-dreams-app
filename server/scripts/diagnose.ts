@@ -20,14 +20,9 @@ export interface Counts {
   /** Rejections of N by the model check, and by the rule's id ('unnamed' where it named none). */
   nCheck: number;
   nCheckBy: Record<string, number>;
-  /** The same for the arc (P): the build's own check by code, the model check by id. */
-  pExact: number;
-  pExactBy: Record<string, number>;
-  pCheck: number;
-  pCheckBy: Record<string, number>;
 }
 
-const emptyCounts = (): Counts => ({ exact: 0, exactBy: {}, nCheck: 0, nCheckBy: {}, pExact: 0, pExactBy: {}, pCheck: 0, pCheckBy: {} });
+const emptyCounts = (): Counts => ({ exact: 0, exactBy: {}, nCheck: 0, nCheckBy: {} });
 const bump = (by: Record<string, number>, key: string): void => {
   by[key] = (by[key] ?? 0) + 1;
 };
@@ -59,15 +54,6 @@ export class Tally {
       case 'exact':
         c.exact++;
         for (const code of event.broken) bump(c.exactBy, code);
-        return;
-      case 'P-exact':
-        c.pExact++;
-        for (const code of event.broken) bump(c.pExactBy, code);
-        return;
-      case 'P-check':
-        c.pCheck++;
-        if (event.broken.length === 0) bump(c.pCheckBy, 'unnamed');
-        for (const id of event.broken) bump(c.pCheckBy, id);
         return;
       case 'N-check':
         break;

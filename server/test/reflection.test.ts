@@ -23,7 +23,7 @@ const ZERO = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const R = [
   { lens: 0, text: '[r0]', kind: 'reading' },
   { lens: 1, text: '[r1]', kind: 'reading' },
-  { lens: 2, text: '[r2]', kind: 'arc' },
+  { lens: 2, text: '[r2]', kind: 'reading' },
 ];
 const site = (list: string, index: number, start = 0, end = 2) => ({ source: { list, index }, start, end });
 const readNight = (over: Record<string, unknown> = {}) => ({
@@ -91,13 +91,14 @@ test('a whitelisted key missing: 400', () => {
   for (const key of UNREAD_KEYS) refused(without(unreadNight(), key), key);
 });
 
-// Head's message 66: a read night's write that answers the reflective questions carries them, the one optional key.
-test('the reflective questions a write answers: three strings, read night only', () => {
+// Head's messages 66 and 73: a read night's write that answers the reflective questions carries them (one to three).
+test('the questions a write answers: one to three, read night only', () => {
   const qs = ['Was it a way in, or out?', 'What was the bell to you?', 'Which room was it?'];
   const asked = readNight({ questions: qs });
   assert.deepEqual(parseReflection(body(asked)), { request: asked });
+  for (const some of [qs.slice(0, 1), qs.slice(0, 2)]) assert.deepEqual(parseReflection(body(readNight({ questions: some }))), { request: readNight({ questions: some }) });
   assert.deepEqual(READ_KEYS.includes('questions' as never), false, 'optional: the keys every night sends stay as they were');
-  for (const bad of [null, 'x', [], qs.slice(0, 2), [...qs, 'a fourth?'], [1, 2, 3], ['a', ' ', 'c'], ['a', 'b', 3], ['a', 'b', 'c'.repeat(401)], { 0: 'a' }]) {
+  for (const bad of [null, 'x', [], [...qs, 'a fourth?'], [1, 2, 3], ['a', ' ', 'c'], ['a', 'b', 3], ['a', 'b', 'c'.repeat(401)], { 0: 'a' }]) {
     refused(readNight({ questions: bad }), JSON.stringify(bad)?.slice(0, 30));
   }
   refused(unreadNight({ questions: qs }), 'an unread night has no reflective questions');
@@ -181,16 +182,15 @@ test('from: a place inside the writes, or 400', () => {
   assert.ok('request' in parseReflection(body(readNight({ from: 0 }))));
 });
 
-test('readings: none to three, an arc only last', () => {
+test('readings: none to three, never an arc', () => {
   const r = (kind: string) => ({ lens: 0, text: '[r]', kind });
-  for (const ok of [[r('reading')], [r('arc')], [r('decline')], [r('decline'), r('decline')], [r('reading'), r('decline'), r('arc')], []]) {
+  for (const ok of [[r('reading')], [r('decline')], [r('decline'), r('decline')], [r('reading'), r('decline'), r('reading')], []]) {
     assert.deepEqual(readingsOf(ok), ok, body(ok));
   }
   for (const bad of [
     [r('reading'), r('reading'), r('reading'), r('reading')],
-    [r('arc'), r('reading')],
-    [r('reading'), r('arc'), r('reading')],
-    [r('arc'), r('arc')],
+    [r('arc')],
+    [r('reading'), r('arc')],
     [r('other')],
     [{ lens: -1, text: '[r]', kind: 'reading' }],
     [{ lens: 0.5, text: '[r]', kind: 'reading' }],
@@ -202,6 +202,31 @@ test('readings: none to three, an arc only last', () => {
     assert.equal(readingsOf(bad), null, body(bad));
     refused(readNight({ readings: bad }));
   }
+});
+
+// Message 73: a reading may carry the names of the concepts it listed (hidden), for V's YOUR_CONCEPT floor.
+test('a reading may carry its hidden concept names, filled and few', () => {
+  const withNames = { lens: 0, text: '[r]', kind: 'reading', concepts: ['shadow', 'threshold'] };
+  assert.deepEqual(readingsOf([withNames]), [withNames]);
+  assert.deepEqual(readingsOf([{ ...withNames, concepts: [] }]), [{ ...withNames, concepts: [] }]);
+  for (const bad of ['shadow', [1], [''], [' '], ['x'.repeat(201)], Array.from({ length: 41 }, () => 'x'), null]) {
+    assert.equal(readingsOf([{ ...withNames, concepts: bad }]), null, body(bad).slice(0, 20));
+  }
+  assert.equal(readingsOf([{ ...withNames, why: 'x' }]), null, 'no other key beside concepts');
+  const night = readNight({ readings: [withNames] });
+  assert.deepEqual(parseReflection(body(night)), { request: night });
+});
+
+// Message 73: whether the plain possibility is due, an optional boolean of a read night.
+test('grounding_due: an optional boolean, read night only', () => {
+  for (const due of [true, false]) {
+    const night = readNight({ grounding_due: due });
+    assert.deepEqual(parseReflection(body(night)), { request: { ...readNight(), groundingDue: due } });
+  }
+  assert.equal('groundingDue' in (parseReflection(body(readNight())) as { request: object }).request, false);
+  for (const bad of ['true', 1, null, [], {}]) refused(readNight({ grounding_due: bad }), JSON.stringify(bad));
+  refused(unreadNight({ grounding_due: true }), 'an unread night has none');
+  assert.equal(READ_KEYS.includes('grounding_due' as never), false, 'optional: the keys every night sends stay as they were');
 });
 
 test('marks: kept as a key, empty for now (Q10)', () => {

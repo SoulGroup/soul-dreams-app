@@ -168,8 +168,6 @@ export interface Read {
   readonly readings: readonly Reading[];
   readonly band: Band;
   readonly usage: readonly Call[];
-  /** The lens place drawn for the night's second paragraph (C156-I ruling 7), or null; logged, never sent on. */
-  readonly second?: number | null;
 }
 
 export type Ask = (step: Step, prompt: Prompt) => Promise<{ text: string; call: Call }>;

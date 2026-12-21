@@ -14,7 +14,7 @@ import { isSeed, stateOf } from './opening-live.ts';
 import { type Ask, type Lang, READING_BODY_LIMIT } from './reading.ts';
 import { safeLog } from './safe-log.ts';
 import { type Returning, returningOf } from './returning.ts';
-import { askedOf, type Kind, type Next, NEXT_KINDS, type Turn, follows, shaped, turnsOf } from './turns.ts';
+import { askedOf, type Kind, type Next, NEXT_KINDS, type Turn, follows, turnsOf } from './turns.ts';
 
 export { NEXT_KINDS, follows };
 
@@ -162,25 +162,25 @@ export function splitsOf(text: string, count: number): Split[] {
   return Array.isArray(splits) ? splits.map((x) => splitOf(x, count)).filter((x): x is Split => x !== null) : [];
 }
 
-const NEXT_KEYS = ['image', 'kind', 'line'].join();
-const ROUND_NEXT_KEYS = ['acknowledgement', 'image', 'kind', 'line', 'questions'].join();
+const NEXT_KEYS = ['kind'].join();
+const ROUND_NEXT_KEYS = ['acknowledgement', 'kind', 'questions'].join();
 
 /** The model's text as the next turn, whole; or null. */
 export function parseNext(text: string): Next | null {
   const next = answerOf(text, 'next');
   if (typeof next !== 'object' || next === null) return null;
   const keys = Object.keys(next).sort().join();
-  const { kind, line, image } = next as Record<string, unknown>;
-  if (!(NEXT_KINDS as readonly unknown[]).includes(kind) || !shaped(kind as Kind, line, image)) return null;
+  const { kind } = next as Record<string, unknown>;
+  if (!(NEXT_KINDS as readonly unknown[]).includes(kind)) return null;
   if (kind === 'round') {
     const { questions, acknowledgement } = next as Record<string, unknown>;
     const asked = askedOf(questions);
     if (keys !== ROUND_NEXT_KEYS || asked === null) return null;
     if (acknowledgement !== null && (typeof acknowledgement !== 'string' || acknowledgement.trim() === '')) return null;
-    return { kind: 'round', line: null, image: null, questions: asked, acknowledgement: acknowledgement as string | null };
+    return { kind: 'round', questions: asked, acknowledgement: acknowledgement as string | null };
   }
   if (keys !== NEXT_KEYS) return null;
-  return { kind: kind as Next['kind'], line: line as string | null, image: image as string | null };
+  return { kind: kind as Next['kind'] };
 }
 
 /** A night's dreams read back, step A's splits, and the call that made them. */
@@ -245,22 +245,16 @@ export async function openNight(instructions: readonly Instruction[], request: O
 
 const ZERO = Object.freeze({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
 
-/** The bridge's image while the stand-in asks: W5's slot, marked. */
-export const STAND_IN_IMAGE = '[STAND-IN · image]';
-
 /**
- * The opening's stand-in (head's message 33; message 66): from the turns' kinds alone, never a word, the next turn:
- * two rounds of three placeholder questions, marked, then the bridge with a placeholder image, then the readings.
+ * The opening's stand-in (head's message 33; messages 66 and 73): from the turns' kinds alone, never a word, the next
+ * turn: two rounds of three placeholder questions, marked, then the readings.
  */
 export function standInNext(kinds: readonly Kind[]): Next {
-  const last = kinds.at(-1);
-  const asked = kinds.filter((k) => k === 'round').length;
-  if (last === undefined || (last === 'round' && asked < 2)) {
+  if (kinds.length < 2) {
     const questions = [1, 2, 3].map((n) => ({ kind: 'detail' as const, question: `[STAND-IN · question ${n}]` }));
-    return { kind: 'round', line: null, image: null, questions, acknowledgement: null };
+    return { kind: 'round', questions, acknowledgement: null };
   }
-  if (last === 'round') return { kind: 'bridge', line: null, image: STAND_IN_IMAGE };
-  return { kind: 'readings', line: null, image: null };
+  return { kind: 'readings' };
 }
 
 // The request in a prompt's words, as JSON; the stand-ins' only reading of it.

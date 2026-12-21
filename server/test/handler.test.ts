@@ -14,7 +14,7 @@ import { ANTHROPIC_KEY_PARAMETER, BFL_KEY_PARAMETER, COHORT0_BETA_KEY_PARAMETER 
 import { type AnthropicSend, anthropicPrices } from '../src/anthropic.ts';
 import { readInserts } from '../src/instructions.ts';
 import { readRuleIds } from '../src/rule-ids.ts';
-import { markOf, parseTable } from '../src/steps-table.ts';
+import { markOf, parseTable, readFloors } from '../src/steps-table.ts';
 import { aiTagged } from '../src/jpeg.ts';
 import { fakeJpeg } from './curated-fakes.ts';
 import { STAND_IN_BAND, STAND_IN_READINGS } from '../src/reading.ts';
@@ -226,8 +226,19 @@ test("the opening: the opening's stand-in asks its first question", async () => 
   const turns = [{ kind: 'round', questions: [{ n: 1, kind: 'detail', question: '[q]' }], acknowledgement: null, answer: 'The door.' }];
   const reply = await post(door, '/opening', { lang: 'en', dreams: ['A red door.'], turns });
   assert.equal(reply.statusCode, 200);
-  assert.deepEqual(JSON.parse(reply.body ?? '').next, { kind: 'round', line: null, image: null, questions: [1, 2, 3].map((n) => ({ kind: 'detail', question: `[STAND-IN · question ${n}]` })), acknowledgement: null });
+  assert.deepEqual(JSON.parse(reply.body ?? '').next, { kind: 'round', questions: [1, 2, 3].map((n) => ({ kind: 'detail', question: `[STAND-IN · question ${n}]` })), acknowledgement: null });
   assert.deepEqual(lines, ['instructionsStatus 0', 'modelUsage 1 3 0 0 0 0 0', 'openingGiven 1 0']);
+});
+
+test("the opening stand-in: readings after two rounds", async () => {
+  const door = wire({}, async () => {}, async () => KEY, undefined, () => []);
+  const round = { kind: 'round', questions: [{ n: 1, kind: 'detail', question: '[q]' }], acknowledgement: null, answer: 'The door.' };
+  const reply = await post(door, '/opening', { lang: 'en', dreams: ['A red door.'], turns: [round, round] });
+  assert.equal(reply.statusCode, 200);
+  assert.deepEqual(JSON.parse(reply.body ?? '').next, { kind: 'readings' });
+  // A bridge turn is no turn: the request is refused.
+  const bridge = { kind: 'bridge', line: null, image: '[i]', answer: 'x' };
+  assert.equal((await post(door, '/opening', { lang: 'en', dreams: ['A red door.'], turns: [round, bridge] })).statusCode, 400);
 });
 
 test('the mirror and the opening each get their letter only', async () => {
@@ -356,8 +367,8 @@ const postAs = (door: ReturnType<typeof wire>, key: string, rawPath: string, bod
   door({ rawPath, headers: { authorization: `Bearer ${key}` }, body: JSON.stringify(body), requestContext: { http: { method: 'POST' } } });
 const PREFACE = 'PREFACE.';
 const COMPOSING = 'COMPOSING.';
-// D's file, as Draft 2 lays it out: each line's key, a dash, its job (placeholders).
-const D_FILE = [markOf('_preface-composing.md'), ...['W1', 'W3', 'W4', 'MP21'].map((k) => ` ${k} \u2014 job ${k}.`), 'TASK D.'].join('\n');
+// D's file, as the table's pruned set lays it out: a TASK line naming the one line and its job (placeholders).
+const D_FILE = [markOf('_preface-composing.md'), 'TASK. Compose MP21, job MP21.', 'TASK D.'].join('\n');
 const instructionFiles = () => [
   { name: '_preface-data.md', text: PREFACE },
   { name: '_preface-composing.md', text: COMPOSING },
@@ -384,10 +395,10 @@ const draftTable = () =>
 const taskOf = (body: Record<string, unknown>): string =>
   /TASK ([A-Z](-[a-z]+)?)\./.exec(JSON.stringify(body['system']))?.[1] ?? '';
 
-/** D's six lines and D-check passing them all (placeholders). */
+/** D's one line and D-check passing it (placeholders). */
 const D_ANSWERS = {
-  D: JSON.stringify(Object.fromEntries(['W1', 'W3', 'W4', 'MP21'].map((k) => [k, `[line ${k}]`]))),
-  'D-check': JSON.stringify(Object.fromEntries(['W1', 'W3', 'W4', 'MP21'].map((k) => [k, { pass: true, broken: [] }]))),
+  D: JSON.stringify({ MP21: '[line MP21]' }),
+  'D-check': JSON.stringify({ MP21: { pass: true, broken: [] } }),
 };
 
 function anthropicFake(
@@ -418,12 +429,14 @@ const sentTo = (sent: { body: Record<string, unknown> }[], task: string) => {
 
 const COHORT0_ENV = { SOULDREAMS_DEPLOYMENT: 'cohort0' };
 const ruleIds = () => readRuleIds(new URL('../instructions/', import.meta.url));
+const floors = () => readFloors(new URL('../instructions/', import.meta.url));
 const serverDoor = (env: Record<string, string>, models: 'stand-in' | 'anthropic', send: AnthropicSend, table = draftTable) =>
   wire(env, async () => {}, keys, undefined, instructionFiles, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
     models,
     ruleIds,
     send,
     table,
+    floors,
     inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
     lens: () => '## 5. Q\n\nquestion\n',
   });
@@ -474,7 +487,7 @@ test('Cohort 0: the mirror calls Opus for A, D beside it', async () => {
   assert.deepEqual(a.body['system'], [{ type: 'text', text: `${PREFACE}\n\nTASK A.` }]);
   assert.deepEqual(a.body['messages'], [{ role: 'user', content: JSON.stringify({ lang: 'en', dreams: ['a'] }) }]);
   const answer = JSON.parse(reply.body ?? '');
-  assert.deepEqual(answer.lines, { W1: '[line W1]', W3: '[line W3]', W4: '[line W4]', MP21: '[line MP21]' });
+  assert.deepEqual(answer.lines, { MP21: '[line MP21]' });
   assert.deepEqual(answer.usage.map((c: { step: string }) => c.step), ['mirror', 'D', 'D-check']);
   const [call] = answer.usage;
   const usage = { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 };
@@ -497,8 +510,8 @@ test('Cohort 0, Anthropic on: a fractional cost goes out whole', async () => {
   const [call] = answer.usage;
   assert.equal(Number.isInteger(call.cost), true, String(call.cost));
   assert.equal(call.cost, 6890);
-  // D answers A's words, not six lines: no line, nothing checked, the mirror stands.
-  assert.deepEqual(answer.lines, { W1: null, W3: null, W4: null, MP21: null });
+  // D answers A's words, not its line: no line, nothing checked, the mirror stands.
+  assert.deepEqual(answer.lines, { MP21: null });
   assert.deepEqual(lines.filter((l) => !l.startsWith('modelUsage 9 ')), ['instructionsStatus 0', 'modelUsage 0 6 736 166 0 0 6890', 'mirrorGiven 1']);
 });
 
@@ -523,6 +536,7 @@ test("Cohort 0: the mirror carries A's schema, another step none", async () => {
     ruleIds,
     send: f.send,
     table: withSchema,
+    floors,
     inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
     schemas: () => ({ A: schema }),
     lens: () => '## 5. Q\n\nquestion\n',
@@ -542,6 +556,7 @@ test('Cohort 0: a provisional check runs on its setup A model', async () => {
     send: f.send,
     table: draftTable,
     overrides: ['D-check'],
+    floors,
     inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
     lens: () => '## 5. Q\n\nquestion\n',
   });
@@ -564,7 +579,80 @@ test('Cohort 0: a Swedish night, D never asked', async () => {
   const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'sv', dreams: ['a'] });
   assert.equal(reply.statusCode, 200);
   assert.deepEqual(f.sent.map((x) => taskOf(x.body)), ['A']);
-  assert.deepEqual(JSON.parse(reply.body ?? '').lines, { W1: null, W3: null, W4: null, MP21: null });
+  assert.deepEqual(JSON.parse(reply.body ?? '').lines, { MP21: null });
+});
+
+// Head's message 73: the floors are the table's own (steps.json, floors), read once and given to D and to E.
+const door0 = (f: ReturnType<typeof anthropicFake>, files = instructionFiles, table = draftTable) =>
+  wire(COHORT0_ENV, async () => {}, keys, undefined, files, undefined, undefined, { A: 'mirror', B: 'correction' }, undefined, {
+    models: 'anthropic',
+    ruleIds,
+    send: f.send,
+    table,
+    floors,
+    inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
+    lens: () => '## 5. Q\n\nquestion\n',
+  });
+
+test("Cohort 0: D's line under the table's floors", async () => {
+  const run = async (line: string) => {
+    const f = anthropicFake(200, '{"splits":[]}', { input_tokens: 100, output_tokens: 10 }, { ...D_ANSWERS, D: JSON.stringify({ MP21: line }) });
+    const reply = await postAs(door0(f), COHORT0_KEY, '/mirror', { lang: 'en', dreams: ['a'] });
+    assert.equal(reply.statusCode, 200);
+    return { lines: JSON.parse(reply.body ?? '').lines, tasks: f.sent.map((x) => taskOf(x.body)).sort() };
+  };
+  const plain = await run('Did anything stay with you?');
+  assert.deepEqual(plain.lines, { MP21: 'Did anything stay with you?' });
+  assert.deepEqual(plain.tasks, ['A', 'D', 'D-check']);
+  for (const line of ['How was the session?', 'Say what I noticed?', 'What did it show us?', 'Say what it means?']) {
+    const held = await run(line);
+    assert.deepEqual(held.lines, { MP21: null }, line);
+    assert.deepEqual(held.tasks, ['A', 'D'], `${line}: never checked`);
+  }
+});
+
+test("Cohort 0: E's rounds are composed under the table's floors", async () => {
+  const files = () => [
+    ...instructionFiles(),
+    { name: '_recompose.md', text: 'again: {{broken_rules}}' },
+    { name: 'C-check.md', text: 'TASK C-check.' },
+    { name: 'E.md', text: `${markOf('_preface-composing.md')}\n\nTASK E.` },
+    { name: 'E-check.md', text: 'TASK E-check.' },
+  ];
+  const table = () =>
+    parseTable(
+      JSON.stringify({
+        steps: [entry('A'), entry('B'), entry('C', 'data', 'C-check'), entry('C-check', 'check'), entry('D', 'compose', 'D-check'), entry('D-check', 'check'), entry('E', 'compose', 'E-check'), entry('E-check', 'check')],
+      }),
+    );
+  const round = (question: string) =>
+    JSON.stringify({
+      previous: null,
+      acknowledgement: null,
+      round: { questions: [{ n: 1, kind: 'stood_out', anchor: null, question: 'What stood out to you most?' }, { n: 2, kind: 'detail', anchor: null, question }] },
+    });
+  const run = async (question: string) => {
+    const f = anthropicFake(200, '{}', { input_tokens: 100, output_tokens: 10 }, {
+      ...D_ANSWERS,
+      C: JSON.stringify({ images: [{ word: 'a door', dream: 1 }], shape: 'full' }),
+      'C-check': JSON.stringify({ missing: [] }),
+      E: round(question),
+      'E-check': JSON.stringify({ pass: true, broken: [] }),
+    });
+    const reply = await postAs(door0(f, files, table), COHORT0_KEY, '/opening', { lang: 'en', dreams: ['a door in the field'], turns: [], seed: 5 });
+    assert.equal(reply.statusCode, 200, question);
+    return JSON.parse(reply.body ?? '');
+  };
+  const control = await run('What was in the field?');
+  assert.equal(control.next.kind, 'round');
+  assert.equal(control.state.stop, null);
+  // Each floor, one word apiece: TECH3's added words, BEFORE_READINGS, PATTERN, FIRST_PERSON.
+  for (const question of ['What was the session like?', 'Was the field a symbol?', 'Was the field a pattern?', 'What was the field to me?']) {
+    const held = await run(question);
+    assert.deepEqual(held.next, { kind: 'readings' }, question);
+    assert.equal(held.state.stop, 'composition_failed', question);
+    assert.deepEqual(held.state.chosen, { word: 'a door', dream: 1 }, question);
+  }
 });
 
 test('Cohort 0, Anthropic failing: 502, its code logged, no words', async () => {
@@ -587,6 +675,7 @@ test('Cohort 0: an opening with no seed fails, nothing sent', async () => {
     ruleIds,
     send: f.send,
     table,
+    floors,
     inserts: () => readInserts(new URL('../instructions/', import.meta.url)),
     lens: () => '## 5. Q\n\nquestion\n',
   });
@@ -598,7 +687,7 @@ test('Cohort 0: an opening with no seed fails, nothing sent', async () => {
 // Head's message 66: the testers' server composes no question; the route answers marked placeholders and counts nothing.
 test('questions: the stand-in answers three marked placeholders, no model called', async () => {
   const door = wire({}, async () => {}, async () => KEY, undefined, () => []);
-  const body = { lang: 'en', dreams: ['A red door.'], readings: [{ lens: 0, text: 'A reading.', kind: 'reading' }], series: null, writes: ['w'], reflection: null };
+  const body = { lang: 'en', dreams: ['A red door.'], readings: [{ lens: 0, text: 'A reading.', kind: 'reading' }], writes: ['w'], reflection: null };
   const reply = await post(door, '/questions', body);
   assert.equal(reply.statusCode, 200);
   assert.deepEqual(JSON.parse(reply.body ?? ''), { questions: ['[STAND-IN · question 1]', '[STAND-IN · question 2]', '[STAND-IN · question 3]'], usage: [] });

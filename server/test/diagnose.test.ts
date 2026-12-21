@@ -20,21 +20,14 @@ test('the tally holds counts by id and code, no words', () => {
   t.hear({ check: 'exact', broken: ['grounding_span_not_in_its_dream'] });
   t.hear({ check: 'N-check', broken: ['N3', 'N9'] });
   t.hear({ check: 'N-check', broken: [] });
-  t.hear({ check: 'P-exact', broken: ['grounding_in_one_dream'] });
-  t.hear({ check: 'P-check', broken: ['P7', 'P1'] });
-  t.hear({ check: 'P-check', broken: ['P7'] });
   const out = t.flush();
   assert.deepEqual(out, {
     exact: 2,
     exactBy: { grounding_span_not_in_its_dream: 2 },
     nCheck: 2,
     nCheckBy: { N3: 1, N9: 1, unnamed: 1 },
-    pExact: 1,
-    pExactBy: { grounding_in_one_dream: 1 },
-    pCheck: 2,
-    pCheckBy: { P7: 2, P1: 1 },
   });
-  assert.deepEqual(t.flush(), { exact: 0, exactBy: {}, nCheck: 0, nCheckBy: {}, pExact: 0, pExactBy: {}, pCheck: 0, pCheckBy: {} }, 'flushed: it starts again');
+  assert.deepEqual(t.flush(), { exact: 0, exactBy: {}, nCheck: 0, nCheckBy: {} }, 'flushed: it starts again');
   assert.match(JSON.stringify(out), /^[\u0000-\u007f]*$/);
 });
 
@@ -60,10 +53,10 @@ test("setup A's checks on B's composers: only checks change", () => {
     assert.deepEqual(m.setups.B, e.role === 'check' ? e.setups.A : e.setups.B, e.id);
   }
   assert.ok(real.some((e) => e.role === 'check' && JSON.stringify(e.setups.A) !== JSON.stringify(e.setups.B)), 'the two setups differ for a check');
-  // B alone is the table as deployed: N-check, P-check and U-check on Opus as filed, U-unread-check on Haiku as filed
+  // B alone is the table as deployed: N-check and U-check on Opus as filed, U-unread-check on Haiku as filed
   // (the build overrides nothing since message 72), every other check as filed.
   const deployed = mixedTable(real, 'B');
-  for (const id of ['N-check', 'U-check', 'P-check']) {
+  for (const id of ['N-check', 'U-check']) {
     assert.equal(deployed.find((e) => e.id === id)?.setups.B.model, 'claude-opus-5-5', id);
   }
   assert.equal(deployed.find((e) => e.id === 'U-unread-check')?.setups.B.model, 'claude-haiku-5-5');

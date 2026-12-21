@@ -1,16 +1,19 @@
-// The opening's rounds, composed at run time (head's messages 65 and 66; steps.json, E and E-check; E.md): one app
+// The opening's rounds, composed at run time (head's messages 65, 66 and 73; steps.json, E and E-check; E.md): one app
 // turn is one round of up to three numbered questions, each with the kind E gave it, and the dreamer's one reply
 // to all of them. E reads the last reply (`previous`) and composes the next round in one answer; the build's own
 // exact checks read both, then E-check judges the round. A round that fails either is composed again once, told
 // the code of the exact rule it broke or "<id>: <clause>" for each rule E-check named (never the check's reason, never
 // a word of the night: R3); failing again, round one ends the questions, a later round ends the rounds.
 //
-// A program decides whether a round is asked, never E (E.md): round one always; round two and three only where the
-// reply is not one of the "nothing" words, E says it brought something new, at least one of its spans answers
-// beyond them, and E returned a round. After the last round's reply E is asked once more for `previous` alone.
-// Interpret Now never comes here: it is the phone's, and ends the rounds. Nothing is logged but numbers (R3).
+// A program decides whether a round is asked, never E (E.md): round one always, holding a "stood_out" question; round
+// two and three only where the reply is not one of the "nothing" words, E says it brought something new, at least one
+// of its spans answers beyond them, and E returned a round. After the last round's reply E is asked once more for
+// `previous` alone. Interpret Now never comes here: it is the phone's, and ends the rounds. The exact checks are the
+// table's pruned set: the spans and images verbatim, the anchors in their sources, the stood-out image an inventory
+// word, round one's stood-out question, the open door of a feeling, and the floors (BEFORE_READINGS, PATTERN, TECH3,
+// FIRST_PERSON). Nothing is logged but numbers (R3).
 import type { Call } from './models.ts';
-import { endsOnQuestion, firstPersonIn, firstSentence, isoDateIn, namesWord, outside, phraseOutside, plainLine, sentenceCount, sharesRun, speculationIn } from './exact.ts';
+import { firstPersonIn, outside, phraseOutside, speculationIn } from './exact.ts';
 import type { Image, Judged } from './opening-live.ts';
 import {
   type Asker,
@@ -24,7 +27,6 @@ import {
   brokenIds,
   recomposed,
   refusal,
-  wordCount,
 } from './orchestrate.ts';
 import type { Returning } from './returning.ts';
 import { type RuleIds, brokenLines } from './rule-ids.ts';
@@ -39,7 +41,7 @@ export type AnchorSource = (typeof ANCHOR_SOURCES)[number];
 export interface RoundQuestion {
   readonly n: number;
   readonly kind: QuestionKind;
-  readonly anchor: { readonly word: string; readonly source: AnchorSource };
+  readonly anchor: { readonly word: string; readonly source: AnchorSource } | null;
   readonly question: string;
 }
 
@@ -48,11 +50,6 @@ export interface Round {
   readonly questions: readonly RoundQuestion[];
   readonly acknowledgement: string | null;
 }
-
-/** The longest a question is, in words (steps.json, E's exact check). */
-export const QUESTION_WORDS = 30;
-/** The run of words a question's first sentence may not share with the telling (E's ECHO rule). */
-export const ECHO_RUN = 4;
 
 /**
  * The words of the program's list for "I don't know" (steps.json, E's `runs`, as the table files them), compared
@@ -69,46 +66,25 @@ export const isNothing = (text: string, nothing: readonly string[]): boolean => 
   return t !== '' && [...DONT_KNOW, ...nothing].some((w) => bare(w) === t);
 };
 
-/** The words a question and an acknowledgement never hold outside quotation marks (steps.json, E's exact check). */
-export const ROUND_BANNED: readonly string[] = Object.freeze([
-  'why',
-  'symbol',
-  'symbolise',
-  'symbolize',
-  'represents',
-  'archetype',
-  'concept',
-  'series',
-  'pattern',
-  'predict',
-  'predicted',
-]);
-
 /**
  * Why an answer of E's was refused, in the order of the rules: the word a second try is told (the code's own fixed
- * error text, steps.json "recomposition"), and its place, the number logged. Append only.
+ * error text, steps.json "recomposition"), and its place, the number logged. Append only (the retired rules of message
+ * 73 left it once, with their code).
  */
 export const E_FAILURES = [
   'not_the_output',
   'previous_not_whole',
   'span_not_in_the_reply',
   'new_image_not_in_the_reply',
+  'stood_out_image_not_in_the_inventory',
   'round_missing_or_not_allowed',
-  'not_three_numbered_questions',
+  'not_numbered_questions',
   'question_kind_not_known',
-  'question_too_long_or_not_one_question',
   'anchor_not_in_its_source',
-  'question_does_not_name_its_anchor',
+  'round_one_without_stood_out',
   'feeling_question_without_or_something_else',
-  'returning_question_wrong',
-  'more_than_one_danger_room',
-  'question_asked_before',
   'word_outside_quotation_marks',
   'first_person_outside_quotation_marks',
-  'acknowledgement_not_one_plain_sentence',
-  // Head's message 72 item 5, appended so no logged place moves.
-  'iso_date_in_text',
-  'question_echoes_the_telling',
 ] as const;
 
 /** What the rounds need besides the asker: the lists, the labels, the floor, the rules, the second try's file. */
@@ -117,9 +93,13 @@ export interface RoundsContext {
   readonly list: string;
   /** The traditions' labels, as the table files them. */
   readonly labels: readonly string[];
+  /** The words TECH3 adds to the founder's list ('session', 'sessions'; steps.json, floors). */
+  readonly listPlus?: readonly string[];
   /** The founder's "nothing" words (TECH·6), beside [DONT_KNOW]. */
   readonly nothing: readonly string[];
-  /** N's first-person floor: E's check says "as N's" (steps.json). */
+  /** The floors' words E's questions never hold outside a quotation beside the labels: BEFORE_READINGS and PATTERN. */
+  readonly banned: readonly string[];
+  /** FIRST_PERSON (steps.json, floors). */
   readonly firstPerson: FirstPerson;
   /** E's built system prompt, the rules E-check is given. */
   readonly rules: string;
@@ -132,7 +112,6 @@ export interface RoundInput {
   /** The rounds asked and answered tonight, in order. */
   readonly rounds: readonly RoundTurn[];
   readonly images: readonly Image[] | null;
-  readonly shape: string | null;
   readonly returning: readonly Returning[];
 }
 
@@ -154,11 +133,10 @@ export const NOTHING_JUDGED: Judged = Object.freeze({
   asked: null,
   thanked: false,
   brought: false,
-  asking: null,
+  standOut: null,
 });
 
 const numbered = (dreams: readonly string[]) => dreams.map((text, i) => ({ dream: i + 1, text }));
-const hasDate = (text: string, dates: readonly string[]): boolean => dates.some((d) => text.includes(d));
 
 /** E's answer read: the judgement, the spans that answered, the acknowledgement and the round; or why it was refused (a place in E_FAILURES). */
 interface Read {
@@ -171,12 +149,13 @@ interface Read {
 type Refusal = { readonly why: number };
 const no = (code: (typeof E_FAILURES)[number]): Refusal => ({ why: E_FAILURES.indexOf(code) });
 
-/** One try's answer, read by the exact rules; null where it is not the output (the round ends there). */
+const PREVIOUS_KEYS = 'answers,asked_about_dream,asked_what_app_is,association_image,brought_something_new,new_association,new_images,stood_out_image,thanked';
+
+/** One try's answer, read by the exact rules; or why it was refused (the round ends there where it is not the output). */
 function read(a: Record<string, unknown>, input: RoundInput, ctx: RoundsContext, nextN: number | null): Read | Refusal {
   if (keysOf(a) !== 'acknowledgement,previous,round') return no('not_the_output');
   const last = input.rounds.at(-1) ?? null;
   const reply = last?.answer ?? null;
-  const inventory = (input.images ?? []).map((i) => i.word);
 
   // E's reading of the last reply.
   let judged: Judged | null = null;
@@ -185,21 +164,15 @@ function read(a: Record<string, unknown>, input: RoundInput, ctx: RoundsContext,
   if (reply === null || last === null) {
     if (p !== null) return no('previous_not_whole');
   } else {
-    if (!isRecord(p) || keysOf(p) !== 'answers,asked_about_dream,asked_what_app_is,association_image,brought_something_new,new_association,new_images,thanked') {
-      return no('previous_not_whole');
-    }
+    if (!isRecord(p) || keysOf(p) !== PREVIOUS_KEYS) return no('previous_not_whole');
     const answers = p['answers'];
     if (!Array.isArray(answers) || answers.length !== last.questions.length) return no('previous_not_whole');
-    let asking: string | null = null;
     for (const [i, x] of answers.entries()) {
       if (!isRecord(x) || keysOf(x) !== 'n,span' || x['n'] !== i + 1) return no('previous_not_whole');
       const span = x['span'];
       if (span !== null && !filled(span)) return no('previous_not_whole');
       if (span !== null && !occursIn(span, reply)) return no('span_not_in_the_reply');
-      if (span !== null && !isNothing(span, ctx.nothing)) {
-        beyond = true;
-        if (asking === null && last.questions[i]?.kind === 'asking') asking = span;
-      }
+      if (span !== null && !isNothing(span, ctx.nothing)) beyond = true;
     }
     const list = p['new_images'];
     if (!Array.isArray(list)) return no('previous_not_whole');
@@ -216,7 +189,16 @@ function read(a: Record<string, unknown>, input: RoundInput, ctx: RoundsContext,
     }
     if (image !== null && !filled(image)) return no('previous_not_whole');
     if (asked !== null && (!filled(asked) || !occursIn(asked, reply))) return no('previous_not_whole');
-    judged = { newImages, association, associationImage: image, asked, thanked, brought, asking };
+    // The stood-out image, when given, is an inventory word in its dream (the inventory, and what this reply added).
+    const stood = p['stood_out_image'];
+    let standOut: Image | null = null;
+    if (stood !== null) {
+      if (!isRecord(stood) || keysOf(stood) !== 'dream,word' || !filled(stood['word']) || !Number.isInteger(stood['dream'])) return no('previous_not_whole');
+      const there = [...(input.images ?? []), ...newImages].find((i) => i.dream === stood['dream'] && i.word.toLowerCase() === (stood['word'] as string).toLowerCase());
+      if (there === undefined) return no('stood_out_image_not_in_the_inventory');
+      standOut = there;
+    }
+    judged = { newImages, association, associationImage: image, asked, thanked, brought, standOut };
   }
 
   // Whether a round is to be asked after this reply: the program's rules (round one always; later ones where E says
@@ -228,21 +210,27 @@ function read(a: Record<string, unknown>, input: RoundInput, ctx: RoundsContext,
     return { judged, beyond, acknowledgement: null, questions: null };
   }
 
-  // The acknowledgement: null, or one sentence with no question mark, under the questions' floors.
-  const ack = a['acknowledgement'];
+  // The floors a question and an acknowledgement hold outside quotation marks (steps.json, floors): TECH·3 (the
+  // night's words), every tradition's label and the words before the readings, the picture and pattern words, and the
+  // first person; a floor word that is one of tonight's images is exempt.
   const tonight = [...input.dreams, ...input.rounds.map((r) => r.answer)];
-  const floors = (text: string, exempt: readonly string[]): 'word' | 'person' | null => {
+  const inventory = [...(input.images ?? []), ...(judged?.newImages ?? [])].map((i) => i.word);
+  const floors = (text: string): 'word' | 'person' | null => {
     const own = outside(text);
-    if (holdsListWord(own, ctx.list) || phraseOutside(text, ctx.labels, tonight) !== null || speculationIn(text, ROUND_BANNED)) return 'word';
-    return firstPersonIn(text, ctx.firstPerson, exempt) === null ? null : 'person';
+    if (holdsListWord(own, ctx.list) || phraseOutside(text, ctx.labels, tonight) !== null || speculationIn(text, ctx.banned)) return 'word';
+    return firstPersonIn(text, ctx.firstPerson, inventory) === null ? null : 'person';
   };
-  const brought = [...inventory, ...(judged?.newImages.map((i) => i.word) ?? [])];
-  if (typeof ack === 'string' && isoDateIn(ack)) return no('iso_date_in_text');
+  const refusedBy = (text: string): Refusal | null => {
+    const f = floors(text);
+    return f === 'word' ? no('word_outside_quotation_marks') : f === 'person' ? no('first_person_outside_quotation_marks') : null;
+  };
+
+  // The acknowledgement: null, or a sentence under the same floors (its form is no longer checked).
+  const ack = a['acknowledgement'];
   if (ack !== null) {
-    if (!filled(ack) || sentenceCount(ack) !== 1 || ack.includes('?')) return no('acknowledgement_not_one_plain_sentence');
-    const f = floors(ack, brought);
-    if (f === 'word') return no('word_outside_quotation_marks');
-    if (f === 'person') return no('first_person_outside_quotation_marks');
+    if (!filled(ack)) return no('not_the_output');
+    const bad = refusedBy(ack);
+    if (bad !== null) return bad;
   }
 
   // The round: required for round one, null only after it; only where one is to be asked is it read whole.
@@ -251,53 +239,40 @@ function read(a: Record<string, unknown>, input: RoundInput, ctx: RoundsContext,
     if (last === null) return no('round_missing_or_not_allowed');
     return { judged, beyond, acknowledgement: null, questions: null };
   }
-  if (!isRecord(round) || keysOf(round) !== 'questions' || !Array.isArray(round['questions'])) return no('not_three_numbered_questions');
+  if (!isRecord(round) || keysOf(round) !== 'questions' || !Array.isArray(round['questions'])) return no('not_numbered_questions');
   const list = round['questions'] as unknown[];
-  if (list.length !== ROUND_QUESTIONS) return no('not_three_numbered_questions');
-  const asked = input.rounds.flatMap((r) => r.questions.map((q) => plainLine(q.question)));
+  if (list.length < 1 || list.length > ROUND_QUESTIONS) return no('not_numbered_questions');
   const questions: RoundQuestion[] = [];
   for (const [i, x] of list.entries()) {
-    if (!isRecord(x) || keysOf(x) !== 'anchor,kind,n,question' || x['n'] !== i + 1) return no('not_three_numbered_questions');
+    if (!isRecord(x) || keysOf(x) !== 'anchor,kind,n,question' || x['n'] !== i + 1) return no('not_numbered_questions');
     const { kind, anchor, question } = x;
     if (!(QUESTION_KINDS as readonly unknown[]).includes(kind)) return no('question_kind_not_known');
-    if (!filled(question) || !isRecord(anchor) || keysOf(anchor) !== 'source,word' || !filled(anchor['word'])) return no('not_three_numbered_questions');
-    if (!(ANCHOR_SOURCES as readonly unknown[]).includes(anchor['source'])) return no('not_three_numbered_questions');
-    const source = anchor['source'] as AnchorSource;
-    const word = anchor['word'];
-    if (sentenceCount(question) > 2 || !endsOnQuestion(question) || (question.match(/\?/g) ?? []).length !== 1 || wordCount(question) > QUESTION_WORDS) {
-      return no('question_too_long_or_not_one_question');
+    if (!filled(question)) return no('not_numbered_questions');
+    // The anchor, when given, is the dreamer's own word, found letter for letter where it says it came from.
+    let held: RoundQuestion['anchor'] = null;
+    if (anchor !== null) {
+      if (!isRecord(anchor) || keysOf(anchor) !== 'source,word' || !filled(anchor['word'])) return no('not_numbered_questions');
+      if (!(ANCHOR_SOURCES as readonly unknown[]).includes(anchor['source'])) return no('not_numbered_questions');
+      const source = anchor['source'] as AnchorSource;
+      const word = anchor['word'];
+      const found =
+        source === 'returning'
+          ? input.returning.some((r) => r.word.toLowerCase() === word.toLowerCase())
+          : source === 'answer'
+            ? input.rounds.some((r) => occursIn(word, r.answer))
+            : input.dreams.some((d) => occursIn(word, d));
+      if (!found) return no('anchor_not_in_its_source');
+      held = { word, source };
     }
-    // The anchor is the dreamer's own word, found letter for letter where it says it came from.
-    const found =
-      source === 'returning'
-        ? input.returning.some((r) => r.word.toLowerCase() === word.toLowerCase())
-        : source === 'answer'
-          ? input.rounds.some((r) => occursIn(word, r.answer))
-          : input.dreams.some((d) => occursIn(word, d));
-    if (!found) return no('anchor_not_in_its_source');
     const k = kind as QuestionKind;
-    if (['figure', 'detail', 'image', 'returning', 'bridge'].includes(k) && !namesWord(question, word)) return no('question_does_not_name_its_anchor');
     if (k === 'feeling' && !/or something else/i.test(question)) return no('feeling_question_without_or_something_else');
-    if (k === 'returning') {
-      const item = input.returning.find((r) => r.word.toLowerCase() === word.toLowerCase());
-      if (source !== 'returning' || item === undefined || !namesWord(question, item.word) || !hasDate(question, item.dates)) return no('returning_question_wrong');
-    } else if (source === 'returning') {
-      return no('returning_question_wrong');
-    }
-    if (isoDateIn(question)) return no('iso_date_in_text');
-    // Any question that carries a word the phone matched carries one of its dates exactly as given (E's exact check).
-    if (input.returning.some((r) => namesWord(question, r.word) && !hasDate(question, r.dates))) return no('returning_question_wrong');
-    // ECHO (message 33, proxy for E28): of two sentences, the first shares no run of four words with the telling.
-    if (sentenceCount(question) === 2 && sharesRun(firstSentence(question), tonight, ECHO_RUN)) return no('question_echoes_the_telling');
-    if (asked.includes(plainLine(question))) return no('question_asked_before');
-    asked.push(plainLine(question));
-    const f = floors(question, brought);
-    if (f === 'word') return no('word_outside_quotation_marks');
-    if (f === 'person') return no('first_person_outside_quotation_marks');
-    questions.push({ n: i + 1, kind: k, anchor: { word, source }, question });
+    const bad = refusedBy(question);
+    if (bad !== null) return bad;
+    questions.push({ n: i + 1, kind: k, anchor: held, question });
   }
-  if (questions.filter((q) => q.kind === 'danger_room').length > 1) return no('more_than_one_danger_room');
-  return { judged, beyond, acknowledgement: ack, questions };
+  // Round one holds the question of what stood out (E.md; the painting's image is chosen from its answer).
+  if (last === null && !questions.some((q) => q.kind === 'stood_out')) return no('round_one_without_stood_out');
+  return { judged, beyond, acknowledgement: typeof ack === 'string' ? ack : null, questions };
 }
 
 const refused = (x: Read | Refusal): x is Refusal => 'why' in x;
@@ -316,10 +291,8 @@ export async function composeRound(ask: Asker, input: RoundInput, ctx: RoundsCon
   if (last !== null && isNothing(last.answer, ctx.nothing)) return { judged: NOTHING_JUDGED, round: null, failed: false };
 
   const words = JSON.stringify({
-    round_number: nextN,
     account: numbered(input.dreams),
     inventory: input.images ?? [],
-    shape: input.shape,
     returning: input.returning,
     earlier_rounds: input.rounds.map((r) => ({ questions: r.questions, acknowledgement: r.acknowledgement, answer: r.answer })),
     last_reply: last?.answer ?? null,

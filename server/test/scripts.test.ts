@@ -271,8 +271,9 @@ test("known-bad: each check's verdict, read strictly", () => {
   assert.equal(rejects('D-check', 'not json'), false);
   assert.equal(rejects('C-check', JSON.stringify({ missing: [{ word: 'w', dream: 1 }] })), true);
   assert.equal(rejects('C-check', JSON.stringify({ missing: [] })), false);
-  assert.equal(rejects('G-check', JSON.stringify({ fail: [{}] })), true);
-  assert.equal(rejects('I-check', JSON.stringify({ should_hold: true, pass: true, broken: [] })), true);
+  // G-check and I-check retired with their steps (head's message 73): no verdict is read for them.
+  assert.equal(rejects('G-check', JSON.stringify({ fail: [{}] })), false);
+  assert.equal(rejects('I-check', JSON.stringify({ should_hold: true, pass: true, broken: [] })), false);
 });
 
 // D179: the setups, Draft 2's cases and the runner's Anthropic way, against

@@ -19,14 +19,16 @@ import { safeLog } from './safe-log.ts';
  * reflection's and every check's, so a call is given only its own files. A
  * and B are the mirror's and the correction's. They come after the others, so
  * no logged place moves; the names above them stay the places the routes call
- * until the orchestration calls the letters.
+ * until the orchestration calls the letters. At the pruned set (head's messages 73 and 74) F, G, I, L, O, P, Q and
+ * their checks left the list with their code: the places after them moved once, and a log from before that cannot be
+ * read against the places now (the places are the table's own order).
  */
 export const LETTER_STEPS = [
-  'C', 'D', 'E', 'F', 'G', 'I', 'J',
-  'K', 'L', 'N', 'O', 'P', 'Q',
+  'C', 'D', 'E', 'J',
+  'K', 'N',
   'W',
   'U-read', 'U-unread',
-  'C-check', 'D-check', 'E-check', 'G-check', 'I-check', 'L-check', 'N-check', 'P-check', 'Q-check', 'U-check',
+  'C-check', 'D-check', 'E-check', 'N-check', 'U-check',
   // Added last, so no logged place moves (head's message 54).
   'K-check',
   // The unread night's reflection check (head's message 63).

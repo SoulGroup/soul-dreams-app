@@ -14,28 +14,24 @@
 // by id and clause (message 63). The press (Q) waits
 // for TECH·5's additions and the series question (X) for the recurrence, so the band
 // carries neither. Nothing is logged but codes and numbers (R3).
-import { afterYour, firstPersonIn, isoDateIn, namedBy, namesWord, sameLabel, speculationIn, unfoundQuote } from './exact.ts';
+// The readings composed at run time (the plan's Task 11 and Part 9; Lens Practice Draft 11 §3, §4, §6, §7;
+// head's messages 54 and 73): K's ranking of all twelve traditions by fit over the inventory's images, checked by
+// its exact check and by K-check; the order by degree with ties by the night's seed; the top three composed at once
+// (one N each), and a place lost replaced by the next of the order, to a ceiling of six; each N's span and floors
+// checked, then N-check, composed again once. The markers, the chain, the depth score, the seeded second paragraph,
+// the divergence (O) and the arc (P) retired at message 73. N answers a hidden grounding, checked against the night
+// and never shown; the image's word stands in the text, the floors hold outside quotation marks, and a second try
+// is told the rules it broke by id and clause (message 63). Nothing is logged but codes and numbers (R3).
+import { afterYour, firstPersonIn, namesWord, outside, sameLabel, speculationIn, unfoundQuote } from './exact.ts';
 import { KEPT_FAILURES, type KeptFloors, keptFailure } from './kept-check.ts';
 import type { Inserts } from './instructions.ts';
 import type { Call } from './models.ts';
-import {
-  chainOrder,
-  depthScore,
-  freshState,
-  type Image,
-  type Marker,
-  placeMarkers,
-  returned,
-  type State,
-  unresolved,
-} from './opening-live.ts';
+import { chosenImage, freshState, type Image, type State } from './opening-live.ts';
 import { roundsOf } from './turns.ts';
 import { CAP, FITS, type ImageRef, orderByFit, type Outcome, parseRanking, type Ranked, walk } from './selection.ts';
 import {
   type Asker,
-  type Check,
   brokenIds,
-  checked,
   filled,
   isRecord,
   keysOf,
@@ -46,12 +42,11 @@ import {
   refusal,
   run,
   seeded,
-  wordCount,
 } from './orchestrate.ts';
 import type { Band, ReadingRequest } from './reading.ts';
 import { type RuleIds, brokenLines } from './rule-ids.ts';
 import { safeLog } from './safe-log.ts';
-import type { FirstPerson } from './steps-table.ts';
+import type { Floors } from './steps-table.ts';
 
 /**
  * Where the Dev diagnosis listens (head's message 58 item 3): each try that failed, by the check that refused it and
@@ -60,8 +55,8 @@ import type { FirstPerson } from './steps-table.ts';
  * Nothing is recorded or logged from here.
  */
 export interface ReadingEvent {
-  /** The build's own check of N ('exact') or of P ('P-exact'), or the model check of N ('N-check') or of P ('P-check'). */
-  readonly check: 'exact' | 'N-check' | 'P-exact' | 'P-check';
+  /** The build's own check of N ('exact'), or the model check of N ('N-check'). */
+  readonly check: 'exact' | 'N-check';
   /** The code of the build's own check that failed, or the rule ids the model check named. */
   readonly broken: readonly string[];
   /** The model check's reasons, with the ids they came with (Dev only, invented nights; message 63). */
@@ -80,10 +75,12 @@ export const readingObserver: { current: ((event: ReadingEvent) => void) | null 
 export interface LiveReading {
   readonly lens: number;
   readonly text: string;
-  readonly kind: 'reading' | 'arc';
+  readonly kind: 'reading';
   readonly why: null;
-  /** The dream the reading is about, counted from 0 (its first paragraph's); a reading only, never the arc (head's message 65). */
+  /** The dream the reading is about, counted from 0 (its grounding's, which is its image's). */
   readonly dream?: number;
+  /** The names of the concepts the reading listed: hidden, never shown; the phone keeps them for V's floor (message 73). */
+  readonly concepts: readonly string[];
 }
 
 /** What the readings need besides the asker: the inserts, a lens file's text, an entry's built prompt (the checks' rules). */
@@ -91,19 +88,12 @@ export interface ReadingContext {
   readonly inserts: Inserts;
   readonly lensText: (file: string) => string;
   readonly rulesOf: (id: string) => string;
-  /** The phrases a reading may not hold outside a quotation (the sentence of N's file); none where not given. */
-  readonly speculation?: readonly string[];
-  /** The first-person floor of the table's N entry and of its P entry; none where not given. */
-  readonly firstPerson: { readonly reading: FirstPerson; readonly arc: FirstPerson };
+  /** The table's floors (steps.json, floors): N holds FIRST_PERSON, PICTURE, RANKING, QUESTION and, with kept words, REMEMBERING. */
+  readonly floors: Pick<Floors, 'firstPerson' | 'picture' | 'ranking' | 'remembering' | 'rememberingN'>;
   /** What a second try is told (message 63): _recompose.md and the ids and clauses of the checks. */
   readonly recompose: { readonly file: string; readonly rules: RuleIds };
-  /** The phrases N's exact check forbids as a closing disclaimer (read from the table); none where not given. */
-  readonly disclaimer?: readonly string[];
-  /**
-   * The kept-words files and floors (head's message 72): N-kept-words.md appended after N's system, N-check-kept-words.md
-   * appended to N-check's rules, both only where the request carried kept words; the table's phrases.
-   */
-  readonly kept?: { readonly instruction: string; readonly rules: string; readonly floors: KeptFloors };
+  /** The kept-words files (head's message 72): N-kept-words.md appended after N's system, N-check-kept-words.md after N-check's rules, both only where the request carried kept words. */
+  readonly kept?: { readonly instruction: string; readonly rules: string };
 }
 
 /** A lens's sections 3 and 4, its account of a dream and its vocabulary (the checks' fixed block). */
@@ -142,48 +132,24 @@ export function sectionFive(text: string): string {
 /** The checks N's answer may fail, by code (head's message 50, item 16): what a second composition is told. */
 export const N_FAILURES = [
   'not_the_output',
-  'grounding_dream_not_in_the_night',
-  'grounding_span_over_ten_words',
+  'grounding_dream_not_the_images',
   'grounding_span_not_in_its_dream',
-  'paragraph_dream_not_in_the_night',
-  'paragraph_span_not_in_its_dream',
-  'paragraphs_over_the_budget',
+  'grounding_span_not_inside_the_image',
   'reading_without_a_paragraph',
-  // Head's message 54: a weaker fit holds one paragraph, in its image's dream; no phrase of the floor outside a quotation.
-  'weaker_fit_not_one_paragraph',
-  'speculation_outside_a_quotation',
-  // Head's message 63: the image's word in its paragraph, the words in quotation marks the night's, the first-person floor.
-  'image_not_named_in_its_paragraph',
+  'sources_not_empty',
+  'image_not_named_in_the_text',
   'quotation_not_in_the_account',
+  'question_outside_a_quotation',
   'first_person_outside_a_quotation',
-  // Head's messages 63 and 64: the concepts the reading lists.
+  'picture_outside_a_quotation',
+  'ranking_outside_a_quotation',
   'concept_name_not_in_the_text',
   'concept_after_your',
   'concept_tradition_not_this_lens',
-  'weaker_fit_over_one_concept',
-  // Head's message 72: no closing disclaimer, no ISO date, a returning entry the phone's own, and the kept words' checks.
-  'disclaimer_outside_a_quotation',
-  'iso_date_in_text',
-  'returning_not_the_phones_or_not_in_the_text',
+  'returning_not_the_phones',
   ...KEPT_FAILURES,
 ] as const;
 export type NFailure = (typeof N_FAILURES)[number];
-
-/** The checks P's answer may fail, by code, as N's (message 63): what a second composition is told. */
-export const P_FAILURES = [
-  'not_the_output',
-  'grounding_span_not_in_its_dream',
-  'grounding_in_one_dream',
-  'images_not_named_from_two_dreams',
-  'quotation_not_in_the_night',
-  'first_person_outside_a_quotation',
-  'speculation_outside_a_quotation',
-  // Head's messages 63 and 64: the concepts the arc lists.
-  'concept_name_not_in_the_text',
-  'concept_after_your',
-  'concept_tradition_not_this_lens',
-] as const;
-type PFailure = (typeof P_FAILURES)[number];
 
 /** A concept a text lists: its tradition's label and its name (hidden: never shown). */
 interface Concept {
@@ -195,7 +161,9 @@ interface Block {
   /** The tradition that spoke it. */
   readonly label: string;
   readonly concepts: readonly Concept[];
-  readonly paragraphs: readonly { readonly dream: number; readonly text: string }[];
+  readonly paragraphs: readonly { readonly text: string }[];
+  /** The dream the reading's grounding stands in, from 1: the screen's label. */
+  readonly dream: number;
   /** Whether it was composed as a weaker fit (N-check is told). */
   readonly weak: boolean;
 }
@@ -218,7 +186,7 @@ export async function readLive(
   ask: Asker,
   request: ReadingRequest & { readonly state?: State },
   ctx: ReadingContext,
-): Promise<{ readings: LiveReading[]; band: Band; usage: Call[]; second: number | null }> {
+): Promise<{ readings: LiveReading[]; band: Band; usage: Call[] }> {
   const started = Date.now();
   const usage: Call[] = [];
   const turns = request.turns ?? [];
@@ -226,44 +194,33 @@ export async function readLive(
   // The night's seed, from the phone (head's message 50, item 5).
   const seed = request.seed;
   if (seed === undefined) throw new Error('no-seed');
-  const night = { lang: request.lang, dreams, turns, seed };
-  let state = request.state ?? freshState();
-  const { lenses, budget, nothing } = ctx.inserts;
+  const state = request.state ?? freshState();
+  const { lenses } = ctx.inserts;
   const labels = lenses.map((l) => l.label);
   const band: Band = { press: null, series: null };
 
-  // Interpret Now came before the markers: they are read now, from what exists.
-  if (state.markers === null) state = { ...state, markers: await placeMarkers(ask, night, state, usage) };
-  const markers: readonly Marker[] = state.markers === 'failed' ? [] : (state.markers as readonly Marker[]);
+  // The inventory is what K chooses from and what N names (steps.json, C). With no image at all K is not called and
+  // there are no readings: the close comes as on a night with no image (K's rule_after (0)). Interpret Now came
+  // before the opening ended: the readings stand on the inventory as it is.
   const images = state.images ?? [];
-  // No question asks what stood out any longer (message 65): nothing is pointed at; the chain narrows by what returned.
-  const order = chainOrder(markers, [], returned(images, turns, state.anchors), seed);
-  // With no marker and no stood-out image the chain's seeded tie picks among the inventory's images, and that
-  // is the chosen image (head's message 57); with no inventory there is none, and no tradition can stand on a
-  // recorded image: the order exhausts into a night with no reading (C154-I item 3).
-  const found = order.length > 0 ? order : chainOrder([], images, [], seed);
-  const chosen = state.chosen !== null && found.some((i) => same(i, state.chosen as Image)) ? state.chosen : (found[0] ?? null);
-  const chain = chosen === null ? found : [chosen, ...found.filter((i) => !same(i, chosen))];
-  const score = depthScore(state, nothing);
-  const spend = budget[String(score) as '1'];
-  const evidenced = (m: Marker) => ({ marker: m.marker, evidence: dreams.some((d) => occursIn(m.evidence, d)) ? m.evidence : '' });
+  // The image a tradition that fits nothing reads: the one that stood out, else the seed's pick (rule_after (7)).
+  const chosen = state.chosen !== null && images.some((i) => same(i, state.chosen as Image)) ? state.chosen : chosenImage(images, state.judged, seed);
   const answers = roundsOf(turns).map((r) => r.answer);
   const sources = [...dreams, ...answers];
 
   // K: all twelve traditions ranked by fit (rule_after (1)): an entry failing the exact check, or K-check, is none.
   let entries: Ranked[] = labels.map((label) => ({ label, fit: 'none', image: null, evidence: [], needs: [] }));
-  if (chain.length > 0) {
+  if (images.length > 0) {
     const ran = await run(ask, {
       id: 'K',
       words: JSON.stringify({
-        candidates: chain.map((i) => ({ word: i.word, dream: i.dream, markers: markers.filter((m) => same(m, i)).map(evidenced) })),
-        stood_out: [],
+        inventory: numbered(dreams).map(({ dream }) => ({ dream, images: images.filter((i) => i.dream === dream).map((i) => i.word) })),
         account: numbered(dreams),
         answers,
       }),
       blocks: [lenses.map((l) => `${l.label}\n\n${sectionFive(ctx.lensText(l.file))}`).join('\n\n')],
       tries: 2,
-      parse: (a) => parseRanking(a, labels, chain.map((i): ImageRef => ({ word: i.word, dream: i.dream })), sources),
+      parse: (a) => parseRanking(a, labels, images.map((i): ImageRef => ({ word: i.word, dream: i.dream })), sources),
     });
     usage.push(...ran.calls);
     if (ran.value === null) throw new Error('reading-unreadable');
@@ -308,107 +265,83 @@ export async function readLive(
     safeLog('rankingRead', [...fitCounts(entries), ran.value.demoted, droppedByCheck, checkRan]);
   }
   const ranked = orderByFit(entries, seed);
-  // The night's record, as numbers (rule_after (11)): each tradition's place in the order, then its degree;
+  // The night's record, as numbers (rule_after (13)): each tradition's place in the order, then its degree;
   // never shown, never counted across nights.
   safeLog('readingOrder', [...ranked.map((e) => labels.indexOf(e.label)), ...ranked.map((e) => FITS.indexOf(e.fit))]);
 
-  // A weaker fit (rule_after (7)): little, none, and any replacement (a place beyond the three offered).
+  // A weaker fit (rule_after (8)): little, none, and any replacement (a place beyond the three offered).
   const weaker = (index: number): boolean => index >= CAP || (ranked[index] as Ranked).fit === 'little' || (ranked[index] as Ranked).fit === 'none';
-  // The second paragraph (score 4 and 5; rule_after (8)): the seeded draw among the three offered that are in the
-  // full shape; none if none is. Recorded in the result where that tradition shows.
-  const full = ranked.slice(0, CAP).filter((_, i) => !weaker(i)).map((e) => e.label).sort();
-  const second = score >= 4 ? (seeded(full, seed + 4)[0] ?? null) : null;
-  safeLog('readingPlan', [score, unresolved(markers).length, chain.length, second === null ? -1 : labels.indexOf(second), ranked.slice(0, CAP).filter((_, i) => weaker(i)).length]);
+  safeLog('readingPlan', [images.length, ranked.slice(0, CAP).filter((_, i) => weaker(i)).length]);
 
-  // N, its span checked by the server, then N-check, composed again once.
-  const unresolvedByDream = numbered(dreams).map(({ dream }) => ({
-    dream,
-    images: chain.filter((i) => i.dream === dream).map((i) => ({ word: i.word, markers: markers.filter((m) => same(m, i)).map(evidenced) })),
-  }));
   // N-check is given the reading's concepts and, as its fixed user block, the tradition's sections 3 and 4 (message 63).
   const accountOf = (label: string): string => {
     const file = lenses.find((l) => l.label === label)?.file;
     if (file === undefined) throw new Error('no-lens');
     return `${label}\n\n${sectionsThreeFour(ctx.lensText(file))}`;
   };
-  const nCheck: Check<Block> = {
-    id: 'N-check',
-    words: (b) =>
-      JSON.stringify({
-        account: numbered(dreams),
-        weaker_fit: b.weak,
-        concepts: b.concepts,
-        block: { paragraphs: b.paragraphs.map((p) => p.text) },
-        rules: keptOn ? ctx.rulesOf('N') + ctx.kept.rules : ctx.rulesOf('N'),
-        ...(keptOn ? { kept } : {}),
-      }),
-    more: (b) => ({ blocks: [accountOf(b.label)] }),
-    passes: passOf,
-  };
-  const floor = ctx.speculation ?? [];
-  const inventory = images.map((i) => i.word);
-  // Kept words (message 72): only N and N-check are given them, only where the request carried some and the files came.
+  // Kept words (message 72): only N and N-check (and U-read and V) are given them, only where the request carried
+  // some and the files came.
   const kept = request.kept;
   const keptOn = kept.length > 0 && ctx.kept !== undefined;
   const returning = request.returning ?? [];
-  // N's answer checked as Lens Practice §4.2 asks (the hidden grounding, at two levels) and as message 63 asks: the
-  // block, or the code of the check it failed, which is all a second composition is told (the rule broken, never the
-  // dreamer's words). The spans are never required in the text (D199); a weaker fit holds one paragraph in its image's
-  // dream; the image's word stands in the paragraph of the grounding's dream; the words set in quotation marks are the
-  // account's; no phrase of the floor and no first-person word stands outside a quotation, an inventory word excepted.
-  const checkBlock = (a: Record<string, unknown>, label: string, may: boolean, weak: boolean, image: Image, carried: readonly Marker[]): Block | NFailure => {
-    if (keysOf(a) !== 'concepts,grounding,kept_quotes,paragraphs,returning') return 'not_the_output';
+  const nCheck = (b: Block): string =>
+    JSON.stringify({
+      account: numbered(dreams),
+      weaker_fit: b.weak,
+      returning,
+      concepts: b.concepts,
+      block: { paragraphs: b.paragraphs.map((p) => p.text) },
+      rules: keptOn ? ctx.rulesOf('N') + ctx.kept?.rules : ctx.rulesOf('N'),
+      ...(keptOn ? { kept } : {}),
+    });
+  const inventory = images.map((i) => i.word);
+  const keptFloors: KeptFloors = { never: [...ctx.floors.remembering, ...ctx.floors.rememberingN] };
+  // N's answer checked as steps.json asks (its exact check, the pruned set): the hidden grounding (never shown, never
+  // required in the text), the image's word in the text, the words in quotation marks the account's, the floors outside
+  // quotation marks (QUESTION, RANKING, PICTURE, YOUR_CONCEPT, FIRST_PERSON, and REMEMBERING with kept words), the
+  // concepts the reading lists, what returns the phone's own and the kept words. The block, or the code of the check
+  // it failed, which is all a second composition is told (the rule broken, never the dreamer's words).
+  const checkBlock = (a: Record<string, unknown>, label: string, weak: boolean, image: Image): Block | NFailure => {
+    if (keysOf(a) !== 'concepts,grounding,kept_quotes,paragraphs,returning,sources') return 'not_the_output';
     const grounding = a['grounding'];
-    if (!isRecord(grounding) || keysOf(grounding) !== 'dream,marker,span') return 'not_the_output';
-    const { dream, span, marker } = grounding;
-    if (!Number.isInteger(dream) || (dream as number) < 1 || (dream as number) > dreams.length) return 'grounding_dream_not_in_the_night';
-    if (!filled(span) || wordCount(span) > 10) return 'grounding_span_over_ten_words';
-    if (!occursIn(span, dreams[(dream as number) - 1] ?? '')) return 'grounding_span_not_in_its_dream';
-    // The marker is one the image carries, or null only where it carries none (steps.json, N's exact_check).
-    const markerOk = marker === null ? carried.length === 0 : carried.some((m) => m.marker === marker);
-    if (!markerOk) return 'not_the_output';
+    if (!isRecord(grounding) || keysOf(grounding) !== 'dream,span') return 'not_the_output';
+    const { dream, span } = grounding;
+    if (dream !== image.dream) return 'grounding_dream_not_the_images';
+    if (!filled(span)) return 'not_the_output';
+    if (!occursIn(span, dreams[image.dream - 1] ?? '')) return 'grounding_span_not_in_its_dream';
+    if (!occursIn(span, image.word)) return 'grounding_span_not_inside_the_image';
     const list = a['paragraphs'];
     if (!Array.isArray(list)) return 'not_the_output';
-    const paragraphs: { dream: number; text: string }[] = [];
+    const paragraphs: { text: string }[] = [];
     for (const p of list) {
-      if (!isRecord(p) || keysOf(p) !== 'dream,span,text' || !filled(p['span']) || !filled(p['text'])) return 'not_the_output';
-      const d = p['dream'];
-      if (!Number.isInteger(d) || (d as number) < 1 || (d as number) > dreams.length) return 'paragraph_dream_not_in_the_night';
-      if (!occursIn(p['span'], dreams[(d as number) - 1] ?? '')) return 'paragraph_span_not_in_its_dream';
-      const here = paragraphs.filter((x) => x.dream === d).length;
-      if (here >= (may && d === image.dream ? 2 : 1)) return 'paragraphs_over_the_budget';
-      paragraphs.push({ dream: d as number, text: p['text'] as string });
+      if (!isRecord(p) || keysOf(p) !== 'text' || !filled(p['text'])) return 'not_the_output';
+      paragraphs.push({ text: p['text'] });
     }
     if (paragraphs.length === 0) return 'reading_without_a_paragraph';
-    if (weak && (paragraphs.length !== 1 || paragraphs[0]?.dream !== image.dream || dream !== image.dream)) {
-      return 'weaker_fit_not_one_paragraph';
-    }
+    // No passage of a concept file is given in Cohort 0 (message 36): nothing may be quoted from one.
+    if (!Array.isArray(a['sources'])) return 'not_the_output';
+    if (a['sources'].length > 0) return 'sources_not_empty';
     const texts = paragraphs.map((p) => p.text);
-    // The paragraph for the image's own dream names it (D201, question 30).
-    if (!paragraphs.some((p) => p.dream === image.dream && namesWord(p.text, image.word))) return 'image_not_named_in_its_paragraph';
+    if (!texts.some((x) => namesWord(x, image.word))) return 'image_not_named_in_the_text';
     if (texts.some((x) => unfoundQuote(x, [...dreams, ...kept.map((k) => k.text)]))) return 'quotation_not_in_the_account';
-    if (texts.some((x) => firstPersonIn(x, ctx.firstPerson.reading, inventory) !== null)) return 'first_person_outside_a_quotation';
-    if (texts.some((x) => speculationIn(x, floor))) return 'speculation_outside_a_quotation';
+    if (texts.some((x) => outside(x).includes('?'))) return 'question_outside_a_quotation';
+    if (texts.some((x) => firstPersonIn(x, ctx.floors.firstPerson, inventory) !== null)) return 'first_person_outside_a_quotation';
+    if (texts.some((x) => speculationIn(x, ctx.floors.picture))) return 'picture_outside_a_quotation';
+    if (texts.some((x) => speculationIn(x, ctx.floors.ranking))) return 'ranking_outside_a_quotation';
     const concepts = conceptsOf(a['concepts']);
     if (concepts === null) return 'not_the_output';
     if (concepts.some((c) => !sameLabel(c.tradition, label))) return 'concept_tradition_not_this_lens';
     if (concepts.some((c) => !texts.some((x) => namesWord(x, c.name)))) return 'concept_name_not_in_the_text';
     if (texts.some((x) => afterYour(x, concepts.map((c) => c.name)) !== null)) return 'concept_after_your';
-    if (weak && concepts.length > 1) return 'weaker_fit_over_one_concept';
-    // Head's message 72: the new floors. A reading ends on the tradition's view, never a disclaimer; no ISO date shows;
-    // a returning entry is the phone's own, with its word and date in the text; kept words as the kept-words check holds.
-    if (texts.some((x) => speculationIn(x, ctx.disclaimer ?? []))) return 'disclaimer_outside_a_quotation';
-    if (texts.some(isoDateIn)) return 'iso_date_in_text';
+    // What returns is the phone's own, word and date as it gave them (the text need not carry it).
     const said = a['returning'];
     if (!Array.isArray(said) || said.some((r) => !isRecord(r) || keysOf(r) !== 'date,word' || typeof r['word'] !== 'string' || typeof r['date'] !== 'string')) return 'not_the_output';
     for (const r of said as { word: string; date: string }[]) {
-      const own = returning.some((m) => m.word === r.word && m.dates.includes(r.date));
-      if (!own || !texts.some((x) => namesWord(x, r.word) && x.includes(r.date))) return 'returning_not_the_phones_or_not_in_the_text';
+      if (!returning.some((m) => m.word === r.word && m.dates.includes(r.date))) return 'returning_not_the_phones';
     }
-    const keptBad = keptFailure(texts, a['kept_quotes'], kept, ctx.kept?.floors ?? { never: [], before: [] });
+    const keptBad = keptFailure(texts, a['kept_quotes'], ctx.kept === undefined ? [] : kept, keptFloors);
     if (keptBad !== null) return keptBad;
-    paragraphs.sort((x, y) => x.dream - y.dream);
-    return { label, concepts: concepts.map(({ name }) => ({ tradition: label, name })), paragraphs, weak };
+    return { label, concepts: concepts.map(({ name }) => ({ tradition: label, name })), paragraphs, dream: image.dream, weak };
   };
   // N for the tradition at [index] in the order (steps.json, N's on_failure; K's rule_after (4), D195): a reading
   // whose spans or check fail is composed again once, told the failed check (its code, or the broken rules
@@ -421,25 +354,21 @@ export async function readLive(
     const entry = ranked[index] as Ranked;
     const lens = lenses.find((l) => l.label === entry.label);
     if (lens === undefined) throw new Error('no-lens');
-    // Each stands on its named image, word and dream; a none reached stands on the chain's chosen image (rule_after (7)).
-    const image = (entry.image === null ? null : chain.find((c) => same(c, entry.image as ImageRef))) ?? chosen;
+    // Each stands on its named image, word and dream; a none reached stands on the chosen image (rule_after (7)).
+    const image = (entry.image === null ? null : images.find((c) => same(c, entry.image as ImageRef))) ?? chosen;
     if (image === null) return { kind: 'failed' };
     const weak = weaker(index);
-    const carried = markers.filter((m) => same(m, image));
-    const marker = carried[0] ?? null;
     const tail = {
       weaker_fit: weak,
       needs_not_told: entry.needs,
-      image: { ...image, marker: marker?.marker ?? null, evidence: marker === null ? null : evidenced(marker).evidence },
-      unresolved: unresolvedByDream,
+      image: { word: image.word, dream: image.dream },
       account: numbered(dreams),
       returning,
       // LAST: the kept sentences, tonight's night excluded by the phone (steps.json, N's request layout).
       ...(keptOn ? { kept } : {}),
     };
     const more = {
-      ...(keptOn ? { system: [ctx.kept.instruction] } : {}),
-      fills: { paragraph_budget: entry.label === second ? spend.length : budget['1'].length, second_paragraph_dream: String(image.dream) },
+      ...(keptOn ? { system: [ctx.kept?.instruction ?? ''] } : {}),
       blocks: [`${lens.label}\n\n${ctx.lensText(lens.file)}`],
     };
     const calls: Call[] = (callsAt[index] = []);
@@ -450,7 +379,7 @@ export async function readLive(
       const n = await once(ask, 'N', words, more);
       calls.push(...n.calls);
       const answer = n.answer;
-      const made = answer === null ? 'not_the_output' : checkBlock(answer, entry.label, entry.label === second, weak, image, carried);
+      const made = answer === null ? 'not_the_output' : checkBlock(answer, entry.label, weak, image);
       // How each try ended, as numbers (D191; head's message 59 item 4): the tradition's place, the attempt, then 0
       // passed, 1 the build's own check refused it ('exact'), 2 N-check refused it ('N-check'), 3 an error that is
       // not the model's in a place beyond the three offered; and the tradition's place in the order. Never the rule.
@@ -461,7 +390,7 @@ export async function readLive(
         told = [made];
         continue;
       }
-      const verdict = await once(ask, 'N-check', nCheck.words(made), nCheck.more?.(made));
+      const verdict = await once(ask, 'N-check', nCheck(made), { blocks: [accountOf(made.label)] });
       calls.push(...verdict.calls);
       const verdictPassed = verdict.answer === null ? null : passOf(verdict.answer);
       tried(verdictPassed === true ? 0 : 2);
@@ -494,11 +423,11 @@ export async function readLive(
     return outcome;
   });
   const beyond = Math.max(0, walked.launched - CAP);
-  // The replacements tried (rule_after (11)): the places composed beyond the three offered, their cost in
+  // The replacements tried (rule_after (13)): the places composed beyond the three offered, their cost in
   // millionths of a dollar, and how many of them show.
   safeLog('readingReplaced', [beyond, callsAt.slice(CAP).reduce((sum, calls) => sum + calls.reduce((s, c) => s + c.cost, 0), 0), walked.readings.filter((r) => r.index >= CAP).length]);
   // What passed is what shows (no decline exists, D195); the shown order is the night's seed, from the labels
-  // alone, never the degree.
+  // alone, never the degree (rule_after (12)).
   const shown: { label: string; index: number; block: Block }[] = seeded(
     walked.readings.map((p) => ({ label: (ranked[p.index] as Ranked).label, index: p.index, block: p.block })).sort((x, y) => (x.label < y.label ? -1 : 1)),
     seed + 1,
@@ -508,115 +437,17 @@ export async function readLive(
   const nCalls = callsAt.reduce((sum, calls) => sum + calls.filter((c) => c.step === 'N').length, 0);
   safeLog('readingEnd', [shown.length, walked.launched, beyond, walked.ceiling ? 1 : 0, nCalls]);
 
-  // O on each reading where another stands beside it: one sentence, N-check again, else the block stands without it.
-  const readingsShown = shown;
-  if (readingsShown.length >= 2 && chosen !== null) {
-    await Promise.all(
-      readingsShown.map(async (s) => {
-        const others = readingsShown.filter((o) => o !== s).map((o) => ({ label: o.label, text: textOf(o.block) }));
-        const o = await once(ask, 'O', JSON.stringify({ block: { paragraphs: s.block.paragraphs }, others, image: chosen.word }));
-        usage.push(...o.calls);
-        const d = o.answer?.['diverges'];
-        if (o.answer === null || keysOf(o.answer) !== 'diverges' || !isRecord(d)) return;
-        if (keysOf(d) !== 'after_paragraph,from,sentence,span' || !others.some((x) => x.label === d['from'])) return;
-        if (!filled(d['span']) || !dreams.some((x) => occursIn(d['span'] as string, x)) || !filled(d['sentence'])) return;
-        if (!(d['sentence'] as string).includes((d['span'] as string).trim())) return;
-        const at = s.block.paragraphs.findIndex((p) => p.dream === d['after_paragraph']);
-        if (at === -1) return;
-        const amended: Block = {
-          ...s.block,
-          paragraphs: s.block.paragraphs.map((p, i) => (i === at ? { ...p, text: `${p.text} ${d['sentence'] as string}` } : p)),
-        };
-        const again = await checked(ask, nCheck, amended);
-        usage.push(...again.calls);
-        if (again.passed) (s as { block: Block }).block = amended;
-      }),
-    );
-  }
-
   const readings: LiveReading[] = shown.map((s) => ({
     lens: labels.indexOf(s.label),
     text: textOf(s.block),
     kind: 'reading',
     why: null,
-    dream: s.block.paragraphs[0]!.dream - 1,
+    dream: s.block.dream - 1,
+    concepts: s.block.concepts.map((c) => c.name),
   }));
-
-  // The arc (Lens Practice §9): a night of several dreams with a reading shown; spoken by a shown tradition with
-  // an account of a night, the one the order ranked first.
-  if (dreams.length >= 2 && readingsShown.length > 0) {
-    const capable = readingsShown.filter((s) => lenses.find((x) => x.label === s.label)?.night === true).sort((x, y) => x.index - y.index);
-    const speaker = capable[0]?.label;
-    if (speaker !== undefined) {
-      const lens = lenses.find((l) => l.label === speaker) as (typeof lenses)[number];
-      const arcWords = JSON.stringify({
-        account: numbered(dreams),
-        inventory: numbered(dreams).map(({ dream }) => ({ dream, words: images.filter((i) => i.dream === dream).map((i) => i.word) })),
-        readings: shown.map((s) => ({ label: s.label, text: textOf(s.block) })),
-      });
-      const arcInventory = images.map((i) => ({ dream: i.dream, word: i.word }));
-      // P's answer checked as message 63 asks: the hidden grounding, its spans verbatim in their dreams and from at
-      // least two; an image named from each of two dreams; the words in quotation marks the night's; the phrase floor
-      // and the first-person floor outside them. Or the code of the check it failed.
-      const arcOf = (a: Record<string, unknown>): { text: string; concepts: Concept[] } | PFailure => {
-        if (keysOf(a) !== 'concepts,grounding,text' || !filled(a['text'])) return 'not_the_output';
-        const grounding = a['grounding'];
-        if (!isRecord(grounding) || keysOf(grounding) !== 'spans' || !Array.isArray(grounding['spans']) || grounding['spans'].length === 0) return 'not_the_output';
-        const at = new Set<number>();
-        for (const x of grounding['spans']) {
-          if (!isRecord(x) || keysOf(x) !== 'dream,span' || !filled(x['span']) || !Number.isInteger(x['dream'])) return 'not_the_output';
-          const d = x['dream'] as number;
-          if (d < 1 || d > dreams.length || !occursIn(x['span'], dreams[d - 1] ?? '')) return 'grounding_span_not_in_its_dream';
-          at.add(d);
-        }
-        if (at.size < 2) return 'grounding_in_one_dream';
-        const text = a['text'];
-        if (!namedBy(text, arcInventory)) return 'images_not_named_from_two_dreams';
-        if (unfoundQuote(text, sources)) return 'quotation_not_in_the_night';
-        if (firstPersonIn(text, ctx.firstPerson.arc, inventory) !== null) return 'first_person_outside_a_quotation';
-        if (speculationIn(text, floor)) return 'speculation_outside_a_quotation';
-        const concepts = conceptsOf(a['concepts']);
-        if (concepts === null) return 'not_the_output';
-        if (concepts.some((c) => !sameLabel(c.tradition, speaker))) return 'concept_tradition_not_this_lens';
-        if (concepts.some((c) => !namesWord(text, c.name))) return 'concept_name_not_in_the_text';
-        if (afterYour(text, concepts.map((c) => c.name)) !== null) return 'concept_after_your';
-        return { text, concepts: concepts.map(({ name }) => ({ tradition: speaker, name })) };
-      };
-      let told: string[] = [];
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const p = await once(ask, 'P', told.length === 0 ? arcWords : recomposed(arcWords, ctx.recompose.file, told), { blocks: [`${lens.label}\n\n${ctx.lensText(lens.file)}`] });
-        usage.push(...p.calls);
-        const made: { text: string; concepts: Concept[] } | PFailure = p.answer === null ? 'not_the_output' : arcOf(p.answer);
-        if (typeof made !== 'string') {
-          // P-check is given the arc's concepts and, as its fixed user block, its tradition's sections 3 and 4 (message 63).
-          const verdict = await once(
-            ask,
-            'P-check',
-            JSON.stringify({ account: numbered(dreams), concepts: made.concepts, arc: made.text, rules: ctx.rulesOf('P') }),
-            { blocks: [`${lens.label}\n\n${sectionsThreeFour(ctx.lensText(lens.file))}`] },
-          );
-          usage.push(...verdict.calls);
-          const passed = verdict.answer === null ? null : passOf(verdict.answer);
-          if (passed === true) {
-            readings.push({ lens: labels.indexOf(speaker), text: made.text, kind: 'arc', why: null });
-            break;
-          }
-          if (verdict.answer !== null) refusal('P-check', passed === null ? 2 : 3);
-          const ids = brokenIds(verdict.answer);
-          readingObserver.current?.({ check: 'P-check', broken: ids, cited: citedOf(verdict.answer) });
-          told = brokenLines(ctx.recompose.rules, 'P', ids);
-          continue;
-        }
-        if (p.answer !== null) refusal('P', 1);
-        readingObserver.current?.({ check: 'P-exact', broken: [made] });
-        told = [made];
-      }
-    }
-  }
-  const secondShown = second !== null && readingsShown.some((s) => s.label === second);
-  // Rule_after (11): the time from the request to the readings ready to show, O and the arc inside it, in milliseconds.
+  // Rule_after (13): the time from the request to the readings ready to show, in milliseconds.
   safeLog('readingTimed', [Date.now() - started]);
-  return { readings, band, usage, second: secondShown ? labels.indexOf(second) : null };
+  return { readings, band, usage };
 }
 
 /** How many entries stand at each degree, in the degrees' order. */
