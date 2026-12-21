@@ -436,3 +436,24 @@ test('the state: a bad judgement or stood-out image is refused', () => {
   const stood = { ...ok, standOut: { word: 'door', dream: 1 } };
   assert.deepEqual(stateOf(JSON.parse(JSON.stringify({ ...s, judged: [stood] })))?.judged, [stood]);
 });
+
+test("the state: a judgement's other fields are read whole", () => {
+  const s: State = { ...freshState(), images: [{ word: 'door', dream: 1 }], shape: 'full' };
+  const ok = { newImages: [], association: false, associationImage: null, asked: null, thanked: false, brought: true, standOut: null };
+  for (const over of [{ association: 'no' }, { associationImage: '' }, { asked: '' }, { newImages: 'door' }, { newImages: [{ word: '', dream: 1 }] }]) {
+    assert.equal(stateOf(JSON.parse(JSON.stringify({ ...s, judged: [{ ...ok, ...over }] }))), undefined, JSON.stringify(over));
+  }
+  const full = { ...ok, associationImage: 'door', asked: 'the door', newImages: [{ word: 'a ladder', dream: 1 }] };
+  assert.deepEqual(stateOf(JSON.parse(JSON.stringify({ ...s, judged: [full] })))?.judged, [full]);
+});
+
+test('C: an unknown shape or key is read again', async () => {
+  const wrong = [inv([DOOR], 'unknown'), JSON.stringify({ images: [DOOR], shape: 'full', extra: 1 })];
+  const { ask } = scripted({ C: [...wrong, inv([DOOR], 'fragment')], 'C-check': [none], E: [e(null, THREE)], 'E-check': [passed] });
+  assert.equal((await openLive(ask, night(), undefined, ctx)).state.shape, null, 'twice unread: no inventory');
+  const again = scripted({ C: [wrong[0] as string, inv([DOOR], 'fragment')], 'C-check': [none], E: [e(null, THREE)], 'E-check': [passed] });
+  assert.equal((await openLive(again.ask, night(), undefined, ctx)).state.shape, 'fragment');
+  const extra = scripted({ C: [inv([DOOR])], 'C-check': [JSON.stringify({ missing: [BELL], extra: 1 })], E: [e(null, THREE)], 'E-check': [passed] });
+  assert.deepEqual((await openLive(extra.ask, night(), undefined, ctx)).state.images, [DOOR]);
+  assert.throws(() => jobOf('TASK. MP21, \u27e8x\u27e9', 'MP21'), /no-job/);
+});

@@ -1,7 +1,8 @@
-// What Life Context keeps, as the phone sends it to the two steps that may use it (head's message 72 item 2; steps.json
-// "payload_never"): the dreamer's own kept sentences, each with its date as the phone wrote it for people, only with
-// Life Context on, never tonight's own night (the phone leaves that out), and only on `/reading` (N) and `/reflection`
-// (U-read on a read night). Never to P, Q, U-unread, K, V or any opening call: those routes refuse the key (400).
+// What Life Context keeps, as the phone sends it to the three steps that may use it (head's messages 72 and 73;
+// steps.json "payload_never"): the dreamer's own kept sentences, each with its date as the phone wrote it for people,
+// only with Life Context on, never tonight's own night (the phone leaves that out), and only on `/reading` (N),
+// `/reflection` (U-read on a read night) and `/questions` (V). Never to U-unread, K or any opening call: those routes
+// refuse the key (400).
 // Read strictly: each item's keys are exactly `text` and `date`; at most 200 items; a sentence one line of at most 600
 // characters; a date as returning.ts reads one. Nothing here logs anything (R3).
 import { filled, isRecord, keysOf } from './orchestrate.ts';

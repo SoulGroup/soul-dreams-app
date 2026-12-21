@@ -124,6 +124,15 @@ test('a floor the table does not state plainly is refused', () => {
   assert.throws(() => parseFloors(floorsText({ FIRST_PERSON: { words: "'I'" } })), /steps-table/);
   assert.throws(() => parseFloors(floorsText({ REMEMBERING: { words: 'I remember, last time' } })), /steps-table/);
   assert.throws(() => parseFloors(floorsText({ PATTERN: { words: 'series' } })), /steps-table/);
+  // A list the words name but leave empty is no floor.
+  assert.throws(() => parseFloors(floorsText({ UNREAD: { words: 'every admitted tradition label; ' } })), /steps-table/);
+});
+
+test('a floor with no words is refused', () => {
+  for (const name of Object.keys(FLOORS)) {
+    assert.throws(() => parseFloors(floorsText({ [name]: { words: '' } })), /steps-table/, name);
+    assert.throws(() => parseFloors(floorsText({ [name]: { words: 5 } })), /steps-table/, name);
+  }
 });
 
 test('the copied table: its floors whole', () => {

@@ -2535,6 +2535,11 @@ from server_rows_66 import applied as applied_66  # noqa: E402
 
 ROWS = applied_66(ROWS)
 
+# Head's messages 73 and 74: the pruned set's rows (server_rows_73.py).
+from server_rows_73 import applied as applied_73  # noqa: E402
+
+ROWS = applied_73(ROWS)
+
 
 def failed_names(output):
     # The names node:test marks as failed, and the files tsc names.
@@ -2576,6 +2581,8 @@ def drop_copy(copy):
 ROW_FLOOR = 60
 JOB_FLOOR = 120
 UNBROKEN_SECONDS = 900
+# A row that runs long on its own (the seeded order's walk, S747) has its own limit, never under the common one.
+ROW_LIMITS = {'S747': 300}
 
 
 def row_limit(normal):
@@ -2682,7 +2689,7 @@ def main(argv=()):
     def work(row):
         if time.monotonic() >= deadline:
             return 'not-run'
-        return run_row(*row, limit=limit, deadline=deadline)
+        return run_row(*row, limit=max(limit, ROW_LIMITS.get(row[0], 0)), deadline=deadline)
 
     counts = {}
     stopped = []

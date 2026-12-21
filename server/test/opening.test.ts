@@ -371,6 +371,9 @@ test("the opening's stand-in reads the turns' kinds, never a word", async () => 
   const other = { ...request, dreams: ['Another.'], turns: kinds('round').map((t) => ({ ...t, answer: 'b' })) };
   const two = await standInOpeningCaller({ model: 'stand-in-opening' }, { fixed: [], words: JSON.stringify(other) }, false);
   assert.deepEqual(two, one);
+  const both = { ...request, turns: kinds('round', 'round') };
+  const last = await standInOpeningCaller({ model: 'stand-in-opening' }, { fixed: [], words: JSON.stringify(both) }, false);
+  assert.deepEqual(last, { text: JSON.stringify({ next: next('readings') }), usage: ZERO });
   await assert.rejects(standInOpeningCaller({ model: 'stand-in-opening' }, { fixed: [], words: 'x' }, false));
 });
 

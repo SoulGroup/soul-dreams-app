@@ -86,7 +86,7 @@ test('the match is one word and its dates, nothing more', () => {
     refused([{ word: 'fox', dates: ['31 January'], reflection: 'x' }]);
     refused([{ word: 'fox', dates: ['31 January'], line: 'x' }]);
     refused([{ word: 'fox\ntwo lines of an earlier night', dates: ['31 January'] }]);
-    refused([{ word: 'fox', dates: ['31 January', '2026-02-01', '2026-02-02', '2026-02-03'] }]);
+    refused([{ word: 'fox', dates: ['31 January', '1 February', '2 February', '3 February'] }]);
     refused(Array.from({ length: 11 }, () => ({ word: 'fox', dates: ['31 January'] })));
   }
 });

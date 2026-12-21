@@ -185,7 +185,29 @@ test('the questions follow the reflection, nothing of an earlier night', async (
     writes: ['a write'],
     reflection: 'a reflection',
     inventory: [],
+    grounding_offered: false,
   });
+});
+
+test('the plain possibility is due until a turn marks grounding', async () => {
+  const due = async (first: boolean, asked: boolean): Promise<unknown> => {
+    const server = fake({
+      reflection: () => ({ status: 200, body: { reflection: { text: 'a reflection', quotes: [] }, left_out: false, grounding: first, usage: [] }, ms: 1 }),
+      questions: () => ({ status: 200, body: { questions: QUESTIONS, grounding: asked, usage: [] }, ms: 1 }),
+    });
+    await runNights({ ...deps(server.send).d, only: ['n-one'] });
+    return server.seen.filter((s) => s.route === 'reflection').at(-1)?.body?.['grounding_due'];
+  };
+  assert.equal(await due(false, false), true);
+  assert.equal(await due(true, false), false, 'the first response marked it');
+  assert.equal(await due(false, true), false, 'the questions marked it');
+});
+
+test('the readings go back with their hidden concepts', async () => {
+  const server = fake({ reading: () => ({ status: 200, body: { readings: [{ lens: 1, text: 'a reading', kind: 'reading', concepts: ['a name'] }], usage: [] }, ms: 1 }) });
+  await runNights({ ...deps(server.send).d, only: ['n-one'] });
+  const body = server.seen.find((s) => s.route === 'questions')?.body ?? {};
+  assert.deepEqual((body['readings'] as { concepts: string[] }[])[0]?.concepts, ['a name']);
 });
 
 test('the write answering them is answered with the conversation', async () => {

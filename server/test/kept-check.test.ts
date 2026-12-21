@@ -51,6 +51,7 @@ test('refused: speaking as if the app remembers, outside a quotation', () => {
   assert.equal(keptFailure([`${ok}. As you know, doors close.`], [one], kept, floors), 'remembering_outside_a_quotation');
   assert.equal(keptFailure([`${ok}. LAST TIME it was open.`], [one], kept, floors), 'remembering_outside_a_quotation', 'any case');
   assert.equal(keptFailure([`${ok}, and "last time" is quoted.`], [one], kept, floors), null, 'inside a quotation it stands');
+  assert.equal(keptFailure([ok, 'As you know, doors close.'], [one], kept, floors), 'remembering_outside_a_quotation', 'a later text');
 });
 
 test('"you wrote" before a kept quotation stands', () => {

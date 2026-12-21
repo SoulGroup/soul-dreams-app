@@ -60,6 +60,14 @@ test("an entry whose evidence is not the dreamer's words is none", async () => {
   assert.deepEqual(check.entries.map((e: { label: string }) => e.label), ['L2']);
 });
 
+test("evidence may be a word of the dreamer's reply", async () => {
+  const rows: Row[] = [{ label: 'L1', fit: 'strong', evidence: ['the bell rang'] }];
+  const { ask, asked } = night({ K: [rank(rows)] });
+  await readLive(ask, request([t('the bell rang')]), ctx());
+  const check = JSON.parse(asked.find((a) => a.id === 'K-check')?.words ?? '{}');
+  assert.deepEqual(check.entries.map((e: { label: string }) => e.label), ['L1']);
+});
+
 // ---- no image, and the image a none reads (K's rule_after (0) and (7))
 
 test('no inventory: no K, no N, no reading', async () => {

@@ -274,7 +274,13 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
   }
   const read = await hop('reading', { lang, dreams, kept: [], turns, seed, ...(state === undefined ? {} : { state }) }, 'reading');
   if (read === null || !Array.isArray(read['readings'])) return false;
-  const readings = read['readings'].filter(record).map((r) => ({ lens: r['lens'], text: r['text'], kind: typeof r['kind'] === 'string' ? r['kind'] : 'reading' }));
+  // Each reading as the phone sends it back, with the hidden concepts' names the readings carried (the floors need them).
+  const readings = read['readings'].filter(record).map((r) => ({
+    ...(Array.isArray(r['concepts']) ? { concepts: r['concepts'] } : {}),
+    lens: r['lens'],
+    text: r['text'],
+    kind: typeof r['kind'] === 'string' ? r['kind'] : 'reading',
+  }));
   // The night's inventory words, as the opening kept them (D201, question 31): the images' words, none where it kept none.
   const images = record(state) && Array.isArray(state['images']) ? state['images'].filter(record).map((i) => i['word']).filter(filled) : [];
   const first = await hop('reflection', { read: true, lang, dreams, writes: script.writes, from: 0, responses: [], inventory: images, readings, marks: [], quoted: [] }, 'reflection');
@@ -283,7 +289,8 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
   // The reflective questions are for a read night: one that shows no reading has none to ask (the phone does not ask).
   if (!readings.some((r) => r.kind !== 'decline')) return true;
   // Where none came, the night ends here (they are left out, never an error).
-  const questioned = await hop('questions', { lang, dreams, readings, writes: script.writes, reflection: shown, inventory: images }, 'questions');
+  const marked = first['grounding'] === true;
+  const questioned = await hop('questions', { lang, dreams, readings, writes: script.writes, reflection: shown, inventory: images, grounding_offered: marked }, 'questions');
   if (questioned === null) return false;
   const questions = questioned['questions'];
   if (questions === null) return true;
@@ -292,7 +299,21 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
   const writes = [...script.writes, script.answers.reflective];
   const answered = await hop(
     'reflection',
-    { read: true, lang, dreams, writes, from: script.writes.length, responses: shown === null ? [] : [shown], inventory: images, readings, marks: [], quoted: [], questions },
+    {
+      read: true,
+      lang,
+      dreams,
+      writes,
+      from: script.writes.length,
+      responses: shown === null ? [] : [shown],
+      inventory: images,
+      readings,
+      marks: [],
+      quoted: [],
+      questions,
+      // The plain possibility: due once V has shown and no turn marked grounding.
+      grounding_due: !marked && questioned['grounding'] !== true,
+    },
     'reflection-answer',
   );
   return answered !== null;

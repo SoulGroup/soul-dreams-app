@@ -646,8 +646,8 @@ test("Cohort 0: E's rounds are composed under the table's floors", async () => {
   const control = await run('What was in the field?');
   assert.equal(control.next.kind, 'round');
   assert.equal(control.state.stop, null);
-  // Each floor, one word apiece: TECH3's added words, BEFORE_READINGS, PATTERN, FIRST_PERSON.
-  for (const question of ['What was the session like?', 'Was the field a symbol?', 'Was the field a pattern?', 'What was the field to me?']) {
+  // Each floor, one word apiece: TECH3's added words, BEFORE_READINGS, PATTERN, FIRST_PERSON, and a tradition's label.
+  for (const question of ['What was the session like?', 'Was the field a symbol?', 'Was the field a pattern?', 'What was the field to me?', 'What would a Jungian ask of the field?']) {
     const held = await run(question);
     assert.deepEqual(held.next, { kind: 'readings' }, question);
     assert.equal(held.state.stop, 'composition_failed', question);

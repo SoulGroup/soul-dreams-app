@@ -76,7 +76,7 @@ test('every answer carries all its keys, as the schema makes it', async () => {
   const r = await reflectLive(ask, read, ctx, 1);
   assert.equal(r.reflection?.quotes.length, 2);
   // An answer missing a key, or holding the retired nothing_connected, is refused, never half taken.
-  const whole = JSON.parse(answer([response]));
+  const whole = JSON.parse(answer([response], 'You wrote "I keep walking."'));
   const bad = [
     { ...whole, nothing_connected: false },
     Object.fromEntries(Object.entries(whole).filter(([k]) => k !== 'returning')),
@@ -89,7 +89,7 @@ test('every answer carries all its keys, as the schema makes it', async () => {
     { ...whole, quotes: [{ text: 'I keep walking', from: 'response' }] },
   ].map((o) => JSON.stringify(o));
   for (const u of bad) {
-    const { ask: again } = scripted({ 'U-read': [u, u] });
+    const { ask: again } = scripted({ 'U-read': [u, u], 'U-check': [pass, pass] });
     const r = await reflectLive(again, read, ctx, 1);
     assert.deepEqual([r.reflection, r.leftOut], [null, true], u);
   }
@@ -439,13 +439,14 @@ test("what returns: only the phone's own word and date", async () => {
     ['not the phones word', { returning: [{ word: 'a fox', date: '4 March' }] }, withReturn],
     ['listed with none sent', { returning: [{ word: 'a door', date: '4 March' }] }, read],
     ['not the shape', { returning: [{ word: 'a door' }] }, withReturn],
+    ['not the shape, no strings', { returning: [{ word: 'a door', date: 4 }] }, withReturn],
   ];
   for (const [why, extra, request] of rows) {
     const u = answer([response], 'The door stays open. You wrote "I keep walking."', [], extra);
     const { ask, asked } = scripted({ 'U-read': [u, u] });
     const r = await reflectLive(ask, request, ctx, 1);
     assert.equal(r.leftOut, true, why);
-    assert.deepEqual(toldOf(asked[1]?.words ?? ''), [why === 'not the shape' ? 'the_answer_not_whole' : 'returning_not_the_phones'], why);
+    assert.deepEqual(toldOf(asked[1]?.words ?? ''), [why.startsWith('not the shape') ? 'the_answer_not_whole' : 'returning_not_the_phones'], why);
   }
 });
 
@@ -467,6 +468,10 @@ test('kept words: instruction and sentences only with Life Context on', async ()
     assert.equal(a.more?.system, undefined);
     assert.equal(a.words.includes('"kept"'), false);
   }
+  // Kept sentences with no instruction file to go with them are not sent either.
+  const bare = scripted({ 'U-read': [answer([response], 'You wrote "I keep walking."')], 'U-check': [pass] });
+  await reflectLive(bare.ask, { ...read, kept: KEPT }, ctx, 1);
+  for (const a of bare.asked) assert.equal(a.words.includes('"kept"'), false);
   // Never a kept sentence on an unread night, whatever came.
   const un = scripted({ 'U-unread': [unreadAnswer([{ text: 'I keep walking', from: 'written_before_read' }], 'You wrote "I keep walking."')], 'U-unread-check': [pass] });
   await reflectLive(un.ask, unread, on, 1);
@@ -611,6 +616,24 @@ test('floor UNREAD: no tradition word, its code, and an own-account exemption', 
   // The same words on a read night are plain: the floor is the unread night's.
   const fine = scripted({ 'U-read': [answer([response], 'A tradition of walking. "I keep walking."')], 'U-check': [pass] });
   assert.equal((await reflectLive(fine.ask, read, ctx, 1)).leftOut, false);
+});
+
+test('a refusal tells its place: flags, shape, a quotation', async () => {
+  const whole = JSON.parse(answer([response], 'The door stays open. You wrote "I keep walking."'));
+  const without = (key: string) => Object.fromEntries(Object.entries(whole).filter(([k]) => k !== key));
+  const cases: [string, Record<string, unknown>][] = [
+    ['flags_not_given', without('thanked')],
+    ['the_answer_not_whole', without('grounding')],
+    ['paragraph_or_quotations_wrong', { ...whole, reflection: null }],
+    ['paragraph_or_quotations_wrong', { ...whole, quotes: [{ text: 'I keep walking', from: 'response' }] }],
+    ['quotation_not_in_the_paragraph', { ...whole, reflection: 'The door stays open.' }],
+  ];
+  for (const [code, body] of cases) {
+    const u = JSON.stringify(body);
+    const { ask, asked } = scripted({ 'U-read': [u, u] });
+    assert.equal((await reflectLive(ask, read, ctx, 1)).leftOut, true, code);
+    assert.deepEqual(toldOf(asked[1]?.words ?? ''), [code], code);
+  }
 });
 
 test('every refusal has its own place, append-only', () => {

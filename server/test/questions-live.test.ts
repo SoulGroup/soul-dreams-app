@@ -74,6 +74,7 @@ test('the plain possibility: returned as grounding, from the marked question', a
   const marked = THREE.map((x, i) => ({ ...x, grounding: i === 1 }));
   const yes = scripted({ V: [v(marked)], 'V-check': [pass] });
   assert.equal((await questionsLive(yes.ask, request(), ctx)).grounding, true);
+  assert.deepEqual(JSON.parse(yes.asked[1]?.words ?? '{}').questions.map((x: { grounding: boolean }) => x.grounding), [false, true, false], 'V-check sees the mark');
   const no = scripted({ V: [v(THREE)], 'V-check': [pass] });
   assert.equal((await questionsLive(no.ask, request(), ctx)).grounding, false);
   // Nothing shows, nothing is marked: no grounding comes back for a set left out.
@@ -168,11 +169,15 @@ test("refused: a returning not the phone's own", async () => {
   const returning = [{ word: 'red door', dates: ['4 March', '9 May'] }];
   const ret = (r: unknown) => v(with3(2, { draws_on: ['returning'], returning: r }));
   assert.equal(await accepted(ret({ word: 'red door', dates: ['4 March', '9 May'] }), { returning }), true);
+  // The match is found by its word: the second of two entries, its own dates.
+  const two = [...returning, { word: 'blue door', dates: ['1 June'] }];
+  assert.equal(await accepted(ret({ word: 'blue door', dates: ['1 June'] }), { returning: two }), true);
   const good = scripted({ V: [ret({ word: 'red door', dates: ['4 March', '9 May'] })], 'V-check': [pass] });
   await questionsLive(good.ask, request({ returning }), ctx);
   assert.deepEqual(JSON.parse(good.asked[0]?.words ?? '{}').returning, returning);
   assert.equal(await bad(ret({ word: 'red door', dates: ['9 May'] }), { returning }), 'returning_not_the_phones', 'not exactly the match');
   assert.equal(await bad(ret({ word: 'red door', dates: ['4 March'] }), { returning }), 'returning_not_the_phones', 'some of its dates only');
+  assert.equal(await bad(ret({ word: 'red door', dates: ['9 May', '4 March'] }), { returning }), 'returning_not_the_phones', 'its dates in another order');
   assert.equal(await bad(ret({ word: 'blue door', dates: ['4 March', '9 May'] }), { returning }), 'returning_not_the_phones');
   assert.equal(await bad(ret({ word: 'red door', dates: ['4 March', '9 May'] }), { returning: [] }), 'returning_not_the_phones', 'the phone sent no match');
   assert.equal(await bad(ret({ word: 'red door', dates: ['4 March', '9 May'], more: 1 }), { returning }), 'returning_not_the_phones', 'a key beside word and dates');
@@ -291,6 +296,7 @@ test('kept words: last in V and V-check, instruction appended', async () => {
   assert.deepEqual(sent.kept, KEPT);
   assert.deepEqual(asked[0]?.more?.system, ['[V kept words]']);
   assert.deepEqual(JSON.parse(asked[1]?.words ?? '{}').kept, KEPT, 'V-check is given them with their dates');
+  assert.equal(Object.keys(JSON.parse(asked[1]?.words ?? '{}')).at(-1), 'kept', 'the last block of V-check too');
 });
 
 test('kept words: none sent, no instruction, where Life Context is off', async () => {
@@ -309,6 +315,7 @@ test('kept words: none sent, no instruction, where Life Context is off', async (
     assert.equal(a.words.includes('My aunt'), false);
   }
   assert.equal(await bad(v(THREE, KEPT), {}, withKept()), 'kept_quotes_not_the_kept_sentences', 'listed with none sent');
+  assert.equal(await bad(v([q(1, keptQuestion)], KEPT), { kept: KEPT }), 'kept_quotes_not_the_kept_sentences', 'sent, but the build had no instruction');
 });
 
 test('kept words refused: each with its own code', async () => {
@@ -346,6 +353,8 @@ test('the questions request: missing keys, a blank reflection, too much inventor
   assert.deepEqual(parseQuestions(body({ reflection: ' ' })), { refused: 400 });
   assert.ok('request' in parseQuestions(body({ inventory: Array.from({ length: 200 }, () => 'a door') })));
   assert.deepEqual(parseQuestions(body({ inventory: Array.from({ length: 201 }, () => 'a door') })), { refused: 400 });
+  assert.ok('request' in parseQuestions(body({ inventory: ['a'.repeat(200)] })));
+  assert.deepEqual(parseQuestions(body({ inventory: ['a'.repeat(201)] })), { refused: 400 });
 });
 
 test('a questions request: the whitelist, the defaults, the match only', () => {
