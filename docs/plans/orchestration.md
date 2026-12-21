@@ -256,6 +256,8 @@ Expected: nothing from `git status`; this plan's commit; `guards (tracked): all 
 
 ### Task 1 · [OWNER] The intake of the new zip (instructions, then the fixtures copy)
 
+_Amended (head's messages 72 to 74): the intake is ONE script, the owner's: both importers, then `modelgen.py --write` and `--check`, the staged guards and the commit (`docs/workflow.md`, "The model's instructions: the intake's last step"). Since message 73 the zip holds seven documents (`documents-not-seven`)._
+
 Paste 1 — Terminal (the path in quotes, as the zip arrived; `$HOME` because a quoted `~` is not expanded):
 
 ```

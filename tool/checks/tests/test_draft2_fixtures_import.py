@@ -22,7 +22,7 @@ INSTR = os.path.join('server', 'instructions')
 HEAD = ('# Copied by tool/import_draft2_fixtures.sh from the checked zip.'
         + ' Never edited by hand.')
 NAMES = ('doc-one-draft-2.md', 'doc-two-draft-2.md', 'doc-three-draft-1.md',
-         'doc-four-draft-2.md', 'doc-five-draft-2.md')
+         'doc-four-draft-2.md', 'doc-five-draft-2.md', 'doc-six-draft-2.md', 'doc-seven-draft-1.md')
 FIXTURES = '## 6. Fixtures\n\nrow a | row b\n\n'
 KNOWN = '### 6.1 Known-bad table\n\nbad a\n'
 
@@ -147,7 +147,7 @@ class Draft2(unittest.TestCase):
         data = make_zip(members())
         rc, out = self.go(self.put(data))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out, 'draft2: copied 5 files from 5 documents\n'
+        self.assertEqual(out, 'draft2: copied 7 files from 7 documents\n'
                               'draft2: review git status, then commit\n')
         expected = []
         for n in NAMES:
@@ -161,9 +161,9 @@ class Draft2(unittest.TestCase):
         self.assertEqual(lines[0], HEAD)
         self.assertEqual(lines[1], 'zip ' + digest(data))
         docs = ['document %s  %s' % (digest(t), n) for n, t in sorted(documents().items())]
-        self.assertEqual(lines[2:7], docs)
+        self.assertEqual(lines[2:9], docs)
         files = ['%s  %s' % (digest(self.read(n)), n) for n in sorted(expected)]
-        self.assertEqual(lines[7:], files + [''])
+        self.assertEqual(lines[9:], files + [''])
 
     def test_the_section_is_cut_by_heading_level(self):
         text = ('# T\n\n## 6. Fixtures\n\na\n\n### 6.1 Sub\n\n'
@@ -277,7 +277,7 @@ class Draft2(unittest.TestCase):
         files = {k: v for k, v in members().items() if k.startswith('docs/')}
         rc, out = self.intake(files)
         self.assertEqual(rc, 0, out)
-        self.assertIn('copied 5 files', out)
+        self.assertIn('copied 7 files', out)
 
     def test_a_fence_never_closed_is_ambiguous(self):
         self.refused_text('# T\n\n## 6. Fixtures\n\n```\nrow\n## 7. After\n')
@@ -313,7 +313,7 @@ class Draft2(unittest.TestCase):
         rc, out, fixtures, bad = self.one('# T\n\nonly prose\n')
         self.assertEqual(rc, 0, out)
         stem = NAMES[0][:-3]
-        self.assertEqual(out, 'draft2: copied 4 files from 5 documents\n'
+        self.assertEqual(out, 'draft2: copied 6 files from 7 documents\n'
                               'draft2: none for %s tests\n'
                               'draft2: review git status, then commit\n' % NAMES[0])
         self.assertNotIn(stem + '.fixtures.md', self.folder())
@@ -325,7 +325,7 @@ class Draft2(unittest.TestCase):
     def test_a_pointer_to_the_review_folder_is_waiting_not_none(self):
         rc, out, fixtures, bad = self.one('# T\n\nThe fixtures live in review/fixtures.md for now.\n')
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out, 'draft2: copied 4 files from 5 documents\n'
+        self.assertEqual(out, 'draft2: copied 6 files from 7 documents\n'
                               'draft2: waiting for %s tests (review/fixtures.md)\n'
                               'draft2: review git status, then commit\n' % NAMES[0])
         self.assertIsNone(fixtures)
@@ -357,18 +357,18 @@ class Draft2(unittest.TestCase):
         files['review/not a name.bin'] = b'\0'
         rc, out = self.intake(files)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(len(self.folder()), 6)
+        self.assertEqual(len(self.folder()), 8)
 
-    # Head's message 72: docs/retired/ is set aside here too, never read and never one of the five documents.
+    # Head's message 72: docs/retired/ is set aside here too, never read and never one of the seven documents.
     def test_a_retired_folder_is_set_aside_never_read(self):
         files = members()
         files['docs/retired/old-one.md'] = b'a\0b\xff'
         files['docs/retired/old-steps.json'] = b'not json'
         rc, out = self.intake(files)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out, 'draft2: copied 5 files from 5 documents\n'
+        self.assertEqual(out, 'draft2: copied 7 files from 7 documents\n'
                               'draft2: review git status, then commit\n')
-        self.assertEqual(len(self.folder()), 6)
+        self.assertEqual(len(self.folder()), 8)
         files = members(top='model-work-draft-2/')
         files['model-work-draft-2/docs/retired/old-one.md'] = b'x\n'
         rc, out = self.intake(files)
@@ -388,7 +388,7 @@ class Draft2(unittest.TestCase):
     def test_one_wrapping_folder_passes(self):
         rc, out = self.intake(members(top='model-work-draft-2/'))
         self.assertEqual(rc, 0, out)
-        self.assertIn('copied 5 files', out)
+        self.assertIn('copied 7 files', out)
 
     def test_finder_extras_are_skipped(self):
         files = members()
@@ -411,7 +411,7 @@ class Draft2(unittest.TestCase):
         for name in stale:
             self.assertNotIn(name, self.folder())
         self.assertIn('sub', self.folder())
-        self.assertEqual(len(self.folder()), 7)
+        self.assertEqual(len(self.folder()), 9)
 
     def test_the_guards_accept_what_it_writes(self):
         self.intake(members(swapped(NAMES[0], '# T\n\nprose\n')))
@@ -428,7 +428,7 @@ class Draft2(unittest.TestCase):
         r = subprocess.run(['sh', os.path.join(self.app, 'tool', 'import_draft2_fixtures.sh'),
                             self.zip, sha], capture_output=True, env=ENV)
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertEqual(len(self.folder()), 6)
+        self.assertEqual(len(self.folder()), 8)
         r = subprocess.run(['sh', os.path.join(self.app, 'tool', 'import_draft2_fixtures.sh'), self.zip],
                            capture_output=True, env=ENV)
         self.assertEqual((r.returncode, r.stdout), (1, b'draft2: refused usage\n'))
@@ -482,17 +482,21 @@ class Draft2(unittest.TestCase):
         hashes[NAMES[2]] = '2' * 64
         self.refused('document-not-recorded', doc_hashes=hashes)
 
-    def test_documents_not_five_refused(self):
+    def test_documents_not_seven_refused(self):
         docs = documents()
-        del docs[NAMES[4]]
-        self.refused('documents-not-five', members(docs))
+        del docs[NAMES[6]]
+        self.refused('documents-not-seven', members(docs))
         docs = documents()
-        docs['doc-six.md'] = b'x\n'
-        self.refused('documents-not-five', members(docs))
+        for name in NAMES[5:]:
+            del docs[name]
+        self.refused('documents-not-seven', members(docs))
+        docs = documents()
+        docs['doc-eight.md'] = b'x\n'
+        self.refused('documents-not-seven', members(docs))
 
     def test_a_zip_without_documents_refused(self):
         files = {k: v for k, v in members().items() if not k.startswith('docs/')}
-        self.refused('documents-not-five', files)
+        self.refused('documents-not-seven', files)
 
     def test_member_paths_refused(self):
         for name in ('/abs.md', 'docs/../A.md', 'docs\\A.md', 'docs//A.md'):

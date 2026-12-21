@@ -1,7 +1,7 @@
 # The second intake of the Draft 2 documents (head's message 43, item 60).
 # The owner runs it, through tool/import_draft2_fixtures.sh, on the same zip
 # the instructions intake checked: Claude Code never reads the zip (R6; R7).
-# From each of the five documents in the zip's docs/ folder it copies, byte
+# From each of the seven documents in the zip's docs/ folder it copies, byte
 # for byte, the whole TESTS section (the level-2 heading that begins with the
 # number 6 as a section number, or has the word fixture in it) into
 # server/scripts/draft2/, where the test scripts read it (head's message 45).
@@ -74,7 +74,7 @@ def text_of(rel):
 
 
 def documents_of(data):
-    # The five documents of the zip's docs/ folder by name, with the same
+    # The seven documents of the zip's docs/ folder by name, with the same
     # member rules as the instructions intake: one wrapping folder at most,
     # each file one level below a folder, no duplicate (case or Unicode
     # form aside), nothing too large. Only docs/ is read; the other
@@ -134,7 +134,7 @@ def documents_of(data):
             raise Refused('unexpected-member')
         out[base] = body
     if len(out) != DOCUMENTS:
-        raise Refused('documents-not-five')
+        raise Refused('documents-not-seven')
     return out
 
 

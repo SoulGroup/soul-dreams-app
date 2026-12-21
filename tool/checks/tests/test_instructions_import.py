@@ -25,7 +25,7 @@ PLACEHOLDER = 'AWAITING-INSTRUCTIONS.md'
 TABLE = 'steps.json'
 LABEL = 'Model Work Draft 2'
 STEPS = ('A.md', 'A-check.md', 'B.md', '_limits.md', 'U-read.md')
-DOCS = ('Doc one.md', 'Doc two.md', 'Doc three.md', 'Doc four.md', 'Doc five.md')
+DOCS = ('Doc one.md', 'Doc two.md', 'Doc three.md', 'Doc four.md', 'Doc five.md', 'Doc six.md', 'Doc seven.md')
 REVIEW = ('Z.md', 'Y.md')
 COPIED = ['A-check.md', 'A.md', 'B.md', 'FINGERPRINTS.txt', 'U-read.md', '_limits.md', 'steps.json']
 
@@ -117,7 +117,7 @@ class Intake(unittest.TestCase):
         data = make_zip(members())
         rc, out = self.intake(self.put_zip(data))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out, 'instructions: copied 6 files, recorded 5 documents,'
+        self.assertEqual(out, 'instructions: copied 6 files, recorded 7 documents,'
                               ' skipped 2 review files\n'
                               'instructions: review git status, then commit\n')
         self.assertEqual(self.folder(), COPIED)
@@ -139,7 +139,7 @@ class Intake(unittest.TestCase):
         files['instructions/schemas.json'] = b'{"K": {"type": "object"}}\n'
         rc, out = self.intake(self.put_zip(make_zip(files)))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.split('\n')[0], 'instructions: copied 7 files, recorded 5 documents, skipped 2 review files')
+        self.assertEqual(out.split('\n')[0], 'instructions: copied 7 files, recorded 7 documents, skipped 2 review files')
         self.assertEqual(self.folder(), sorted(COPIED + ['schemas.json']))
         self.assertEqual(self.read('schemas.json'), b'{"K": {"type": "object"}}\n')
         prints = self.read('FINGERPRINTS.txt').decode('utf-8')
@@ -164,7 +164,7 @@ class Intake(unittest.TestCase):
         files['instructions/check-rule-ids.json'] = text
         rc, out = self.intake(self.put_zip(make_zip(files)))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.split('\n')[0], 'instructions: copied 7 files, recorded 5 documents, skipped 2 review files')
+        self.assertEqual(out.split('\n')[0], 'instructions: copied 7 files, recorded 7 documents, skipped 2 review files')
         self.assertEqual(self.folder(), sorted(COPIED + ['check-rule-ids.json']))
         self.assertEqual(self.read('check-rule-ids.json'), text)
         prints = self.read('FINGERPRINTS.txt').decode('utf-8')
@@ -190,7 +190,7 @@ class Intake(unittest.TestCase):
         files['review/N-check-clauses-5-7-13-14.md'] = body('N-check-clauses-5-7-13-14.md')
         rc, out = self.intake(self.put_zip(make_zip(files)))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.split('\n')[0], 'instructions: copied 9 files, recorded 5 documents, skipped 4 review files')
+        self.assertEqual(out.split('\n')[0], 'instructions: copied 9 files, recorded 7 documents, skipped 4 review files')
         self.assertEqual(self.folder(), sorted(COPIED + ['_recompose.md', 'U-unread-check.md', 'check-rule-ids.json']))
 
     def test_review_is_neither_copied_nor_fingerprinted(self):
@@ -214,7 +214,7 @@ class Intake(unittest.TestCase):
         self.assertIn('skipped 0 review files', out)
 
     # Head's message 72: docs/retired/ holds what the zip retired (instructions and a table, any names). It is
-    # set aside: counted, never read, copied, fingerprinted or counted among the five documents; never refused.
+    # set aside: counted, never read, copied, fingerprinted or counted among the seven documents; never refused.
     RETIRED = {'docs/retired/N-before-message-35.md': b'a\0b\xff', 'docs/retired/steps-before.json': b'not json',
                'docs/retired/two words.txt': b'\0'}
 
@@ -223,7 +223,7 @@ class Intake(unittest.TestCase):
         files.update(self.RETIRED)
         rc, out = self.intake(self.put_zip(make_zip(files)))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out, 'instructions: copied 6 files, recorded 5 documents, skipped 2 review files\n'
+        self.assertEqual(out, 'instructions: copied 6 files, recorded 7 documents, skipped 2 review files\n'
                               'instructions: set aside 3 retired files\n'
                               'instructions: review git status, then commit\n')
         self.assertEqual(self.folder(), COPIED)
@@ -295,7 +295,7 @@ class Intake(unittest.TestCase):
         files['review/close-conversation-fixtures.md'] = body('close')
         rc, out = self.intake(self.put_zip(make_zip(files)))
         self.assertEqual(rc, 0, out)
-        self.assertEqual(out.split('\n')[:2], ['instructions: copied 14 files, recorded 5 documents, skipped 3 review files',
+        self.assertEqual(out.split('\n')[:2], ['instructions: copied 14 files, recorded 7 documents, skipped 3 review files',
                                                'instructions: set aside 5 retired files'])
         self.assertEqual(self.folder(), sorted(COPIED + [n for n in new if n not in COPIED] + ['inserts']))
         self.assertNotIn('X.md', self.folder())
@@ -396,7 +396,7 @@ class Intake(unittest.TestCase):
 
     def test_a_zip_of_one_folder_is_not_wrapped(self):
         files = {k: v for k, v in members().items() if k.startswith('instructions/')}
-        self.refused('documents-not-five', make_zip(files))
+        self.refused('documents-not-seven', make_zip(files))
 
     def test_a_loose_file_alone_refused(self):
         self.refused('nested', make_zip({'C.md': b'x\n'}))
@@ -461,11 +461,12 @@ class Intake(unittest.TestCase):
         files = {k: v for k, v in members().items() if not k.startswith('docs/')}
         for name in ('model-work-opening-draft-2.md', 'model-work-lens-practice-draft-2.md',
                      'model-work-life-context-and-image-draft-1.md', 'model-work-recurrence-draft-2.md',
-                     'model-work-close-draft-2.md'):
+                     'model-work-close-draft-2.md', 'calls-and-checks-cohort-0.md',
+                     'model-work-rules-pass-cohort-0.md'):
             files['docs/' + name] = body(name)
         rc, out = self.intake(self.put_zip(make_zip(files)))
         self.assertEqual(rc, 0, out)
-        self.assertIn('recorded 5 documents', out)
+        self.assertIn('recorded 7 documents', out)
 
     def test_prose_document_names_pass(self):
         files = members()
@@ -477,7 +478,7 @@ class Intake(unittest.TestCase):
         del files['docs/Doc two.md']
         rc, out = self.intake(self.put_zip(make_zip(files)))
         self.assertEqual(rc, 0, out)
-        self.assertIn('recorded 5 documents', out)
+        self.assertIn('recorded 7 documents', out)
 
     def test_too_many_members_refused(self):
         files = members()
@@ -529,13 +530,18 @@ class Intake(unittest.TestCase):
                  if not (k.startswith('instructions/') and k.endswith('.md'))}
         self.refused('no-instructions', make_zip(files))
 
-    def test_documents_not_five_refused(self):
+    def test_documents_not_seven_refused(self):
+        # Head's messages 73 and 74: the approved set holds seven documents; five (the draft's) or eight are refused.
         files = members()
-        del files['docs/Doc five.md']
-        self.refused('documents-not-five', make_zip(files))
+        del files['docs/Doc seven.md']
+        self.refused('documents-not-seven', make_zip(files))
         files = members()
-        files['docs/Doc six.md'] = b'x\n'
-        self.refused('documents-not-five', make_zip(files))
+        for name in ('Doc six.md', 'Doc seven.md'):
+            del files['docs/' + name]
+        self.refused('documents-not-seven', make_zip(files))
+        files = members()
+        files['docs/Doc eight.md'] = b'x\n'
+        self.refused('documents-not-seven', make_zip(files))
 
     def test_no_settings_refused(self):
         files = members()

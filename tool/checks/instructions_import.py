@@ -8,7 +8,7 @@
 # server/instructions/ under their own names, which becomes exactly that
 # (with `schemas.json`, the structured-output schemas, and `check-rule-ids.json`, N-check's clause ids, where the
 # zip holds them: each a JSON object, copied as it is, and no other .json);
-# docs/, the five documents, fingerprinted and not copied (a draft is not
+# docs/, the seven documents (five in Draft 2), fingerprinted and not copied (a draft is not
 # a filed copy); and review/, which is left out: never read, copied or
 # fingerprinted, and counted only (C159-I item 10: not run until
 # Interpretation has reviewed it); and docs/retired/ (head's message 72), one
@@ -46,9 +46,9 @@ TO_RECORD = 'docs'
 TO_LEAVE = 'review'
 SECTIONS = (TO_COPY, TO_RECORD, TO_LEAVE)
 # What the zip retired (head's message 72): docs/retired/, one level of files of any name, set aside like review/:
-# counted, never read, copied or fingerprinted, and none of the five documents.
+# counted, never read, copied or fingerprinted, and none of the seven documents.
 RETIRED = 'retired'
-DOCUMENTS = 5
+DOCUMENTS = 7
 MEMBER_LIMIT = 1024 * 1024
 TOTAL_LIMIT = 8 * 1024 * 1024
 COUNT_LIMIT = 256
@@ -226,7 +226,7 @@ def sort_out(members, settings):
     if table is None:
         raise Refused('no-settings')
     if len(documents) != DOCUMENTS:
-        raise Refused('documents-not-five')
+        raise Refused('documents-not-seven')
     files[settings] = table
     return files, documents
 
