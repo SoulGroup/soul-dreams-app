@@ -359,6 +359,32 @@ class Draft2(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertEqual(len(self.folder()), 6)
 
+    # Head's message 72: docs/retired/ is set aside here too, never read and never one of the five documents.
+    def test_a_retired_folder_is_set_aside_never_read(self):
+        files = members()
+        files['docs/retired/old-one.md'] = b'a\0b\xff'
+        files['docs/retired/old-steps.json'] = b'not json'
+        rc, out = self.intake(files)
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out, 'draft2: copied 5 files from 5 documents\n'
+                              'draft2: review git status, then commit\n')
+        self.assertEqual(len(self.folder()), 6)
+        files = members(top='model-work-draft-2/')
+        files['model-work-draft-2/docs/retired/old-one.md'] = b'x\n'
+        rc, out = self.intake(files)
+        self.assertEqual(rc, 0, out)
+
+    def test_a_retired_folder_is_only_that_folder_and_one_level(self):
+        for name in ('docs/retired/deeper/x.md', 'docs/other/x.md'):
+            files = members()
+            files[name] = b'x\n'
+            self.refused('nested', files)
+            self.refused('nested', make_zip(files, folders=False))
+        files = members()
+        files['docs/retired/x.md'] = b'x\n'
+        files['docs/retired/X.md'] = b'y\n'
+        self.refused('duplicate-member', files)
+
     def test_one_wrapping_folder_passes(self):
         rc, out = self.intake(members(top='model-work-draft-2/'))
         self.assertEqual(rc, 0, out)

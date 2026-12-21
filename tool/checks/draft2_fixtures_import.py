@@ -33,8 +33,9 @@ sys.path.insert(0, HERE)
 
 from guardlib import DRAFT2, DRAFT2_HEAD, DRAFT2_PRINTS, INSTRUCTION_PRINTS, report, sha256  # noqa: E402
 from importer import TOP, Refused, git, on_main, write_atomic  # noqa: E402
-from instructions_import import (COUNT_LIMIT, DOCUMENTS, HEX, MEMBER_LIMIT, SECTIONS,  # noqa: E402
-                                 TO_RECORD, TOTAL_LIMIT, document_name_ok, entries_of, read_zip)
+from instructions_import import (COUNT_LIMIT, DOCUMENTS, HEX, MEMBER_LIMIT, RETIRED, SECTIONS,  # noqa: E402
+                                 TO_RECORD, TOTAL_LIMIT, document_name_ok, entries_of, read_zip,
+                                 retired_member)
 
 KEYS = ('--zip', '--sha')
 OUTPUT_NAME = re.compile(r'[A-Za-z0-9_][A-Za-z0-9._-]*')
@@ -92,6 +93,13 @@ def documents_of(data):
             parts = parts[1:]
             if not parts:
                 continue
+        if retired_member(parts, folder):  # set aside, never read (head's message 72)
+            if not folder:
+                key = (RETIRED, unicodedata.normalize('NFC', parts[2]).casefold())
+                if key in seen:
+                    raise Refused('duplicate-member')
+                seen.add(key)
+            continue
         if (not folder and len(parts) == 1) or len(parts) > 2 or (folder and len(parts) > 1):
             raise Refused('nested')
         if folder:

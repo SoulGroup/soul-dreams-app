@@ -11,7 +11,8 @@
 # docs/, the five documents, fingerprinted and not copied (a draft is not
 # a filed copy); and review/, which is left out: never read, copied or
 # fingerprinted, and counted only (C159-I item 10: not run until
-# Interpretation has reviewed it). FINGERPRINTS.txt records the zip, every
+# Interpretation has reviewed it); and docs/retired/ (head's message 72), one
+# level of files of any name, set aside the same way. FINGERPRINTS.txt records the zip, every
 # file and every document, and says DRAFT until the approved filing
 # replaces it; G2 proves the folder against it. On any doubt it refuses
 # and writes nothing. It prints codes and counts, never a file's content
@@ -44,6 +45,9 @@ TO_COPY = 'instructions'
 TO_RECORD = 'docs'
 TO_LEAVE = 'review'
 SECTIONS = (TO_COPY, TO_RECORD, TO_LEAVE)
+# What the zip retired (head's message 72): docs/retired/, one level of files of any name, set aside like review/:
+# counted, never read, copied or fingerprinted, and none of the five documents.
+RETIRED = 'retired'
 DOCUMENTS = 5
 MEMBER_LIMIT = 1024 * 1024
 TOTAL_LIMIT = 8 * 1024 * 1024
@@ -121,6 +125,12 @@ def entries_of(data):
     return z, entries
 
 
+def retired_member(parts, folder):
+    # docs/retired/ itself, or one file directly in it. Anything deeper, or another folder, is not set aside.
+    return ((len(parts) == 2 and folder or len(parts) == 3 and not folder)
+            and parts[:2] == [TO_RECORD, RETIRED])
+
+
 def members_of(data):
     # The files of the folders to copy and to record, by folder and base
     # name, and the count of those left out, which are never read. One
@@ -135,11 +145,20 @@ def members_of(data):
     seen = set()
     total = 0
     left_out = 0
+    retired = 0
     for info, parts, folder in entries:
         if wrapped:
             parts = parts[1:]
             if not parts:
                 continue
+        if retired_member(parts, folder):
+            if not folder:
+                key = (RETIRED, unicodedata.normalize('NFC', parts[2]).casefold())
+                if key in seen:
+                    raise Refused('duplicate-member')
+                seen.add(key)
+                retired += 1
+            continue
         if (not folder and len(parts) == 1) or len(parts) > 2 or (folder and len(parts) > 1):
             raise Refused('nested')
         if folder:
@@ -175,7 +194,7 @@ def members_of(data):
         except UnicodeDecodeError:
             raise Refused('not-text')
         out[section][base] = body
-    return out, left_out
+    return out, left_out, retired
 
 
 def sort_out(members, settings):
@@ -226,7 +245,7 @@ def run(path, digest, label, settings):
     if on_main():
         raise Refused('on-main')
     data = read_zip(path, digest)
-    members, left_out = members_of(data)
+    members, left_out, retired = members_of(data)
     files, documents = sort_out(members, settings)
     folder = os.path.join(TOP, INSTRUCTIONS)
     for name in sorted(files):
@@ -239,6 +258,8 @@ def run(path, digest, label, settings):
             os.unlink(full)
     report('instructions: copied %d files, recorded %d documents, skipped %d review files'
            % (len(files), len(documents), left_out))
+    if retired:
+        report('instructions: set aside %d retired files' % retired)
     return 0
 
 

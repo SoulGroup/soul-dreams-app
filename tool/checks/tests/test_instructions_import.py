@@ -213,6 +213,94 @@ class Intake(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertIn('skipped 0 review files', out)
 
+    # Head's message 72: docs/retired/ holds what the zip retired (instructions and a table, any names). It is
+    # set aside: counted, never read, copied, fingerprinted or counted among the five documents; never refused.
+    RETIRED = {'docs/retired/N-before-message-35.md': b'a\0b\xff', 'docs/retired/steps-before.json': b'not json',
+               'docs/retired/two words.txt': b'\0'}
+
+    def test_a_retired_folder_is_set_aside(self):
+        files = members()
+        files.update(self.RETIRED)
+        rc, out = self.intake(self.put_zip(make_zip(files)))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out, 'instructions: copied 6 files, recorded 5 documents, skipped 2 review files\n'
+                              'instructions: set aside 3 retired files\n'
+                              'instructions: review git status, then commit\n')
+        self.assertEqual(self.folder(), COPIED)
+        prints = self.read('FINGERPRINTS.txt').decode('utf-8')
+        for name in self.RETIRED:
+            self.assertNotIn(name.split('/')[-1], prints)
+            self.assertNotIn(digest(self.RETIRED[name]), prints)
+        self.assertNotIn('retired', prints)
+
+    def test_no_retired_folder_prints_no_retired_line(self):
+        rc, out = self.intake(self.put_zip(make_zip(members())))
+        self.assertNotIn('retired', out)
+
+    def test_a_retired_folder_passes_under_a_wrapping_folder_and_without_folder_entries(self):
+        files = members(top='model-work-draft-2/')
+        files.update({'model-work-draft-2/' + k: v for k, v in self.RETIRED.items()})
+        for folders in (True, False):
+            rc, out = self.intake(self.put_zip(make_zip(files, folders=folders)))
+            self.assertEqual(rc, 0, out)
+            self.assertIn('set aside 3 retired files', out)
+
+    def test_an_empty_retired_folder_passes_and_counts_none(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as z:
+            z.writestr('docs/retired/', b'')
+            for name, data in members().items():
+                z.writestr(name, data)
+        rc, out = self.intake(self.put_zip(buf.getvalue()))
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn('retired', out)
+
+    def test_retired_is_only_the_one_folder_under_docs(self):
+        for name in ('docs/retired/deeper/x.md', 'docs/other/x.md', 'instructions/retired/x.md',
+                     'review/retired/x.md', 'retired/x.md'):
+            files = members()
+            files[name] = b'x\n'
+            code = 'nested' if name != 'retired/x.md' else 'unexpected-member'
+            self.refused(code, make_zip(files))
+            if name != 'retired/x.md':  # no folder entries: the file's own path alone must be refused
+                self.refused(code, make_zip(files, folders=False))
+        files = members()
+        files['docs/retired'] = b'x\n'  # a file named retired is no folder, and no document name
+        self.refused('unexpected-member', make_zip(files))
+
+    def test_a_retired_file_is_checked_for_path_and_duplicate_and_link(self):
+        files = members()
+        files['docs/retired/x.md'] = b'x\n'
+        files['docs/retired/X.md'] = b'y\n'
+        self.refused('duplicate-member', make_zip(files))
+        files = members()
+        files['docs/retired/../x.md'] = b'x\n'
+        self.refused('bad-member-path', make_zip(files))
+        self.refused('symlink', make_zip(members(), links=('docs/retired/x.md',)))
+
+    def test_the_exact_listing_of_message_72_replaces_x_with_y_and_z(self):
+        # ef24fb85's folder (X and X-check among them) becomes message 72's: new files in, X and X-check out.
+        for old in ('X.md', 'X-check.md', 'N.md'):
+            with open(os.path.join(self.app, FOLDER, old), 'wb') as f:
+                f.write(b'old\n')
+        os.makedirs(os.path.join(self.app, FOLDER, 'inserts'))
+        new = ('N.md', 'N-kept-words.md', 'N-check-kept-words.md', 'U-kept-words.md', 'Y.md', 'Y-check.md',
+               'Z.md', 'Z-check.md')
+        files = members()
+        files.update({'instructions/' + n: body(n) for n in new})
+        files.update({'docs/retired/' + n: body(n) for n in (
+            'N-check-kept-words-before-message-35.md', 'N-kept-words-before-message-35.md',
+            'X-check-retired-message-34.md', 'X-retired-message-34.md')})
+        files['docs/retired/review-steps-before-message-35.json'] = b'{}\n'
+        files['review/close-conversation-fixtures.md'] = body('close')
+        rc, out = self.intake(self.put_zip(make_zip(files)))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out.split('\n')[:2], ['instructions: copied 14 files, recorded 5 documents, skipped 3 review files',
+                                               'instructions: set aside 5 retired files'])
+        self.assertEqual(self.folder(), sorted(COPIED + [n for n in new if n not in COPIED] + ['inserts']))
+        self.assertNotIn('X.md', self.folder())
+        self.assertNotIn('X-check.md', self.folder())
+
     def test_one_wrapping_folder_passes(self):
         data = make_zip(members(top='model-work-draft-2/'))
         rc, out = self.intake(self.put_zip(data))
