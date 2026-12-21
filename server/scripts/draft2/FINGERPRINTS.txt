@@ -1,12 +1,16 @@
 # Copied by tool/import_draft2_fixtures.sh from the checked zip. Never edited by hand.
-zip 1805ffba7da5986d4d3a270e07a51ba415362e3f9f52938b30bf38697f3456a4
+zip ade5acdef42f26f82b464236c91535f41396a41ec7b9bad4e6c735f9f25a5e33
+document 9a6c89aad422bbaa66d79f16d6b879afef719786cd6835b3340ce104ff4cc3b8  calls-and-checks-cohort-0.md
 document 6cb368f539bda5604e6647cdf10ffc6fd0e129ab47d623726e7c5b6ae0620b2e  model-work-close-draft-2.md
 document 96094ebfd1d660500bf451d3019d217cc264a7ba33690659d32d789479aa2612  model-work-lens-practice-draft-2.md
 document bde303dba5537fdd8556bd44d0466fa4e0fb11f663a88a9fb516207175f7ce41  model-work-life-context-and-image-draft-1.md
 document c3f8287ad54b05be4f2e52a960c932d26d0296cb7db78f3249245dcb8e979900  model-work-opening-draft-2.md
 document 73a1a1f79fffb0a6302e4684f14d5cafd4ec11ee6cbd717df82183104d53bdf0  model-work-recurrence-draft-2.md
+document f2c05199f771f982d6dd10c66f3087a62b2e2738aca73c72984d9f0e9ccbed27  model-work-rules-pass-cohort-0.md
 20e0c66986b3ef42d89d21fda1e5a877a8b91a80bd444d92e740a835a873c3e3  model-work-close-draft-2.fixtures.md
 770a757df8672908671d7d88b58dec226802b821a161df89ae0b555fe9bdc315  model-work-lens-practice-draft-2.fixtures.md
 a0e244989d630ea8507ac0c58cd97d0f8d80290e2a46d1115e9e24d339506e24  model-work-opening-draft-2.fixtures.md
 8bbf3318cfb4a4d0449684d877dcd4663aa7b0f5b28b8cea47907f9a4ce8beed  model-work-recurrence-draft-2.fixtures.md
+# none: calls-and-checks-cohort-0.md tests
 # waiting: model-work-life-context-and-image-draft-1.md tests
+# none: model-work-rules-pass-cohort-0.md tests

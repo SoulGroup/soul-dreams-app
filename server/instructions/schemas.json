@@ -274,23 +274,11 @@
   "D": {
    "type": "object",
    "properties": {
-    "W1": {
-     "type": "string"
-    },
-    "W3": {
-     "type": "string"
-    },
-    "W4": {
-     "type": "string"
-    },
     "MP21": {
      "type": "string"
     }
    },
    "required": [
-    "W1",
-    "W3",
-    "W4",
     "MP21"
    ],
    "additionalProperties": false
@@ -298,63 +286,6 @@
   "D-check": {
    "type": "object",
    "properties": {
-    "W1": {
-     "type": "object",
-     "properties": {
-      "pass": {
-       "type": "boolean"
-      },
-      "broken": {
-       "type": "array",
-       "items": {
-        "type": "string"
-       }
-      }
-     },
-     "required": [
-      "pass",
-      "broken"
-     ],
-     "additionalProperties": false
-    },
-    "W3": {
-     "type": "object",
-     "properties": {
-      "pass": {
-       "type": "boolean"
-      },
-      "broken": {
-       "type": "array",
-       "items": {
-        "type": "string"
-       }
-      }
-     },
-     "required": [
-      "pass",
-      "broken"
-     ],
-     "additionalProperties": false
-    },
-    "W4": {
-     "type": "object",
-     "properties": {
-      "pass": {
-       "type": "boolean"
-      },
-      "broken": {
-       "type": "array",
-       "items": {
-        "type": "string"
-       }
-      }
-     },
-     "required": [
-      "pass",
-      "broken"
-     ],
-     "additionalProperties": false
-    },
     "MP21": {
      "type": "object",
      "properties": {
@@ -376,9 +307,6 @@
     }
    },
    "required": [
-    "W1",
-    "W3",
-    "W4",
     "MP21"
    ],
    "additionalProperties": false
@@ -462,6 +390,29 @@
         "brought_something_new": {
          "type": "boolean"
         },
+        "stood_out_image": {
+         "anyOf": [
+          {
+           "type": "object",
+           "properties": {
+            "word": {
+             "type": "string"
+            },
+            "dream": {
+             "type": "integer"
+            }
+           },
+           "required": [
+            "word",
+            "dream"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
         "thanked": {
          "type": "boolean"
         },
@@ -476,6 +427,7 @@
         "association_image",
         "asked_about_dream",
         "brought_something_new",
+        "stood_out_image",
         "thanked",
         "asked_what_app_is"
        ],
@@ -512,6 +464,7 @@
            "kind": {
             "type": "string",
             "enum": [
+             "stood_out",
              "figure",
              "feeling",
              "detail",
@@ -519,33 +472,41 @@
              "follow_up",
              "returning",
              "stance",
+             "session_asking",
              "asking",
              "bridge",
              "danger_room"
             ]
            },
            "anchor": {
-            "type": "object",
-            "properties": {
-             "word": {
-              "type": "string"
+            "anyOf": [
+             {
+              "type": "object",
+              "properties": {
+               "word": {
+                "type": "string"
+               },
+               "source": {
+                "type": "string",
+                "enum": [
+                 "account",
+                 "correction",
+                 "addition",
+                 "answer",
+                 "returning"
+                ]
+               }
+              },
+              "required": [
+               "word",
+               "source"
+              ],
+              "additionalProperties": false
              },
-             "source": {
-              "type": "string",
-              "enum": [
-               "account",
-               "correction",
-               "addition",
-               "answer",
-               "returning"
-              ]
+             {
+              "type": "null"
              }
-            },
-            "required": [
-             "word",
-             "source"
-            ],
-            "additionalProperties": false
+            ]
            },
            "question": {
             "type": "string"
@@ -597,10 +558,8 @@
          "E5",
          "E6",
          "E8",
-         "E9",
          "E10",
          "E11",
-         "E12",
          "E13",
          "E15",
          "E16",
@@ -608,13 +567,11 @@
          "E18",
          "E19",
          "E20",
-         "E21",
          "E22",
          "E23",
          "E24",
          "E25",
          "E26",
-         "E27",
          "E28",
          "E29"
         ]
@@ -636,209 +593,6 @@
     }
    },
    "required": [
-    "pass",
-    "broken"
-   ],
-   "additionalProperties": false
-  },
-  "F": {
-   "type": "object",
-   "properties": {
-    "answers": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "kind": {
-        "type": "string",
-        "enum": [
-         "stood_out",
-         "stance"
-        ]
-       },
-       "asked_about_dream": {
-        "anyOf": [
-         {
-          "type": "string"
-         },
-         {
-          "type": "null"
-         }
-        ]
-       },
-       "thanked": {
-        "type": "boolean"
-       },
-       "asked_what_app_is": {
-        "type": "boolean"
-       }
-      },
-      "required": [
-       "kind",
-       "asked_about_dream",
-       "thanked",
-       "asked_what_app_is"
-      ],
-      "additionalProperties": false
-     }
-    }
-   },
-   "required": [
-    "answers"
-   ],
-   "additionalProperties": false
-  },
-  "G": {
-   "type": "object",
-   "properties": {
-    "dreams": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "dream": {
-        "type": "integer"
-       },
-       "images": {
-        "type": "array",
-        "items": {
-         "type": "object",
-         "properties": {
-          "word": {
-           "type": "string"
-          },
-          "markers": {
-           "type": "array",
-           "items": {
-            "type": "object",
-            "properties": {
-             "marker": {
-              "type": "string",
-              "enum": [
-               "a",
-               "b",
-               "c1",
-               "c2",
-               "d"
-              ]
-             },
-             "evidence": {
-              "type": "string"
-             }
-            },
-            "required": [
-             "marker",
-             "evidence"
-            ],
-            "additionalProperties": false
-           }
-          }
-         },
-         "required": [
-          "word",
-          "markers"
-         ],
-         "additionalProperties": false
-        }
-       }
-      },
-      "required": [
-       "dream",
-       "images"
-      ],
-      "additionalProperties": false
-     }
-    }
-   },
-   "required": [
-    "dreams"
-   ],
-   "additionalProperties": false
-  },
-  "G-check": {
-   "type": "object",
-   "properties": {
-    "fail": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "dream": {
-        "type": "integer"
-       },
-       "word": {
-        "type": "string"
-       },
-       "marker": {
-        "type": "string",
-        "enum": [
-         "a",
-         "b",
-         "c1",
-         "c2",
-         "d"
-        ]
-       },
-       "why": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "dream",
-       "word",
-       "marker",
-       "why"
-      ],
-      "additionalProperties": false
-     }
-    }
-   },
-   "required": [
-    "fail"
-   ],
-   "additionalProperties": false
-  },
-  "I": {
-   "type": "object",
-   "properties": {
-    "held_back": {
-     "type": "boolean"
-    },
-    "W5": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ]
-    }
-   },
-   "required": [
-    "held_back",
-    "W5"
-   ],
-   "additionalProperties": false
-  },
-  "I-check": {
-   "type": "object",
-   "properties": {
-    "should_hold": {
-     "type": "boolean"
-    },
-    "pass": {
-     "type": "boolean"
-    },
-    "broken": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     }
-    }
-   },
-   "required": [
-    "should_hold",
     "pass",
     "broken"
    ],
@@ -964,45 +718,6 @@
    ],
    "additionalProperties": false
   },
-  "L": {
-   "type": "object",
-   "properties": {
-    "form": {
-     "type": "string",
-     "enum": [
-      "W8",
-      "W9"
-     ]
-    },
-    "line": {
-     "type": "string"
-    }
-   },
-   "required": [
-    "form",
-    "line"
-   ],
-   "additionalProperties": false
-  },
-  "L-check": {
-   "type": "object",
-   "properties": {
-    "pass": {
-     "type": "boolean"
-    },
-    "broken": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     }
-    }
-   },
-   "required": [
-    "pass",
-    "broken"
-   ],
-   "additionalProperties": false
-  },
   "N": {
    "type": "object",
    "properties": {
@@ -1012,30 +727,12 @@
       "dream": {
        "type": "integer"
       },
-      "marker": {
-       "anyOf": [
-        {
-         "type": "string",
-         "enum": [
-          "a",
-          "b",
-          "c1",
-          "c2",
-          "d"
-         ]
-        },
-        {
-         "type": "null"
-        }
-       ]
-      },
       "span": {
        "type": "string"
       }
      },
      "required": [
       "dream",
-      "marker",
       "span"
      ],
      "additionalProperties": false
@@ -1078,29 +775,6 @@
       "additionalProperties": false
      }
     },
-    "paragraphs": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "dream": {
-        "type": "integer"
-       },
-       "span": {
-        "type": "string"
-       },
-       "text": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "dream",
-       "span",
-       "text"
-      ],
-      "additionalProperties": false
-     }
-    },
     "kept_quotes": {
      "type": "array",
      "items": {
@@ -1119,14 +793,49 @@
       ],
       "additionalProperties": false
      }
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "text"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "paragraphs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "text"
+      ],
+      "additionalProperties": false
+     }
     }
    },
    "required": [
     "grounding",
     "concepts",
     "returning",
-    "paragraphs",
-    "kept_quotes"
+    "kept_quotes",
+    "sources",
+    "paragraphs"
    ],
    "additionalProperties": false
   },
@@ -1159,247 +868,18 @@
          "N13",
          "N14",
          "N15",
-         "N16",
          "N17",
          "N18",
          "N19",
-         "N20",
          "N21",
          "N22",
          "N23",
          "N24",
          "N25",
          "N26",
-         "N27",
          "N28",
          "N29",
          "N30"
-        ]
-       },
-       "reason": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "reason"
-      ],
-      "additionalProperties": false
-     }
-    }
-   },
-   "required": [
-    "pass",
-    "broken"
-   ],
-   "additionalProperties": false
-  },
-  "O": {
-   "type": "object",
-   "properties": {
-    "diverges": {
-     "anyOf": [
-      {
-       "type": "object",
-       "properties": {
-        "from": {
-         "type": "string"
-        },
-        "span": {
-         "type": "string"
-        },
-        "sentence": {
-         "type": "string"
-        },
-        "after_paragraph": {
-         "type": "integer"
-        }
-       },
-       "required": [
-        "from",
-        "span",
-        "sentence",
-        "after_paragraph"
-       ],
-       "additionalProperties": false
-      },
-      {
-       "type": "null"
-      }
-     ]
-    }
-   },
-   "required": [
-    "diverges"
-   ],
-   "additionalProperties": false
-  },
-  "P": {
-   "type": "object",
-   "properties": {
-    "grounding": {
-     "type": "object",
-     "properties": {
-      "spans": {
-       "type": "array",
-       "items": {
-        "type": "object",
-        "properties": {
-         "dream": {
-          "type": "integer"
-         },
-         "span": {
-          "type": "string"
-         }
-        },
-        "required": [
-         "dream",
-         "span"
-        ],
-        "additionalProperties": false
-       }
-      }
-     },
-     "required": [
-      "spans"
-     ],
-     "additionalProperties": false
-    },
-    "concepts": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "tradition": {
-        "type": "string"
-       },
-       "name": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "tradition",
-       "name"
-      ],
-      "additionalProperties": false
-     }
-    },
-    "text": {
-     "type": "string"
-    }
-   },
-   "required": [
-    "grounding",
-    "concepts",
-    "text"
-   ],
-   "additionalProperties": false
-  },
-  "P-check": {
-   "type": "object",
-   "properties": {
-    "pass": {
-     "type": "boolean"
-    },
-    "broken": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "id": {
-        "type": "string",
-        "enum": [
-         "P1",
-         "P2",
-         "P3",
-         "P4",
-         "P5",
-         "P6",
-         "P7",
-         "P8",
-         "P9",
-         "P10",
-         "P11",
-         "P12",
-         "P13",
-         "P14",
-         "P15",
-         "P16",
-         "P17",
-         "P18",
-         "P19",
-         "P20",
-         "P21",
-         "P22",
-         "P23",
-         "P24",
-         "P25"
-        ]
-       },
-       "reason": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "reason"
-      ],
-      "additionalProperties": false
-     }
-    }
-   },
-   "required": [
-    "pass",
-    "broken"
-   ],
-   "additionalProperties": false
-  },
-  "Q": {
-   "type": "object",
-   "properties": {
-    "held_back": {
-     "type": "boolean"
-    },
-    "press": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ]
-    }
-   },
-   "required": [
-    "held_back",
-    "press"
-   ],
-   "additionalProperties": false
-  },
-  "Q-check": {
-   "type": "object",
-   "properties": {
-    "pass": {
-     "type": "boolean"
-    },
-    "broken": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "id": {
-        "type": "string",
-        "enum": [
-         "Q1",
-         "Q2",
-         "Q3",
-         "Q4",
-         "Q5",
-         "Q6",
-         "Q7",
-         "Q8",
-         "Q9"
         ]
        },
        "reason": {
@@ -1439,9 +919,7 @@
         "enum": [
          "response",
          "dream",
-         "late_telling",
-         "reading",
-         "arc"
+         "reading"
         ]
        },
        "label": {
@@ -1535,6 +1013,9 @@
       "additionalProperties": false
      }
     },
+    "grounding": {
+     "type": "boolean"
+    },
     "thanked": {
      "type": "boolean"
     },
@@ -1548,6 +1029,7 @@
     "concepts",
     "returning",
     "kept_quotes",
+    "grounding",
     "thanked",
     "asked_what_app_is"
    ],
@@ -1625,8 +1107,6 @@
          "U18",
          "U32",
          "U16",
-         "U4",
-         "U5",
          "U6",
          "U11",
          "U17",
@@ -1635,7 +1115,6 @@
          "U26",
          "U27",
          "U28",
-         "U29",
          "U30",
          "U33",
          "U34",
@@ -1643,7 +1122,7 @@
          "U36",
          "U37",
          "U38",
-         "U39"
+         "U40"
         ]
        },
        "reason": {
@@ -1746,7 +1225,6 @@
          "U18",
          "U32",
          "U16",
-         "U5",
          "U6",
          "U11",
          "U17",
@@ -1787,7 +1265,6 @@
         "type": "string",
         "enum": [
          "V1",
-         "V2",
          "V3",
          "V4",
          "V5",
@@ -1800,7 +1277,6 @@
          "V12",
          "V13",
          "V14",
-         "V15",
          "V16",
          "V17"
         ]
@@ -1904,10 +1380,30 @@
       ],
       "additionalProperties": false
      }
+    },
+    "kept_quotes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "text",
+       "date"
+      ],
+      "additionalProperties": false
+     }
     }
    },
    "required": [
-    "questions"
+    "questions",
+    "kept_quotes"
    ],
    "additionalProperties": false
   },
