@@ -14,6 +14,13 @@ function bad(): never {
   throw new Error('schemas');
 }
 
+/** [value] without any `$comment` (Model Work's notes to the build, which the API does not accept), at every depth. */
+function withoutComments(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutComments);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => key !== '$comment').map(([key, v]) => [key, withoutComments(v)]));
+}
+
 /** The schemas of [text], by step id, each an object schema. */
 export function parseSchemas(text: string): Schemas {
   let parsed: unknown;
@@ -29,7 +36,7 @@ export function parseSchemas(text: string): Schemas {
   for (const [id, schema] of Object.entries(list)) {
     if (typeof schema !== 'object' || schema === null || Array.isArray(schema)) return bad();
     if ((schema as Record<string, unknown>)['type'] !== 'object') return bad();
-    out[id] = Object.freeze(schema as Schema);
+    out[id] = Object.freeze(withoutComments(schema) as Schema);
   }
   return Object.freeze(out);
 }

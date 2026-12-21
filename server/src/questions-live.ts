@@ -9,7 +9,7 @@
 // reflection shown, the opening's answered rounds, the inventory words and the phone's own match for what returns from
 // earlier nights (returning.ts), and nothing else: an earlier night's account, answers, writes, readings or reflections
 // have no key to arrive by (steps.json "payload_never"). Nothing is logged but numbers (R3).
-import { endsOnQuestion, firstPersonIn, namesWord, outside, plainLine, sameLabel, sentenceCount, speculationIn } from './exact.ts';
+import { endsOnQuestion, firstPersonIn, isoDateIn, namesWord, outside, plainLine, sameLabel, sentenceCount, speculationIn } from './exact.ts';
 import type { Lens } from './instructions.ts';
 import type { Call } from './models.ts';
 import { objectOf } from './opening.ts';
@@ -60,6 +60,9 @@ export const V_FAILURES = [
   'returning_not_the_phones_or_not_in_the_question',
   'word_outside_quotation_marks',
   'first_person_outside_quotation_marks',
+  // Head's message 72, appended so no logged place moves.
+  'grounding_not_exactly_one',
+  'iso_date_in_text',
 ] as const;
 
 /** One night's request for the questions, as parsed. */
@@ -149,6 +152,7 @@ interface Asked {
   readonly draws_on: readonly string[];
   readonly reading: string | null;
   readonly returning: { readonly word: string; readonly dates: readonly string[] } | null;
+  readonly grounding: boolean;
 }
 
 type Refusal = { readonly why: number };
@@ -163,8 +167,9 @@ function read(a: Record<string, unknown>, request: QuestionsRequest, ctx: Questi
   const free = new Set(request.inventory.flatMap((w) => plainLine(w).split(' ')));
   const banned = V_BANNED.filter((w) => !free.has(w));
   const out: Asked[] = [];
+  let grounded = 0;
   for (const [i, x] of list.entries()) {
-    if (!isRecord(x) || keysOf(x) !== 'draws_on,n,question,reading,returning' || x['n'] !== i + 1 || !filled(x['question'])) return no('not_three_numbered_questions');
+    if (!isRecord(x) || keysOf(x) !== 'draws_on,grounding,n,question,reading,returning' || typeof x['grounding'] !== 'boolean' || x['n'] !== i + 1 || !filled(x['question'])) return no('not_three_numbered_questions');
     const { question, draws_on: draws, reading, returning } = x;
     if (!Array.isArray(draws) || draws.length === 0 || !draws.every((d) => (DRAWS_ON as readonly unknown[]).includes(d))) return no('draws_on_missing_or_not_known');
     if (sentenceCount(question) > 2 || !endsOnQuestion(question) || (question.match(/\?/g) ?? []).length !== 1 || wordCount(question) > QUESTION_WORDS) {
@@ -187,17 +192,22 @@ function read(a: Record<string, unknown>, request: QuestionsRequest, ctx: Questi
         return no('returning_not_the_phones_or_not_in_the_question');
       }
     }
+    if (isoDateIn(question)) return no('iso_date_in_text');
     // Outside quotation marks: no TECH·3 word, none of the floor's, the first-person floor; the inventory words exempt.
     if (holdsListWord(outside(question), ctx.list) || speculationIn(question, banned)) return no('word_outside_quotation_marks');
     if (firstPersonIn(question, ctx.firstPerson, request.inventory) !== null) return no('first_person_outside_quotation_marks');
+    grounded += x['grounding'] === true ? 1 : 0;
     out.push({
       n: i + 1,
       question,
       draws_on: draws as string[],
       reading: reading as string | null,
+      grounding: x['grounding'] === true,
       returning: returning === null ? null : { word: (returning as Record<string, unknown>)['word'] as string, dates: (returning as Record<string, unknown>)['dates'] as string[] },
     });
   }
+  // THE GROUNDING QUESTION: exactly one of the three has grounding true.
+  if (grounded !== 1) return no('grounding_not_exactly_one');
   return out;
 }
 
@@ -242,7 +252,7 @@ export async function questionsLive(ask: Asker, request: QuestionsRequest, ctx: 
       continue;
     }
     const tail = {
-      questions: got.map((q) => ({ n: q.n, question: q.question, draws_on: q.draws_on, reading: q.reading, returning: q.returning })),
+      questions: got.map((q) => ({ n: q.n, question: q.question, draws_on: q.draws_on, reading: q.reading, returning: q.returning, grounding: q.grounding })),
       account,
       readings,
       arc,

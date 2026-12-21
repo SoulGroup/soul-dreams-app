@@ -255,40 +255,45 @@ test("an opening's request: the night, its turns in order, kept", () => {
 });
 
 test("an opening may carry the returning match and nothing more", () => {
-  const returning = [{ word: 'red door', dates: ['2026-03-04', '2026-05-09'] }, { word: 'fox', dates: ['2026-01-31'] }];
+  const returning = [{ word: 'red door', dates: ['4 March', '9 May'] }, { word: 'fox', dates: ['31 January'] }];
   assert.deepEqual(parseOpening(opening({ returning })), { request: { lang: 'en', dreams: ['a'], turns: [], kept: [], returning } });
   assert.deepEqual(parseOpening(opening({ returning: [] })), { request: { lang: 'en', dreams: ['a'], turns: [], kept: [], returning: [] } });
-  const one = { word: 'fox', dates: ['2026-01-31'] };
+  const one = { word: 'fox', dates: ['31 January'] };
   for (const bad of [
     'x',
     null,
     {},
     [{ word: 'fox' }],
-    [{ dates: ['2026-01-31'] }],
+    [{ dates: ['31 January'] }],
     [{ ...one, account: 'an earlier night' }],
     [{ ...one, answers: ['x'] }],
     [{ ...one, reading: 'x' }],
-    [{ word: ' ', dates: ['2026-01-31'] }],
-    [{ word: 'fox\nbear', dates: ['2026-01-31'] }],
-    [{ word: 'x'.repeat(81), dates: ['2026-01-31'] }],
+    [{ word: ' ', dates: ['31 January'] }],
+    [{ word: 'fox\nbear', dates: ['31 January'] }],
+    [{ word: 'x'.repeat(81), dates: ['31 January'] }],
     [{ word: 'fox', dates: [] }],
-    [{ word: 'fox', dates: ['2026-01-31', '2026-02-01', '2026-02-02', '2026-02-03'] }],
-    [{ word: 'fox', dates: ['2026-01-31', '2026-01-31'] }],
-    [{ word: 'fox', dates: ['31 January'] }],
-    [{ word: 'fox', dates: ['2026-1-31'] }],
-    [{ word: 'fox', dates: ['2026-02-30'] }],
-    [{ word: 'fox', dates: ['2026-13-01'] }],
+    [{ word: 'fox', dates: ['1 February', '2 February', '3 February', '4 February'] }],
+    [{ word: 'fox', dates: ['31 January', '31 January'] }],
+    // An ISO date in any form is never a date the phone wrote for people (message 72 item 5).
+    [{ word: 'fox', dates: ['2026-01-31'] }],
+    [{ word: 'fox', dates: ['on 2026-01-31'] }],
     [{ word: 'fox', dates: ['2026-01-31T10:00:00Z'] }],
+    [{ word: 'fox', dates: ['3 January 2026-01-31'] }],
+    [{ word: 'fox', dates: [''] }],
+    [{ word: 'fox', dates: [' 3 January'] }],
+    [{ word: 'fox', dates: ['3 January '] }],
+    [{ word: 'fox', dates: ['3 January\n4 May'] }],
+    [{ word: 'fox', dates: ['x'.repeat(41)] }],
     [{ word: 'fox', dates: [20260131] }],
     [{ word: 'fox', dates: 'x' }],
-    [{ word: 3, dates: ['2026-01-31'] }],
+    [{ word: 3, dates: ['31 January'] }],
     Array.from({ length: 11 }, () => one),
   ]) {
     assert.deepEqual(parseOpening(opening({ returning: bad })), { refused: 400 }, JSON.stringify(bad));
   }
   assert.ok('request' in parseOpening(opening({ returning: Array.from({ length: 10 }, () => one) })));
-  assert.ok('request' in parseOpening(opening({ returning: [{ word: 'x'.repeat(80), dates: ['2024-02-29'] }] })));
-  assert.deepEqual(parseOpening(opening({ returning: [{ word: 'fox', dates: ['2025-02-29'] }] })), { refused: 400 });
+  assert.ok('request' in parseOpening(opening({ returning: [{ word: 'x'.repeat(80), dates: ['29 February 2024'] }] })));
+  assert.ok('request' in parseOpening(opening({ returning: [{ word: 'fox', dates: ['den 3 december', 'x'.repeat(40)] }] })));
 });
 
 const kinds = (...k: Kind[]): Turn[] => k.map((x) => turn(x));

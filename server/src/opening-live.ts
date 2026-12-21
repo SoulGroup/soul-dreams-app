@@ -30,13 +30,13 @@ import { askedBridge, type Next, roundsOf, type Turn } from './turns.ts';
 
 // ---------------------------------------------------------------- the lines
 
-/** The six lines D composes (its OUTPUT's keys), in its order. */
-export const LINE_KEYS = ['W1', 'W3', 'W4', 'MP21', 'MP22', 'W17'] as const;
+/** The four lines D composes (its OUTPUT's keys), in its order; MP·22 and W17 retired (head's messages 70 and 72). */
+export const LINE_KEYS = ['W1', 'W3', 'W4', 'MP21'] as const;
 export type LineKey = (typeof LINE_KEYS)[number];
 export type Lines = Readonly<Record<LineKey, string | null>>;
 
 /** No composed line: each place shows its register stand-in. */
-export const NO_LINES: Lines = Object.freeze({ W1: null, W3: null, W4: null, MP21: null, MP22: null, W17: null });
+export const NO_LINES: Lines = Object.freeze({ W1: null, W3: null, W4: null, MP21: null });
 
 /** The rules D-check is given for each line: the marks D's own file fills for it (steps.json, D-check's tail). */
 export const LINE_RULES: Readonly<Record<LineKey, readonly string[]>> = Object.freeze({
@@ -44,8 +44,6 @@ export const LINE_RULES: Readonly<Record<LineKey, readonly string[]>> = Object.f
   W3: ['W3 Must', 'W3 Never', 'D8 item 3 Must', 'D8 item 3 Fails if'],
   W4: ['W4 Must', 'W4 Never', 'D8 item 4 Must', 'D8 item 4 Fails if'],
   MP21: ['MP·21 Must', 'MP·21 Never', 'Close item 8 Must', 'Close item 8 Fails if'],
-  MP22: ['MP·22 Must', 'MP·22 Never', 'Close item 9 Must', 'Close item 9 Fails if'],
-  W17: ['W17 Must', 'W17 Never', 'Close item 7 Must', 'Close item 7 Fails if'],
 });
 
 /** A line's job as D's own file states it: its line's words after the dash, up to its first mark. */
@@ -63,7 +61,7 @@ export interface LinesContext {
 }
 
 /**
- * The six lines for a night in [lang] (D, beside A; D-check after it): each
+ * The four lines for a night in [lang] (D, beside A; D-check after it): each
  * line as composed where it passed D-check and holds no list word, else null
  * (its register stand-in). The table's language is English: a Swedish night
  * gets no composed line (the plan's question 18).

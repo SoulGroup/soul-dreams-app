@@ -3,10 +3,12 @@
 // was spelled then, and the date or dates it stood on. Never the earlier night's account, answers, writes, readings,
 // reflections or any line composed then, and nothing about recurrence is kept off the phone. The list is read
 // strictly: each item's keys are exactly `word` and `dates`; at most ten items; each word one line of plain text;
-// one to three dates, each a real calendar date as `yyyy-mm-dd`, none twice. Nothing here logs anything (R3).
+// one to three dates, none twice, each as the phone wrote it for people to read ("3 December", "3 december"):
+// letters, digits and spaces, at most forty characters, never an ISO date (head's message 72 item 5; the model is
+// given the date exactly so and never in another form). Nothing here logs anything (R3).
 import { filled, isRecord, keysOf } from './orchestrate.ts';
 
-/** One match: the dreamer's word as spelled on the earlier night(s), and the date(s) as `yyyy-mm-dd`. */
+/** One match: the dreamer's word as spelled on the earlier night(s), and the date(s) as the phone wrote them for people. */
 export interface Returning {
   readonly word: string;
   readonly dates: readonly string[];
@@ -17,16 +19,15 @@ export const RETURNING_ITEMS = 10;
 export const RETURNING_DATES = 3;
 export const RETURNING_WORD = 80;
 
-const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** The longest date as written (characters). */
+export const RETURNING_DATE = 40;
 
-/** Whether [x] is a real calendar date in its ISO form. */
-export function isoDate(x: unknown): x is string {
-  if (typeof x !== 'string') return false;
-  const m = ISO.exec(x);
-  if (m === null) return false;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const at = new Date(Date.UTC(y, mo - 1, d));
-  return at.getUTCFullYear() === y && at.getUTCMonth() === mo - 1 && at.getUTCDate() === d;
+/** An ISO date anywhere in a text: it never reaches the model or the dreamer (E, N, U-read and V fail on it). */
+export const ISO_DATE = /\d{4}-\d{2}-\d{2}/;
+
+/** Whether [x] is a date as the phone writes it for people: letters, digits and spaces, and no ISO date. */
+export function spokenDate(x: unknown): x is string {
+  return typeof x === 'string' && x.length <= RETURNING_DATE && /^[\p{L}\p{N}][\p{L}\p{N} ]*$/u.test(x) && !ISO_DATE.test(x) && !/ $/.test(x);
 }
 
 /** [x] as the returning list, or null where it is not one (a refusal: 400). */
@@ -38,7 +39,7 @@ export function returningOf(x: unknown): Returning[] | null {
     const { word, dates } = item;
     if (!filled(word) || word.length > RETURNING_WORD || /[\r\n]/.test(word)) return null;
     if (!Array.isArray(dates) || dates.length < 1 || dates.length > RETURNING_DATES) return null;
-    if (!dates.every(isoDate) || new Set(dates).size !== dates.length) return null;
+    if (!dates.every(spokenDate) || new Set(dates).size !== dates.length) return null;
     out.push({ word, dates: dates as string[] });
   }
   return out;

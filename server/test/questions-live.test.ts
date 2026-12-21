@@ -30,7 +30,7 @@ const request = (over: Partial<QuestionsRequest> = {}): QuestionsRequest => ({
 });
 const pass = JSON.stringify({ pass: true, broken: [] });
 const failed = (id: string) => JSON.stringify({ pass: false, broken: [{ id, question: 1, reason: 'r' }] });
-const q = (n: number, question: string, over: Record<string, unknown> = {}) => ({ n, question, draws_on: ['dream'], reading: null, returning: null, ...over });
+const q = (n: number, question: string, over: Record<string, unknown> = {}) => ({ n, question, draws_on: ['dream'], reading: null, returning: null, grounding: n === 1, ...over });
 const THREE = [
   q(1, 'Was the door a way in, or a way out?'),
   q(2, 'Does the Jungian reading of the bell sit beside the house?', { draws_on: ['reading', 'said'], reading: 'Jungian' }),
@@ -134,19 +134,19 @@ test("refused: a reading not shown, or a returning not the phone's", async () =>
   assert.equal(await bad(v(with3(1, { reading: 'Gestalt', question: 'Does the Gestalt reading of the bell sit beside the house?' }))), 'reading_not_shown_or_not_in_the_question', 'no such reading tonight');
   assert.equal(await bad(v(with3(1, { reading: 'Jungian', question: 'Does the reading of the bell sit beside the house?' }))), 'reading_not_shown_or_not_in_the_question');
   assert.equal(await bad(v(with3(1, { reading: 'Lacanian' }))), 'reading_not_shown_or_not_in_the_question');
-  const returning = [{ word: 'red door', dates: ['2026-03-04', '2026-05-09'] }];
-  const ret = (question: string, r: unknown = { word: 'red door', dates: ['2026-03-04', '2026-05-09'] }) =>
+  const returning = [{ word: 'red door', dates: ['4 March', '9 May'] }];
+  const ret = (question: string, r: unknown = { word: 'red door', dates: ['4 March', '9 May'] }) =>
     v(with3(2, { draws_on: ['returning'], returning: r, question }));
-  const good = scripted({ V: [ret('Did a red door come back on 2026-05-09, or another?')], 'V-check': [pass] });
+  const good = scripted({ V: [ret('Did a red door come back on 9 May, or another?')], 'V-check': [pass] });
   assert.equal((await questionsLive(good.ask, request({ returning }), ctx)).questions?.length, 3);
   assert.deepEqual(JSON.parse(good.asked[0]?.words ?? '{}').returning, returning);
   assert.equal(await bad(ret('Did a red door come back, or was it another?'), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'no date');
-  assert.equal(await bad(ret('Did a door come back on 2026-05-09, or was it another?'), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'no word');
-  assert.equal(await bad(ret('Did a red door come back on 2026-05-09, or another?', { word: 'red door', dates: ['2026-05-09'] }), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'not exactly the match');
-  assert.equal(await bad(ret('Did a red door come back on 2026-05-09, or another?', { word: 'blue door', dates: ['2026-05-09'] }), { returning }), 'returning_not_the_phones_or_not_in_the_question');
-  assert.equal(await bad(ret('Did a red door come back on 2026-05-09, or another?'), { returning: [] }), 'returning_not_the_phones_or_not_in_the_question', 'the phone sent no match');
-  assert.equal(await bad(ret('Did a red door come back on 2026-03-04, or another?', { word: 'red door', dates: ['2026-03-04'] }), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'some of its dates only');
-  assert.equal(await bad(ret('Did a red door come back on 2026-05-09, or another?', { word: 'red door', dates: ['2026-03-04', '2026-05-09'], more: 1 }), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'a key beside word and dates');
+  assert.equal(await bad(ret('Did a door come back on ' + '9 May, or was it another?'), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'no word');
+  assert.equal(await bad(ret('Did a red door come back on 9 May, or another?', { word: 'red door', dates: ['9 May'] }), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'not exactly the match');
+  assert.equal(await bad(ret('Did a red door come back on 9 May, or another?', { word: 'blue door', dates: ['9 May'] }), { returning }), 'returning_not_the_phones_or_not_in_the_question');
+  assert.equal(await bad(ret('Did a red door come back on 9 May, or another?'), { returning: [] }), 'returning_not_the_phones_or_not_in_the_question', 'the phone sent no match');
+  assert.equal(await bad(ret('Did a red door come back on 4 March, or another?', { word: 'red door', dates: ['4 March'] }), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'some of its dates only');
+  assert.equal(await bad(ret('Did a red door come back on 9 May, or another?', { word: 'red door', dates: ['4 March', '9 May'], more: 1 }), { returning }), 'returning_not_the_phones_or_not_in_the_question', 'a key beside word and dates');
   // A series question's tradition counts as shown tonight, though no reading of it does.
   const series = scripted({ V: [v(with3(1, { reading: 'Gestalt', question: 'Does the Gestalt reading of the bell sit beside the house?' }))], 'V-check': [pass] });
   assert.equal((await questionsLive(series.ask, request({ series: { lens: 2, text: 'A series question.' } }), ctx)).questions?.length, 3, 'shown by the series question');
@@ -197,7 +197,26 @@ test('every refusal has its own place, append-only', () => {
     'returning_not_the_phones_or_not_in_the_question',
     'word_outside_quotation_marks',
     'first_person_outside_quotation_marks',
+    'grounding_not_exactly_one',
+    'iso_date_in_text',
   ]);
+});
+
+// Head's message 72: V carries one grounding question every read night; no ISO date anywhere.
+test('refused: grounding not exactly one question, or not a boolean', async () => {
+  for (const flags of [[false, false, false], [true, true, false], [true, true, true], [false, true, true]]) {
+    const made = THREE.map((x, i) => ({ ...x, grounding: flags[i] }));
+    assert.equal(await bad(v(made)), 'grounding_not_exactly_one', JSON.stringify(flags));
+  }
+  assert.equal(await bad(v(with3(0, { grounding: 'true' }))), 'not_three_numbered_questions');
+  assert.equal(await bad(v(THREE.map(({ grounding, ...rest }) => rest))), 'not_three_numbered_questions', 'the key is required');
+  const middle = THREE.map((x, i) => ({ ...x, grounding: i === 2 }));
+  const ok = scripted({ V: [v(middle)], 'V-check': [pass] });
+  assert.equal((await questionsLive(ok.ask, request(), ctx)).questions?.length, 3, 'any one of the three may ground');
+});
+
+test('refused: an ISO date anywhere in a question', async () => {
+  assert.equal(await bad(v(with3(2, { question: 'Is the house a place you ' + 'left on 2026-03-04, or one still held?' }))), 'iso_date_in_text');
 });
 
 // ---------------------------------------------------------------- the request
@@ -233,7 +252,7 @@ test("a questions request: the whitelist and the returning match only", () => {
     reflection: null,
     series: { lens: 2, text: 'A series question.' },
     inventory: ['a door'],
-    returning: [{ word: 'fox', dates: ['2026-01-31'] }],
+    returning: [{ word: 'fox', dates: ['31 January'] }],
     turns: [{ kind: 'round', questions: [{ n: 1, kind: 'detail', question: '[q]' }], acknowledgement: null, answer: 'x' }],
   }));
   assert.ok('request' in full);
@@ -255,8 +274,8 @@ test("a questions request: the whitelist and the returning match only", () => {
     body({ reflection: 3 }),
     body({ series: { lens: 'x', text: 'y' } }),
     body({ inventory: [3] }),
-    body({ returning: [{ word: 'fox', dates: ['2026-01-31'], account: 'x' }] }),
-    body({ returning: [{ word: 'fox', dates: ['yesterday'] }] }),
+    body({ returning: [{ word: 'fox', dates: ['31 January'], account: 'x' }] }),
+    body({ returning: [{ word: 'fox', dates: ['2026-01-31'] }] }),
     body({ turns: [{ kind: 'stoodOut', line: null, image: null, answer: 'x' }] }),
     '',
     '[]',

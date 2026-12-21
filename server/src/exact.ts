@@ -152,3 +152,19 @@ export const plainLine = (text: string): string => text.toLowerCase().replace(/[
 
 /** Whether [text] ends in a question mark, followed by nothing but closing quotation marks or brackets. */
 export const endsOnQuestion = (text: string): boolean => /\?["'’”«»›)\]}]*$/u.test(text.trim());
+
+/** Whether [text] holds an ISO date (`yyyy-mm-dd`) anywhere: it never reaches a dreamer, the phone writes dates for people. */
+export const isoDateIn = (text: string): boolean => /\d{4}-\d{2}-\d{2}/.test(text);
+
+/** Whether [text] shares a run of [n] or more consecutive words with any of [sources], case and punctuation ignored. */
+export function sharesRun(text: string, sources: readonly string[], n: number): boolean {
+  const words = plainLine(text).split(' ').filter((w) => w !== '');
+  if (words.length < n) return false;
+  const runs = new Set<string>();
+  for (let i = 0; i + n <= words.length; i++) runs.add(words.slice(i, i + n).join(' '));
+  for (const source of sources) {
+    const theirs = plainLine(source).split(' ').filter((w) => w !== '');
+    for (let i = 0; i + n <= theirs.length; i++) if (runs.has(theirs.slice(i, i + n).join(' '))) return true;
+  }
+  return false;
+}

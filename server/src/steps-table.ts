@@ -38,6 +38,8 @@ export interface TableStep {
   readonly schema: string | null;
   /** The entry's exact check as Model Work words it (steps.json, "exact_check"), kept whole for the floors read from it; null where none. */
   readonly exactCheck: string | null;
+  /** What the entry's exact check adds with Life Context on (steps.json, "exact_check_with_life_context"); null where none. */
+  readonly lifeContextCheck: string | null;
   /** How many build-time inserts the step's system prompt takes (the founder's lists, the register's Must/Never): none are built yet. */
   readonly inserts: number;
 }
@@ -92,6 +94,8 @@ export function parseTable(text: string): readonly TableStep[] {
     }
     const exact = s['exact_check'];
     if (exact !== undefined && typeof exact !== 'string') return bad();
+    const withLife = s['exact_check_with_life_context'];
+    if (withLife !== undefined && typeof withLife !== 'string') return bad();
     return {
       id,
       role,
@@ -102,6 +106,7 @@ export function parseTable(text: string): readonly TableStep[] {
       cohort0: s['cohort_0'],
       schema,
       exactCheck: exact ?? null,
+      lifeContextCheck: withLife ?? null,
       inserts: inserts.length,
     };
   });
@@ -135,6 +140,35 @@ export function firstPersonFloor(entry: TableStep): FirstPerson {
   const anyCase = quoted(m[2] as string);
   if (exact === null || anyCase === null) return bad();
   return { exact, anyCase };
+}
+
+const SINGLE_QUOTED = /'([^']+)'/g;
+const DISCLAIMER_FLOOR = /DISCLAIMER FLOOR[^:]*: outside quotations, none of ((?:'[^']+', )*'[^']+') \(any case\)/;
+/** N's own kept-words sentence: the phrases it never holds outside a quotation, with Life Context on. */
+const N_KEPT_NEVER = /outside quotations, none of: ([^;]+);/;
+/** U-read's: the phrases never held outside a quotation, and those never within ten words before a kept quotation. */
+const U_KEPT = /WITH LIFE CONTEXT ON:.*?outside quotations, none of: ([^;]+); none of ([^;]+?) within the ten words before a kept quotation/s;
+
+const phrases = (list: string): string[] => list.split(', ').map((p) => p.trim().toLowerCase()).filter((p) => p !== '');
+
+/** The phrases N's exact check forbids as a closing disclaimer, lower case; none where the entry holds none. */
+export function disclaimerFloor(entry: TableStep): readonly string[] {
+  const m = entry.exactCheck === null ? null : DISCLAIMER_FLOOR.exec(entry.exactCheck);
+  return m === null ? [] : [...(m[1] as string).matchAll(SINGLE_QUOTED)].map((x) => (x[1] as string).toLowerCase());
+}
+
+/**
+ * What the kept-words checks hold for [entry] (steps.json; head's message 72): the phrases never outside a quotation
+ * (`never`), and those never within ten words before a kept quotation (`before`). N's table words one list in its
+ * Life Context addition; U-read's two in its exact check. None for any other entry.
+ */
+export function keptFloors(entry: TableStep): { readonly never: readonly string[]; readonly before: readonly string[] } {
+  if (entry.lifeContextCheck !== null) {
+    const m = N_KEPT_NEVER.exec(entry.lifeContextCheck);
+    return { never: m === null ? [] : phrases(m[1] as string), before: [] };
+  }
+  const m = entry.exactCheck === null ? null : U_KEPT.exec(entry.exactCheck);
+  return m === null ? { never: [], before: [] } : { never: phrases(m[1] as string), before: phrases(m[2] as string) };
 }
 
 const PHRASES = /never ((?:"[^"]+", )+"[^"]+")/;

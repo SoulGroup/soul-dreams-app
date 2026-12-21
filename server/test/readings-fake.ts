@@ -24,11 +24,12 @@ export const RULES = {
   U: { U2: 'u clause two', U9: 'u clause nine' },
   'U-unread': { U23: 'unread clause', U2: 'u clause two' },
 };
-export const ctx = (night: number[] = [], nothing: string[] = [], speculation: string[] = []) => ({
+export const ctx = (night: number[] = [], nothing: string[] = [], speculation: string[] = [], extras: Record<string, unknown> = {}) => ({
   inserts: inserts(night, nothing),
   lensText: (file: string) => ['## 3. A', `account ${file}`, '## 4. V', `words ${file}`, '## 5. Q', `question ${file}`, '## 6. T', 'x'].join('\n\n'),
   rulesOf: (id: string) => `[rules ${id}]`,
   speculation,
+  ...extras,
   firstPerson: { reading: { exact: [] as string[], anyCase: [] as string[] }, arc: { exact: [] as string[], anyCase: [] as string[] } },
   recompose: { file: RECOMPOSE, rules: RULES },
 });
@@ -79,11 +80,14 @@ export const rank = (rows: Row[]): string =>
 export const tag = (label: string) => `[${label}]`;
 export type Para = { dream: number; span: string; text: string };
 /** A block whose words carry their tradition's tag, so a check can be answered by tradition. */
-export const block = (label: string, paragraphs?: Para[], grounding: Record<string, unknown> = {}, concepts: { tradition: string; name: string }[] = []) =>
+export const block = (label: string, paragraphs?: Para[], grounding: Record<string, unknown> = {}, concepts: { tradition: string; name: string }[] = [], extra: Record<string, unknown> = {}) =>
   JSON.stringify({
     grounding: { dream: 1, marker: 'a', span: 'a door', ...grounding },
     concepts,
+    returning: [],
+    kept_quotes: [],
     paragraphs: paragraphs ?? [{ dream: 1, span: 'a door', text: `reads "a door" ${tag(label)}.` }],
+    ...extra,
   });
 export const pass = JSON.stringify({ pass: true, broken: [] });
 /** A check's refusal naming rules, as message 63 has them: an id and a reason each. */

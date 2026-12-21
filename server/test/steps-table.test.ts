@@ -14,6 +14,8 @@ import { LETTER_STEPS, STAND_INS, type Step, STEPS } from '../src/models.ts';
 import {
   CLAUDE_MODELS,
   firstPersonFloor,
+  disclaimerFloor,
+  keptFloors,
   phraseFloor,
   PREFACES,
   STEP_RUNS,
@@ -59,6 +61,7 @@ test('a step with its check step, both setups and its cap', () => {
     inserts: 0,
     schema: null,
     exactCheck: null,
+    lifeContextCheck: null,
   });
   assert.equal(steps[1]?.checkStep, null);
   assert.deepEqual(CLAUDE_MODELS, ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
@@ -121,6 +124,31 @@ test('the copied N and P hold the same twelve phrases, whole', () => {
   assert.deepEqual(phraseFloor(read('P.md')), floor);
 });
 
+// Head's message 72: the new floors are read from the table's own words, never written in the build (R1).
+test("N's disclaimer floor and the kept floors come from the table", () => {
+  const real = readTable(new URL('../instructions/', import.meta.url));
+  const n = real.find((e) => e.id === 'N') as TableStep;
+  const u = real.find((e) => e.id === 'U-read') as TableStep;
+  const disclaimer = disclaimerFloor(n);
+  assert.equal(disclaimer.length, 5);
+  assert.ok(disclaimer.every((p) => p.trim() === p && p !== '' && p === p.toLowerCase()));
+  assert.deepEqual(disclaimerFloor(u), [], 'only N holds it');
+  const kn = keptFloors(n);
+  assert.equal(kn.never.length, 15);
+  assert.deepEqual(kn.before, []);
+  const ku = keptFloors(u);
+  assert.equal(ku.never.length, 7);
+  assert.equal(ku.before.length, 5);
+  assert.ok(ku.never.every((p) => p === p.toLowerCase()) && ku.before.every((p) => p === p.toLowerCase()));
+  assert.deepEqual(keptFloors(real.find((e) => e.id === 'V') as TableStep), { never: [], before: [] });
+});
+
+test('the floors of an entry that states none are empty', () => {
+  const [a] = parseTable(table(step('A')));
+  assert.deepEqual(disclaimerFloor(a as TableStep), []);
+  assert.deepEqual(keptFloors(a as TableStep), { never: [], before: [] });
+});
+
 test('what is refused: a code, never a word of the table', () => {
   const bad: Record<string, string> = {
     'not JSON': '{',
@@ -167,7 +195,7 @@ test("Draft 2's table and its folder agree", () => {
   for (const s of steps) assert.equal(existsSync(new URL(s.system, here)), s.cohort0, s.id);
   assert.deepEqual(
     files.filter((f) => !systems.includes(f)),
-    ['Q-vectors.md', '_limits.md', '_preface-composing.md', '_preface-data.md', '_recompose.md'],
+    ['N-check-kept-words.md', 'N-kept-words.md', 'Q-vectors.md', 'U-kept-words.md', '_limits.md', '_preface-composing.md', '_preface-data.md', '_recompose.md'],
   );
   assert.ok(steps.some((s) => s.id === 'M' && !s.cohort0));
   assert.ok(steps.every((s) => s.checkStep === null || steps.some((c) => c.id === s.checkStep)));
@@ -196,7 +224,7 @@ test('a letter step runs the entry of its own id', () => {
   const steps = readTable(new URL('../instructions/', import.meta.url));
   assert.deepEqual([...LETTER_STEPS].sort(), steps.filter((s) => s.cohort0 && s.id !== 'A' && s.id !== 'B').map((s) => s.id).sort());
   for (const id of LETTER_STEPS) assert.deepEqual(STEP_RUNS[id], [id]);
-  for (const id of ['U-read', 'U-unread', 'K', 'L', 'W', 'X']) assert.ok(LETTER_STEPS.includes(id as never), id);
+  for (const id of ['U-read', 'U-unread', 'K', 'L', 'W', 'Y', 'Z']) assert.ok(LETTER_STEPS.includes(id as never), id);
   assert.ok(LETTER_STEPS.includes('U-check'));
   assert.equal(steps.find((s) => s.id === 'U-check')?.role, 'check');
 });
@@ -220,8 +248,10 @@ test("an entry's files: its role's preface, then its own", () => {
   const here = new URL('../instructions/', import.meta.url);
   const steps = readTable(here);
   assert.deepEqual(PREFACES, { data: '_preface-data.md', compose: '_preface-composing.md', check: '_preface-data.md' });
-  const x = steps.find((s) => s.id === 'X');
-  assert.deepEqual(filesFor(x!), ['_preface-composing.md', 'X.md']);
+  const v = steps.find((s) => s.id === 'V');
+  assert.deepEqual(filesFor(v!), ['_preface-composing.md', 'V.md']);
+  const y = steps.find((s) => s.id === 'Y');
+  assert.deepEqual(filesFor(y!), ['_preface-data.md', 'Y.md']);
   for (const s of steps.filter((e) => e.cohort0)) for (const f of filesFor(s)) assert.ok(existsSync(new URL(f, here)), f);
 });
 
@@ -295,7 +325,8 @@ test('every Cohort 0 entry builds from the copies but L', () => {
       refused.push(entry.id);
     }
   }
-  assert.deepEqual(refused, ['L']);
+  // Y waits for the TECH·9 lists, which are the owner's to write (pending-lists.csv); until then it is refused and the cover is calm.
+  assert.deepEqual(refused, ['L', 'Y']);
 });
 
 test("Draft 2's A and B compose; each letter runs live", () => {
@@ -330,16 +361,16 @@ test("the copied table: setup B is head's message 48's", () => {
   const real = readTable(new URL('../instructions/', import.meta.url));
   const model = (id: string): string | undefined => real.find((e) => e.id === id)?.setups.B.model;
   for (const id of ['A', 'B']) assert.equal(model(id), 'claude-sonnet-5-5', id);
-  for (const id of ['C', 'F', 'W', 'X']) assert.equal(model(id), 'claude-haiku-5-5', id);
+  for (const id of ['C', 'F', 'W', 'Y']) assert.equal(model(id), 'claude-haiku-5-5', id);
   // The checks that judge the readings, the close, the rounds and the reflective questions are Opus in the filed table (D197a, messages 63 and 66); the rest Haiku.
   const opus = ['N-check', 'P-check', 'U-check', 'E-check', 'V-check'];
   for (const e of real.filter((e) => e.role === 'check')) {
     assert.equal(e.setups.B.model, opus.includes(e.id) ? 'claude-opus-5-5' : 'claude-haiku-5-5', e.id);
   }
-  for (const e of real.filter((e) => e.role !== 'check' && !['A', 'B', 'C', 'F', 'W', 'X'].includes(e.id))) {
+  for (const e of real.filter((e) => e.role !== 'check' && !['A', 'B', 'C', 'F', 'W', 'Y'].includes(e.id))) {
     assert.equal(e.setups.B.model, 'claude-sonnet-5-5', e.id);
   }
-  assert.equal(real.length, 35);
+  assert.equal(real.length, 37);
   assert.deepEqual(real.filter((e) => !e.cohort0).map((e) => e.id), ['M']);
 });
 

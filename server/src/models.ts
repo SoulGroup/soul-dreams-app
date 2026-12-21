@@ -24,15 +24,17 @@ import { safeLog } from './safe-log.ts';
 export const LETTER_STEPS = [
   'C', 'D', 'E', 'F', 'G', 'I', 'J',
   'K', 'L', 'N', 'O', 'P', 'Q',
-  'W', 'X',
+  'W',
   'U-read', 'U-unread',
-  'C-check', 'D-check', 'E-check', 'G-check', 'I-check', 'L-check', 'N-check', 'P-check', 'Q-check', 'U-check', 'X-check',
+  'C-check', 'D-check', 'E-check', 'G-check', 'I-check', 'L-check', 'N-check', 'P-check', 'Q-check', 'U-check',
   // Added last, so no logged place moves (head's message 54).
   'K-check',
   // The unread night's reflection check (head's message 63).
   'U-unread-check',
   // The three reflective questions and their check (head's message 66), last so no logged place moves.
   'V', 'V-check',
+  // The kept-longer choice and the scenery, each with its check (head's message 72); X and X-check retired (message 34).
+  'Y', 'Y-check', 'Z', 'Z-check',
 ] as const;
 
 /**

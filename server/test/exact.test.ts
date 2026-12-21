@@ -3,7 +3,7 @@
 // only (R2).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { afterYour, endsOnQuestion, firstPersonIn, firstSentence, namedBy, namesWord, outside, plainLine, quotedIn, sentenceCount, speculationIn, unfoundQuote, phraseOutside, sameLabel } from '../src/exact.ts';
+import { afterYour, endsOnQuestion, isoDateIn, sharesRun, firstPersonIn, firstSentence, namedBy, namesWord, outside, plainLine, quotedIn, sentenceCount, speculationIn, unfoundQuote, phraseOutside, sameLabel } from '../src/exact.ts';
 
 const FLOOR = { exact: ['I', "I'm", "I'll"], anyCase: ['me', 'my', 'mine', 'we', "let's", 'our'] };
 
@@ -172,4 +172,24 @@ test('a line compared plainly, and the question mark that ends one', () => {
   assert.equal(endsOnQuestion('What was it? And then'), false);
   assert.equal(endsOnQuestion('What was it.'), false);
   assert.equal(endsOnQuestion(''), false);
+});
+
+// Head's message 72 item 5: an ISO date never shows; a question never echoes the telling.
+test('an ISO date anywhere in a text', () => {
+  assert.equal(isoDateIn('Did it come on 2026-05-09?'), true);
+  assert.equal(isoDateIn('x2026-05-09y'), true);
+  assert.equal(isoDateIn('on 9 May 2026'), false);
+  assert.equal(isoDateIn('2026-5-09 and 26-05-09'), false);
+});
+
+test('a shared run of four words, case and punctuation ignored', () => {
+  const told = ['The door was red, and the ' + 'bell rang twice in the field.', 'a boat on the water'];
+  assert.equal(sharesRun('The door was red, and what then?', told, 4), true);
+  assert.equal(sharesRun('THE DOOR... WAS RED and more', told, 4), true, 'case and punctuation are ignored');
+  assert.equal(sharesRun('What was the bell like when it rang twice?', told, 4), false, 'two and three words only');
+  assert.equal(sharesRun('A boat on the water?', told.slice(0, 1), 4), false, 'not in this telling');
+  assert.equal(sharesRun('A boat on the water?', told, 4), true, 'in any telling');
+  assert.equal(sharesRun('The door was?', told, 4), false, 'a sentence of fewer than four words shares no run');
+  assert.equal(sharesRun('', told, 4), false);
+  assert.equal(sharesRun('The door was red', [], 4), false);
 });

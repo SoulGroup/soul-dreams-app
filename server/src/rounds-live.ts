@@ -10,7 +10,7 @@
 // beyond them, and E returned a round. After the last round's reply E is asked once more for `previous` alone.
 // Interpret Now never comes here: it is the phone's, and ends the rounds. Nothing is logged but numbers (R3).
 import type { Call } from './models.ts';
-import { endsOnQuestion, firstPersonIn, namesWord, outside, phraseOutside, plainLine, sentenceCount, speculationIn } from './exact.ts';
+import { endsOnQuestion, firstPersonIn, firstSentence, isoDateIn, namesWord, outside, phraseOutside, plainLine, sentenceCount, sharesRun, speculationIn } from './exact.ts';
 import type { Image, Judged } from './opening-live.ts';
 import {
   type Asker,
@@ -51,6 +51,8 @@ export interface Round {
 
 /** The longest a question is, in words (steps.json, E's exact check). */
 export const QUESTION_WORDS = 30;
+/** The run of words a question's first sentence may not share with the telling (E's ECHO rule). */
+export const ECHO_RUN = 4;
 
 /**
  * The words of the program's list for "I don't know" (steps.json, E's `runs`, as the table files them), compared
@@ -104,6 +106,9 @@ export const E_FAILURES = [
   'word_outside_quotation_marks',
   'first_person_outside_quotation_marks',
   'acknowledgement_not_one_plain_sentence',
+  // Head's message 72 item 5, appended so no logged place moves.
+  'iso_date_in_text',
+  'question_echoes_the_telling',
 ] as const;
 
 /** What the rounds need besides the asker: the lists, the labels, the floor, the rules, the second try's file. */
@@ -232,6 +237,7 @@ function read(a: Record<string, unknown>, input: RoundInput, ctx: RoundsContext,
     return firstPersonIn(text, ctx.firstPerson, exempt) === null ? null : 'person';
   };
   const brought = [...inventory, ...(judged?.newImages.map((i) => i.word) ?? [])];
+  if (typeof ack === 'string' && isoDateIn(ack)) return no('iso_date_in_text');
   if (ack !== null) {
     if (!filled(ack) || sentenceCount(ack) !== 1 || ack.includes('?')) return no('acknowledgement_not_one_plain_sentence');
     const f = floors(ack, brought);
@@ -278,6 +284,11 @@ function read(a: Record<string, unknown>, input: RoundInput, ctx: RoundsContext,
     } else if (source === 'returning') {
       return no('returning_question_wrong');
     }
+    if (isoDateIn(question)) return no('iso_date_in_text');
+    // Any question that carries a word the phone matched carries one of its dates exactly as given (E's exact check).
+    if (input.returning.some((r) => namesWord(question, r.word) && !hasDate(question, r.dates))) return no('returning_question_wrong');
+    // ECHO (message 33, proxy for E28): of two sentences, the first shares no run of four words with the telling.
+    if (sentenceCount(question) === 2 && sharesRun(firstSentence(question), tonight, ECHO_RUN)) return no('question_echoes_the_telling');
     if (asked.includes(plainLine(question))) return no('question_asked_before');
     asked.push(plainLine(question));
     const f = floors(question, brought);

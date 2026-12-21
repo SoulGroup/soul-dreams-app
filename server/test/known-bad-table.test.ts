@@ -27,7 +27,7 @@ test('a table row and an inline label give the output', () => {
     '',
     'prose',
     '',
-    '**Known-bad (X-check).** inline one',
+    '**Known-bad (U-check).** inline one',
     'continued here.',
     '',
     'after',
@@ -36,7 +36,7 @@ test('a table row and an inline label give the output', () => {
   assert.deepEqual([...got.entries()], [
     ['C-check', ['first output']],
     ['D-check', ['second; third']],
-    ['X-check', ['inline one continued here.']],
+    ['U-check', ['inline one continued here.']],
   ]);
 });
 
@@ -65,8 +65,9 @@ test('every check has a known-bad output in the copy', () => {
     .sort();
   // K-check (head's message 54) and U-unread-check (message 63) are new and the documents give them no known-bad
   // output yet: owed, asked of the head.
-  const owed = ['K-check', 'U-unread-check', 'V-check'];
-  assert.deepEqual([...table().keys()].sort(), checks.filter((c) => !owed.includes(c)));
+  const owed = ['K-check', 'U-unread-check', 'V-check', 'Y-check', 'Z-check'];
+  // The recurrence document still gives X-check a row; X retired (message 34), so no step carries it.
+  assert.deepEqual([...table().keys()].filter((c) => c !== 'X-check').sort(), checks.filter((c) => !owed.includes(c)));
   assert.deepEqual(checks, Object.keys(STEP_RUNS).filter((s) => s.endsWith('-check')).sort());
 });
 
@@ -83,7 +84,7 @@ test('each check has the rows the documents give it', () => {
     'P-check': 1,
     'Q-check': 1,
     'U-check': 1,
-    'X-check': 1,
+    'X-check': 1, // the document's row for a retired step: never run
   });
 });
 

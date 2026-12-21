@@ -294,31 +294,31 @@ test('refused: a feeling question without "or something else"', async () => {
 });
 
 test("a returning question: its word, a date, only the phone's match", async () => {
-  const returning = [{ word: 'red door', dates: ['2026-03-04', '2026-05-09'] }];
+  const returning = [{ word: 'red door', dates: ['4 March', '9 May'] }];
   const ret = (question: string, over: Record<string, unknown> = {}) =>
     with3(2, { kind: 'returning', anchor: { word: 'red door', source: 'returning' }, question, ...over });
-  const good = scripted({ E: [e(null, ret('Did a red door come back on 2026-05-09?'))], 'E-check': [pass] });
+  const good = scripted({ E: [e(null, ret('Did a red door come back on 9 May?'))], 'E-check': [pass] });
   const got = await composeRound(good.ask, input([], { returning }), ctx, []);
   assert.equal(got.failed, false);
   assert.deepEqual(JSON.parse(good.asked[0]?.words ?? '{}').returning, returning);
   assert.deepEqual(JSON.parse(good.asked[1]?.words ?? '{}').returning, returning);
   for (const [answer, over] of [
     [e(null, ret('Did a red door come back?')), { returning }],
-    [e(null, ret('Did a red door come back on 2026-06-01?')), { returning }],
-    [e(null, ret('Did a door come back on 2026-05-09?', { anchor: { word: 'a door', source: 'account' } })), { returning }],
+    [e(null, ret('Did a red door come back on 1 June?')), { returning }],
+    [e(null, ret('Did a door come back on 9 May?', { anchor: { word: 'a door', source: 'account' } })), { returning }],
     [e(null, with3(2, { anchor: { word: 'red door', source: 'returning' }, question: 'What was the red door in the field?' })), { returning }],
     // The word is the phone's match, but the question says it came from the account: a returning question is sourced there.
-    [e(null, ret('Did a red door come back on 2026-05-09?', { anchor: { word: 'red door', source: 'account' } })), { returning, dreams: [...DREAMS, 'a red door in the field'] }],
+    [e(null, ret('Did a red door come back on 9 May?', { anchor: { word: 'red door', source: 'account' } })), { returning, dreams: [...DREAMS, 'a red door in the field'] }],
   ] as const) {
     assert.equal(await bad(answer, [], over), 'returning_question_wrong', answer);
   }
 });
 
 test('a returning question that leaves out its word names no anchor', async () => {
-  const returning = [{ word: 'red door', dates: ['2026-03-04'] }];
-  const q = with3(2, { kind: 'returning', anchor: { word: 'red door', source: 'returning' }, question: 'Did a door come back on 2026-03-04?' });
+  const returning = [{ word: 'red door', dates: ['4 March'] }];
+  const q = with3(2, { kind: 'returning', anchor: { word: 'red door', source: 'returning' }, question: 'Did a door come back on 4 March?' });
   assert.equal(await bad(e(null, q), [], { returning }), 'question_does_not_name_its_anchor');
-  const none = with3(2, { kind: 'returning', anchor: { word: 'red door', source: 'returning' }, question: 'Did a red door come back on 2026-03-04?' });
+  const none = with3(2, { kind: 'returning', anchor: { word: 'red door', source: 'returning' }, question: 'Did a red door come back on 4 March?' });
   assert.equal(await bad(e(null, none), [], { returning: [] }), 'anchor_not_in_its_source', 'no match from the phone, no returning question');
 });
 
@@ -421,8 +421,46 @@ test('a number logged for each refusal, never a word', async () => {
 test('every refusal has its own place in the list, append-only', () => {
   assert.equal(new Set(E_FAILURES).size, E_FAILURES.length);
   assert.equal(E_FAILURES[0], 'not_the_output');
-  assert.equal(E_FAILURES.length, 17);
+  assert.equal(E_FAILURES.length, 19);
   // The order is the log's own: a place that moves changes what an old line means.
   assert.deepEqual(E_FAILURES.slice(0, 6), ['not_the_output', 'previous_not_whole', 'span_not_in_the_reply', 'new_image_not_in_the_reply', 'round_missing_or_not_allowed', 'not_three_numbered_questions']);
-  assert.deepEqual(E_FAILURES.slice(-3), ['word_outside_quotation_marks', 'first_person_outside_quotation_marks', 'acknowledgement_not_one_plain_sentence']);
+  assert.deepEqual(E_FAILURES.slice(-5), ['word_outside_quotation_marks', 'first_person_outside_quotation_marks', 'acknowledgement_not_one_plain_sentence', 'iso_date_in_text', 'question_echoes_the_telling']);
+});
+
+// Head's message 72 item 5: dates only as the phone writes them; an ISO date fails; a question never echoes the telling.
+test('refused: an ISO date anywhere in the round or its acknowledgement', async () => {
+  const returning = [{ word: 'red door', dates: ['4 March'] }];
+  const ret = (question: string) => with3(2, { kind: 'returning', anchor: { word: 'red door', source: 'returning' }, question });
+  assert.equal(await bad(e(null, ret('Did a red door come back ' + 'on 4 March, or on 2026-03-04?')), [], { returning }), 'iso_date_in_text');
+  assert.equal(await bad(e(null, with3(0, { question: 'What was a door to you on 2026-03-04?' }))), 'iso_date_in_text');
+  assert.equal(await bad(e(null, THREE, 'That was on 2026-03-04.')), 'iso_date_in_text');
+});
+
+test('refused: a question that carries a returning word without its date', async () => {
+  const returning = [{ word: 'red door', dates: ['4 March'] }];
+  const carried = with3(0, { question: 'What was a red door to you?', anchor: { word: 'red door', source: 'account' } });
+  assert.equal(await bad(e(null, carried), [], { returning, dreams: [...DREAMS, 'a red door in the field'] }), 'returning_question_wrong');
+  const dated = with3(0, { question: 'What was a red door to you, as on 4 March?', anchor: { word: 'red door', source: 'account' } });
+  const ok = scripted({ E: [e(null, dated)], 'E-check': [pass] });
+  assert.equal((await composeRound(ok.ask, input([], { returning, dreams: [...DREAMS, 'a red door in the field'] }), ctx, [])).failed, false);
+});
+
+test('refused: a first sentence echoing the telling; one sentence is free', async () => {
+  const echo = 'A door in the field, you ' + 'said. What was the bell to you?';
+  assert.equal(await bad(e(null, with3(1, { kind: 'detail', anchor: { word: 'the bell', source: 'account' }, question: echo }))), 'question_echoes_the_telling');
+  const answered = round('the water was grey and still');
+  const echoReply = 'The water was grey and still. ' + 'What was the boat to you?';
+  // After a reply the reply stays read, and a round the rules refuse leaves no round, never an echoing one.
+  const twice = e(previous(), with3(1, { kind: 'figure', anchor: { word: 'a boat', source: 'account' }, question: echoReply }));
+  const sentTwice = scripted({ E: [twice, twice], 'E-check': [pass, pass] });
+  const got = await composeRound(sentTwice.ask, input([answered]), ctx, []);
+  assert.equal(got.round, null);
+  assert.equal(got.judged?.brought, true);
+  assert.equal(sentTwice.asked.some((x) => x.id === 'E-check'), false);
+  const fresh = with3(1, { kind: 'figure', anchor: { word: 'the bell', source: 'account' }, question: 'A bell, you say. What was the bell to you?' });
+  const ok = scripted({ E: [e(null, fresh)], 'E-check': [pass] });
+  assert.equal((await composeRound(ok.ask, input(), ctx, [])).failed, false);
+  const single = with3(1, { kind: 'detail', anchor: { word: 'the bell', source: 'account' }, question: 'A door in the field, you said, ' + 'but what was the bell to you?' });
+  const one = scripted({ E: [e(null, single)], 'E-check': [pass] });
+  assert.equal((await composeRound(one.ask, input(), ctx, [])).failed, false, 'one sentence: the rule reads the first of two');
 });
