@@ -40,11 +40,6 @@ def copy_section(n):
     return ('# Doc\n\n## Copy the founder must write\n\nIntro.\n\n' + '\n'.join(items) + '\n\n---\n').encode('utf-8')
 
 
-def budget_table():
-    rows = ['| %d | %d | len %d |' % (n, min(n, 3), n) for n in range(1, 6)]
-    return ('# LP\n\n' + modelgen.BUDGET_HEAD + '\n|---|---|---|\n' + '\n'.join(rows) + '\n').encode('utf-8')
-
-
 ADDS = {'talmudic': ('NAMES', '**The stance answer**, a.'), 'biblical': ('NAMES', '**The asking answer — alone.** b'),
         'sufi': ('NAMES', '**The bridge answer — c**'), 'artemidorus': ('NAMES', '**Nothing — neither.** d')}
 
@@ -61,7 +56,7 @@ def sources():
     labels = ' / '.join('L%d' % i for i in range(12))
     register = HEADER + 'W13,p,s,x,,m,,,,written,,%s,,\n' % labels + 'W1,p,s,x,,m,must one,never one,,written,,a,b,\n'
     files = {CSV: register.encode('utf-8'), LISTS: lists(), modelgen.OPENING: copy_section(5),
-             modelgen.CLOSE: copy_section(9), modelgen.LENS_PRACTICE: budget_table(), modelgen.WAKING: waking_table()}
+             modelgen.CLOSE: copy_section(9), modelgen.WAKING: waking_table()}
     for i, name in enumerate(modelgen.LENS_NAMES):
         files[modelgen.lens_source(name)] = lens(i, night=i in (6, 7))
     return files
@@ -69,6 +64,15 @@ def sources():
 
 STEP = ('⟨_preface-data.md⟩ ⟨TECH·3 English⟩ ⟨W1 Must⟩ ⟨W1 Never⟩ '
         '⟨D8 item 1 Must⟩ ⟨Close item 8 Fails if⟩ ⟨LP §15.1⟩\n').encode('utf-8')
+
+
+LESS_STEP = ('⟨_preface-data.md⟩ ⟨' + modelgen.TECH_LESS + '⟩ ⟨TECH·3 English⟩\n').encode('utf-8')
+
+
+def floors_table(words):
+    # A table of invented shape: only the floor the generator reads, worded as the table words it.
+    text = ("TECH·3 in the night's language, " 'less its five in-the-night time words: %s ' '(and their Swedish forms: s)') % words
+    return json.dumps({'floors': {'TECH3': {'words': text}}})
 
 
 def made(files):
@@ -172,25 +176,39 @@ class Generate(unittest.TestCase):
             'Close item 8 Fails if': 'f8.',
         })
 
-    def test_the_budget_is_lens_practice_table(self):
-        budget = json.loads(made(sources())[modelgen.INSERTS_FILE])['budget']
-        self.assertEqual(budget['1'], {'lenses': 1, 'length': 'len 1'})
-        self.assertEqual(budget['5'], {'lenses': 3, 'length': 'len 5'})
+    def test_no_budget_is_made_any_more(self):
+        self.assertNotIn('budget', json.loads(made(sources())[modelgen.INSERTS_FILE]))
 
-    def test_a_budget_table_out_of_order_refuses(self):
+    def less_made(self, table):
         files = sources()
-        three, four = b'| 3 | 3 | len 3 |', b'| 4 | 3 | len 4 |'
-        files[modelgen.LENS_PRACTICE] = files[modelgen.LENS_PRACTICE].replace(three + b'\n' + four, four + b'\n' + three)
-        with self.assertRaises(modelgen.ModelError) as e:
-            made(files)
-        self.assertEqual(e.exception.code, 'budget-table-shape')
+        if table is not None:
+            files[modelgen.TABLE_FILE] = table.encode('utf-8') if isinstance(table, str) else table
+        return json.loads(modelgen.generate(lambda p: files[p], {'D.md': LESS_STEP}, None)[modelgen.INSERTS_FILE])['marks']
 
-    def test_a_budget_table_of_four_rows_refuses(self):
+    def test_the_list_less_its_time_words_is_the_table_s_five_taken_off(self):
+        marks = self.less_made(floors_table('e3a, x2, x3, x4, x5'))
+        self.assertEqual(marks[modelgen.TECH_LESS], 'e3b')
+        self.assertEqual(marks['TECH·3 English'], 'e3a, e3b')
+
+    def test_a_time_word_the_list_lacks_takes_nothing_off(self):
+        self.assertEqual(self.less_made(floors_table('x1, x2, x3, x4, x5'))[modelgen.TECH_LESS], 'e3a, e3b')
+
+    def test_the_time_words_match_whatever_the_case(self):
+        self.assertEqual(self.less_made(floors_table('E3A, x2, x3, x4, x5'))[modelgen.TECH_LESS], 'e3b')
+
+    def test_the_time_words_are_not_read_where_no_step_wants_them(self):
         files = sources()
-        files[modelgen.LENS_PRACTICE] = files[modelgen.LENS_PRACTICE].replace(b'| 5 | 3 | len 5 |\n', b'').rstrip(b'\n')
-        with self.assertRaises(modelgen.ModelError) as e:
-            made(files)
-        self.assertEqual(e.exception.code, 'budget-table-shape')
+        self.assertNotIn(modelgen.TECH_LESS, json.loads(made(files)[modelgen.INSERTS_FILE])['marks'])
+
+    def test_the_time_words_refuse_where_the_table_is_missing_or_misworded(self):
+        for table, code in ((None, 'time-words-missing'), ('{', 'time-words-missing'), ('{}', 'time-words-missing'),
+                            (b'\xff', 'time-words-not-text'), (floors_table('a, b, c, d'), 'time-words-shape'),
+                            (floors_table('a, b, c, d, e, f'), 'time-words-shape'),
+                            (floors_table('a, b, , d, e'), 'time-words-shape'),
+                            (json.dumps({'floors': {'TECH3': {'words': 'no time words here'}}}), 'time-words-shape')):
+            with self.assertRaises(modelgen.ModelError, msg=code) as e:
+                self.less_made(table)
+            self.assertEqual(e.exception.code, code)
 
     def test_a_mark_no_copy_fills_is_left_out(self):
         self.assertNotIn('LP §15.1', json.loads(made(sources())[modelgen.INSERTS_FILE])['marks'])

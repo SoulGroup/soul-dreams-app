@@ -1,26 +1,4 @@
 {
- "budget": {
-  "1": {
-   "length": "one paragraph per cell",
-   "lenses": 1
-  },
-  "2": {
-   "length": "one paragraph per cell",
-   "lenses": 2
-  },
-  "3": {
-   "length": "one paragraph per cell",
-   "lenses": 3
-  },
-  "4": {
-   "length": "as above, plus a second paragraph in **one** cell",
-   "lenses": 3
-  },
-  "5": {
-   "length": "as above, plus a second paragraph in **one** cell",
-   "lenses": 3
-  }
- },
  "lenses": [
   {
    "file": "jungian.md",
@@ -102,7 +80,8 @@
   "Close item 8 Must": "ask openly whether anything stood out to the dreamer, taking none, one or many.",
   "MP·21 Must": "Invite the dreamer's own response after the readings, moved past with one tap (C129-I items 1, 5).",
   "MP·21 Never": "Name an image, a reading, a tradition or a time; suggest an answer; draw on an earlier answer; or carry a name that reads as the opening's stood-out line (C129-I item 5; C132-I item 4).",
-  "TECH·3 English": "means, meaning, symbolises, symbolizes, symbol of, represents, signifies, is telling you, tells you, reveals, your subconscious, your unconscious, deep down, you should, you must, you need to, beautiful, amazing, wonderful, powerful, brave, well done, today, yesterday, tonight, this morning, lately, recently, this week, childhood, I think, I feel, I believe, I sense"
+  "TECH·3 English": "means, meaning, symbolises, symbolizes, symbol of, represents, signifies, is telling you, tells you, reveals, your subconscious, your unconscious, deep down, you should, you must, you need to, beautiful, amazing, wonderful, powerful, brave, well done, today, yesterday, tonight, this morning, lately, recently, this week, childhood, I think, I feel, I believe, I sense",
+  "TECH·3 English, less its in-the-night time words": "means, meaning, symbolises, symbolizes, symbol of, represents, signifies, is telling you, tells you, reveals, your subconscious, your unconscious, deep down, you should, you must, you need to, beautiful, amazing, wonderful, powerful, brave, well done, lately, recently, childhood, I think, I feel, I believe, I sense"
  },
  "nothing": [],
  "pending": {

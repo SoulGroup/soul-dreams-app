@@ -63,22 +63,15 @@ export interface Lens {
   readonly waking: Waking | null;
 }
 
-/** What a depth score buys (Lens Practice §3.2): its lens count and its Length cell, word for word. */
-export interface Budget {
-  readonly lenses: number;
-  readonly length: string;
-}
-
 /**
  * Each build-time mark's text, word for word from a checked copy; the twelve
- * lenses; the budget by score; and the words of the founder's list that mark
+ * lenses; and the words of the founder's list that mark
  * an answer to the asking as none (TECH·6, empty until it is filed: head's
  * message 52, question 30).
  */
 export interface Inserts {
   readonly marks: Readonly<Record<string, string>>;
   readonly lenses: readonly Lens[];
-  readonly budget: Readonly<Record<'1' | '2' | '3' | '4' | '5', Budget>>;
   readonly nothing: readonly string[];
   /**
    * The list words the owner filed in pending-lists.csv until Product files them (head's message 54, item 6;
@@ -113,16 +106,10 @@ export function parseInserts(text: string): Inserts {
   } catch {
     return bad();
   }
-  if (!record(json) || Object.keys(json).sort().join() !== 'budget,lenses,marks,nothing,pending') return bad();
-  const { marks, lenses, budget, nothing, pending } = json;
+  if (!record(json) || Object.keys(json).sort().join() !== 'lenses,marks,nothing,pending') return bad();
+  const { marks, lenses, nothing, pending } = json;
   const kept = pendingOf(pending);
   if (!Array.isArray(nothing) || !nothing.every((w) => typeof w === 'string' && w.trim() !== '')) return bad();
-  if (!record(budget) || Object.keys(budget).sort().join() !== '1,2,3,4,5') return bad();
-  for (const b of Object.values(budget)) {
-    if (!record(b) || Object.keys(b).sort().join() !== 'length,lenses') return bad();
-    if (!Number.isInteger(b['lenses']) || (b['lenses'] as number) < 1 || (b['lenses'] as number) > 3) return bad();
-    if (typeof b['length'] !== 'string' || b['length'].trim() === '') return bad();
-  }
   if (!record(marks) || !Object.values(marks).every((v) => typeof v === 'string' && v.trim() !== '')) return bad();
   if (!Array.isArray(lenses) || lenses.length !== 12) return bad();
   const list = lenses.map((l: unknown): Lens => {
@@ -136,7 +123,6 @@ export function parseInserts(text: string): Inserts {
   return Object.freeze({
     marks: Object.freeze({ ...(marks as Record<string, string>) }),
     lenses: Object.freeze(list),
-    budget: Object.freeze(budget as unknown as Inserts['budget']),
     nothing: Object.freeze([...(nothing as string[])]),
     pending: kept,
   });

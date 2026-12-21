@@ -11,10 +11,9 @@
 #    the step files carry that a copy can fill, its text (`marks`), and
 #    the twelve lenses in W13's order (`lenses`): each one's label, its
 #    file, and whether its section 10 opens by saying it has an account of
-#    a night (`night`, the arc's speakers, Lens Practice §9), and which
-#    waking answer may add its purchase (`waking`, below); and Lens
-#    Practice §3.2's table, the lenses and the length each depth score
-#    buys (`budget`, its Length cells word for word).
+#    a night (`night`, once the arc's speakers, Lens Practice §9), and which
+#    waking answer may add its purchase (`waking`, below). Lens Practice
+#    §3.2's depth-score budget left with the depth score (head's message 73).
 # 3. `waking`: from the Waking-Material Pass's "The table" (head's message
 #    50, item 1), each admitted lens's row, by its file. Its last cell
 #    ("What waking material could ADD") opens with the answer: "The stance
@@ -36,7 +35,10 @@
 #    refuses, so filing retires it. None of its words is written here (R1).
 #
 # The marks it fills: `TECH·n English` (the founder's list, items joined
-# by ", "); `<handle> Must` and `<handle> Never` (the register's columns);
+# by ", "); `TECH·3 English, less its in-the-night time words` (the same list
+# without the five time words the table's floors name: steps.json, `floors`,
+# TECH3, read only where a step carries the mark; head's message 73);
+# `<handle> Must` and `<handle> Never` (the register's columns);
 # `D8 item n Must` and `D8 item n Fails if` (The Opening Draft 8, "Copy
 # the founder must write"); `Close item n Must` and `Close item n Fails
 # if` (The Close Draft 5, the same section). Any other mark is left out,
@@ -61,10 +63,10 @@ import wordsgen  # noqa: E402
 from guardlib import CSV, INSERTS, INSTRUCTIONS, LENSES, LISTS, PENDING_LISTS_CSV, report  # noqa: E402
 
 OPENING = 'docs/source/the-opening.md'
-LENS_PRACTICE = 'docs/source/lens-practice.md'
-BUDGET_HEAD = '| Score | Lenses for the night | Length |'
-BUDGET_ROW = re.compile(r'^\| ([1-5]) \| ([1-3]) \| (\S.*\S) \|$')
 CLOSE = 'docs/source/the-close.md'
+# The table's floors, where the five in-the-night time words are named (Interpretation's decision, message 37 item 2).
+TABLE_FILE = INSTRUCTIONS + 'steps.json'
+TIME_WORDS = re.compile(r'less its five in-the-night time words: (.+?) \(and their Swedish forms')
 WAKING = 'docs/source/lens-register-waking-material-pass.md'
 WAKING_HEADING = '## The table'
 WAKING_ROW = re.compile(r'^\| (lens-[a-z-]+\.md) \(')
@@ -81,6 +83,7 @@ COPY_HEADING = '## Copy the founder must write'
 MARK = re.compile('⟨([^⟩]*)⟩')
 ITEM = re.compile(r'^(\d+)\. ')
 TECH = re.compile(r'^(TECH·[1-5]) English$')
+TECH_LESS = 'TECH·3 English, less its in-the-night time words'
 NOTHING = 'TECH·6'
 PENDING_LISTS_HEADER = ('list', 'group', 'word', 'language')
 PENDING_LISTS = tuple('TECH·%d' % n for n in range(5, 10))
@@ -105,7 +108,7 @@ def lens_source(name):
 
 def copies():
     # The checked copies only this generator reads.
-    return [OPENING, CLOSE, LENS_PRACTICE, WAKING] + [lens_source(n) for n in LENS_NAMES]
+    return [OPENING, CLOSE, WAKING] + [lens_source(n) for n in LENS_NAMES]
 
 
 def sources():
@@ -169,22 +172,18 @@ def night_of(text):
     return found[0]
 
 
-def budget_of(text):
-    # §3.2's table: the five rows under its header, score 1 to 5 in order.
-    lines = text.split('\n')
+def time_words_of(data):
+    # The five in-the-night time words the table's TECH3 floor names, English: from steps.json's top-level `floors`.
     try:
-        at = lines.index(BUDGET_HEAD)
-    except ValueError:
-        raise ModelError('budget-table-missing')
-    budget = {}
-    for line in lines[at + 2:at + 7]:
-        m = BUDGET_ROW.match(line)
-        if not m or m.group(1) != str(len(budget) + 1):
-            raise ModelError('budget-table-shape')
-        budget[m.group(1)] = {'lenses': int(m.group(2)), 'length': m.group(3)}
-    if len(budget) != 5:
-        raise ModelError('budget-table-shape')
-    return budget
+        table = json.loads(text_of(data, 'time-words-not-text'))
+        words = table['floors']['TECH3']['words']
+    except (ValueError, KeyError, TypeError):
+        raise ModelError('time-words-missing')
+    m = TIME_WORDS.search(words) if isinstance(words, str) else None
+    found = [w.strip() for w in m.group(1).split(', ')] if m else []
+    if len(found) != 5 or any(not w for w in found):
+        raise ModelError('time-words-shape')
+    return found
 
 
 def waking_of(text):
@@ -338,6 +337,13 @@ def generate(read, step_files, pending_lists=None):
         reg = REGISTER_MARK.match(mark)
         if tech:
             marks[mark] = ', '.join(lists[tech.group(1)])
+        elif mark == TECH_LESS:
+            try:
+                table = read(TABLE_FILE)
+            except (KeyError, OSError):
+                raise ModelError('time-words-missing')
+            time_words = [w.casefold() for w in time_words_of(table)]
+            marks[mark] = ', '.join(w for w in lists['TECH·3'] if w.casefold() not in time_words)
         elif doc:
             item = docs[doc.group(1)].get(doc.group(2))
             if item is None:
@@ -349,9 +355,8 @@ def generate(read, step_files, pending_lists=None):
             if not text:
                 raise ModelError('register-cell-empty')
             marks[mark] = text
-    budget = budget_of(text_of(read(LENS_PRACTICE), 'lens-practice-not-text'))
     pending = read_pending_lists(pending_lists, {name: {'en': en, 'sv': sv} for name, en, sv in filed})
-    body = json.dumps({'marks': marks, 'lenses': lenses, 'budget': budget, 'nothing': words.get(NOTHING, []),
+    body = json.dumps({'marks': marks, 'lenses': lenses, 'nothing': words.get(NOTHING, []),
                        'pending': pending}, ensure_ascii=False, indent=1, sort_keys=True)
     outputs[INSERTS_FILE] = (body + '\n').encode('utf-8')
     return outputs

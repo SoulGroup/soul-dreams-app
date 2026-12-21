@@ -80,10 +80,9 @@ test('the fingerprints file is never an instruction', () => {
 });
 
 // D182: the inserts the build makes from the checked copies, read strictly.
-test('the inserts: marks, lenses and budget, refused on any doubt', () => {
+test('the inserts: marks and lenses, refused on any doubt', () => {
   const lens = { label: 'L', file: 'a-b.md', night: false, waking: null };
-  const budget = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }]));
-  const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens), budget, nothing: [], pending: {} };
+  const good = { marks: { 'W1 Must': 'must one' }, lenses: Array.from({ length: 12 }, () => lens), nothing: [], pending: {} };
   assert.equal(parseInserts(JSON.stringify(good)).marks['W1 Must'], 'must one');
   assert.deepEqual(parseInserts(JSON.stringify({ ...good, nothing: ['x', 'y'] })).nothing, ['x', 'y']);
   const asking = { ...good, lenses: [...good.lenses.slice(1), { ...lens, waking: 'asking' }] };
@@ -91,7 +90,9 @@ test('the inserts: marks, lenses and budget, refused on any doubt', () => {
   const bad = [
     '{',
     JSON.stringify({ ...good, extra: 1 }),
-    JSON.stringify({ marks: good.marks, lenses: good.lenses, budget }),
+    JSON.stringify({ marks: good.marks, lenses: good.lenses }),
+    // The depth score's budget retired with it (message 73): a file that still carries one is not the inserts.
+    JSON.stringify({ ...good, budget: {} }),
     JSON.stringify({ ...good, pending: [] }),
     JSON.stringify({ ...good, pending: { 'TECH·6 nothing': ['x'] } }),
     JSON.stringify({ ...good, pending: { 'TECH·6 nothing': { en: ['x'] } } }),
@@ -105,12 +106,10 @@ test('the inserts: marks, lenses and budget, refused on any doubt', () => {
     JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, night: 'yes' }] }),
     JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { ...lens, waking: 'station' }] }),
     JSON.stringify({ ...good, lenses: [...good.lenses.slice(1), { label: 'L', file: 'a-b.md', night: false }] }),
-    JSON.stringify({ ...good, budget: { ...budget, '5': { lenses: 4, length: 'x' } } }),
   ];
   for (const text of bad) assert.throws(() => parseInserts(text), (e: Error) => e.message === 'inserts-file', text);
   const real = readInserts(new URL('../instructions/', import.meta.url));
   assert.equal(real.lenses.length, 12);
-  assert.deepEqual([1, 2, 3, 4, 5].map((n) => real.budget[String(n) as '1'].lenses), [1, 2, 3, 3, 3]);
   assert.deepEqual(real.lenses.filter((l) => l.night).map((l) => l.file), ['talmudic.md', 'biblical.md']);
   // TECH·6 is not filed: the filed list is empty, and the pending words, from the owner's file, stand under the flag.
   const kept = real.pending['TECH·6 nothing'];
@@ -132,12 +131,10 @@ test('the inserts: marks, lenses and budget, refused on any doubt', () => {
 // effect only under the Cohort 0 flag.
 const pendingInserts = () => {
   const lens = { label: 'L', file: 'a-b.md', night: false, waking: null };
-  const budget = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [String(n), { lenses: Math.min(n, 3), length: `len ${n}` }]));
   return parseInserts(
     JSON.stringify({
       marks: { 'TECH·5 English': 'filed one, filed two', 'TECH·3 English': 'three', 'W1 Must': 'must' },
       lenses: Array.from({ length: 12 }, () => lens),
-      budget,
       nothing: ['filed none'],
       pending: {
         'TECH·5': { en: ['add one', 'add two'], sv: ['sv one'] },
