@@ -15,6 +15,8 @@ RETIRED = {
     'S985', 'S1000', 'S1006', 'S1012', 'S1013', 'S1018', 'S1019', 'S1020', 'S1021', 'S1025', 'S1027', 'S1028',
     'S1029', 'S1030', 'S1031', 'S1032', 'S1059', 'S1061', 'S1062', 'S1063', 'S1064', 'S1066', 'S1068', 'S1069',
     'S1076', 'S1083', 'S1085', 'S1106',
+    # Equivalent mutants since head's message 72: PROVISIONAL is empty, so provisional(table) returns the table as it is.
+    'S850', 'S851',
 }
 
 REPOINTED = {row[0]: row for row in [
@@ -518,6 +520,26 @@ REPOINTED = {row[0]: row for row in [
      'from: script.writes.length, responses',
      'from: 0, responses',
      'test', 'the write answering them is answered with ' 'the conversation'),
+    # Taking LETTER_STEPS out of STEPS leaves its uses unable to compile: the compiler catches it.
+    ('S453', 'src/models.ts',
+     "  'correction',\n  ...LETTER_STEPS,\n",
+     "  'correction',\n",
+     'check', 'test/steps.test.ts'),
+    # Told no rule, the second try is the same words again (the import stays used, so it compiles).
+    ('S580', 'src/reading-live.ts',
+     "      told = brokenLines(ctx.recompose.rules, 'N', ids);",
+     "      told = brokenLines(ctx.recompose.rules, 'N', []);",
+     'test', "N-check's refusal: each id and clause, " 'no reason'),
+    # The label is still compared (so it compiles), but against itself: no concept is ever refused for its tradition.
+    ('S925', 'src/reading-live.ts',
+     "if (concepts.some((c) => !sameLabel(c.tradition, label))) return 'concept_tradition_not_this_lens';",
+     "if (concepts.some((c) => !sameLabel(c.tradition, c.tradition))) return 'concept_tradition_not_this_lens';",
+     'test', 'a concept: named in the text, this tradition, ' 'not after "your"'),
+    # The questions' call carries the grounding flag since c1a0467: the line moved.
+    ('S1111', 'scripts/night.ts',
+     'reflection: shown, inventory: images, grounding_offered: marked }',
+     'reflection: null, inventory: images, grounding_offered: marked }',
+     'test', 'the questions follow the reflection, nothing of ' 'an earlier night'),
 ]}
 
 NEW = [
