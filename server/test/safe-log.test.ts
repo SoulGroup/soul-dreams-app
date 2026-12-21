@@ -69,6 +69,9 @@ test('the events are these', () => {
     'questionsRefused',
     'questionsFailed',
     'questionsLeftOut',
+    'keptGiven',
+    'keptRefused',
+    'keptFailed',
   ]);
 });
 

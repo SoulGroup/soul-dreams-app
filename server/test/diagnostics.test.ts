@@ -182,15 +182,14 @@ const handOver: ReflectionRequest = {
   dreams: ['a door in the field'],
   readings: [{ lens: 2, text: 'the door stands open', kind: 'reading' }],
   marks: [],
-  series: null,
+  responses: [],
   writes: ['I keep walking'],
   from: 0,
   quoted: [],
-  given: 0,
   inventory: [],
 };
 const reflected = (quotes: unknown[], text = 'You wrote "I keep walking." ' + 'In the dream: "a door in the field".') =>
-  JSON.stringify({ nothing_connected: false, reflection: text, quotes, concepts: [], thanked: false, asked_what_app_is: false });
+  JSON.stringify({ reflection: text, quotes: (quotes as object[]).map((q) => ({ label: null, sentence_id: null, ...q })), concepts: [], returning: [], kept_quotes: [], thanked: false, asked_what_app_is: false });
 const response = { text: 'I keep walking', from: 'response' };
 const dreamQuote = { text: 'a door in the field', from: 'dream' };
 const rctx = {
@@ -213,15 +212,15 @@ const reasonOf = async (u: string): Promise<string[]> => {
 
 test('a reflection refused says by which rule', async () => {
   const u = place('U-read');
-  const flags = JSON.stringify({ nothing_connected: false, reflection: 'x.', quotes: [response], thanked: 'yes', asked_what_app_is: false });
+  const flags = JSON.stringify({ reflection: 'x.', quotes: [{ ...response, label: null, sentence_id: null }], concepts: [], returning: [], kept_quotes: [], thanked: 'yes', asked_what_app_is: false });
   assert.deepEqual(await reasonOf(flags), [`answerRefused ${u} 1 1`]);
   assert.deepEqual(await reasonOf(JSON.stringify({ thanked: false, asked_what_app_is: false, more: 1 })), [`answerRefused ${u} 1 2`]);
-  assert.deepEqual(await reasonOf(reflected([])), [`answerRefused ${u} 1 3`]);
+  assert.deepEqual(await reasonOf(JSON.stringify({ ...JSON.parse(reflected([response])), reflection: '' })), [`answerRefused ${u} 1 3`]);
   // The three ways a paragraph's words fail, each with the words counted and the codes of its last two characters
-  // (a full stop inside a closing quotation mark ends 46 34 the other way round); the 120 words are retired.
+  // (a full stop inside a closing quotation mark ends 46 34 the other way round); the 120 words and the first
+  // quotation from the dreamer are retired (message 72).
   assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking"')), [`answerRefused ${u} 1 9 5 34 103`]);
   assert.deepEqual(await reasonOf(reflected([response], 'You wrote "I keep walking". Why?.')), [`answerRefused ${u} 1 10 6 46 63`]);
-  assert.deepEqual(await reasonOf(reflected([dreamQuote, response])), [`answerRefused ${u} 1 5`]);
   assert.deepEqual(await reasonOf(reflected([response, { text: 'a cat', from: 'dream' }])), [`answerRefused ${u} 1 6`]);
   assert.deepEqual(await reasonOf(reflected([response, dreamQuote], 'You wrote "I keep walking." And more.')), [`answerRefused ${u} 1 7`]);
   assert.deepEqual(await reasonOf(reflected([response, response])), [`answerRefused ${u} 1 8`]);

@@ -282,7 +282,7 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
   // The night's inventory words, as the opening kept them (D201, question 31): the images' words, none where it kept none.
   const images = record(state) && Array.isArray(state['images']) ? state['images'].filter(record).map((i) => i['word']).filter(filled) : [];
   const series = band['series'] ?? null;
-  const first = await hop('reflection', { read: true, lang, dreams, writes: script.writes, from: 0, given: 0, inventory: images, readings, marks: [], series, quoted: [] }, 'reflection');
+  const first = await hop('reflection', { read: true, lang, dreams, writes: script.writes, from: 0, responses: [], inventory: images, readings, marks: [], quoted: [] }, 'reflection');
   if (first === null) return false;
   const shown = record(first['reflection']) && filled(first['reflection']['text']) ? first['reflection']['text'] : null;
   // The three reflective questions are for a read night: one that shows no reading has none to ask (the phone does not ask).
@@ -293,11 +293,11 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
   const questions = questioned['questions'];
   if (questions === null) return true;
   if (!Array.isArray(questions) || questions.length !== 3 || !questions.every(filled)) return false;
-  // The write that answers them gets a response of its own: it spends none of the three reflections.
+  // The write that answers them gets a response of its own: every write is answered, no count (message 72).
   const writes = [...script.writes, script.answers.reflective];
   const answered = await hop(
     'reflection',
-    { read: true, lang, dreams, writes, from: script.writes.length, given: shown === null ? 0 : 1, inventory: images, readings, marks: [], series, quoted: [], questions },
+    { read: true, lang, dreams, writes, from: script.writes.length, responses: shown === null ? [] : [shown], inventory: images, readings, marks: [], quoted: [], questions },
     'reflection-answer',
   );
   return answered !== null;

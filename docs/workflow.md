@@ -113,6 +113,16 @@ the register or the lists are at fault, the question goes upward, and either a c
 (which regenerates the words) or the uncommitted copy and `SOURCES` are discarded. A copy is never edited; a
 difference found in it goes upward as a question.
 
+### The model's instructions: the intake's last step
+
+After `tool/import_instructions.sh` and `tool/import_draft2_fixtures.sh`, what the build makes from the copied files
+(`server/instructions/inserts/inserts.json` and the lens files) must be regenerated before anything is staged:
+`python3 -I -B tool/checks/modelgen.py --write`, then `--check` (expect `modelgen: equal`), then
+`git add -A server/instructions server/scripts/draft2`, then the staged guards, then the commit. Skipping the
+regeneration fails G1 (`model-generated-differs`). The owner's script does all of it
+(`.scratch/for-build-chat/intake-72.sh`, whose last step is `intake-72-finish.sh`); a zip's `docs/retired/` is set
+aside (counted, never read, copied or fingerprinted).
+
 ## Installing on the owner's phone (i)
 
 - **SoulDreams Dev** (`app.souldreams.dev`): every test. Invented nights only. Debug builds, so the Flutter tools can

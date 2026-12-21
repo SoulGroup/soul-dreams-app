@@ -117,6 +117,10 @@ export const LOG_EVENTS = [
   'questionsRefused',
   'questionsFailed',
   'questionsLeftOut',
+  // The kept-longer choice (head's message 72): given (with how many ids), refused (its status), failed (the code).
+  'keptGiven',
+  'keptRefused',
+  'keptFailed',
 ] as const;
 export type LogEvent = (typeof LOG_EVENTS)[number];
 

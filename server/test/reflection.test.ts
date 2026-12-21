@@ -32,11 +32,10 @@ const readNight = (over: Record<string, unknown> = {}) => ({
   dreams: ['[d0]'],
   readings: R,
   marks: [],
-  series: { lens: 1, text: '[s]' },
+  responses: ['[a0]'],
   writes: ['[w0]', '[w1]'],
   from: 1,
   quoted: [],
-  given: 0,
   inventory: [],
   ...over,
 });
@@ -56,9 +55,9 @@ const refused = (x: unknown, why = '') => assert.deepEqual(parseReflection(body(
 const without = (x: Record<string, unknown>, key: string) => Object.fromEntries(Object.entries(x).filter(([k]) => k !== key));
 
 test('a read night: each whitelisted key, parsed whole', () => {
-  assert.deepEqual(READ_KEYS, ['dreams', 'from', 'given', 'inventory', 'lang', 'marks', 'quoted', 'read', 'readings', 'series', 'writes']);
+  assert.deepEqual(READ_KEYS, ['dreams', 'from', 'inventory', 'lang', 'marks', 'quoted', 'read', 'readings', 'responses', 'writes']);
   assert.deepEqual(parseReflection(body(readNight())), { request: readNight() });
-  const sv = readNight({ lang: 'sv', series: null, given: 2, from: 0 });
+  const sv = readNight({ lang: 'sv', responses: [], from: 0 });
   assert.deepEqual(parseReflection(body(sv)), { request: sv });
 });
 
@@ -68,7 +67,7 @@ test('an unread night: each whitelisted key, parsed whole', () => {
 });
 
 // H8, H11, R4: what never reaches /reflection has no field to arrive by.
-const FORBIDDEN = ['turns', 'stoodOut', 'waking', 'asked', 'press', 'band', 'kept', 'before', 'name', 'date', 'id', 'close'];
+const FORBIDDEN = ['turns', 'stoodOut', 'waking', 'asked', 'press', 'band', 'before', 'name', 'date', 'id', 'close', 'series', 'given'];
 
 test('a key outside the whitelist: 400, on either night', () => {
   for (const key of FORBIDDEN) {
@@ -82,6 +81,9 @@ test('an unread night carrying readings, marks or series: 400', () => {
   refused(unreadNight({ readings: R }));
   refused(unreadNight({ marks: [] }));
   refused(unreadNight({ series: null }));
+  refused(unreadNight({ responses: [] }));
+  refused(unreadNight({ returning: [] }));
+  refused(unreadNight({ kept: [] }));
 });
 
 test('a whitelisted key missing: 400', () => {
@@ -113,6 +115,35 @@ test('the inventory: filled strings, empty where none was kept', () => {
   }
 });
 
+// Head's message 72: every write is answered, no cap and no count. The app's responses so far are the conversation.
+test('responses: filled strings, at most as many as the writes', () => {
+  const ok = readNight({ responses: ['[a0]', '[a1]'], writes: ['[w0]', '[w1]', '[w2]'], from: 2 });
+  assert.deepEqual(parseReflection(body(ok)), { request: ok });
+  const many = readNight({ responses: Array.from({ length: 9 }, (_, i) => `[a${i}]`), writes: Array.from({ length: 10 }, (_, i) => `[w${i}]`), from: 9 });
+  assert.ok('request' in parseReflection(body(many)), 'no cap of three');
+  for (const bad of [null, 'x', [1], [''], [' '], ['[a0]', '[a1]', '[a2]'], ['x'.repeat(4001)]]) refused(readNight({ responses: bad }), JSON.stringify(bad)?.slice(0, 20));
+  refused(readNight({ given: 0 }), 'no count of reflections on a read night');
+  refused(readNight({ series: null }), 'the series question retires');
+});
+
+// Head's message 72: the phone's match for what returns, and the kept sentences with Life Context on: optional keys.
+test('returning and kept: optional keys, spoken dates, never ISO', () => {
+  const returning = [{ word: 'a door', dates: ['4 March'] }];
+  const kept = [{ text: 'My aunt died in September.', date: '3 December' }];
+  const both = readNight({ returning, kept });
+  assert.deepEqual(parseReflection(body(both)), { request: both });
+  assert.deepEqual(parseReflection(body(readNight({ kept: [] }))), { request: readNight({ kept: [] }) });
+  for (const key of ['returning', 'kept']) assert.equal(key in (parseReflection(body(readNight())) as { request: object }).request, false, key);
+  for (const bad of [
+    { returning: [{ word: 'a door', dates: ['2026-03-04'] }] },
+    { returning: [{ word: 'a door' }] },
+    { returning: 'x' },
+    { kept: [{ text: 'x', date: '2026-12-03' }] },
+    { kept: ['x'] },
+    { kept: null },
+  ]) refused(readNight(bad), JSON.stringify(bad));
+});
+
 test('read not true or false: 400', () => {
   for (const read of [undefined, null, 1, 'true']) refused(readNight({ read }));
   refused(readNight({ read: false }));
@@ -121,7 +152,6 @@ test('read not true or false: 400', () => {
 
 test('a forbidden key nested inside: 400', () => {
   refused(readNight({ readings: [{ ...R[0], press: '[p]' }] }));
-  refused(readNight({ series: { lens: 0, text: '[s]', waking: '[w]' } }));
   refused(readNight({ quoted: [{ ...site('writes', 0), turns: [] }] }));
   refused(readNight({ quoted: [{ ...site('writes', 0), source: { list: 'writes', index: 0, kept: [] } }] }));
   refused(readNight({ marks: [{ reading: 0, start: 0, end: 1, before: [] }] }));
@@ -133,11 +163,8 @@ test('the body: JSON, an object, a language, dreams', () => {
   for (const dreams of [[], ['[d]', ' '], ['[d]', 1], 'x']) refused(unreadNight({ dreams }));
 });
 
-test('given: only 0, 1 or 2', () => {
-  for (const given of [3, -1, 1.5, '1', null]) {
-    refused(readNight({ given }));
-    refused(unreadNight({ given }));
-  }
+test('given, an unread night only: 0, 1 or 2', () => {
+  for (const given of [3, -1, 1.5, '1', null]) refused(unreadNight({ given }));
   for (const given of [0, 1, 2]) assert.ok('request' in parseReflection(body(unreadNight({ given }))));
 });
 
@@ -175,10 +202,6 @@ test('readings: none to three, an arc only last', () => {
     assert.equal(readingsOf(bad), null, body(bad));
     refused(readNight({ readings: bad }));
   }
-});
-
-test('series: null or a whole question', () => {
-  for (const series of ['x', [], { lens: -1, text: '[s]' }, { lens: 0, text: ' ' }, { lens: 0 }]) refused(readNight({ series }));
 });
 
 test('marks: kept as a key, empty for now (Q10)', () => {
@@ -256,7 +279,7 @@ test('the prompt: instructions first, the night last, whitelisted only', () => {
   assert.deepEqual(unread.prompt, { fixed: ['one', 'two'], words: body(without(unreadNight(), 'inventory')) });
   const read = reflectionPrompt(files, request(readNight()), 0);
   assert.deepEqual(read.prompt.fixed, ['one', 'two']);
-  assert.deepEqual(Object.keys(JSON.parse(read.prompt.words)), ['lang', 'read', 'dreams', 'readings', 'marks', 'series', 'writes', 'from', 'quoted', 'given']);
+  assert.deepEqual(Object.keys(JSON.parse(read.prompt.words)), ['lang', 'read', 'dreams', 'readings', 'marks', 'writes', 'responses', 'from', 'quoted']);
   assert.ok(read.prompt.fixed.every((f) => !f.includes('[d0]') && !f.includes('[w0]')));
 });
 
@@ -358,13 +381,16 @@ test('each call shuffles with a seed of its own', async () => {
 test('the stand-in: reflection n, marked, nothing else read', async () => {
   const choice = { model: 'stand-in-reflection' } as const;
   for (const given of [0, 1, 2] as const) {
-    const one = await standInReflectionCaller(choice, { fixed: ['x'], words: body(readNight({ given })) }, false);
+    const one = await standInReflectionCaller(choice, { fixed: ['x'], words: body(readNight({ responses: Array.from({ length: given }, () => '[a]') })) }, false);
     const text = body({ reflection: { text: `[STAND-IN · reflection ${given + 1}]`, quotes: [] } });
     assert.deepEqual(one, { text, usage: ZERO });
     const other = unreadNight({ given, dreams: ['[other]'], writes: ['[other]'] });
     assert.deepEqual(await standInReflectionCaller(choice, { fixed: [], words: body(other) }, true), one);
   }
-  for (const words of ['x', '[]', body({ given: 3 }), body({})]) {
+  // An unread night counts its reflections given; a read night counts the responses, with no cap (message 72).
+  const many = await standInReflectionCaller(choice, { fixed: [], words: body(readNight({ responses: Array.from({ length: 7 }, () => '[a]') })) }, false);
+  assert.deepEqual(JSON.parse(many.text), { reflection: { text: '[STAND-IN · reflection 8]', quotes: [] } });
+  for (const words of ['x', '[]', body({ given: -1 }), body({ given: 'x' }), body({})]) {
     await assert.rejects(standInReflectionCaller(choice, { fixed: [], words }, false), words);
   }
 });

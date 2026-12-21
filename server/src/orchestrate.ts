@@ -21,7 +21,7 @@ import { safeLog } from './safe-log.ts';
 export type Asker = (
   id: string,
   words: string,
-  more?: { readonly fills?: Readonly<Record<string, string>>; readonly blocks?: readonly string[] },
+  more?: { readonly fills?: Readonly<Record<string, string>>; readonly blocks?: readonly string[]; readonly system?: readonly string[] },
 ) => Promise<{ text: string; call: Call }>;
 
 /** A run's value, or null where it fell to its fallback; and every call it made. */

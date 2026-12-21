@@ -60,14 +60,14 @@ test("setup A's checks on B's composers: only checks change", () => {
     assert.deepEqual(m.setups.B, e.role === 'check' ? e.setups.A : e.setups.B, e.id);
   }
   assert.ok(real.some((e) => e.role === 'check' && JSON.stringify(e.setups.A) !== JSON.stringify(e.setups.B)), 'the two setups differ for a check');
-  // B alone is the table as deployed: N-check, P-check and U-check on Opus as filed (message 63), U-unread-check on
-  // Opus by the build's override (message 64 item 2), every other check as filed.
+  // B alone is the table as deployed: N-check, P-check and U-check on Opus as filed, U-unread-check on Haiku as filed
+  // (the build overrides nothing since message 72), every other check as filed.
   const deployed = mixedTable(real, 'B');
-  for (const id of ['N-check', 'U-check', 'P-check', 'U-unread-check']) {
+  for (const id of ['N-check', 'U-check', 'P-check']) {
     assert.equal(deployed.find((e) => e.id === id)?.setups.B.model, 'claude-opus-5-5', id);
   }
-  const others = (t: typeof real) => t.filter((e) => e.id !== 'U-unread-check');
-  assert.deepEqual(others(deployed), others(real));
+  assert.equal(deployed.find((e) => e.id === 'U-unread-check')?.setups.B.model, 'claude-haiku-5-5');
+  assert.deepEqual(deployed, real);
   assert.equal(deployed.find((e) => e.id === 'K-check')?.setups.B.model, 'claude-haiku-5-5');
 });
 

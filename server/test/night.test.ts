@@ -156,7 +156,7 @@ test("the mirror's splits cut the recording as the phone does", async () => {
   assert.deepEqual(cut('one two', ['one']), ['one two']);
 });
 
-test("the reflection takes the reading's readings and series", async () => {
+test("the reflection takes the readings, never the series question", async () => {
   const series = { question: 'x' };
   const server = fake({
     reading: () => ({ status: 200, body: { readings: [{ lens: 2, text: 'r', kind: 'reading', why: 'w' }, { lens: 9, text: 'a', kind: 'arc', why: 'v' }], band: { press: null, series }, usage: [] }, ms: 1 }),
@@ -169,11 +169,10 @@ test("the reflection takes the reading's readings and series", async () => {
     dreams: ['alpha beta gamma delta'],
     writes: ['a write'],
     from: 0,
-    given: 0,
+    responses: [],
     inventory: [],
     readings: [{ lens: 2, text: 'r', kind: 'reading' }, { lens: 9, text: 'a', kind: 'arc' }],
     marks: [],
-    series,
     quoted: [],
   });
 });
@@ -193,11 +192,11 @@ test('the questions follow the reflection, nothing of an earlier night', async (
   });
 });
 
-test('the write answering them is answered, no reflection spent', async () => {
+test('the write answering them is answered with the conversation', async () => {
   const server = fake();
   await runNights({ ...deps(server.send).d, only: ['n-one'] });
   const body = server.seen.filter((s) => s.route === 'reflection').at(-1)?.body ?? {};
-  assert.deepEqual([body['writes'], body['from'], body['given'], body['questions']], [['a write', 'a reflective answer'], 1, 1, QUESTIONS]);
+  assert.deepEqual([body['writes'], body['from'], body['responses'], body['questions']], [['a write', 'a reflective answer'], 1, ['a reflection'], QUESTIONS]);
   assert.equal(server.seen.filter((s) => s.route === 'reflection').length, 2);
 });
 
@@ -225,11 +224,11 @@ test('a night showing no reading asks no reflective questions', async () => {
   assert.equal(server.seen.filter((s) => s.route === 'reflection').length, 1);
 });
 
-test('no reflection shown: none sent on, none counted given', async () => {
+test('no reflection shown: none sent on, none in the conversation', async () => {
   const server = fake({ reflection: () => ({ status: 200, body: { reflection: null, left_out: false, usage: [] }, ms: 1 }) });
   await runNights({ ...deps(server.send).d, only: ['n-one'] });
   assert.equal(server.seen.find((s) => s.route === 'questions')?.body['reflection'], null);
-  assert.equal(server.seen.filter((s) => s.route === 'reflection').at(-1)?.body['given'], 0);
+  assert.deepEqual(server.seen.filter((s) => s.route === 'reflection').at(-1)?.body['responses'], []);
 });
 
 test('a failed route stops its night; the next goes on', async () => {

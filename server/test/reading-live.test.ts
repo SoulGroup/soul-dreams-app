@@ -136,7 +136,7 @@ test("N's request: weaker fit, needs, image with marker, unresolved, account, bu
   await readLive(ask, request(), ctx());
   const first = ns().find((a) => a.label === 'L1');
   const words = JSON.parse(first?.words ?? '{}');
-  assert.deepEqual(Object.keys(words), ['weaker_fit', 'needs_not_told', 'image', 'unresolved', 'account']);
+  assert.deepEqual(Object.keys(words), ['weaker_fit', 'needs_not_told', 'image', 'unresolved', 'account', 'returning']);
   assert.deepEqual(words.image, { word: 'a boat', dream: 2, marker: 'b', evidence: 'a boat on the sea' });
   assert.deepEqual(first?.more?.fills, { paragraph_budget: 'len 1', second_paragraph_dream: '2' });
   assert.equal(first?.more?.blocks?.[0]?.startsWith('L1\n\n'), true);
@@ -587,13 +587,90 @@ test('the arc: a night of one dream has none', async () => {
   assert.equal(asked.some((a) => a.id === 'P'), false);
 });
 
-// Life Context Off is honoured (C159-I item 3): a kept sentence, On or Off, reaches no prompt.
-test('no prompt holds a kept sentence', async () => {
-  const sentence = 'an invented kept sentence';
-  const { ask, asked } = night({ K: [rank([{ label: 'L1', fit: 'strong' }])] });
-  await readLive(ask, { ...request(), kept: [sentence] }, ctx());
+// Head's message 72 item 2: kept words go to N and N-check alone, only when sent, and always as the last block.
+const KEPT = [{ text: 'My aunt died in September.', date: '3 December' }];
+const KEPT_CTX = {
+  disclaimer: ['another reading', 'may fit better', 'everything can be different', 'fit better', 'fits better'],
+  kept: { instruction: '[N kept words]', rules: ' N28 [kept rules]', floors: { never: ['last time', 'you told me'], before: [] as string[] } },
+};
+const one1 = () => ({ K: [rank([{ label: 'L1', fit: 'strong' }])] });
+
+test('kept words reach N and N-check alone, never another step', async () => {
+  const { ask, asked } = night(one1());
+  await readLive(ask, { ...request(), kept: KEPT }, ctx([], [], [], KEPT_CTX));
   assert.ok(asked.length > 4);
-  assert.equal(asked.some((a) => JSON.stringify(a).includes(sentence)), false);
+  for (const a of asked) {
+    const holds = JSON.stringify(a).includes(KEPT[0]?.text ?? 'x');
+    assert.equal(holds, a.id === 'N' || a.id === 'N-check', a.id);
+  }
+});
+
+test('kept words in N: the instruction beside, the sentences last', async () => {
+  const { ask, ns } = night(one1());
+  await readLive(ask, { ...request(), kept: KEPT, returning: [{ word: 'fox', dates: ['31 January'] }] }, ctx([], [], [], KEPT_CTX));
+  const n = ns()[0];
+  assert.deepEqual(n?.more?.system, ['[N kept words]']);
+  const tail = tailOf(n?.words ?? '{}');
+  const keys = Object.keys(tail);
+  assert.equal(keys.at(-1), 'kept');
+  assert.deepEqual(tail['kept'], KEPT);
+  assert.deepEqual(tail['returning'], [{ word: 'fox', dates: ['31 January'] }]);
+});
+
+test('no kept words sent: no instruction, no block, none in N-check', async () => {
+  const { ask, asked } = night(one1());
+  await readLive(ask, { ...request(), kept: [] }, ctx([], [], [], KEPT_CTX));
+  for (const a of asked) {
+    assert.equal(a.more?.system, undefined, a.id);
+    assert.equal(a.words.includes('"kept"'), false, a.id);
+  }
+  const check = JSON.parse(asked.find((a) => a.id === 'N-check')?.words ?? '{}');
+  assert.equal(check.rules.includes('N28'), false);
+  assert.equal('kept' in check, false);
+});
+
+test("N-check gets N28 to N30 and " + "the kept sentences, only with them", async () => {
+  const { ask, asked } = night(one1());
+  await readLive(ask, { ...request(), kept: KEPT }, ctx([], [], [], KEPT_CTX));
+  const check = JSON.parse(asked.find((a) => a.id === 'N-check')?.words ?? '{}');
+  assert.equal(check.rules, '[rules N] N28 [kept rules]');
+  assert.deepEqual(check.kept, KEPT);
+});
+
+const secondTold = async (first: string, over: Record<string, unknown> = {}, extras = KEPT_CTX): Promise<string[] | null> => {
+  const { ask, ns } = night({ ...one1(), N: { L1: [first, block('L1')] } });
+  await readLive(ask, { ...request(), ...over }, ctx([], [], [], extras));
+  return toldOf(ns().filter((a) => a.label === 'L1')[1]?.words ?? '');
+};
+const paraOf = (text: string): Para[] => [{ dream: 1, span: 'a door', text }];
+
+test("refused: a disclaimer, an ISO date, " + "a returning entry not the phone's", async () => {
+  assert.deepEqual(await secondTold(block('L1', paraOf('reads "a door" and that is ' + 'all. Another reading may fit better [L1].'))), ['disclaimer_outside_a_quotation']);
+  assert.deepEqual(await secondTold(block('L1', paraOf('reads "a door" on 2026-03-04 [L1].'))), ['iso_date_in_text']);
+  const returning = [{ word: 'a door', dates: ['4 March'] }];
+  const named = block('L1', paraOf('reads "a door", which came back on 4 March [L1].'), {}, [], { returning: [{ word: 'a door', date: '4 March' }] });
+  assert.equal(await secondTold(named, { returning }), null, 'the phones match, both in the text');
+  const notMatch = block('L1', paraOf('reads "a door", which came back on 5 March [L1].'), {}, [], { returning: [{ word: 'a door', date: '5 March' }] });
+  assert.deepEqual(await secondTold(notMatch, { returning }), ['returning_not_the_phones_or_not_in_the_text']);
+  const notInText = block('L1', paraOf('reads "a door" [L1].'), {}, [], { returning: [{ word: 'a door', date: '4 March' }] });
+  assert.deepEqual(await secondTold(notInText, { returning }), ['returning_not_the_phones_or_not_in_the_text']);
+  const shape = block('L1', undefined, {}, [], { returning: [{ word: 'a door' }] });
+  assert.deepEqual(await secondTold(shape, { returning }), ['not_the_output']);
+});
+
+test('refused: kept words as the kept-words check holds them', async () => {
+  const quoted = block('L1', paraOf('On 3 December, "My aunt died ' + 'in September." sits beside "a door" [L1].'), {}, [], { kept_quotes: KEPT });
+  assert.equal(await secondTold(quoted, { kept: KEPT }), null, 'a kept sentence quoted with its date, listed');
+  assert.deepEqual(await secondTold(quoted, { kept: [] }), ['quotation_not_in_the_account'], 'none were sent: the quotation is not the night\'s');
+  const listedOnly = block('L1', undefined, {}, [], { kept_quotes: KEPT });
+  assert.deepEqual(await secondTold(listedOnly, { kept: [] }), ['kept_quotes_not_the_kept_sentences'], 'listed with none sent');
+  const unlisted = block('L1', paraOf('On 3 December, "My aunt died ' + 'in September." sits beside "a door" [L1].'));
+  assert.deepEqual(await secondTold(unlisted, { kept: KEPT }), ['kept_sentence_quoted_unlisted']);
+  const remembered = block('L1', paraOf('Last time, "a door" stood open [L1].'));
+  assert.deepEqual(await secondTold(remembered, { kept: KEPT }), ['remembering_outside_a_quotation']);
+  assert.equal(await secondTold(remembered, { kept: [] }), null, 'the check is for kept words');
+  const paraphrase = block('L1', paraOf('"a door" [L1].'), {}, [], { kept_quotes: [{ text: 'My aunt died.', date: '3 December' }] });
+  assert.deepEqual(await secondTold(paraphrase, { kept: KEPT }), ['kept_quotes_not_the_kept_sentences']);
 });
 
 test('Interpret Now: G now, then the ranking', async () => {

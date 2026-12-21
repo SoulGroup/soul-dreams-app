@@ -61,6 +61,7 @@ import { type BflSend, type Clock, fetchSend, paint, paintNight, realClock } fro
 import { type Ask, type Read, type ReadingRequest, readNight } from './reading.ts';
 import { reflectNight, type Reflected, type ReflectionRequest, standInReflectionCaller } from './reflection.ts';
 import { reflectLive } from './reflection-live.ts';
+import { type KeptLongerRequest, keptLonger } from './kept-longer.ts';
 import { labelsOf, type Questioned, type QuestionsRequest, questionsLive } from './questions-live.ts';
 import { randomInt } from 'node:crypto';
 import { safeLog } from './safe-log.ts';
@@ -69,7 +70,7 @@ import { LETTERS, checkLetters, instructionsFor } from './steps.ts';
 import { readRuleIds, type RuleIds } from './rule-ids.ts';
 import { readSchemas, type Schemas } from './schemas.ts';
 import { provisional } from './provisional.ts';
-import { firstPersonFloor, liveEntry, phraseFloor, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
+import { disclaimerFloor, firstPersonFloor, keptFloors, liveEntry, phraseFloor, readTable, setupsFrom, systemOf, type TableStep, takesInstructions } from './steps-table.ts';
 
 /** The stand-in's three questions: marked placeholders, as the reflection's stand-in is (message 66). */
 export const STAND_IN_QUESTIONS = Object.freeze(['[STAND-IN · question 1]', '[STAND-IN · question 2]', '[STAND-IN · question 3]'] as const);
@@ -150,6 +151,7 @@ export function wire(
     reflect: (request: ReflectionRequest) => Promise<Reflected>;
     questions: (request: QuestionsRequest) => Promise<Questioned>;
     read: (request: ReadingRequest) => Promise<Read>;
+    kept: (request: KeptLongerRequest) => ReturnType<typeof keptLonger>;
   } => {
     const claude = anthropicCaller(cohort0.send, () => read(ANTHROPIC_KEY_PARAMETER), GEO);
     const liveCallers = { ...callers, ...Object.fromEntries(CLAUDE_NAMES.map((name) => [name, claude])) };
@@ -185,15 +187,16 @@ export function wire(
       return systemOf(entry, file, marks());
     };
     // The first-person floor of a table entry (message 63), and what a second try is told: _recompose.md and the rules by id.
-    const floorOf = (id: string) => {
+    const entryOf = (id: string) => {
       const entry = tableOf().find((e) => e.id === id && e.cohort0);
       if (entry === undefined) throw new Error('no-entry');
-      return firstPersonFloor(entry);
+      return entry;
     };
+    const floorOf = (id: string) => firstPersonFloor(entryOf(id));
     const recomposition = () => ({ file: file('_recompose.md'), rules: cohort0.ruleIds() });
     const asker: Asker = (id, words, more = {}) => {
       const step = (id === 'A' ? 'mirror' : id === 'B' ? 'correction' : id) as Step;
-      return asking(step, { fixed: [filledIn(system(id), more.fills ?? {}), ...(more.blocks ?? [])], words });
+      return asking(step, { fixed: [filledIn(system(id), more.fills ?? {}), ...(more.system ?? []), ...(more.blocks ?? [])], words });
     };
     const of = (step: Step): readonly Instruction[] => {
       const entry = liveEntry(step, tableOf());
@@ -227,9 +230,11 @@ export function wire(
         if (!follows(request.turns, opened.next)) throw new Error('opening-unreadable');
         return opened;
       },
+      // The kept-longer choice (head's message 72): Z, then Z-check.
+      kept: (request) => keptLonger(asker, request),
       // The close's reflection, composed (Task 10); its readings in a fresh seeded order per call.
       reflect: (request) =>
-        reflectLive(asker, request, { lenses: cohort0.inserts().lenses, lensText: cohort0.lens, rulesOf: system, firstPerson: { read: floorOf('U-read'), unread: floorOf('U-unread') }, recompose: recomposition() }, randomInt(2 ** 32)),
+        reflectLive(asker, request, { lenses: cohort0.inserts().lenses, lensText: cohort0.lens, rulesOf: system, firstPerson: { read: floorOf('U-read'), unread: floorOf('U-unread') }, kept: { instruction: file('U-kept-words.md'), floors: keptFloors(entryOf('U-read')) }, recompose: recomposition() }, randomInt(2 ** 32)),
       // The reflective questions, composed (message 66): V, then V-check, on a read night.
       questions: (request) => {
         const inserts = cohort0.inserts();
@@ -250,6 +255,10 @@ export function wire(
           // The phrases of the floor stand in N's own file (the table does not list them); the first-person floors
           // are the table's, one for N and one for P (message 63).
           speculation: phraseFloor(file('N.md')),
+          // Head's message 72: the disclaimer floor and the kept-words floors are the table's own words; the kept-words
+          // files go with a request only when it carried kept words (reading-live.ts).
+          disclaimer: disclaimerFloor(entryOf('N')),
+          kept: { instruction: file('N-kept-words.md'), rules: '\n\n' + file('N-check-kept-words.md'), floors: keptFloors(entryOf('N')) },
           firstPerson: { reading: floorOf('N'), arc: floorOf('P') },
           recompose: recomposition(),
         }),
@@ -264,8 +273,10 @@ export function wire(
     // The testers' server composes nothing: three marked placeholders, no call, no count (the reflection's way).
     questions: async (): Promise<Questioned> => ({ questions: STAND_IN_QUESTIONS, usage: [] }),
     read: (request: ReadingRequest) => readNight(lettered('readings'), request, ask),
+    // The testers' server picks nothing (Life Context is the founder's build's first): no call, no id.
+    kept: async (): ReturnType<typeof keptLonger> => ({ ids: [], usage: [] }),
   };
-  const { asking, of, mirror, open, reflect, questions, read: readOne } = anthropic ? live() : standIns;
+  const { asking, of, mirror, open, reflect, questions, read: readOne, kept } = anthropic ? live() : standIns;
   return makeDoor({
     readParameter: read,
     betaKeyParameter: BETA_KEY_OF[deployment],
@@ -277,6 +288,7 @@ export function wire(
     openNight: open,
     reflectNight: reflect,
     questionNight: questions,
+    keptNight: kept,
     correctNight: (request) => correctNight(of('correction'), request, asking),
     now: () => new Date(),
   });

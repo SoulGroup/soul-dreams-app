@@ -308,7 +308,8 @@ test("the correction with no B file: no instruction, still an answer", async () 
 // its own letter's instructions, the readings shuffled on every call.
 const handOver = { lang: 'en', read: false, dreams: ['[d0]'], writes: ['[w0]'], from: 0, quoted: [], given: 1, inventory: [] };
 const R = [0, 1, 2].map((lens) => ({ lens, text: `[r${lens}]`, kind: 'reading' }));
-const readHandOver = { ...handOver, read: true, readings: R, marks: [], series: null };
+const { given: _given, ...readBase } = handOver;
+const readHandOver = { ...readBase, read: true, readings: R, marks: [], responses: [] };
 
 test("the reflection: the stand-in's placeholder, numbered", async () => {
   const door = wire({}, async () => {}, async () => KEY, undefined, () => []);
@@ -356,7 +357,7 @@ const postAs = (door: ReturnType<typeof wire>, key: string, rawPath: string, bod
 const PREFACE = 'PREFACE.';
 const COMPOSING = 'COMPOSING.';
 // D's file, as Draft 2 lays it out: each line's key, a dash, its job (placeholders).
-const D_FILE = [markOf('_preface-composing.md'), ...['W1', 'W3', 'W4', 'MP21', 'MP22', 'W17'].map((k) => ` ${k} \u2014 job ${k}.`), 'TASK D.'].join('\n');
+const D_FILE = [markOf('_preface-composing.md'), ...['W1', 'W3', 'W4', 'MP21'].map((k) => ` ${k} \u2014 job ${k}.`), 'TASK D.'].join('\n');
 const instructionFiles = () => [
   { name: '_preface-data.md', text: PREFACE },
   { name: '_preface-composing.md', text: COMPOSING },
@@ -385,8 +386,8 @@ const taskOf = (body: Record<string, unknown>): string =>
 
 /** D's six lines and D-check passing them all (placeholders). */
 const D_ANSWERS = {
-  D: JSON.stringify(Object.fromEntries(['W1', 'W3', 'W4', 'MP21', 'MP22', 'W17'].map((k) => [k, `[line ${k}]`]))),
-  'D-check': JSON.stringify(Object.fromEntries(['W1', 'W3', 'W4', 'MP21', 'MP22', 'W17'].map((k) => [k, { pass: true, broken: [] }]))),
+  D: JSON.stringify(Object.fromEntries(['W1', 'W3', 'W4', 'MP21'].map((k) => [k, `[line ${k}]`]))),
+  'D-check': JSON.stringify(Object.fromEntries(['W1', 'W3', 'W4', 'MP21'].map((k) => [k, { pass: true, broken: [] }]))),
 };
 
 function anthropicFake(
@@ -473,7 +474,7 @@ test('Cohort 0: the mirror calls Opus for A, D beside it', async () => {
   assert.deepEqual(a.body['system'], [{ type: 'text', text: `${PREFACE}\n\nTASK A.` }]);
   assert.deepEqual(a.body['messages'], [{ role: 'user', content: JSON.stringify({ lang: 'en', dreams: ['a'] }) }]);
   const answer = JSON.parse(reply.body ?? '');
-  assert.deepEqual(answer.lines, { W1: '[line W1]', W3: '[line W3]', W4: '[line W4]', MP21: '[line MP21]', MP22: '[line MP22]', W17: '[line W17]' });
+  assert.deepEqual(answer.lines, { W1: '[line W1]', W3: '[line W3]', W4: '[line W4]', MP21: '[line MP21]' });
   assert.deepEqual(answer.usage.map((c: { step: string }) => c.step), ['mirror', 'D', 'D-check']);
   const [call] = answer.usage;
   const usage = { input: 100, output: 10, cacheRead: 0, cacheWrite: 0 };
@@ -497,7 +498,7 @@ test('Cohort 0, Anthropic on: a fractional cost goes out whole', async () => {
   assert.equal(Number.isInteger(call.cost), true, String(call.cost));
   assert.equal(call.cost, 6890);
   // D answers A's words, not six lines: no line, nothing checked, the mirror stands.
-  assert.deepEqual(answer.lines, { W1: null, W3: null, W4: null, MP21: null, MP22: null, W17: null });
+  assert.deepEqual(answer.lines, { W1: null, W3: null, W4: null, MP21: null });
   assert.deepEqual(lines.filter((l) => !l.startsWith('modelUsage 9 ')), ['instructionsStatus 0', 'modelUsage 0 6 736 166 0 0 6890', 'mirrorGiven 1']);
 });
 
@@ -563,7 +564,7 @@ test('Cohort 0: a Swedish night, D never asked', async () => {
   const reply = await postAs(serverDoor(COHORT0_ENV, 'anthropic', f.send), COHORT0_KEY, '/mirror', { lang: 'sv', dreams: ['a'] });
   assert.equal(reply.statusCode, 200);
   assert.deepEqual(f.sent.map((x) => taskOf(x.body)), ['A']);
-  assert.deepEqual(JSON.parse(reply.body ?? '').lines, { W1: null, W3: null, W4: null, MP21: null, MP22: null, W17: null });
+  assert.deepEqual(JSON.parse(reply.body ?? '').lines, { W1: null, W3: null, W4: null, MP21: null });
 });
 
 test('Cohort 0, Anthropic failing: 502, its code logged, no words', async () => {

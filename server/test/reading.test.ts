@@ -18,9 +18,13 @@ const night = (over: Record<string, unknown> = {}): string => JSON.stringify({ l
 
 test('a night: its language, dreams, and kept sentences when sent', () => {
   assert.deepEqual(parseReading(night()), { request: { lang: 'en', dreams: ['a', 'b'], kept: [] } });
-  assert.deepEqual(parseReading(night({ lang: 'sv', kept: ['c'] })), {
-    request: { lang: 'sv', dreams: ['a', 'b'], kept: ['c'] },
+  const kept = [{ text: 'c', date: '3 December' }];
+  assert.deepEqual(parseReading(night({ lang: 'sv', kept })), {
+    request: { lang: 'sv', dreams: ['a', 'b'], kept },
   });
+  // Head's message 72: the phone's match for what returns comes with the night, as on the opening.
+  const returning = [{ word: 'fox', dates: ['31 January'] }];
+  assert.deepEqual(parseReading(night({ returning })), { request: { lang: 'en', dreams: ['a', 'b'], kept: [], returning } });
   assert.deepEqual(parseReading(night({ kept: [] })), { request: { lang: 'en', dreams: ['a', 'b'], kept: [] } });
 });
 
@@ -39,7 +43,13 @@ test('anything else: 400', () => {
     night({ dreams: ['a', ' \n '] }),
     night({ kept: 'c' }),
     night({ kept: ['c', 2] }),
+    night({ kept: ['c'] }),
+    night({ kept: [{ text: 'c', date: '2026-12-03' }] }),
+    night({ kept: [{ text: 'c' }] }),
     night({ kept: null }),
+    night({ returning: [{ word: 'fox', dates: ['2026-01-31'] }] }),
+    night({ returning: [{ word: 'fox' }] }),
+    night({ returning: 'x' }),
     night({ id: 'x' }),
   ]) {
     assert.deepEqual(parseReading(body), { refused: 400 }, body);
@@ -61,7 +71,7 @@ test('the limit counts characters, not bytes', () => {
 });
 
 test("the prompt: the instructions first, in their order; the night last", () => {
-  const request = { lang: 'sv' as const, dreams: ['Ett hus.'], kept: ['En mening.'] };
+  const request = { lang: 'sv' as const, dreams: ['Ett hus.'], kept: [{ text: 'En mening.', date: '3 december' }] };
   const p = promptFor([{ name: 'a.md', text: 'one' }, { name: 'b.md', text: 'two' }], request);
   assert.deepEqual(p.fixed, ['one', 'two']);
   assert.equal(p.words, JSON.stringify(request));

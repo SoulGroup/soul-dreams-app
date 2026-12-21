@@ -13,17 +13,27 @@ const logged = (): { lines: string[]; restore: () => void } => {
   return { lines, restore: setSink((l) => lines.push(l)) };
 };
 
-test('the provisional entry is U-unread-check', () => {
-  assert.deepEqual(PROVISIONAL, ['U-unread-check']);
-});
-
-test("each takes setup A's setting in B, the rest as filed", () => {
+// Head's message 72: the zip's table carries every check on Opus in B but U-unread-check, which it puts on Haiku on
+// purpose (its note: "move it to Opus if the head prefers"); the build overrides nothing now, as the table says.
+test('the build overrides no entry of the table', () => {
+  assert.deepEqual(PROVISIONAL, []);
   const real = readTable(INSTRUCTIONS);
   const log = logged();
-  const made = provisional(real);
+  assert.deepEqual(provisional(real), real);
   log.restore();
-  // The zip carries Opus in B for N-check, P-check and U-check (message 63), and for E-check and V-check (message 66); U-unread-check is Haiku there, and the
-  // build puts it on Opus until the next zip (message 64 item 2).
+  assert.deepEqual(log.lines, []);
+  for (const id of ['N-check', 'P-check', 'U-check', 'E-check', 'V-check']) {
+    assert.equal(real.find((e) => e.id === id)?.setups.B.model, 'claude-opus-5-5', `the filed table holds Opus for ${id}`);
+  }
+  assert.equal(real.find((e) => e.id === 'U-unread-check')?.setups.B.model, 'claude-haiku-5-5');
+});
+
+// The mechanism stays for the next ruling that needs it: tested on U-unread-check, named here.
+test("a named entry takes setup A's setting in B", () => {
+  const real = readTable(INSTRUCTIONS);
+  const log = logged();
+  const made = provisional(real, ['U-unread-check']);
+  log.restore();
   for (const id of ['N-check', 'P-check', 'U-check', 'E-check', 'V-check']) {
     assert.equal(real.find((e) => e.id === id)?.setups.B.model, 'claude-opus-5-5', `the filed table holds Opus for ${id}`);
     assert.deepEqual(made.find((e) => e.id === id), real.find((e) => e.id === id), id);
@@ -42,9 +52,9 @@ test("each takes setup A's setting in B, the rest as filed", () => {
 });
 
 test('a table carrying it is left alone', () => {
-  const made = provisional(readTable(INSTRUCTIONS));
+  const made = provisional(readTable(INSTRUCTIONS), ['U-unread-check']);
   const log = logged();
-  assert.deepEqual(provisional(made), made);
+  assert.deepEqual(provisional(made, ['U-unread-check']), made);
   log.restore();
   assert.deepEqual(log.lines, []);
 });
@@ -55,5 +65,5 @@ test('a table without the step is left alone', () => {
       steps: [{ id: 'A', role: 'data', system: 'A.md', check_step: null, setup_A: { model: 'claude-opus-5-5', effort: 'low' }, setup_B: { model: 'claude-haiku-5-5', effort: 'low' }, max_output_tokens: 10, cohort_0: true }],
     }),
   );
-  assert.deepEqual(provisional(only), only);
+  assert.deepEqual(provisional(only, ['U-unread-check']), only);
 });

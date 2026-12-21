@@ -2,8 +2,9 @@
 // the model behind them; their answer carries the band, the press and the
 // series question (D171; the close). A request holds the night's language, its dreams
 // in the dreamer's words and, only while Life Context is on, the sentences
-// it keeps (D134), and the opening's turns when it ran (D164): never an
-// id, a date or anything of the phone (R4).
+// it keeps with their dates as the phone writes them for people (D134; head's
+// message 72), the phone's match for what returns, and the opening's turns
+// when it ran (D164): never an id or anything else of the phone (R4).
 // Nothing here logs or keeps anything (R3).
 import type { Instruction } from './instructions.ts';
 import {
@@ -13,7 +14,9 @@ import {
   STAND_IN_READINGS as MODEL_STAND_IN,
   type Step,
 } from './models.ts';
+import { type KeptSentence, keptOf } from './kept.ts';
 import { isSeed, type State, stateOf } from './opening-live.ts';
+import { type Returning, returningOf } from './returning.ts';
 import { type Turn, turnsOf } from './turns.ts';
 
 /** A body longer than this is refused before it is read. */
@@ -24,8 +27,10 @@ export type Lang = 'en' | 'sv';
 export interface ReadingRequest {
   readonly lang: Lang;
   readonly dreams: readonly string[];
-  /** Empty while Life Context is off: nothing kept was sent. */
-  readonly kept: readonly string[];
+  /** Empty while Life Context is off: nothing kept was sent. Only N is given them (head's message 72). */
+  readonly kept: readonly KeptSentence[];
+  /** The phone's own match for what returns from earlier nights (returning.ts); N may name it. */
+  readonly returning?: readonly Returning[];
   /** The opening's turns, answered and in order, when it ran. */
   readonly turns?: readonly Turn[];
   /** The opening's state as its last answer gave it (opening-live.ts), when the opening was composed. */
@@ -63,7 +68,7 @@ export interface Band {
 
 export type ParsedReading = { readonly request: ReadingRequest } | { readonly refused: 400 | 413 };
 
-const KEYS = new Set(['lang', 'dreams', 'kept', 'turns', 'state', 'seed']);
+const KEYS = new Set(['lang', 'dreams', 'kept', 'turns', 'state', 'seed', 'returning']);
 
 const strings = (x: unknown): x is string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
 
@@ -82,8 +87,14 @@ export function parseReading(body: string): ParsedReading {
   const { lang, dreams, kept = [] } = json;
   if (lang !== 'en' && lang !== 'sv') return { refused: 400 };
   if (!strings(dreams) || dreams.length === 0 || dreams.some((d) => d.trim() === '')) return { refused: 400 };
-  if (!strings(kept)) return { refused: 400 };
-  let request: ReadingRequest = { lang, dreams, kept };
+  const keptList = keptOf(kept);
+  if (keptList === null) return { refused: 400 };
+  let request: ReadingRequest = { lang, dreams, kept: keptList };
+  if ('returning' in json) {
+    const returning = returningOf(json['returning']);
+    if (returning === null) return { refused: 400 };
+    request = { ...request, returning };
+  }
   if ('turns' in json) {
     const turns = turnsOf(json['turns']);
     if (turns === null) return { refused: 400 };

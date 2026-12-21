@@ -16,9 +16,10 @@ import { scripted } from './orchestrate.test.ts';
 
 const INSTRUCTIONS = new URL('../instructions/', import.meta.url);
 
-test("the table's list is read strictly, the filed one holds five", () => {
+test("the table's list is read strictly, the filed one holds six", () => {
   const list = readPayloadNever(INSTRUCTIONS);
-  assert.equal(list.length, 5);
+  assert.equal(list.length, 6);
+  assert.ok(list.some((x) => x.includes('kept words') && x.includes('only N and U-read')));
   assert.ok(list[0]?.startsWith('kept lines'));
   assert.ok(list.some((x) => x.includes('an earlier night') && x.includes('reflections')));
   assert.ok(list.some((x) => x.includes('the phone\'s match')));
@@ -36,7 +37,7 @@ test("the table's list is read strictly, the filed one holds five", () => {
 // A valid body for each route that takes a night's words, and a key of an earlier night to try on each.
 const night = { lang: 'en', dreams: ['a door'] };
 const reading = { lens: 0, text: 'A reading.', kind: 'reading' };
-const read = { ...night, read: true, writes: ['w'], from: 0, quoted: [], given: 0, inventory: [], readings: [reading], marks: [], series: null };
+const read = { ...night, read: true, writes: ['w'], from: 0, quoted: [], responses: [], inventory: [], readings: [reading], marks: [] };
 const unread = { ...night, read: false, writes: ['w'], from: 0, quoted: [], given: 0, inventory: [] };
 const questions = { ...night, readings: [reading], series: null, writes: ['w'], reflection: null };
 const ROUTES: Record<string, { body: Record<string, unknown>; parse: (b: string) => object }> = {
@@ -61,11 +62,13 @@ test('every route refuses an earlier night key or the install: 400', () => {
   }
 });
 
-test('only the opening and the questions take a returning match', () => {
-  const match = [{ word: 'fox', dates: ['2026-01-31'] }];
+// Head's message 72: the reading and a read night's reflection take the phone's match too (N and U-read may say a word
+// came back, with its date); an unread night, the mirror and the correction never.
+test('four routes take a returning match, no other does', () => {
+  const match = [{ word: 'fox', dates: ['31 January'] }];
   for (const [route, { body, parse }] of Object.entries(ROUTES)) {
     const got = parse(JSON.stringify({ ...body, returning: match }));
-    const takes = route === 'opening' || route === 'questions';
+    const takes = ['opening', 'questions', 'reading', 'reflection (read)'].includes(route);
     assert.equal('request' in got, takes, route);
     if (!takes) assert.deepEqual(got, { refused: 400 }, route);
   }
@@ -75,21 +78,21 @@ test('the match is one word and its dates, nothing more', () => {
   for (const route of ['opening', 'questions']) {
     const { body, parse } = ROUTES[route] as (typeof ROUTES)[string];
     const refused = (returning: unknown) => assert.deepEqual(parse(JSON.stringify({ ...body, returning })), { refused: 400 }, `${route} ${JSON.stringify(returning)}`);
-    refused([{ word: 'fox', dates: ['2026-01-31'], account: 'an earlier night' }]);
-    refused([{ word: 'fox', dates: ['2026-01-31'], answers: ['x'] }]);
-    refused([{ word: 'fox', dates: ['2026-01-31'], writes: ['x'] }]);
-    refused([{ word: 'fox', dates: ['2026-01-31'], reading: 'x' }]);
-    refused([{ word: 'fox', dates: ['2026-01-31'], reflection: 'x' }]);
-    refused([{ word: 'fox', dates: ['2026-01-31'], line: 'x' }]);
-    refused([{ word: 'fox\ntwo lines of an earlier night', dates: ['2026-01-31'] }]);
-    refused([{ word: 'fox', dates: ['2026-01-31', '2026-02-01', '2026-02-02', '2026-02-03'] }]);
-    refused(Array.from({ length: 11 }, () => ({ word: 'fox', dates: ['2026-01-31'] })));
+    refused([{ word: 'fox', dates: ['31 January'], account: 'an earlier night' }]);
+    refused([{ word: 'fox', dates: ['31 January'], answers: ['x'] }]);
+    refused([{ word: 'fox', dates: ['31 January'], writes: ['x'] }]);
+    refused([{ word: 'fox', dates: ['31 January'], reading: 'x' }]);
+    refused([{ word: 'fox', dates: ['31 January'], reflection: 'x' }]);
+    refused([{ word: 'fox', dates: ['31 January'], line: 'x' }]);
+    refused([{ word: 'fox\ntwo lines of an earlier night', dates: ['31 January'] }]);
+    refused([{ word: 'fox', dates: ['31 January', '2026-02-01', '2026-02-02', '2026-02-03'] }]);
+    refused(Array.from({ length: 11 }, () => ({ word: 'fox', dates: ['31 January'] })));
   }
 });
 
 // Outgoing: of what a request carried, a prompt holds the returning match as it came and nothing else of any earlier night.
 const CANARY = 'an invented earlier line';
-const MATCH = [{ word: 'red door', dates: ['2026-03-04'] }];
+const MATCH = [{ word: 'red door', dates: ['4 March'] }];
 
 test('the match is sent as it came, the kept lines never', async () => {
   const words = ['one', 'two', 'three'];
@@ -111,7 +114,7 @@ test('the match is sent as it came, the kept lines never', async () => {
   };
   await openLive(opening.ask, { lang: 'en', dreams: ['a door in the field'], turns: [], seed: 1, returning: MATCH, ...{ kept: [CANARY] } } as never, undefined, ctx);
   const q = scripted({
-    V: [JSON.stringify({ questions: [1, 2, 3].map((n) => ({ n, question: `Was the red door in, or out, on 2026-03-04 ${nth(n)}?`, draws_on: ['returning'], reading: null, returning: n === 1 ? { word: 'red door', dates: ['2026-03-04'] } : null })) })],
+    V: [JSON.stringify({ questions: [1, 2, 3].map((n) => ({ n, question: `Was the red door in, or out, on 4 March ${nth(n)}?`, draws_on: ['returning'], reading: null, grounding: n === 1, returning: n === 1 ? { word: 'red door', dates: ['4 March'] } : null })) })],
     'V-check': [JSON.stringify({ pass: true, broken: [] })],
   });
   const asked = await questionsLive(
@@ -127,4 +130,16 @@ test('the match is sent as it came, the kept lines never', async () => {
     if (sent.id === 'E-check' || sent.id === 'V-check') assert.deepEqual(JSON.parse(sent.words).returning, MATCH, sent.id);
   }
   assert.ok(opening.asked.some((a) => a.id === 'E-check') && q.asked.some((a) => a.id === 'V-check'));
+});
+
+// Head's message 72 item 2: the dreamer's kept sentences, with their dates as people say them, arrive on exactly two
+// routes (N's reading, U-read's read night): no other route, and never an unread night, has a key for them.
+test('kept sentences go to the reading and a read reflection only', () => {
+  const kept = [{ text: 'An invented kept line.', date: '3 December' }];
+  for (const [route, { body, parse }] of Object.entries(ROUTES)) {
+    const got = parse(JSON.stringify({ ...body, kept }));
+    const takes = route === 'reading' || route === 'reflection (read)';
+    assert.equal('request' in got, takes, route);
+    if (!takes) assert.deepEqual(got, { refused: 400 }, route);
+  }
 });

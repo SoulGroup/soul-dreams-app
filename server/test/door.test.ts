@@ -14,6 +14,7 @@ import { PaintingFailure } from '../src/painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from '../src/parameter-names.ts';
 import type { CorrectionRequest } from '../src/correction.ts';
 import type { MirrorRequest, OpeningRequest } from '../src/opening.ts';
+import type { KeptLongerRequest } from '../src/kept-longer.ts';
 import type { QuestionsRequest } from '../src/questions-live.ts';
 import type { ReflectionRequest } from '../src/reflection.ts';
 import { type ReadingRequest, STAND_IN_BAND, STAND_IN_READINGS } from '../src/reading.ts';
@@ -65,11 +66,12 @@ interface Calls {
   opened: OpeningRequest[];
   reflected: ReflectionRequest[];
   questioned: QuestionsRequest[];
+  judged: KeptLongerRequest[];
   corrected: CorrectionRequest[];
 }
 
 function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
-  const calls: Calls = { read: [], soniox: [], kept: [], nights: [], painted: [], mirrored: [], opened: [], reflected: [], questioned: [], corrected: [] };
+  const calls: Calls = { read: [], soniox: [], kept: [], nights: [], painted: [], mirrored: [], opened: [], reflected: [], questioned: [], judged: [], corrected: [] };
   return {
     calls,
     deps: {
@@ -111,6 +113,10 @@ function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
       questionNight: async (request) => {
         calls.questioned.push(request);
         return { questions: QUESTIONS, usage: QUESTIONS_USAGE };
+      },
+      keptNight: async (request) => {
+        calls.judged.push(request);
+        return { ids: ['s1'], usage: QUESTIONS_USAGE };
       },
       now: () => NOW,
       ...over,
@@ -680,6 +686,32 @@ test('questions: the model failing: 502 and a code', async () => {
   assert.deepEqual(lines, ['questionsFailed ' + UNLISTED_FAILURE]);
 });
 
+// Z, the kept-longer choice (head's message 72): the sentences not yet judged, to Z; the ids to keep, and the calls.
+const JUDGE = { sentences: [{ id: 's1', date: '3 December', text: 'An invented lasting fact.' }] };
+
+test('kept: 200, the ids, the calls, how many came logged', async () => {
+  const d = deps();
+  const reply = await makeDoor(d.deps)(event('POST', '/kept', `Bearer ${KEY}`, JSON.stringify(JUDGE)));
+  assert.deepEqual(reply, { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: ['s1'], usage: QUESTIONS_USAGE }) });
+  assert.deepEqual(d.calls.judged, [JUDGE]);
+  assert.deepEqual(lines, ['keptGiven 1']);
+});
+
+test('kept: a bad key, a bad ' + 'body and a failing model are refused', async () => {
+  const d = deps();
+  assert.deepEqual(await makeDoor(d.deps)(event('POST', '/kept', 'Bearer short')), { statusCode: 401 });
+  for (const [body, status] of [['', 400], [JSON.stringify({ ...JUDGE, lang: 'en' }), 400], [JSON.stringify({ sentences: [{ ...JUDGE.sentences[0], text: 'x'.repeat(262144) }] }), 413]] as const) {
+    lines = [];
+    assert.deepEqual(await makeDoor(d.deps)(event('POST', '/kept', `Bearer ${KEY}`, body)), { statusCode: status });
+    assert.deepEqual(lines, [`keptRefused ${status}`]);
+  }
+  assert.deepEqual(d.calls.judged, []);
+  const failing = deps({ keptNight: async () => { throw new Error('invented failure text'); } });
+  lines = [];
+  assert.deepEqual(await makeDoor(failing.deps)(event('POST', '/kept', `Bearer ${KEY}`, JSON.stringify(JUDGE))), { statusCode: 502 });
+  assert.deepEqual(lines, ['keptFailed ' + UNLISTED_FAILURE]);
+});
+
 test('a reflection: the empty case is null', async () => {
   const d = deps({ reflectNight: async () => ({ reflection: null, usage: REFLECTION_USAGE }) });
   const reply = await makeDoor(d.deps)(event('POST', '/reflection', `Bearer ${KEY}`, JSON.stringify(handOver)));
@@ -810,7 +842,7 @@ test("the door reads its own deployment's beta key", async () => {
 // The orchestration (Tasks 8, 9, 11): the mirror's lines and the opening's
 // state go out only where composed; a state comes back as given or is refused.
 test('composed: lines, state, kind and why-line go out as made', async () => {
-  const lines6 = { W1: '[W1]', W3: null, W4: null, MP21: null, MP22: null, W17: null };
+  const lines6 = { W1: '[W1]', W3: null, W4: null, MP21: null };
   const state = { images: null, shape: null, anchors: [], judged: [], stop: null, markers: null, chosen: null };
   const reading = { lens: 2, text: '[text]', kind: 'decline' as const, why: '[why]' };
   const given: unknown[] = [];

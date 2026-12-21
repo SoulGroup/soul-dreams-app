@@ -18,6 +18,8 @@ import type { Call } from './models.ts';
 import { safeLog } from './safe-log.ts';
 import { type Asker, brokenIds, filled, isRecord, keysOf, occursIn, once, passOf, recomposed, refusal, wordCount } from './orchestrate.ts';
 import { conceptsOf, sectionsThreeFour } from './reading-live.ts';
+import { isoDateIn } from './exact.ts';
+import { KEPT_FAILURES, type KeptFloors, keptFailure } from './kept-check.ts';
 import { type RuleIds, brokenLines } from './rule-ids.ts';
 import type { FirstPerson } from './steps-table.ts';
 import { type Reflected, type ReflectionRequest, type Site, type SourceList, shuffled } from './reflection.ts';
@@ -31,7 +33,6 @@ const READ_FROM: Readonly<Record<string, SourceList>> = Object.freeze({
   arc: 'readings',
 });
 const UNREAD_FROM: Readonly<Record<string, SourceList>> = Object.freeze({ written_before_read: 'writes', dream: 'dreams' });
-const FIRST = { read: 'response', unread: 'written_before_read' };
 
 /** The tries a reflection has: composed again once (D196). */
 const TRIES = 2;
@@ -44,6 +45,11 @@ export interface ReflectionContext {
   readonly rulesOf: (id: string) => string;
   /** The table's first-person floor for U-read and for U-unread (message 63). */
   readonly firstPerson: { readonly read: FirstPerson; readonly unread: FirstPerson };
+  /**
+   * U-kept-words.md (appended after U-read.md) and the table's floors for kept words (head's message 72): given a
+   * request only where it carried kept sentences, Life Context on. None where not given.
+   */
+  readonly kept?: { readonly instruction: string; readonly floors: KeptFloors };
   readonly recompose: { readonly file: string; readonly rules: RuleIds };
 }
 
@@ -71,6 +77,10 @@ export const U_FAILURES = [
   'first_sentence_names_a_concept',
   'short_start_over_one_concept',
   'tradition_or_concept_word_outside_a_quotation',
+  // Head's message 72: no ISO date, what returns is the phone's own and in the text, and the kept-words checks.
+  'iso_date_in_text',
+  'returning_not_the_phones_or_not_in_the_text',
+  ...KEPT_FAILURES,
 ] as const;
 
 /** Closing quotation marks and brackets that may follow a paragraph's last full stop (D197, owner). */
@@ -104,10 +114,10 @@ export async function reflectLive(
   const writes = request.writes.map((text, i) => ({ text, start: i === request.from }));
   const quoted = request.quoted;
   const account = request.dreams.map((text, i) => ({ dream: i + 1, text }));
-  // The traditions shown tonight (a reading, the arc or the series question), in the lenses' order, each with its
+  // The traditions shown tonight (a reading or the arc), in the lenses' order, each with its
   // file's sections 3 and 4 (message 63): what U is given and, for those it names, what U-check is.
   const shown = request.read
-    ? [...new Set([...request.readings.filter((r) => r.kind !== 'decline').map((r) => r.lens), ...(request.series === null ? [] : [request.series.lens])])]
+    ? [...new Set(request.readings.filter((r) => r.kind !== 'decline').map((r) => r.lens))]
         .sort((a, b) => a - b)
         .map((lens) => label(lens))
         // A lens index no label stands for names no tradition.
@@ -125,7 +135,10 @@ export async function reflectLive(
       )
     : [];
   const arcShown = request.read ? (request.readings.filter((r) => r.kind === 'arc').map((r) => ({ label: label(r.lens), text: r.text }))[0] ?? null) : null;
-  const seriesShown = request.read && request.series !== null ? { label: label(request.series.lens), text: request.series.text } : null;
+  // Head's message 72: what returns (the phone's match) and the kept sentences, the latter only on a read night with
+  // Life Context on and only with the instruction file to go with them; always the last block of the words.
+  const returning = request.read ? (request.returning ?? []) : [];
+  const kept = request.read && ctx.kept !== undefined ? (request.kept ?? []) : [];
   const words = request.read
     ? {
         account,
@@ -133,13 +146,17 @@ export async function reflectLive(
         traditions: shown.map((name) => ({ label: name, sections: sectionsOf(name) })),
         marked: [],
         arc: arcShown,
-        series_question: seriesShown,
-        writes,
-        quoted,
+        // The conversation so far, then the write to answer marked (message 72: one continuing conversation).
+        conversation: request.responses,
         // The write follows the reflective questions: they are given as what it answers (message 66).
         ...(request.questions === undefined ? {} : { reflective_questions: request.questions }),
+        returning,
+        writes,
+        quoted,
+        ...(kept.length === 0 ? {} : { kept }),
       }
     : { account, writes, quoted };
+  const keptInstruction = kept.length === 0 || ctx.kept === undefined ? {} : { system: [ctx.kept.instruction] };
   // The writes are the dreamer's response, all of it after the readings: `from` only marks this hand-over's first.
   const startWords = wordCount(request.writes[request.from] ?? '');
 
@@ -168,7 +185,7 @@ export async function reflectLive(
   };
 
   type Concept = { tradition: string; name: string; span: string };
-  type Made = { text: string; quotes: Site[]; quotations: { text: string; from: string }[]; concepts: { tradition: string; name: string; dreamer_span: string }[] } | 'none';
+  type Made = { text: string; quotes: Site[]; quotations: { text: string; from: string }[]; concepts: { tradition: string; name: string; dreamer_span: string }[]; keptQuotes: unknown; said: { word: string; date: string }[] };
   // Why a parse refused, by the rule (D192): 1 the flags, 2 the shape, 3 the paragraph or the quotes' list, 4 retired
   // (the 120 words), 5 the first quotation's source, 6 a quotation not found where it should be, 7 a quotation not in
   // the paragraph, 8 two quotations on the same words, 9 the paragraph not ending on a full stop, 10 a question mark
@@ -183,27 +200,28 @@ export async function reflectLive(
   };
   const parse = (a: Record<string, unknown>): Made | null => {
     if (typeof a['thanked'] !== 'boolean' || typeof a['asked_what_app_is'] !== 'boolean') return refuse(1);
-    // The schema makes every answer hold all five keys (schemas.json, U-read and U-unread): nothing_connected is
-    // always there, and with it true the reflection is null and the quotations empty, else it is not the answer.
-    // A read night's answer carries its concepts (hidden), an unread night's none (message 64).
-    const keys = request.read ? 'asked_what_app_is,concepts,nothing_connected,quotes,reflection,thanked' : 'asked_what_app_is,nothing_connected,quotes,reflection,thanked';
-    if (typeof a['nothing_connected'] !== 'boolean' || keysOf(a) !== keys) return refuse(2);
+    // The schema makes every answer hold all its keys (schemas.json, U-read and U-unread): a read night's carry the
+    // concepts (hidden, message 64), what returns and the kept quotes (message 72); an unread night's none of them.
+    // Every write is answered (message 72): there is no "nothing connected" and the quotations may be none.
+    const keys = request.read ? 'asked_what_app_is,concepts,kept_quotes,quotes,reflection,returning,thanked' : 'asked_what_app_is,quotes,reflection,thanked';
+    if (keysOf(a) !== keys) return refuse(2);
     const text = a['reflection'];
     const list = a['quotes'];
     const concepts = request.read ? conceptsOf(a['concepts'], true) : [];
     if (concepts === null) return refuse(2);
-    if (a['nothing_connected']) return text === null && Array.isArray(list) && list.length === 0 && concepts.length === 0 ? 'none' : refuse(2);
-    if (!filled(text) || !Array.isArray(list) || list.length === 0) return refuse(3);
-    const kept = text.trim();
-    const counted = [wordCount(text), kept.charCodeAt(kept.length - 1), kept.charCodeAt(kept.length - 2) || 0];
+    if (!filled(text) || !Array.isArray(list)) return refuse(3);
+    const trimmed = text.trim();
+    const counted = [wordCount(text), trimmed.charCodeAt(trimmed.length - 1), trimmed.charCodeAt(trimmed.length - 2) || 0];
     if (!endsOnFullStop(text)) return refuse(9, ...counted);
     // A question mark inside the dreamer's quoted words is theirs; the app's own voice asks nothing.
     if (outside(text).includes('?')) return refuse(10, ...counted);
     if (firstPersonIn(text, floor, request.inventory) !== null) return refuse(11, ...counted);
     // No tradition and no concept in an unread night's words, outside quotation marks; a word of tonight's account is exempt.
     if (!request.read && phraseOutside(text, ['concept', 'concepts', 'tradition', 'traditions', ...ctx.lenses.map((l) => l.label)], request.dreams) !== null) return refuse(19, ...counted);
-    if (!list.every(isRecord)) return refuse(3);
-    if (list[0]?.['from'] !== FIRST[request.read ? 'read' : 'unread']) return refuse(5);
+    // A quotation holds its words and where they come from; a read night's also its tradition's label and sentence id.
+    const quoteKeys = request.read ? 'from,label,sentence_id,text' : 'from,text';
+    if (!list.every((q) => isRecord(q) && keysOf(q) === quoteKeys)) return refuse(3);
+    // Number 5, the first quotation from the dreamer's response, is retired (message 72) and stays in its place.
     const sites: Site[] = [];
     for (const q of list) {
       const site = siteOf(q);
@@ -212,10 +230,12 @@ export async function reflectLive(
       if (sites.some((s) => overlaps(s, site))) return refuse(8);
       sites.push(site);
     }
-    // Every segment set in quotation marks is one of the listed quotes (U's rule): none passes unchecked.
-    // A mark of punctuation just inside the quotation mark (a full stop, a comma) is not part of the words.
+    // Every segment set in quotation marks is one of the listed quotes (U's rule): none passes unchecked, and a kept
+    // sentence is checked as the kept quotes, not here. A mark of punctuation just inside the quotation mark
+    // (a full stop, a comma) is not part of the words.
     const core = (x: string): string => x.trim().replace(/^[\s.,;:!?\u2026]+|[\s.,;:!?\u2026]+$/gu, '');
-    const listed = list.map((q) => core(q['text'] as string));
+    const keptTexts = kept.map((k) => core(k.text));
+    const listed = [...list.map((q) => core(q['text'] as string)), ...keptTexts];
     if (quotedIn(text).some((seg) => !listed.includes(core(seg)))) return refuse(12, ...counted);
     // The concepts (messages 63 and 64): each name in the text, none directly after "your" outside quotation marks,
     // each tradition one shown tonight, each span in what the dreamer wrote after the readings, none in the first
@@ -230,7 +250,22 @@ export async function reflectLive(
     const first = firstSentence(text);
     if (names.some((n) => namesWord(first, n))) return refuse(17);
     if (startWords < 40 && concepts.length > 1) return refuse(18);
+    // Message 72: no ISO date shows; what returns is the phone's own with its word and date in the text; kept words.
+    if (isoDateIn(text)) return refuse(20);
+    let said: { word: string; date: string }[] = [];
+    if (request.read) {
+      const r = a['returning'];
+      if (!Array.isArray(r) || r.some((e) => !isRecord(e) || keysOf(e) !== 'date,word' || typeof e['word'] !== 'string' || typeof e['date'] !== 'string')) return refuse(2);
+      said = r as { word: string; date: string }[];
+      for (const e of said) {
+        if (!returning.some((m) => m.word === e.word && m.dates.includes(e.date)) || !namesWord(text, e.word) || !text.includes(e.date)) return refuse(21);
+      }
+      const bad = keptFailure([text], a['kept_quotes'], kept, ctx.kept?.floors ?? { never: [], before: [] });
+      if (bad !== null) return refuse(22 + KEPT_FAILURES.indexOf(bad));
+    }
     return {
+      keptQuotes: request.read ? a['kept_quotes'] : [],
+      said,
       text,
       quotes: sites,
       quotations: list.map((q) => ({ text: q['text'] as string, from: q['from'] as string })),
@@ -244,7 +279,7 @@ export async function reflectLive(
   for (let attempt = 0; attempt < TRIES; attempt++) {
     why = [0];
     const base = JSON.stringify(words);
-    const u = await once(ask, id, told.length === 0 ? base : recomposed(base, ctx.recompose.file, told));
+    const u = await once(ask, id, told.length === 0 ? base : recomposed(base, ctx.recompose.file, told), keptInstruction);
     usage.push(...u.calls);
     const made = u.answer === null ? null : parse(u.answer);
     if (made === null) {
@@ -252,14 +287,24 @@ export async function reflectLive(
       told = u.answer === null ? [] : [U_FAILURES[why[0] as number] ?? U_FAILURES[0]];
       continue;
     }
-    if (made === 'none') return { reflection: null, leftOut: false, usage };
     const quotations = made.quotations.map((q) => ({ text: q.text, source: q.from }));
     // U-check's request (message 63): the response, its quotations and their sources, the concepts with their spans,
     // what the dreamer wrote, the night; for the traditions the concepts name, their sections 3 and 4 as fixed blocks.
     const named = [...new Set(made.concepts.map((c) => c.tradition))];
-    const night = { account, readings, arc: arcShown, series_question: seriesShown };
+    const night = { account, readings, arc: arcShown };
     const tail = request.read
-      ? { response: made.text, quotations, concepts: made.concepts, written: writes, night, rules: ctx.rulesOf(id) }
+      ? {
+          response: made.text,
+          quotations,
+          concepts: made.concepts,
+          // As the phone gave them, and the kept sentences with their dates (U-check's layout, message 72).
+          returning,
+          conversation: request.responses,
+          written: writes,
+          night,
+          ...(kept.length === 0 ? {} : { kept }),
+          rules: ctx.rulesOf(id),
+        }
       : { response: made.text, quotations, written: writes, dream: account, rules: ctx.rulesOf(id) };
     const check = await once(ask, checkId, JSON.stringify(tail), named.length === 0 ? {} : { blocks: named.map((n) => `${n}\n\n${sectionsOf(n)}`) });
     usage.push(...check.calls);

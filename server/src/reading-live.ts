@@ -14,7 +14,8 @@
 // by id and clause (message 63). The press (Q) waits
 // for TECH·5's additions and the series question (X) for the recurrence, so the band
 // carries neither. Nothing is logged but codes and numbers (R3).
-import { afterYour, firstPersonIn, namedBy, namesWord, sameLabel, speculationIn, unfoundQuote } from './exact.ts';
+import { afterYour, firstPersonIn, isoDateIn, namedBy, namesWord, sameLabel, speculationIn, unfoundQuote } from './exact.ts';
+import { KEPT_FAILURES, type KeptFloors, keptFailure } from './kept-check.ts';
 import type { Inserts } from './instructions.ts';
 import type { Call } from './models.ts';
 import {
@@ -96,6 +97,13 @@ export interface ReadingContext {
   readonly firstPerson: { readonly reading: FirstPerson; readonly arc: FirstPerson };
   /** What a second try is told (message 63): _recompose.md and the ids and clauses of the checks. */
   readonly recompose: { readonly file: string; readonly rules: RuleIds };
+  /** The phrases N's exact check forbids as a closing disclaimer (read from the table); none where not given. */
+  readonly disclaimer?: readonly string[];
+  /**
+   * The kept-words files and floors (head's message 72): N-kept-words.md appended after N's system, N-check-kept-words.md
+   * appended to N-check's rules, both only where the request carried kept words; the table's phrases.
+   */
+  readonly kept?: { readonly instruction: string; readonly rules: string; readonly floors: KeptFloors };
 }
 
 /** A lens's sections 3 and 4, its account of a dream and its vocabulary (the checks' fixed block). */
@@ -153,6 +161,11 @@ export const N_FAILURES = [
   'concept_after_your',
   'concept_tradition_not_this_lens',
   'weaker_fit_over_one_concept',
+  // Head's message 72: no closing disclaimer, no ISO date, a returning entry the phone's own, and the kept words' checks.
+  'disclaimer_outside_a_quotation',
+  'iso_date_in_text',
+  'returning_not_the_phones_or_not_in_the_text',
+  ...KEPT_FAILURES,
 ] as const;
 export type NFailure = (typeof N_FAILURES)[number];
 
@@ -321,19 +334,30 @@ export async function readLive(
   const nCheck: Check<Block> = {
     id: 'N-check',
     words: (b) =>
-      JSON.stringify({ account: numbered(dreams), weaker_fit: b.weak, concepts: b.concepts, block: { paragraphs: b.paragraphs.map((p) => p.text) }, rules: ctx.rulesOf('N') }),
+      JSON.stringify({
+        account: numbered(dreams),
+        weaker_fit: b.weak,
+        concepts: b.concepts,
+        block: { paragraphs: b.paragraphs.map((p) => p.text) },
+        rules: keptOn ? ctx.rulesOf('N') + ctx.kept.rules : ctx.rulesOf('N'),
+        ...(keptOn ? { kept } : {}),
+      }),
     more: (b) => ({ blocks: [accountOf(b.label)] }),
     passes: passOf,
   };
   const floor = ctx.speculation ?? [];
   const inventory = images.map((i) => i.word);
+  // Kept words (message 72): only N and N-check are given them, only where the request carried some and the files came.
+  const kept = request.kept;
+  const keptOn = kept.length > 0 && ctx.kept !== undefined;
+  const returning = request.returning ?? [];
   // N's answer checked as Lens Practice §4.2 asks (the hidden grounding, at two levels) and as message 63 asks: the
   // block, or the code of the check it failed, which is all a second composition is told (the rule broken, never the
   // dreamer's words). The spans are never required in the text (D199); a weaker fit holds one paragraph in its image's
   // dream; the image's word stands in the paragraph of the grounding's dream; the words set in quotation marks are the
   // account's; no phrase of the floor and no first-person word stands outside a quotation, an inventory word excepted.
   const checkBlock = (a: Record<string, unknown>, label: string, may: boolean, weak: boolean, image: Image, carried: readonly Marker[]): Block | NFailure => {
-    if (keysOf(a) !== 'concepts,grounding,paragraphs') return 'not_the_output';
+    if (keysOf(a) !== 'concepts,grounding,kept_quotes,paragraphs,returning') return 'not_the_output';
     const grounding = a['grounding'];
     if (!isRecord(grounding) || keysOf(grounding) !== 'dream,marker,span') return 'not_the_output';
     const { dream, span, marker } = grounding;
@@ -362,7 +386,7 @@ export async function readLive(
     const texts = paragraphs.map((p) => p.text);
     // The paragraph for the image's own dream names it (D201, question 30).
     if (!paragraphs.some((p) => p.dream === image.dream && namesWord(p.text, image.word))) return 'image_not_named_in_its_paragraph';
-    if (texts.some((x) => unfoundQuote(x, dreams))) return 'quotation_not_in_the_account';
+    if (texts.some((x) => unfoundQuote(x, [...dreams, ...kept.map((k) => k.text)]))) return 'quotation_not_in_the_account';
     if (texts.some((x) => firstPersonIn(x, ctx.firstPerson.reading, inventory) !== null)) return 'first_person_outside_a_quotation';
     if (texts.some((x) => speculationIn(x, floor))) return 'speculation_outside_a_quotation';
     const concepts = conceptsOf(a['concepts']);
@@ -371,6 +395,18 @@ export async function readLive(
     if (concepts.some((c) => !texts.some((x) => namesWord(x, c.name)))) return 'concept_name_not_in_the_text';
     if (texts.some((x) => afterYour(x, concepts.map((c) => c.name)) !== null)) return 'concept_after_your';
     if (weak && concepts.length > 1) return 'weaker_fit_over_one_concept';
+    // Head's message 72: the new floors. A reading ends on the tradition's view, never a disclaimer; no ISO date shows;
+    // a returning entry is the phone's own, with its word and date in the text; kept words as the kept-words check holds.
+    if (texts.some((x) => speculationIn(x, ctx.disclaimer ?? []))) return 'disclaimer_outside_a_quotation';
+    if (texts.some(isoDateIn)) return 'iso_date_in_text';
+    const said = a['returning'];
+    if (!Array.isArray(said) || said.some((r) => !isRecord(r) || keysOf(r) !== 'date,word' || typeof r['word'] !== 'string' || typeof r['date'] !== 'string')) return 'not_the_output';
+    for (const r of said as { word: string; date: string }[]) {
+      const own = returning.some((m) => m.word === r.word && m.dates.includes(r.date));
+      if (!own || !texts.some((x) => namesWord(x, r.word) && x.includes(r.date))) return 'returning_not_the_phones_or_not_in_the_text';
+    }
+    const keptBad = keptFailure(texts, a['kept_quotes'], kept, ctx.kept?.floors ?? { never: [], before: [] });
+    if (keptBad !== null) return keptBad;
     paragraphs.sort((x, y) => x.dream - y.dream);
     return { label, concepts: concepts.map(({ name }) => ({ tradition: label, name })), paragraphs, weak };
   };
@@ -397,8 +433,12 @@ export async function readLive(
       image: { ...image, marker: marker?.marker ?? null, evidence: marker === null ? null : evidenced(marker).evidence },
       unresolved: unresolvedByDream,
       account: numbered(dreams),
+      returning,
+      // LAST: the kept sentences, tonight's night excluded by the phone (steps.json, N's request layout).
+      ...(keptOn ? { kept } : {}),
     };
     const more = {
+      ...(keptOn ? { system: [ctx.kept.instruction] } : {}),
       fills: { paragraph_budget: entry.label === second ? spend.length : budget['1'].length, second_paragraph_dream: String(image.dream) },
       blocks: [`${lens.label}\n\n${ctx.lensText(lens.file)}`],
     };

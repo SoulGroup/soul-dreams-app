@@ -12,7 +12,9 @@
 import { randomInt } from 'node:crypto';
 import type { Instruction } from './instructions.ts';
 import type { Call, Caller, Prompt } from './models.ts';
-import { type Ask, type Lang, READING_BODY_LIMIT, type Series, seriesOf } from './reading.ts';
+import { type KeptSentence, keptOf } from './kept.ts';
+import { type Ask, type Lang, READING_BODY_LIMIT } from './reading.ts';
+import { type Returning, returningOf } from './returning.ts';
 
 /** A reading as the night holds it: a reading, the arc (last) or a decline. */
 export const READING_KINDS = ['reading', 'arc', 'decline'] as const;
@@ -56,8 +58,6 @@ interface Common {
   readonly from: number;
   /** The sites already quoted in this budget. */
   readonly quoted: readonly Site[];
-  /** The reflections already given in this budget. */
-  readonly given: 0 | 1 | 2;
   /** The night's inventory words (the images' words as the opening kept them), none where it kept none: a floor word among them is exempt (D201, question 31). */
   readonly inventory: readonly string[];
 }
@@ -68,11 +68,21 @@ export interface ReadNightRequest extends Common {
   readonly questions?: readonly string[];
   readonly readings: readonly SentReading[];
   readonly marks: readonly Mark[];
-  readonly series: Series | null;
+  /**
+   * The app's responses so far tonight, in order (head's message 72: every write is answered, no cap, no count): the
+   * conversation U-read continues. Each answers an earlier write; the write to answer is `writes[from]`.
+   */
+  readonly responses: readonly string[];
+  /** The phone's match for what returns from earlier nights, dates written as people say them; none where none. */
+  readonly returning?: readonly Returning[];
+  /** The kept sentences, with Life Context on only; tonight's night is not among them. */
+  readonly kept?: readonly KeptSentence[];
 }
 
 export interface UnreadNightRequest extends Common {
   readonly read: false;
+  /** The reflections already given in this budget (an unread night's hand-overs: up to three). */
+  readonly given: 0 | 1 | 2;
 }
 
 export type ReflectionRequest = ReadNightRequest | UnreadNightRequest;
@@ -80,12 +90,15 @@ export type ReflectionRequest = ReadNightRequest | UnreadNightRequest;
 export type ParsedReflection = { readonly request: ReflectionRequest } | { readonly refused: 400 | 413 };
 
 /** Each kind's whitelist: every key required, no other allowed. */
-export const READ_KEYS = ['dreams', 'from', 'given', 'inventory', 'lang', 'marks', 'quoted', 'read', 'readings', 'series', 'writes'] as const;
+export const READ_KEYS = ['dreams', 'from', 'inventory', 'lang', 'marks', 'quoted', 'read', 'readings', 'responses', 'writes'] as const;
 export const UNREAD_KEYS = ['dreams', 'from', 'given', 'inventory', 'lang', 'quoted', 'read', 'writes'] as const;
 
-/** The one optional key: the reflective questions the write answers, on a read night (head's message 66). */
+/** The optional keys of a read night: the reflective questions the write answers (head's message 66), what returns, the kept sentences (message 72). */
 const QUESTIONS_KEY = 'questions';
+const OPTIONAL_KEYS = [QUESTIONS_KEY, 'returning', 'kept'] as const;
 const QUESTION_LIMIT = 400;
+const RESPONSE_LIMIT = 4000;
+const RESPONSES = 200;
 
 const READING_KEYS = ['kind', 'lens', 'text'].join();
 const SPAN_KEYS = ['end', 'reading', 'start'].join();
@@ -171,30 +184,46 @@ export function parseReflection(body: string): ParsedReflection {
     return { refused: 400 };
   }
   if (!record(json)) return { refused: 400 };
-  const { read, lang, dreams, writes, from, given } = json;
+  const { read, lang, dreams, writes, from } = json;
   const keys = read === true ? READ_KEYS : read === false ? UNREAD_KEYS : null;
-  // A read night may add `questions`; no other night may.
-  const asked = read === true && QUESTIONS_KEY in json;
-  if (keys === null || keysOf(json) !== (asked ? [...keys, QUESTIONS_KEY].sort().join() : keys.join())) return { refused: 400 };
+  // A read night may add the optional keys; no other night may.
+  const added = read === true ? OPTIONAL_KEYS.filter((k) => k in json) : [];
+  if (keys === null || keysOf(json) !== [...keys, ...added].sort().join()) return { refused: 400 };
+  const asked = added.includes(QUESTIONS_KEY);
   const questions = asked ? json[QUESTIONS_KEY] : undefined;
   if (asked && (!Array.isArray(questions) || questions.length !== 3 || !questions.every((q) => filled(q) && q.length <= QUESTION_LIMIT))) return { refused: 400 };
   if (lang !== 'en' && lang !== 'sv') return { refused: 400 };
   if (!texts(dreams) || !texts(writes) || !place(from, writes.length)) return { refused: 400 };
-  if (given !== 0 && given !== 1 && given !== 2) return { refused: 400 };
   const inventory = json['inventory'];
   if (!Array.isArray(inventory) || inventory.length > 200 || !inventory.every((w) => filled(w) && w.length <= 200)) return { refused: 400 };
-  const common = { lang, dreams, writes, from, given, inventory: inventory as string[] } as const;
+  const common = { lang, dreams, writes, from, inventory: inventory as string[] } as const;
   if (read === false) {
+    const given = json['given'];
+    if (given !== 0 && given !== 1 && given !== 2) return { refused: 400 };
     const quoted = sitesOf(json['quoted'], { dreams, writes });
-    return quoted === null ? { refused: 400 } : { request: { ...common, read, quoted } };
+    return quoted === null ? { refused: 400 } : { request: { ...common, read, quoted, given } };
   }
+  const responses = json['responses'];
+  if (!Array.isArray(responses) || responses.length > RESPONSES || responses.length > writes.length || !responses.every((r) => filled(r) && r.length <= RESPONSE_LIMIT)) return { refused: 400 };
+  const returning = added.includes('returning') ? returningOf(json['returning']) : undefined;
+  const kept = added.includes('kept') ? keptOf(json['kept']) : undefined;
+  if (returning === null || kept === null) return { refused: 400 };
   const readings = readingsOf(json['readings']);
   if (readings === null) return { refused: 400 };
   const marks = marksOf(json['marks'], readings);
-  const series = seriesOf(json['series']);
   // Marks are not built yet (Q10): the key is sent, always empty.
-  if (marks === null || marks.length > 0 || series === undefined) return { refused: 400 };
-  const request = { ...common, read: true as const, readings, marks, series, quoted: [], ...(asked ? { questions: questions as string[] } : {}) };
+  if (marks === null || marks.length > 0) return { refused: 400 };
+  const request = {
+    ...common,
+    read: true as const,
+    readings,
+    marks,
+    responses: responses as string[],
+    quoted: [],
+    ...(asked ? { questions: questions as string[] } : {}),
+    ...(returning === undefined ? {} : { returning }),
+    ...(kept === undefined ? {} : { kept }),
+  };
   const quoted = sitesOf(json['quoted'], quotableOf(request));
   return quoted === null ? { refused: 400 } : { request: { ...request, quoted } };
 }
@@ -231,9 +260,9 @@ export interface ReflectionPrompt {
  */
 export function reflectionPrompt(instructions: readonly Instruction[], request: ReflectionRequest, seed: number): ReflectionPrompt {
   const fixed = instructions.map((i) => i.text);
-  const { lang, dreams, writes, from, given } = request;
+  const { lang, dreams, writes, from } = request;
   if (!request.read) {
-    const words = { lang, read: false, dreams, writes, from, quoted: request.quoted, given };
+    const words = { lang, read: false, dreams, writes, from, quoted: request.quoted, given: request.given };
     return { prompt: { fixed, words: JSON.stringify(words) }, order: [] };
   }
   const kept = request.readings.flatMap((r, i) => (r.kind === 'decline' ? [] : [i]));
@@ -248,13 +277,12 @@ export function reflectionPrompt(instructions: readonly Instruction[], request: 
       return { lens, text, kind };
     }),
     marks: request.marks.map((m) => ({ reading: at(m.reading), start: m.start, end: m.end })),
-    series: request.series === null ? null : { lens: request.series.lens, text: request.series.text },
     writes,
+    responses: request.responses,
     from,
     quoted: request.quoted.map((q) =>
       q.source.list === 'readings' ? { ...q, source: { list: q.source.list, index: at(q.source.index) } } : q,
     ),
-    given,
   };
   return { prompt: { fixed, words: JSON.stringify(words) }, order };
 }
@@ -325,7 +353,8 @@ const ZERO = Object.freeze({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })
  */
 export const standInReflectionCaller: Caller = async (_choice, prompt) => {
   const json: unknown = JSON.parse(prompt.words);
-  const given = record(json) ? json['given'] : undefined;
-  if (given !== 0 && given !== 1 && given !== 2) throw new Error('stand-in-unreadable');
-  return { text: JSON.stringify({ reflection: { text: `[STAND-IN · reflection ${given + 1}]`, quotes: [] } }), usage: ZERO };
+  // An unread night counts the reflections given; a read night the responses (every write is answered, no cap).
+  const given = record(json) ? (json['given'] ?? (Array.isArray(json['responses']) ? json['responses'].length : undefined)) : undefined;
+  if (!Number.isInteger(given) || (given as number) < 0) throw new Error('stand-in-unreadable');
+  return { text: JSON.stringify({ reflection: { text: `[STAND-IN · reflection ${(given as number) + 1}]`, quotes: [] } }), usage: ZERO };
 };

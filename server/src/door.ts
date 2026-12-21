@@ -21,6 +21,8 @@ import { type Mirrored, type MirrorRequest, type Opened, type OpeningRequest, pa
 import { PaintingFailure, paintingRefused, type Painted } from './painting.ts';
 import { BETA_KEY_PARAMETER, BFL_KEY_PARAMETER, SONIOX_KEY_PARAMETER } from './parameter-names.ts';
 import { parseReading, type Read, type ReadingRequest } from './reading.ts';
+import type { Call } from './models.ts';
+import { type KeptLongerRequest, parseKeptLonger } from './kept-longer.ts';
 import { parseQuestions, type Questioned, type QuestionsRequest } from './questions-live.ts';
 import { parseReflection, type Reflected, type ReflectionRequest } from './reflection.ts';
 import { safeLog } from './safe-log.ts';
@@ -61,6 +63,8 @@ export interface DoorDeps {
   readonly reflectNight: (request: ReflectionRequest) => Promise<Reflected>;
   /** One read night's three reflective questions, or none where they failed twice, and the calls (message 66). */
   readonly questionNight: (request: QuestionsRequest) => Promise<Questioned>;
+  /** The ids of the sentences Z picks to keep longer, and the calls (head's message 72). */
+  readonly keptNight: (request: KeptLongerRequest) => Promise<{ ids: string[]; usage: readonly Call[] }>;
   /** What the dreamer said at the mirror as operations, and the call (step B). */
   readonly correctNight: (request: CorrectionRequest) => Promise<Corrected>;
   readonly now: () => Date;
@@ -69,7 +73,7 @@ export interface DoorDeps {
 }
 
 const BEARER = 'Bearer ';
-const PATHS = new Set(['/', '/feedback', '/reading', '/painting', '/mirror', '/opening', '/reflection', '/questions', '/correction']);
+const PATHS = new Set(['/', '/feedback', '/reading', '/painting', '/mirror', '/opening', '/reflection', '/questions', '/kept', '/correction']);
 
 export function makeDoor(deps: DoorDeps): (event: DoorEvent) => Promise<Reply> {
   return async (event) => {
@@ -97,6 +101,7 @@ async function answer(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
   if (path === '/opening') return giveOpening(event, deps);
   if (path === '/reflection') return giveReflection(event, deps);
   if (path === '/questions') return giveQuestions(event, deps);
+  if (path === '/kept') return giveKept(event, deps);
   if (path === '/correction') return giveCorrection(event, deps);
   return path === '/reading' ? giveReading(event, deps) : givePainting(event, deps);
 }
@@ -294,7 +299,7 @@ async function giveReflection(event: DoorEvent, deps: DoorDeps): Promise<Reply> 
     safeLog('reflectionFailed', [failureCode(failure)]);
     return { statusCode: 502 };
   }
-  safeLog('reflectionGiven', [parsed.request.given]);
+  safeLog('reflectionGiven', [parsed.request.read ? parsed.request.responses.length : parsed.request.given]);
   return {
     statusCode: 200,
     headers: { 'content-type': 'application/json' },
@@ -323,6 +328,25 @@ async function giveQuestions(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ questions: questioned.questions, usage: questioned.usage }),
   };
+}
+
+// The sentences Z judges (head's message 72): the whitelisted request, to Z and Z-check; 200 with the ids to keep longer
+// and the calls; how many came logged, never a word (R3).
+async function giveKept(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
+  const parsed = parseKeptLonger(bodyOf(event));
+  if ('refused' in parsed) {
+    safeLog('keptRefused', [parsed.refused]);
+    return { statusCode: parsed.refused };
+  }
+  let judged: { ids: string[]; usage: readonly Call[] };
+  try {
+    judged = await deps.keptNight(parsed.request);
+  } catch (failure) {
+    safeLog('keptFailed', [failureCode(failure)]);
+    return { statusCode: 502 };
+  }
+  safeLog('keptGiven', [judged.ids.length]);
+  return { statusCode: 200, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: judged.ids, usage: judged.usage }) };
 }
 
 // What the dreamer said at the mirror (step B): 200 with the operations,
