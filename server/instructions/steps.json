@@ -3,7 +3,7 @@
  "language": "en",
  "setups": {
   "A": "every step on Opus 5.5 (checks included); thinking is always on for Opus 5.5, so reasoning is set by effort",
-  "B": "Sonnet 5.5 for A, B and the composing and judging steps, capped at low or medium effort (its default is high); Haiku 5.5 at low effort for C, F, W, X and every check"
+  "B": "Sonnet 5.5 for A, B and the composing and judging steps, capped at low or medium effort (its default is high); Haiku 5.5 at low effort for C, F, W and most checks (N-check, P-check, E-check, U-check and V-check run on Opus: messages 29–32)"
  },
  "caching": "fixed text first, the dreamer's words last; no cache breakpoint ever after a dreamer's word; kept lines never sent",
  "payload_never": [
@@ -11,7 +11,8 @@
   "an earlier night's account, answers, writes, readings, reflections or any line composed on an earlier night",
   "anything of an earlier night other than the phone's match for a returning element: the dreamer's word as spelled on the earlier night(s) and the date(s) (message 32 item 3, head-decided)",
   "any identifier of the dreamer or the install",
-  "the restricted folder, or any real dream"
+  "the restricted folder, or any real dream",
+  "kept words (Life Context) to P, Q, U-unread, K, V or any opening call; only N and U-read receive them, only with Life Context on, and never tonight's own night (message 35 item 1d; V [ASSUMED], not named in 1d)"
  ],
  "steps": [
   {
@@ -148,15 +149,15 @@
   },
   {
    "id": "D",
-   "name": "six free lines: W1, W3, W4, MP21, MP22, W17",
+   "name": "four free lines: W1, W3, W4, MP21 (MP·22 and W17 retired, message 34)",
    "document": "opening+close",
    "role": "compose",
    "system": "D.md",
    "inserts_at_build": [
     "TECH·3 English (founder-lists-for-technology.md)",
-    "register Must/Never: W1, W3, W4, MP·21, MP·22, W17",
+    "register Must/Never: W1, W3, W4, MP·21",
     "Draft 8 items 1, 3, 4 Must/Fails if",
-    "The Close items 7, 8, 9 Must/Fails if"
+    "The Close item 8 Must/Fails if (items 7 and 9, W17 and MP·22, retired: message 34)"
    ],
    "request_layout": {
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
@@ -194,7 +195,7 @@
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
     "fixed_user_blocks": [],
     "dynamic_tail": [
-     "six lines with jobs and rules (rules filled from D's own inserts)",
+     "four lines with jobs and rules (rules filled from D's own inserts)",
      "W1_tonight"
     ]
    },
@@ -233,7 +234,7 @@
      "inventory",
      "shape",
      "stood-out status, text and images",
-     "returning elements: only the phone's match, each the dreamer's word as spelled on the earlier night(s) and the date(s); nothing else of any earlier night",
+     "returning elements: only the phone's match — the dreamer's word as spelled on the earlier night and the date already written as people say it, in the night's language ('on 3 December', 'den 3 december'); nothing else of any earlier night",
      "earlier rounds tonight, each question with its kind",
      "the last reply (none before round 1)"
     ]
@@ -260,7 +261,7 @@
     "broken_rules": "one line per broken rule: '<id>: <clause text>' from check-rule-ids.json for E-check; for an exact-check failure, the code's own fixed error text. Never the check's reason, never the dreamer's words, never the text judged",
     "record": "on a real night, only 'exact' or 'E-check' per attempt — never the ids or reasons [Q2]; on invented nights in Dev, the ids and reasons are logged for diagnosis"
    },
-   "exact_check": "previous: every answers span and new_images word verbatim in the reply. round: null allowed only after round 1. A round holds exactly three questions, n 1, 2, 3, kinds from the enum. Each question: at most two sentences, exactly one '?', and it ends with it; at most 30 words [ASSUMED for 'short']; anchor.word verbatim in its source (account, correction or addition text; a reply tonight; or, for 'returning', exactly a word of the phone's match); for kinds figure, detail, image, returning and bridge the question contains anchor.word (whole word or phrase, any case); a 'feeling' question contains 'or something else'; a 'returning' question contains its word and at least one of its dates as the phone formats them; at most one 'danger_room' question; no question equal, after lower-casing and stripping punctuation, to one asked tonight; outside quotation marks: no TECH·3 word, no admitted tradition label, none of 'why', 'symbol', 'symbolise', 'symbolize', 'represents', 'archetype', 'concept', 'series', 'pattern', 'predict', 'predicted'; the first-person floor (as N's): none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt. acknowledgement: null, or one sentence with no '?' under the same floors.",
+   "exact_check": "previous: every answers span and new_images word verbatim in the reply. round: null allowed only after round 1. A round holds exactly three questions, n 1, 2, 3, kinds from the enum. Each question: at most two sentences, exactly one '?', and it ends with it; at most 30 words [ASSUMED for 'short']; anchor.word verbatim in its source (account, correction or addition text; a reply tonight; or, for 'returning', exactly a word of the phone's match); for kinds figure, detail, image, returning and bridge the question contains anchor.word (whole word or phrase, any case); a 'feeling' question contains 'or something else'; a 'returning' question, or any question carrying a returning word, contains the word and its date exactly as the phone gave it; no ISO date (\\d{4}-\\d{2}-\\d{2}) anywhere in the text; at most one 'danger_room' question; no question equal, after lower-casing and stripping punctuation, to one asked tonight; outside quotation marks: no TECH·3 word, no admitted tradition label, none of 'why', 'symbol', 'symbolise', 'symbolize', 'represents', 'archetype', 'concept', 'series', 'pattern', 'predict', 'predicted'; the first-person floor (as N's): none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt. acknowledgement: null, or one sentence with no '?' under the same floors. ECHO (message 33, [ASSUMED proxy for E28]): in a question of two sentences, the first sentence shares no run of four or more consecutive words with tonight's account, corrections, additions or replies (case and punctuation ignored).",
    "note": "Message 32: each answer is kept with its question's kind (stance, asking and bridge answers recorded as those kinds)."
   },
   {
@@ -300,7 +301,7 @@
     "schema": "schemas.json#/schemas/E-check"
    },
    "setup_B_note": "Message 32: checks judging these questions run on Opus in setup B.",
-   "note": "Ids E4–E6, E9–E13, E15 kept or reworded; E1–E3, E7, E8, E14 retired; E16–E27 new (check-rule-ids.json, _changes_message_32). Each broken entry names its question (0: the acknowledgement or the round)."
+   "note": "Ids E4–E6, E9–E13, E15 kept or reworded; E1–E3, E7, E8, E14 retired; E16–E27 new (check-rule-ids.json, _changes_message_32). Each broken entry names its question (0: the acknowledgement or the round). Message 33: E28 (telling back before the question), E29 (does not stand on its own); E20 date exactly as given."
   },
   {
    "id": "F",
@@ -548,7 +549,7 @@
     "schema": "schemas.json#/schemas/K"
    },
    "exact_check": "all twelve labels exactly once; fit one of four; above none: image.word is a candidate word and image.dream is a dream in which that word is a candidate, and evidence has at least one entry, each a verbatim substring of the account or of an answer to a clarifying question; none: image null, evidence empty; needs among the six kinds",
-   "rule_after": "[D195, founder-ruled; Head of Technology message 25 — RELAYED until filed] (0) NO IMAGE AT ALL: when the chain gives no candidate, K is not called; no readings; the close comes as on a night with no image. (0b) N-CHECK IS NEVER LOOSENED TO REACH THREE (message 26 item 6). (1) An entry failing the exact check or K-check is treated as 'none'. (2) ORDER: by degree (strong, some, little, none), ties within a degree by the night's seed. (3) COMPOSE THE TOP THREE, in parallel; only these three. No speculative calls. (4) Each reading has one recomposition on failing its checks. A reading failing after it is REPLACED by the next tradition down the order, composed only then. (5) CEILING: at most six traditions composed a night, each with its one recomposition, so at most twelve N calls (accepted, message 26). If three have not passed when the sixth has failed, those that passed show. If none passed, no readings show and the close comes as on a night with no image: its invitations, Waking Life, the reflections, Add to Journal; no arc, no press, no series question (Interpretation, item f). Nothing on screen marks a short night and nothing says why. Recorded 'ceiling reached', with which check failed for each attempt: 'exact' or 'N-check' only, never the rule N-check named — N-check's 'broken' list is discarded after use, so nothing is kept that would say what the account told [message 26 item 4: silent, nothing kept about the person; Q4]. (6) NO DECLINES: N has no decline output; a top-three tradition always reads. (7) IMAGE: each reads its named image, word and dream; a 'none' entry reads the chain's chosen image. (8) WEAKER FIT: fit 'little' or 'none', or any replacement: one image, one paragraph (R1, R2). (9) NEEDS never drop a tradition; they go to N as what the reading may not assume. (10) The score sets only length. SECOND PARAGRAPH at score 4-5: the seeded draw among shown readings in the full shape only; none in the full shape, none that night. (11) SELECTION NEVER BY OUTPUT: the three shown are the first three in order that passed; never chosen by which came back first, longer, more striking or more comforting. (12) SHOWN ORDER by the night's seed, never the degree. (13) RECORD per night, never shown: the degrees and order; traditions composed; N calls used; replacements; 'ceiling reached' if so; time from the bridge answer to the first reading shown.",
+   "rule_after": "[D195, founder-ruled; Head of Technology message 25 — RELAYED until filed] (0) NO IMAGE AT ALL: when the chain gives no candidate, K is not called; no readings; the close comes as on a night with no image. (0b) N-CHECK IS NEVER LOOSENED TO REACH THREE (message 26 item 6). (1) An entry failing the exact check or K-check is treated as 'none'. (2) ORDER: by degree (strong, some, little, none), ties within a degree by the night's seed. (3) COMPOSE THE TOP THREE, in parallel; only these three. No speculative calls. (4) Each reading has one recomposition on failing its checks. A reading failing after it is REPLACED by the next tradition down the order, composed only then. (5) CEILING: at most six traditions composed a night, each with its one recomposition, so at most twelve N calls (accepted, message 26). If three have not passed when the sixth has failed, those that passed show. If none passed, no readings show and the close comes as on a night with no image: its invitations, Waking Life, the reflections, Add to Journal; no arc, no press, no series question (Interpretation, item f). Nothing on screen marks a short night and nothing says why. Recorded 'ceiling reached', with which check failed for each attempt: 'exact' or 'N-check' only, never the rule N-check named — N-check's 'broken' list is discarded after use, so nothing is kept that would say what the account told [message 26 item 4: silent, nothing kept about the person; Q4]. (6) NO DECLINES: N has no decline output; a top-three tradition always reads. (7) IMAGE: each reads its named image, word and dream; a 'none' entry reads the chain's chosen image. (8) WEAKER FIT: fit 'little' or 'none', or any replacement: one image, one paragraph (R1, R2). (9) NEEDS never drop a tradition; they go to N as what the reading may not assume. (10) The score sets only length. SECOND PARAGRAPH at score 4-5: the seeded draw is made when the three are composed, among those composed in the full shape; if the drawn reading is later replaced, there is no second paragraph that night, and no new draw (message 35 item 2b). None in the full shape, none that night. (11) SELECTION NEVER BY OUTPUT: the three shown are the first three in order that passed; never chosen by which came back first, longer, more striking or more comforting. (12) SHOWN ORDER by the night's seed, never the degree. (13) RECORD per night, never shown: the degrees and order; traditions composed; N calls used; replacements; 'ceiling reached' if so; time from the bridge answer to the first reading shown.",
    "never_in_payload": [
     "the stood-out answer's own words",
     "stance",
@@ -564,7 +565,7 @@
     "six traditions composed and two passed: two shown, 'ceiling reached' recorded with 'N-check' per failed attempt and no rule text, no seventh composed",
     "a score-5 night whose three shown readings are all weaker fits has no second paragraph",
     "the chain gives no candidate: K not called; the close comes",
-    "six traditions composed and none passed: no readings, no P, no Q, no X; the close comes; nothing on screen says why"
+    "six traditions composed and none passed: no readings, no P, no Q; the close comes; nothing on screen says why"
    ],
    "note": "Message 32 item 4: each tradition stands on the candidate with the most material for its own question, in whichever dream; ties by the chain's order. Before this, 'the FIRST candidate in the order given' drew every tradition toward the same early image. The screen labels each reading's dream from grounding.dream; nothing ranks."
   },
@@ -720,7 +721,8 @@
      "the image: the dreamer's word for it (exactly as K gives it, to be named in the text), its dream, and its marker or none",
      "unresolved images per dream (evidence only where verbatim in the account)",
      "canonical account; late tellings marked",
-     "kept words: only with Life Context on AND the review returned (not yet)"
+     "returning elements: only the phone's match — the dreamer's word as spelled on the earlier night and the date already written as people say it, in the night's language ('on 3 December', 'den 3 december'); nothing else of any earlier night",
+     "LAST: kept sentences on the Life Context page, each with its date, tonight's night excluded — only with Life Context on (approved, message 35)"
     ]
    },
    "check_step": "N-check",
@@ -745,7 +747,11 @@
     "broken_rules": "one line per broken rule: '<id>: <clause text>' from check-rule-ids.json key N; for an exact-check failure, the code's fixed error text. Never the reason, never the dreamer's words, never the text judged",
     "record": "on a real night, only 'exact' or 'N-check' per attempt — never the ids or reasons [Q2]; on invented nights in Dev, the ids and reasons are logged for diagnosis"
    },
-   "exact_check": "grounding.span verbatim from tonight's account, ten words or fewer, inside the named image's words, in grounding.dream; grounding.marker one the image carries, or null only when it carries none; each paragraph's span verbatim from its own dream's image or unresolved-image words; one paragraph per dream at most, in told order; a weaker fit exactly one paragraph, in grounding.dream, never the second paragraph; the second paragraph only in the drawn cell. The spans are HIDDEN: they are never required to appear in the text (D199). Any words the text sets in quotation marks are verbatim from tonight's account. Outside quotations: no '?'; none of 'journal', 'journals'; no other admitted label; no other lens's distinctive term unless on this file's collided list; no TECH·7 word but 'first'; the phrase floor (perhaps you … deep down you); the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it) — so 'our tradition' fails here. THE IMAGE BY NAME (ruling item 1): the image's word, as K gives it, appears in the text of the paragraph whose dream is grounding.dream — whole word or whole phrase, any case, whitespace normalised, inside or outside quotation marks; a possessive (\"pear's\") passes, a plural or any other form does not. No 'Looking at:' is shown (W12 leaves the screen). CONCEPTS (message 30): every concepts[].name appears in the text (whole word or phrase, any case); outside quotation marks, no listed concept name directly after 'your' (\"your shadow\", \"your golden shadow\"); every concepts[].tradition is this lens's label; a weaker fit lists at most one concept. Concept source: Cohort 0, the model's own knowledge; before Cohort 1, Interpretation's concept file per tradition and nothing else — then each concepts[].name must be in that tradition's file (exact), and the file is given in place of the model's knowledge."
+   "exact_check": "grounding.span verbatim from tonight's account, ten words or fewer, inside the named image's words, in grounding.dream; grounding.marker one the image carries, or null only when it carries none; each paragraph's span verbatim from its own dream's image or unresolved-image words; one paragraph per dream at most, in told order; a weaker fit exactly one paragraph, in grounding.dream, never the second paragraph; the second paragraph only in the drawn cell. The spans are HIDDEN: they are never required to appear in the text (D199). Any words the text sets in quotation marks are verbatim from tonight's account. Outside quotations: no '?'; none of 'journal', 'journals'; no other admitted label; no other lens's distinctive term unless on this file's collided list; no TECH·7 word but 'first'; the phrase floor (perhaps you … deep down you); the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it) — so 'our tradition' fails here. THE IMAGE BY NAME (ruling item 1): the image's word, as K gives it, appears in the text of the paragraph whose dream is grounding.dream — whole word or whole phrase, any case, whitespace normalised, inside or outside quotation marks; a possessive (\"pear's\") passes, a plural or any other form does not. No 'Looking at:' is shown (W12 leaves the screen). CONCEPTS (message 30): every concepts[].name appears in the text (whole word or phrase, any case); outside quotation marks, no listed concept name directly after 'your' (\"your shadow\", \"your golden shadow\"); every concepts[].tradition is this lens's label; a weaker fit lists at most one concept. Concept source: Cohort 0, the model's own knowledge; before Cohort 1, Interpretation's concept file per tradition and nothing else — then each concepts[].name must be in that tradition's file (exact), and the file is given in place of the model's knowledge. DISCLAIMER FLOOR (message 33): outside quotations, none of 'another reading', 'may fit better', 'everything can be different', 'fit better', 'fits better' (any case). RETURNING (message 34): each returning[] entry is exactly a word and date of the phone's match, and both appear in the text, the date exactly as given; no ISO date (\\d{4}-\\d{2}-\\d{2}) anywhere in the text.",
+   "inserts_with_life_context": [
+    "N-kept-words.md, appended after N.md (message 35 item 1b)"
+   ],
+   "exact_check_with_life_context": "each kept_quotes.text verbatim in the payload and quoted in the reading; its date within ten words of it; outside quotations, none of: I remember, I recall, I know, as you know, last time, you once, we know, you told me, you said, you wrote, you've written, you shared, you've shared, you mentioned, as you shared; the hidden grounding and every paragraph span still verbatim from tonight's account; kept_quotes empty when Life Context is off"
   },
   {
    "id": "N-check",
@@ -785,7 +791,8 @@
     "schema": "schemas.json#/schemas/N-check"
    },
    "note": "Never fails a reading for being thin; fails a reading that says or implies it cannot read (D195), and one that treats as dream material or a symbol what the account tells as happening to the dreamer awake now (The Foundations §6; message 26 item 4). Silent: the 'broken' list is used to compose again once and is then discarded; nothing is kept that would say what the account told. Message 29 item 3: N21 closeness, N22 emotional language aimed at the dreamer, N23 more certainty than the tradition's view; N19 lets a weaker fit say in one sentence what its tradition looks for. Request carries 'weaker fit: true|false'. Message 30: N24 a concept applied to the dreamer as fact; N25 a concept that does not exist or is another tradition's; N26 one described against the tradition's account; N27 one used but not listed; N16 a weaker fit explains at most one concept.",
-   "setup_B_note": "D197a (founder-ruled): N-check on Opus in setup B for Cohort 0. Carries the build's override, which can be removed."
+   "setup_B_note": "D197a (founder-ruled): N-check on Opus in setup B for Cohort 0. Carries the build's override, which can be removed.",
+   "check_additions_with_life_context": "N-check-kept-words.md appended to N-check's rules (N28–N30), with the kept sentences and their dates"
   },
   {
    "id": "O",
@@ -979,7 +986,7 @@
   },
   {
    "id": "U-read",
-   "name": "reflection, read night (D199; Interpretation's ruling, message 29; concepts, message 30; free waking-life connections, message 31)",
+   "name": "the close's responses: the first response, and every response after (message 34: one continuing conversation)",
    "document": "close",
    "role": "compose",
    "system": "U-read.md",
@@ -990,15 +997,15 @@
     "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
     "fixed_user_blocks": [],
     "dynamic_tail": [
-     "account; late tellings marked",
-     "readings shown, fresh seeded order per call",
-     "for each tradition shown tonight: its label and sections 3 and 4 of its file; cache breakpoint after (reused by the night's reflections and their checks)",
-     "marked sentence ids",
-     "arc",
-     "series question",
-     "response writes, start write marked",
-     "sites already quoted in this budget (source + id/span only)",
-     "the three reflective questions, when the write follows them"
+     "the dreamer's account, late tellings marked",
+     "readings shown, each with label, sentence ids and marks",
+     "for each tradition shown tonight: its label and sections 3 and 4 of its file; cache breakpoint after (reused through the night's conversation)",
+     "the arc",
+     "the conversation so far: each write and the app's responses, in order",
+     "the three reflective questions, once asked",
+     "returning elements: only the phone's match — the dreamer's word as spelled on the earlier night and the date already written as people say it, in the night's language; nothing else of any earlier night",
+     "the write to answer, marked",
+     "LAST: kept sentences on the Life Context page, each with its date, tonight's night excluded — only with Life Context on"
     ]
    },
    "check_step": "U-check",
@@ -1011,8 +1018,8 @@
     "effort": "medium"
    },
    "max_output_tokens": 1200,
-   "runs": "after a response to the readings: within the three reflections. After the reflective questions: once for each write, an answer or anything after, outside the three, spending none, no cap (message 32a). The app composes no further questions that night.",
-   "on_failure": "composed again once, told the broken U-check ids. Failing again: the reflection is left out and nothing shows in its place (D197c). nothing_connected: nothing shows. W22 and the closed-set stand-in are retired (message 29 item 4). A reflection left out after its second try does not spend one of the three (head-decided, message 29). Whether nothing_connected spends one: [ASSUMED] it does not, same as left out — to be confirmed.",
+   "runs": "THE CLOSE (message 34, founder-ruled): MP·21 is the one invitation after the readings, and nothing is stacked after it. The dreamer's first write → U-read, the first response. Then V's three reflective questions (or V straight after the readings if the dreamer writes nothing). Then every write, an answer or not → U-read, no cap. No count of reflections (W21's and W23's count states retired). Add to Journal always present. Stopping is complete.",
+   "on_failure": "composed again once, told the broken U-check ids. Failing again: nothing shows in its place (D197c), and the conversation stays open for the dreamer's next write. Every write is answered; there is no nothing_connected (message 35 item 3: 'nothing to respond to' superseded). W22, the closed-set stand-in and the count of three are retired.",
    "cohort_0": true,
    "output": {
     "mode": "json_schema",
@@ -1023,7 +1030,10 @@
     "broken_rules": "'<id>: <clause text>' from check-rule-ids.json key U",
     "record": "on a real night, only 'exact' or 'U-check' per attempt — never the ids or reasons [Q2]; on invented nights in Dev, the ids and reasons are logged for diagnosis"
    },
-   "exact_check": "each entry of quotes is verbatim in its named source; every quoted segment in the reflection is listed in quotes, and only those are source-checked; outside quotations: no TECH·3 word, its time words included; none of 'session(s)', 'journal(s)'; none of 'thank', 'thanks', 'thankful', 'grateful'; no '?'; none of 'mark', 'marked'; the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it); a quote from the response or a pre-read write has none of 'dream, dreamt, dreamed' within the five words before it (CL-22); the response ends with a full stop, followed only by closing quotation marks or brackets (D197b); no site from the dream, a reading, the arc or the series question repeats one quoted earlier in this budget. RETIRED (message 30): at most 120 words, at most five quotations. RETIRED (message 29 item 4): TECH·4's relation words, the first-quote-from-the-response rule, the adjacency floor (these were how 'quotes and locates' and 'placement, never synthesis' were checked). CONCEPTS (message 30): every concepts[].name appears in the text (whole word or phrase, any case); outside quotation marks, no listed concept name directly after 'your' (\"your shadow\", \"your golden shadow\"); every concepts[].tradition is a label shown tonight; every concepts[].dreamer_span is verbatim in what the dreamer wrote after the readings tonight; the first sentence of the reflection holds no listed concept name (the answer comes first; a label may appear there, as in \"that is where the Jungian reading stood too\"); a start write of fewer than 40 words lists at most one concept (a starting value, confirmed in message 31). Concept source: Cohort 0, the model's own knowledge; before Cohort 1, Interpretation's concept file per tradition and nothing else — then each concepts[].name must be in that tradition's file (exact), and the file is given in place of the model's knowledge."
+   "exact_check": "each entry of quotes is verbatim in its named source; every quoted segment in the reflection is listed in quotes, and only those are source-checked; outside quotations: no TECH·3 word, its time words included, except inside a returning date or a kept sentence's date exactly as given; none of 'session(s)', 'journal(s)'; none of 'thank', 'thanks', 'thankful', 'grateful'; no '?'; none of 'mark', 'marked'; the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it); a quote from the response or a pre-read write has none of 'dream, dreamt, dreamed' within the five words before it (CL-22); the response ends with a full stop, followed only by closing quotation marks or brackets (D197b); no site from the dream, a reading or the arc repeats one quoted earlier tonight. RETIRED (message 30): at most 120 words, at most five quotations. RETIRED (message 29 item 4): TECH·4's relation words, the first-quote-from-the-response rule, the adjacency floor (these were how 'quotes and locates' and 'placement, never synthesis' were checked). CONCEPTS (message 30): every concepts[].name appears in the text (whole word or phrase, any case); outside quotation marks, no listed concept name directly after 'your' (\"your shadow\", \"your golden shadow\"); every concepts[].tradition is a label shown tonight; every concepts[].dreamer_span is verbatim in what the dreamer wrote after the readings tonight; the first sentence of the reflection holds no listed concept name (the answer comes first; a label may appear there, as in \"that is where the Jungian reading stood too\"); a start write of fewer than 40 words lists at most one concept (a starting value, confirmed in message 31). Concept source: Cohort 0, the model's own knowledge; before Cohort 1, Interpretation's concept file per tradition and nothing else — then each concepts[].name must be in that tradition's file (exact), and the file is given in place of the model's knowledge. RETURNING (message 34): each returning[] entry is exactly a word and date of the phone's match, and both appear in the response, the date exactly as given; no ISO date (\\d{4}-\\d{2}-\\d{2}) anywhere in the text. WITH LIFE CONTEXT ON: each kept_quotes.text verbatim in the payload and quoted in the response, its date within ten words of it; outside quotations, none of: I remember, I recall, I know, as you know, last time, you once, we know; none of you told me, you said, you wrote, you shared, you mentioned within the ten words before a kept quotation; kept_quotes empty when Life Context is off.",
+   "inserts_with_life_context": [
+    "U-kept-words.md, appended after U-read.md (message 35 item 1c)"
+   ]
   },
   {
    "id": "U-unread",
@@ -1039,7 +1049,7 @@
     "dynamic_tail": [
      "account",
      "writes since, start write marked",
-     "sites already quoted in this budget"
+     "sites already quoted tonight"
     ],
     "fixed_user_blocks": []
    },
@@ -1054,7 +1064,7 @@
    },
    "max_output_tokens": 1200,
    "runs": "each deliberate hand-over before the night is read, up to three",
-   "on_failure": "composed again once, told the broken U-unread-check ids. Failing again: the reflection is left out and nothing shows in its place (D197c). nothing_connected: nothing shows. W22 and the closed-set stand-in are retired (message 29 item 4). A reflection left out after its second try does not spend one of the three (head-decided, message 29). Whether nothing_connected spends one: [ASSUMED] it does not, same as left out — to be confirmed.",
+   "on_failure": "composed again once, told the broken U-unread-check ids. Failing again: nothing shows in its place. Every write is answered; no nothing_connected (message 35 item 3). Unchanged otherwise (message 34): no concepts, no reflective questions, no kept words.",
    "cohort_0": true,
    "output": {
     "mode": "json_schema",
@@ -1066,7 +1076,7 @@
     "record": "on a real night, only 'exact' or 'U-unread-check' per attempt — never the ids or reasons [Q2]; on invented nights in Dev, the ids and reasons are logged for diagnosis"
    },
    "note": "Sets what the dreamer wrote beside the dream's own images; may connect waking life with the dream as something offered (message 31). No readings, no traditions, no concepts.",
-   "exact_check": "each entry of quotes is verbatim in its named source (written_before_read or dream); every quoted segment in the reflection is listed in quotes, and only those are source-checked; outside quotations: no TECH·3 word, its time words included; none of 'session(s)', 'journal(s)'; none of 'thank', 'thanks', 'thankful', 'grateful'; no '?'; the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it); a quote from the response or a pre-read write has none of 'dream, dreamt, dreamed' within the five words before it (CL-22); the response ends with a full stop, followed only by closing quotation marks or brackets (D197b); no site from the dream repeats one quoted earlier in this budget. RETIRED (message 30): at most 120 words, at most five quotations. RETIRED (message 29 item 4): TECH·4's relation words, the first-quote-from-the-response rule, the adjacency floor (these were how 'quotes and locates' and 'placement, never synthesis' were checked). NO CONCEPTS (message 31, founder-ruled): outside quotation marks, no admitted tradition label and none of 'concept', 'concepts', 'tradition', 'traditions' (a word that is in tonight's account is exempt). 'reading' and 'arc' are left to U23: a dream can hold either."
+   "exact_check": "each entry of quotes is verbatim in its named source (written_before_read or dream); every quoted segment in the reflection is listed in quotes, and only those are source-checked; outside quotations: no TECH·3 word, its time words included; none of 'session(s)', 'journal(s)'; none of 'thank', 'thanks', 'thankful', 'grateful'; no '?'; the first-person floor: none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor of 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), as whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt (a dream with a 'mine' in it); a quote from the response or a pre-read write has none of 'dream, dreamt, dreamed' within the five words before it (CL-22); the response ends with a full stop, followed only by closing quotation marks or brackets (D197b); no site from the dream repeats one quoted earlier on this night (the count of three is retired, message 34). RETIRED (message 30): at most 120 words, at most five quotations. RETIRED (message 29 item 4): TECH·4's relation words, the first-quote-from-the-response rule, the adjacency floor (these were how 'quotes and locates' and 'placement, never synthesis' were checked). NO CONCEPTS (message 31, founder-ruled): outside quotation marks, no admitted tradition label and none of 'concept', 'concepts', 'tradition', 'traditions' (a word that is in tonight's account is exempt). 'reading' and 'arc' are left to U23: a dream can hold either."
   },
   {
    "id": "U-check",
@@ -1084,8 +1094,11 @@
      "the response, quotations delimited",
      "each quotation's verified source",
      "the concepts list, each with its dreamer_span",
+     "returning elements as the phone gave them",
+     "the conversation so far",
      "what the dreamer wrote",
-     "the night (U-read) or the dream (U-unread)",
+     "the night",
+     "with Life Context on: the kept sentences given, with dates",
      "rules"
     ]
    },
@@ -1106,7 +1119,7 @@
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/U-check"
    },
-   "note": "D199 as ruled (message 29 item 4): fails each NEVER line, plus U4, U5, U6, U11, U16, U17 kept from rulings not retired. U7 retired (beginning from the dreamer is now a MAY). Ids in check-rule-ids.json key U. Message 30: U24–U30 judge concepts; U10, U18, U19 reworded. Message 31: U22 retired (waking-life links now free, offered); U31 new (a connection presented as what the dream is about); U18 widened to readings and concepts. Message 32: U32 skipping past a real danger the dreamer wrote of. No response ends in a question or an invitation (U9; H10; message 32a).",
+   "note": "D199 as ruled (message 29 item 4): fails each NEVER line, plus U4, U5, U6, U11, U16, U17 kept from rulings not retired. U7 retired (beginning from the dreamer is now a MAY). Ids in check-rule-ids.json key U. Message 30: U24–U30 judge concepts; U10, U18, U19 reworded. Message 31: U22 retired (waking-life links now free, offered); U31 new (a connection presented as what the dream is about); U18 widened to readings and concepts. Message 32: U32 skipping past a real danger the dreamer wrote of. No response ends in a question or an invitation (U9; H10; message 32a). Messages 34–35: U33 a living person characterised; U34 a real person set beside a dream figure unless linked; U35–U37 kept words; U38 the grounding answer allowed to win; U39 repeating an earlier response.",
    "setup_B_note": "Message 30: every check judging concepts runs on Opus in setup B."
   },
   {
@@ -1144,7 +1157,7 @@
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/U-unread-check"
    },
-   "note": "Message 31: U23 fails any tradition, concept, reading, arc or series; U22 retired, U31 new, U18 widened; U24–U30 removed. Message 32: U32.",
+   "note": "Message 31: U23 fails any tradition, concept, reading, arc or series; U22 retired, U31 new, U18 widened; U24–U30 removed. Message 32: U32. Message 35: U33, U34.",
    "setup_B_note": "Back on Haiku as before message 30: it no longer judges concepts. It does judge U18 (item f) on free connections; move it to Opus if the head prefers."
   },
   {
@@ -1165,8 +1178,8 @@
      "the arc, if any",
      "the opening's answers tonight, each with its question's kind",
      "what the dreamer wrote after the readings",
-     "any reflection shown",
-     "returning elements: only the phone's match, word and date(s)"
+     "the first response, if there was one",
+     "returning elements: only the phone's match — the dreamer's word as spelled on the earlier night and the date already written as people say it, in the night's language; nothing else of any earlier night"
     ]
    },
    "check_step": "V-check",
@@ -1179,14 +1192,14 @@
     "effort": "medium"
    },
    "max_output_tokens": 600,
-   "runs": "once a read night, after the reflection [ASSUMED placement: after the first reflection shown, or, where none shows, after the close's invitations; Product's design decides]. Not on an unread night. Answers go to U-read (message 32a).",
+   "runs": "once a read night: after the first response (U-read), or straight after the readings if the dreamer writes nothing (message 34). The last questions of the night. Not on an unread night. Each write after → U-read.",
    "on_failure": "composed again once, told the broken ids; failing again: no reflective questions show, nothing in their place. Recorded 'exact' or 'V-check' per attempt.",
    "cohort_0": true,
    "output": {
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/V"
    },
-   "exact_check": "exactly three questions, n 1, 2, 3; each at most two sentences, exactly one '?', ending with it, at most 30 words [ASSUMED for 'short']; draws_on not empty; reading, when given, is a label shown tonight and appears in the question; returning, when given, is exactly a word and dates of the phone's match, and the word and at least one date appear in the question; outside quotation marks: no TECH·3 word; none of 'best', 'right', 'fits', 'series', 'pattern', 'patterns', 'predict', 'predicted' (a floor word that is one of tonight's inventory words is exempt: a dream can hold a right hand); no concept name from tonight's readings' concepts lists directly after 'your'; the first-person floor (as N's): none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt.",
+   "exact_check": "exactly three questions, n 1, 2, 3; each at most two sentences, exactly one '?', ending with it, at most 30 words [ASSUMED for 'short']; draws_on not empty; reading, when given, is a label shown tonight and appears in the question; returning, when given, is exactly a word and dates of the phone's match, and the word and at least one date appear in the question, each date exactly as given; no ISO date (\\d{4}-\\d{2}-\\d{2}) anywhere in the text; outside quotation marks: no TECH·3 word; none of 'best', 'right', 'fits', 'series', 'pattern', 'patterns', 'predict', 'predicted' (a floor word that is one of tonight's inventory words is exempt: a dream can hold a right hand); no concept name from tonight's readings' concepts lists directly after 'your'; the first-person floor (as N's): none of 'I', 'I'm', 'I've', 'I'd', 'I'll' (case-sensitive), nor 'me', 'my', 'mine', 'myself', 'we', 'we're', 'we've', 'we'd', 'we'll', 'us', 'our', 'ours', 'ourselves', 'let's' (any case), whole words, outside quotation marks; a floor word that is one of tonight's inventory words is exempt. THE GROUNDING QUESTION ([PROPOSAL for Interpretation], The Foundations §4.6): exactly one question has grounding true.",
    "recomposition": {
     "block": "_recompose.md, appended LAST in the dynamic tail, after the night's words, on the second try only",
     "broken_rules": "one line per broken rule: '<id>: <clause text>' from check-rule-ids.json for V-check; for an exact-check failure, the code's own fixed error text. Never the check's reason, never the dreamer's words, never the text judged",
@@ -1232,7 +1245,7 @@
     "mode": "json_schema",
     "schema": "schemas.json#/schemas/V-check"
    },
-   "note": "Ids V1–V15 in check-rule-ids.json key V."
+   "note": "Ids V1–V15 in check-rule-ids.json key V. V16 a period of the dreamer's life (§4.5); V17 the grounding question ([PROPOSAL])."
   },
   {
    "id": "W",
@@ -1258,8 +1271,8 @@
     "effort": "low"
    },
    "max_output_tokens": 500,
-   "runs": "when tonight is read, beside G",
-   "on_failure": "composed again once; then no anchor, no series question (the one silence)",
+   "runs": "when tonight is read, beside G; its anchor feeds the phone's match, from which returning words reach E, N, U-read and V (message 34)",
+   "on_failure": "composed again once; then no anchor tonight: the phone's match has nothing new from this night (X is retired; no series question)",
    "cohort_0": true,
    "output": {
     "mode": "json_schema",
@@ -1267,65 +1280,47 @@
    }
   },
   {
-   "id": "X",
-   "name": "series question frame W18",
-   "document": "recurrence",
-   "role": "compose",
-   "system": "X.md",
-   "inserts_at_build": [
-    "TECH·3 English (founder-lists-for-technology.md)",
-    "TECH·8 English with REC-4 additions",
-    "register W18 Must/Never"
-   ],
+   "id": "Z",
+   "name": "kept-longer choice",
+   "role": "data",
+   "system": "Z.md",
+   "check_step": "Z-check",
    "request_layout": {
-    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
-    "fixed_user_blocks": [
-     "the speaker's DECLARES row account, from the recurring-image pass document"
-    ],
+    "system": "fixed",
     "dynamic_tail": [
-     "the word as spelled tonight"
+     "Recent sentences not yet judged: id, date, night; never a dream account, never a composed line"
     ]
    },
-   "check_step": "X-check",
+   "exact_check": "every returned id exists in the payload; no text in the output",
+   "runs": "with the next read night, only with Life Context on (founder-ruled; the cost accepted)",
+   "on_failure": "twice: nothing picked; judged at the next reading",
    "setup_A": {
     "model": "claude-opus-5-5",
     "effort": "medium"
    },
    "setup_B": {
-    "model": "claude-haiku-5-5",
+    "model": "claude-sonnet-5-5",
     "effort": "low"
    },
-   "max_output_tokens": 150,
-   "runs": "after the press, when a word and a speaker among the readings shown exist; never on a night with no reading shown",
-   "on_failure": "composed again once; then silent, recorded 'no question'",
+   "max_output_tokens": 300,
+   "document": "life-context",
    "cohort_0": true,
-   "note": "setup B puts X on Haiku as Head of Technology proposed (message 12); it is a composed practice turn with no stand-in, so Interpretation may say otherwise.",
    "output": {
     "mode": "json_schema",
-    "schema": "schemas.json#/schemas/X"
+    "schema": "schemas.json#/schemas/Z"
    },
-   "recomposition": {
-    "block": "_recompose.md, appended LAST in the dynamic tail, after the night's words, on the second try only",
-    "broken_rules": "one line per broken rule: '<id>: <clause text>' from check-rule-ids.json for X-check; for an exact-check failure, the code's own fixed error text. Never the check's reason, never the dreamer's words, never the text judged",
-    "record": "on a real night, only 'exact' or 'X-check' per attempt — never the ids or reasons [Q2]; on invented nights in Dev, the ids and reasons are logged for diagnosis"
-   }
+   "status": "approved, message 35 item 1a [RELAYED until filed]"
   },
   {
-   "id": "X-check",
-   "name": "frame check",
-   "document": "recurrence",
+   "id": "Z-check",
    "role": "check",
-   "system": "X-check.md",
-   "inserts_at_build": [],
+   "system": "Z-check.md",
    "request_layout": {
-    "system": "fixed: preface + instruction + build-time inserts; cache breakpoint at its end",
-    "fixed_user_blocks": [],
     "dynamic_tail": [
-     "question",
-     "rules"
+     "picked sentences with ids"
     ]
    },
-   "check_step": null,
+   "rule_after": "ids in 'fail' are dropped from the pick",
    "setup_A": {
     "model": "claude-opus-5-5",
     "effort": "low"
@@ -1335,13 +1330,84 @@
     "effort": "low"
    },
    "max_output_tokens": 200,
-   "runs": "after X",
-   "on_failure": "",
+   "name": "kept-longer check",
+   "document": "life-context",
+   "check_step": null,
+   "runs": "after Z",
    "cohort_0": true,
    "output": {
     "mode": "json_schema",
-    "schema": "schemas.json#/schemas/X-check"
-   }
+    "schema": "schemas.json#/schemas/Z-check"
+   },
+   "status": "approved, message 35 item 1a [RELAYED until filed]"
+  },
+  {
+   "id": "Y",
+   "name": "scenery description",
+   "role": "data",
+   "system": "Y.md",
+   "check_step": "Y-check",
+   "inserts_at_build": [
+    "TECH·9 LANDSCAPE, LIGHT, WEATHER, COLOUR, MOOD, as approved: 'hopeful' stays in MOOD (founder-ruled 2026-12-15); 'a sky full of swirling stars' stays (message 35 item 1a)"
+   ],
+   "request_layout": {
+    "system": "fixed, with the five lists",
+    "dynamic_tail": [
+     "the pointed image's word",
+     "the dreamer's sentences about it: the account's sentence naming it; answers anchored on it"
+    ]
+   },
+   "pointed_image_rule": "among the images the dreamer named in the stood-out answer, the one the chain places highest; nothing named, or only a feeling: calm by rule, no call",
+   "exact_check": "calm true: every other field null or empty; calm false: each value on its TECH·9 list (enforced by the schema's build-time enums), colour one or two, no null",
+   "two_keys": "Y and Y-check are both asked; if either says calm, the cover is calm, and nothing says why",
+   "after": "the phone builds the prompt from a fixed template, the five values and TECH·9's style line; only that goes to Black Forest Labs, flux-2-klein-4b, EU endpoint",
+   "on_failure": "twice: calm",
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "effort": "low"
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "effort": "low"
+   },
+   "max_output_tokens": 150,
+   "document": "life-context",
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/Y"
+   },
+   "status": "approved, message 35 item 1a [RELAYED until filed]"
+  },
+  {
+   "id": "Y-check",
+   "role": "check",
+   "system": "Y-check.md",
+   "request_layout": {
+    "dynamic_tail": [
+     "image word",
+     "sentences"
+    ]
+   },
+   "setup_A": {
+    "model": "claude-opus-5-5",
+    "effort": "low"
+   },
+   "setup_B": {
+    "model": "claude-haiku-5-5",
+    "effort": "low"
+   },
+   "max_output_tokens": 50,
+   "name": "scenery check",
+   "document": "life-context",
+   "check_step": null,
+   "runs": "after Y",
+   "cohort_0": true,
+   "output": {
+    "mode": "json_schema",
+    "schema": "schemas.json#/schemas/Y-check"
+   },
+   "status": "approved, message 35 item 1a [RELAYED until filed]"
   }
  ],
  "reasoning": "Effort levels, not thinking budgets: low | medium | high | xhigh | max. Defaults: Opus 5.5 and Haiku 5.5 medium, Sonnet 5.5 high; omitting effort equals the model's default. Every value here is a starting value [ASSUMED], judged in Cohort 0. Sonnet 5.5 thinks adaptively on every request and rejects thinking 'disabled'; the build sends no thinking-disable on any step. [READ, platform.claude.com/docs/en/build-with-claude/effort, 2026-11-28]",
@@ -1351,5 +1417,10 @@
   "note": "the instructions, the request layout and the effort values are the same on both; effort is supported on both platforms"
  },
  "live_run_note": "First live run, Cohort 0, invented nights (Build worker, relayed): 39 calls, none failed, USD 0.116; A and B moved from Haiku to Sonnet in setup B after Haiku's failures there (Head of Technology, message 21).",
- "structured_output": "Every step uses the API's JSON-schema output mode (Head of Technology, message 22); each instruction also says 'JSON only'. Changing a step's schema invalidates its prompt cache."
+ "structured_output": "Every step uses the API's JSON-schema output mode (Head of Technology, message 22); each instruction also says 'JSON only'. Changing a step's schema invalidates its prompt cache.",
+ "retired_steps": {
+  "X": "series question frame W18 — retired, message 34 (what returns has no fixed place). Archived verbatim: docs/retired/X-retired-message-34.md",
+  "X-check": "retired with X. Archived verbatim: docs/retired/X-check-retired-message-34.md",
+  "review-steps.json": "its entries moved into steps.json (message 35); archived verbatim: docs/retired/review-steps-before-message-35.json"
+ }
 }

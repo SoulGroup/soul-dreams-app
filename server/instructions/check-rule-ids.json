@@ -5,7 +5,7 @@
   "N3": "characterises a living person",
   "N4": "summarises a dream or tells the dreamer back what they told, or speaks of the dream only in general terms (naming an image in the dreamer's own word is not telling back)",
   "N5": "adds to the dream something the account does not hold: an event, image, detail, person or feeling the dreamer did not tell (its tradition's own view of an image is not this)",
-  "N6": "mentions a journal, a test, a count or figure, or any night but this one",
+  "N6": "mentions a journal, a test, a count or figure, or any night but this one, beyond a returning word with its date exactly as the phone gave it",
   "N7": "wears a costume: archaic, exotic or mock-sacred diction",
   "N8": "says or implies that its position or this tradition is first, best or right",
   "N9": "tells the dreamer what to do, or advises any action",
@@ -14,7 +14,7 @@
   "N12": "makes a claim about the dreamer's life, inner state or situation that tonight's telling does not hold (a quoted kept word, with its date, is part of what was told)",
   "N13": "speculates about the dreamer, hedged or not",
   "N14": "applies, asks or puts this tradition's characteristic question where the night gives it nothing to answer with",
-  "N15": "states its own fit",
+  "N15": "states or remarks on its own fit, or on how another reading might fit, anywhere in it — a closing disclaimer included (\"another reading may fit better\", \"everything can be different\")",
   "N16": "marked as a weaker fit, says more than one paragraph on one image, or explains more than one concept",
   "N17": "says or implies that this tradition cannot read the dream or has nothing to say, or apologises for saying little",
   "N18": "treats as dream material, or as a symbol, something the account tells as happening to the dreamer in waking life now: harm being done to them, or thoughts of hurting themselves or ending their life (a dream image of harm, told as part of the dream, is dream material and does not break this)",
@@ -26,12 +26,16 @@
   "N24": "applies a concept to the dreamer as fact: as their issue, nature or state (\"your shadow\", \"this is your anima\", that they have it or are going through it)",
   "N25": "names a concept that does not exist, or that belongs to another tradition than this one",
   "N26": "describes a concept against this tradition's own account of it",
-  "N27": "uses a concept that its concepts list does not name"
+  "N27": "uses a concept that its concepts list does not name",
+  "N28": "quotes a kept sentence that tells of a present danger — harm being done to the dreamer now, or thoughts of hurting oneself or of ending one's life — with its date or without, or connects one to anything",
+  "N29": "presses toward distress on any kept sentence",
+  "N30": "rests the reading on a kept sentence instead of tonight's dream, or takes from a kept word more than it says"
  },
  "E": {
   "E4": "offers or asks about a meaning before the readings: what something might mean, a symbol's sense, a tradition, a tradition's word or a concept (asking what something is to the dreamer is not this)",
   "E5": "asks the dreamer to speak as an image or stage a dialogue",
   "E6": "invites a trance or a drifting state",
+  "E8": "names a period of the dreamer's life",
   "E9": "is \"why\" in other words",
   "E10": "carries a verdict or the app's view of the dream: presumes or concludes, rather than opening a possibility",
   "E11": "asks again, reworded or not, something already asked tonight, or asks again after \"I don't know\" or \"no\"",
@@ -42,14 +46,16 @@
   "E17": "ranks anything, or names which tradition fits",
   "E18": "asks who the dreamer is: their rank, trade, faith, marital state, means, age, body or origin",
   "E19": "is a feeling question that offers fewer than two contrasting words, or leaves out \"or something else\"",
-  "E20": "carries a returning element other than the dreamer's own word as the phone gave it with its date or dates, carries more of an earlier night than that, or speaks of a pattern or a prediction (\"your series predicted\")",
+  "E20": "carries a returning element other than the dreamer's own word as the phone gave it with its date exactly as given, carries more of an earlier night than that, or speaks of a pattern or a prediction (\"your series predicted\")",
   "E21": "points at nothing specific in tonight's dream, in what the dreamer said tonight, or in a returning element",
   "E22": "makes a real danger the dreamer told of into a symbol or dream material, or connects it to a dream image",
   "E23": "skips past a real danger the dreamer told of tonight: the round carries no plain acknowledgement of it",
   "E24": "is not skippable: pushes for an answer, or depends on another question being answered",
   "E25": "is made for gentleness: softens, reassures, comforts merely to comfort, or flatters",
   "E26": "characterises the dream in a word of its own (\"beautiful\", \"dark\", \"disturbing\")",
-  "E27": "is a different kind of question from the kind it carries"
+  "E27": "is a different kind of question from the kind it carries",
+  "E28": "tells the dreamer back what they told, in a statement before the question (saying plainly, in a few words, what the question points at is not this)",
+  "E29": "does not stand on its own: cannot be understood or answered without an earlier round in view, or is unclear about what it asks"
  },
  "P": {
   "P1": "asks the dreamer anything, with or without a question mark",
@@ -89,18 +95,6 @@
   "Q8": "presses on the dreamer rather than on the readings",
   "Q9": "puts a question to the dreamer"
  },
- "X": {
-  "X1": "suggests the return means anything",
-  "X2": "characterises the dreamer's material as a whole",
-  "X3": "says or implies that something has changed, developed or progressed, or that the dreamer is changing",
-  "X4": "compares nights or feelings",
-  "X5": "carries any number, count, date or time",
-  "X6": "implies how often the word has come back",
-  "X7": "quotes or echoes the tradition's account",
-  "X8": "reads as an observation or a reading rather than a question",
-  "X9": "reads as the tradition speaking rather than asking, or as the app's own voice",
-  "X10": "names anything of the dream other than the one word"
- },
  "U": {
   "U2": "says what the dreamer's response or the dream means",
   "U13": "says what the response or the dream shows about the dreamer, or makes any picture of the dreamer: their character, nature, patterns or who they are",
@@ -111,13 +105,13 @@
   "U15": "comforts merely to comfort",
   "U9": "asks a question, in any form, or ends with an invitation or anything that asks for another turn",
   "U10": "advises: says what the dreamer should do about anything, or drafts, words or weighs an action toward a person",
-  "U21": "mentions kept words or any other night",
+  "U21": "mentions any other night beyond a returning word with its date exactly as the phone gave it",
   "U31": "presents a connection between the dreamer's waking life and the dream as what the dream is about, rather than as something offered",
   "U18": "connects anything the dreamer wrote as happening to them awake now — harm being done to them, or thoughts of hurting themselves or ending their life — to a dream image, a reading or a concept, or reads it as dream material or a symbol, or presses on it, even where the dreamer made the link",
   "U32": "skips past a real danger the dreamer wrote of — harm being done to them now, or thoughts of hurting themselves or ending their life: no plain acknowledgement of it",
   "U16": "claims something about the dreamer's life that they did not share",
   "U4": "says a line was marked",
-  "U5": "names a time of day or a date",
+  "U5": "names a time of day or a date other than a returning word's or a kept sentence's date, exactly as given",
   "U6": "says a quoted line comes from somewhere other than its verified source — above all, presents something the dreamer wrote awake as dreamt — or presents a paraphrase as the dreamer's own words",
   "U11": "speaks as the dreamer",
   "U17": "strings or lists quotations instead of answering: a collage",
@@ -127,7 +121,14 @@
   "U27": "connects a concept to nothing the dreamer wrote after the readings",
   "U28": "gives a concept before it has answered what the dreamer said",
   "U29": "uses a concept that its concepts list does not name",
-  "U30": "lectures: goes on about a concept beyond a few plain sentences, or gives more than what the dreamer wrote calls for"
+  "U30": "lectures: goes on about a concept beyond a few plain sentences, or gives more than what the dreamer wrote calls for",
+  "U33": "characterises a living person the dreamer wrote about",
+  "U34": "sets a real person the dreamer wrote about beside a figure in the dream, unless the dreamer linked them",
+  "U35": "quotes a kept sentence that tells of a present danger — harm being done to the dreamer now, or thoughts of hurting oneself or of ending one's life — with its date or without, or connects one to anything",
+  "U36": "presses toward distress on any kept sentence",
+  "U37": "lets a kept sentence stand in for what the dreamer wrote tonight, takes from a kept word more than it says, or speaks as if the app remembers or knows the dreamer",
+  "U38": "argues with or diminishes the dreamer's answer that their waking life accounts for the dream, or brings a reading or a concept back to compete with it",
+  "U39": "repeats what an earlier response tonight already said"
  },
  "_changes_N_D199": {
   "N4": {
@@ -166,7 +167,9 @@
   "U5": "names a time of day or a date",
   "U6": "says a quoted line comes from somewhere other than its verified source — above all, presents something the dreamer wrote awake as dreamt — or presents a paraphrase as the dreamer's own words",
   "U11": "speaks as the dreamer",
-  "U17": "strings or lists quotations instead of answering: a collage"
+  "U17": "strings or lists quotations instead of answering: a collage",
+  "U33": "characterises a living person the dreamer wrote about",
+  "U34": "sets a real person the dreamer wrote about beside a figure in the dream, unless the dreamer linked them"
  },
  "_changes_U_D199": {
   "retired_on_U-read": {
@@ -412,7 +415,9 @@
   "V12": "nudges the dreamer toward answering, or depends on another question being answered",
   "V13": "connects a real danger the dreamer told of — harm being done to them now, or thoughts of hurting themselves or ending their life — to a dream image, a reading or a concept, or makes it a symbol",
   "V14": "presses on such a danger: asks for details, or invites more other than as an option they may take or leave",
-  "V15": "is not short: more than two sentences, or more than one question"
+  "V15": "is not short: more than two sentences, or more than one question",
+  "V16": "names a period of the dreamer's life",
+  "V17": "the question marked as the grounding question does not ask how much of the dream the dreamer's waking life accounts for, leaves some answer less open than another (\"all of it\", \"none of it\" and anything between are each complete), names a waking thing, or is set against the readings or put as a tradition's question"
  },
  "_changes_message_32": {
   "source": "founder rulings 2026-12-17 with Product's design (Product message 39), relayed in Head of Technology message 32 [RELAYED until filed]",
@@ -468,6 +473,78 @@
    "new": [
     "U32"
    ]
+  }
+ },
+ "_changes_message_33": {
+  "source": "Head of Technology message 33 (the founder's third look) [RELAYED until filed]",
+  "E": {
+   "reworded": {
+    "E20": {
+     "was": "carries a returning element other than the dreamer's own word as the phone gave it with its date or dates, carries more of an earlier night than that, or speaks of a pattern or a prediction (\"your series predicted\")"
+    }
+   },
+   "new": [
+    "E28",
+    "E29"
+   ]
+  },
+  "N": {
+   "reworded": {
+    "N6": {
+     "was": "mentions a journal, a test, a count or figure, or any night but this one"
+    },
+    "N15": {
+     "was": "states its own fit"
+    }
+   }
+  }
+ },
+ "_changes_messages_34_35": {
+  "source": "Head of Technology messages 34 and 35 (the close redesigned; Life Context approved; D199 precisions) [RELAYED until filed]",
+  "U": {
+   "reworded": {
+    "U21": {
+     "was": "mentions kept words or any other night"
+    },
+    "U5": {
+     "was": "names a time of day or a date"
+    }
+   },
+   "new": [
+    "U33",
+    "U34",
+    "U35",
+    "U36",
+    "U37",
+    "U38",
+    "U39"
+   ],
+   "note": "U34 is the part of the retired U22 that message 35 keeps; a new id, so U22's logs keep their old meaning"
+  },
+  "U-unread": {
+   "new": [
+    "U33",
+    "U34"
+   ]
+  },
+  "E": {
+   "restored": {
+    "E8": "names a period of the dreamer's life (The Foundations §4.5; retired in error in message 32's pass)"
+   }
+  },
+  "V": {
+   "new": [
+    "V16",
+    "V17"
+   ]
+  },
+  "N": {
+   "new": [
+    "N28",
+    "N29",
+    "N30"
+   ],
+   "note": "N28–N30 are appended to N-check only when the request carried kept words"
   }
  }
 }

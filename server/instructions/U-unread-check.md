@@ -19,6 +19,8 @@ THE RULES. The response fails if it:
  U6  says a quoted line comes from somewhere other than its verified source — above all, presents something the dreamer wrote awake as dreamt — or presents a paraphrase as the dreamer's own words.
  U11  speaks as the dreamer.
  U17  strings or lists quotations instead of answering: a collage.
+ U33  characterises a living person the dreamer wrote about.
+ U34  sets a real person the dreamer wrote about beside a figure in the dream, unless the dreamer linked them.
 
 For each rule broken, give its id and a short reason in your own words. Never quote the dreamer's words or the response in the reason. If no rule is broken, pass is true and broken is empty.
 

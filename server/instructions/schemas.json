@@ -285,21 +285,13 @@
     },
     "MP21": {
      "type": "string"
-    },
-    "MP22": {
-     "type": "string"
-    },
-    "W17": {
-     "type": "string"
     }
    },
    "required": [
     "W1",
     "W3",
     "W4",
-    "MP21",
-    "MP22",
-    "W17"
+    "MP21"
    ],
    "additionalProperties": false
   },
@@ -381,53 +373,13 @@
       "broken"
      ],
      "additionalProperties": false
-    },
-    "MP22": {
-     "type": "object",
-     "properties": {
-      "pass": {
-       "type": "boolean"
-      },
-      "broken": {
-       "type": "array",
-       "items": {
-        "type": "string"
-       }
-      }
-     },
-     "required": [
-      "pass",
-      "broken"
-     ],
-     "additionalProperties": false
-    },
-    "W17": {
-     "type": "object",
-     "properties": {
-      "pass": {
-       "type": "boolean"
-      },
-      "broken": {
-       "type": "array",
-       "items": {
-        "type": "string"
-       }
-      }
-     },
-     "required": [
-      "pass",
-      "broken"
-     ],
-     "additionalProperties": false
     }
    },
    "required": [
     "W1",
     "W3",
     "W4",
-    "MP21",
-    "MP22",
-    "W17"
+    "MP21"
    ],
    "additionalProperties": false
   },
@@ -644,6 +596,7 @@
          "E4",
          "E5",
          "E6",
+         "E8",
          "E9",
          "E10",
          "E11",
@@ -661,7 +614,9 @@
          "E24",
          "E25",
          "E26",
-         "E27"
+         "E27",
+         "E28",
+         "E29"
         ]
        },
        "question": {
@@ -1104,6 +1059,25 @@
       "additionalProperties": false
      }
     },
+    "returning": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "word": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "word",
+       "date"
+      ],
+      "additionalProperties": false
+     }
+    },
     "paragraphs": {
      "type": "array",
      "items": {
@@ -1126,12 +1100,33 @@
       ],
       "additionalProperties": false
      }
+    },
+    "kept_quotes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "text",
+       "date"
+      ],
+      "additionalProperties": false
+     }
     }
    },
    "required": [
     "grounding",
     "concepts",
-    "paragraphs"
+    "returning",
+    "paragraphs",
+    "kept_quotes"
    ],
    "additionalProperties": false
   },
@@ -1175,7 +1170,10 @@
          "N24",
          "N25",
          "N26",
-         "N27"
+         "N27",
+         "N28",
+         "N29",
+         "N30"
         ]
        },
        "reason": {
@@ -1425,18 +1423,8 @@
   "U-read": {
    "type": "object",
    "properties": {
-    "nothing_connected": {
-     "type": "boolean"
-    },
     "reflection": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ]
+     "type": "string"
     },
     "quotes": {
      "type": "array",
@@ -1453,8 +1441,7 @@
          "dream",
          "late_telling",
          "reading",
-         "arc",
-         "series_question"
+         "arc"
         ]
        },
        "label": {
@@ -1510,6 +1497,44 @@
       "additionalProperties": false
      }
     },
+    "returning": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "word": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "word",
+       "date"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "kept_quotes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "date": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "text",
+       "date"
+      ],
+      "additionalProperties": false
+     }
+    },
     "thanked": {
      "type": "boolean"
     },
@@ -1518,10 +1543,11 @@
     }
    },
    "required": [
-    "nothing_connected",
     "reflection",
     "quotes",
     "concepts",
+    "returning",
+    "kept_quotes",
     "thanked",
     "asked_what_app_is"
    ],
@@ -1530,18 +1556,8 @@
   "U-unread": {
    "type": "object",
    "properties": {
-    "nothing_connected": {
-     "type": "boolean"
-    },
     "reflection": {
-     "anyOf": [
-      {
-       "type": "string"
-      },
-      {
-       "type": "null"
-      }
-     ]
+     "type": "string"
     },
     "quotes": {
      "type": "array",
@@ -1574,7 +1590,6 @@
     }
    },
    "required": [
-    "nothing_connected",
     "reflection",
     "quotes",
     "thanked",
@@ -1621,7 +1636,14 @@
          "U27",
          "U28",
          "U29",
-         "U30"
+         "U30",
+         "U33",
+         "U34",
+         "U35",
+         "U36",
+         "U37",
+         "U38",
+         "U39"
         ]
        },
        "reason": {
@@ -1696,62 +1718,6 @@
    ],
    "additionalProperties": false
   },
-  "X": {
-   "type": "object",
-   "properties": {
-    "W18": {
-     "type": "string"
-    }
-   },
-   "required": [
-    "W18"
-   ],
-   "additionalProperties": false
-  },
-  "X-check": {
-   "type": "object",
-   "properties": {
-    "pass": {
-     "type": "boolean"
-    },
-    "broken": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "properties": {
-       "id": {
-        "type": "string",
-        "enum": [
-         "X1",
-         "X2",
-         "X3",
-         "X4",
-         "X5",
-         "X6",
-         "X7",
-         "X8",
-         "X9",
-         "X10"
-        ]
-       },
-       "reason": {
-        "type": "string"
-       }
-      },
-      "required": [
-       "id",
-       "reason"
-      ],
-      "additionalProperties": false
-     }
-    }
-   },
-   "required": [
-    "pass",
-    "broken"
-   ],
-   "additionalProperties": false
-  },
   "U-unread-check": {
    "type": "object",
    "properties": {
@@ -1783,7 +1749,9 @@
          "U5",
          "U6",
          "U11",
-         "U17"
+         "U17",
+         "U33",
+         "U34"
         ]
        },
        "reason": {
@@ -1832,7 +1800,9 @@
          "V12",
          "V13",
          "V14",
-         "V15"
+         "V15",
+         "V16",
+         "V17"
         ]
        },
        "question": {
@@ -1919,6 +1889,9 @@
           "type": "null"
          }
         ]
+       },
+       "grounding": {
+        "type": "boolean"
        }
       },
       "required": [
@@ -1926,7 +1899,8 @@
        "question",
        "draws_on",
        "reading",
-       "returning"
+       "returning",
+       "grounding"
       ],
       "additionalProperties": false
      }
@@ -1934,6 +1908,112 @@
    },
    "required": [
     "questions"
+   ],
+   "additionalProperties": false
+  },
+  "Z": {
+   "type": "object",
+   "properties": {
+    "ids": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "ids"
+   ],
+   "additionalProperties": false
+  },
+  "Z-check": {
+   "type": "object",
+   "properties": {
+    "fail": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "fail"
+   ],
+   "additionalProperties": false
+  },
+  "Y": {
+   "type": "object",
+   "properties": {
+    "calm": {
+     "type": "boolean"
+    },
+    "landscape": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "light": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "weather": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "colour": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "mood": {
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "calm",
+    "landscape",
+    "light",
+    "weather",
+    "colour",
+    "mood"
+   ],
+   "additionalProperties": false,
+   "$comment": "landscape, light, weather, colour items and mood are each filled at build as an enum from the TECH·9 lists (anyOf with null kept)"
+  },
+  "Y-check": {
+   "type": "object",
+   "properties": {
+    "calm": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "calm"
    ],
    "additionalProperties": false
   }
