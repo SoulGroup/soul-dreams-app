@@ -104,6 +104,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // A round of one invented question, as the server now asks them (head's message 73).
+  Turn stood() => Turn(TurnKind.round, questions: ['[q1]'], kinds: ['stood_out']);
+
   Future<void> next(WidgetTester tester, Turn? turn) async {
     server.answer((next: turn, usage: null, state: null));
     await tester.pumpAndSettle();
@@ -451,34 +454,36 @@ void main() {
       await mirror(tester);
       await tester.tap(find.byKey(InterpretationPage.looksRightKey));
       await tester.pump();
-      await next(tester, Turn(TurnKind.stoodOut));
+      await next(tester, stood());
       expectSharedField(tester, find.byKey(InterpretationPage.fieldKey), p);
     });
   }
 
-  testWidgets('Looks right: AI·1, then W1 for what stood out, the field', (tester) async {
+  testWidgets('Looks right: AI·1, then the first round, the field', (tester) async {
     await open(tester);
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
     await tester.pump();
     expect(lineIn(tester, InterpretationPage.waitingKey), Lines.AI_1.text(Lang.en));
-    await next(tester, Turn(TurnKind.stoodOut));
+    await next(tester, stood());
     expect(find.byKey(InterpretationPage.looksRightKey), findsNothing);
     for (final d in n.dreams) {
       expect(find.widgetWithText(DreamBubble, d), findsOneWidget);
     }
-    expect(lineIn(tester, InterpretationPage.turnKey(0)), Lines.W1.text(Lang.en));
+    expect(find.descendant(of: find.byKey(InterpretationPage.turnKey(0)), matching: find.text('[q1]')), findsOneWidget);
+    // W1 no longer stands in front of the first round: the stood-out question is the round's own.
+    expect(find.text(Lines.W1.text(Lang.en)), findsNothing);
     expect(find.byKey(InterpretationPage.fieldKey), findsOneWidget);
     expect(find.text(Lines.W2.text(Lang.en)), findsOneWidget);
   });
 
-  testWidgets('an answer typed and sent: its bubble, AI·2, then the question', (tester) async {
+  testWidgets('an answer sent: its bubble, AI·2, the next round', (tester) async {
     await open(tester);
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, Turn(TurnKind.stoodOut));
+    await next(tester, stood());
     await tester.enterText(find.byKey(InterpretationPage.fieldKey), '[stood out]');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pump();
@@ -486,9 +491,9 @@ void main() {
     expect(lineIn(tester, InterpretationPage.waitingKey), Lines.AI_2.text(Lang.en));
     expect(find.descendant(of: find.byKey(InterpretationPage.answerKey(0)), matching: find.text('[stood out]')),
         findsOneWidget);
-    await next(tester, Turn(TurnKind.question, line: '[STAND-IN · question 1]'));
+    await next(tester, Turn(TurnKind.round, questions: ['[q2]']));
     expect(tester.widget<TextField>(find.byKey(InterpretationPage.fieldKey)).controller!.text, isEmpty);
-    expect(lineIn(tester, InterpretationPage.turnKey(1)), '[STAND-IN · question 1]');
+    expect(find.descendant(of: find.byKey(InterpretationPage.turnKey(1)), matching: find.text('[q2]')), findsOneWidget);
   });
 
   testWidgets('a round: acknowledgement, numbered questions, one answer', (tester) async {
@@ -534,13 +539,31 @@ void main() {
     expect(tester.getRect(find.byKey(InterpretationPage.turnKey(0))).bottom, lessThan(tester.getRect(find.byKey(InterpretationPage.answerKey(0))).top));
   });
 
-  testWidgets("the bridge's stand-in names its image", (tester) async {
+  // W3 and W4 retire from the screens (head's message 74): a stance or an asking turn, which a night begun
+  // before the rounds holds, shows no line of the register's.
+  for (final (kind, line) in [(TurnKind.stance, Lines.W3), (TurnKind.asking, Lines.W4)]) {
+    testWidgets('${kind.name} turn: ${line.handle} does not show', (tester) async {
+      await open(tester);
+      await mirror(tester);
+      await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+      await tester.pump();
+      await next(tester, Turn(kind));
+      expect(find.text(line.text(Lang.en)), findsNothing);
+      expect(find.byKey(InterpretationPage.turnKey(0)), findsNothing);
+    });
+  }
+
+  // Q63: the readings as the very first answer: no round shows, the page leaves for the readings.
+  testWidgets('readings as the first answer: no round, to the readings', (tester) async {
     await open(tester);
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, Turn(TurnKind.bridge, image: '[STAND-IN · image]'));
-    expect(lineIn(tester, InterpretationPage.turnKey(0)), Lines.W5(pointedImage: '[STAND-IN · image]').text(Lang.en));
+    await next(tester, null);
+    expect(find.byKey(InterpretationPage.turnKey(0)), findsNothing);
+    expect(find.byKey(InterpretationPage.fieldKey), findsNothing);
+    expect(lineIn(tester, InterpretationPage.waitingKey), Lines.AI_3.text(Lang.en));
+    expect(server.sent.last.$1, 'reading');
   });
 
   testWidgets('Interpret Now: what is typed kept, AI·3, then back, read', (tester) async {
@@ -548,7 +571,7 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, Turn(TurnKind.stoodOut));
+    await next(tester, stood());
     await tester.enterText(find.byKey(InterpretationPage.fieldKey), '[typed]');
     await tester.tap(find.byKey(InterpretationPage.nowKey));
     await tester.pump();
@@ -596,7 +619,7 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, Turn(TurnKind.stoodOut));
+    await next(tester, stood());
     await tester.tap(find.byKey(InterpretationPage.micKey));
     await tester.pump();
     await tester.pump();
@@ -624,7 +647,7 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, Turn(TurnKind.stoodOut));
+    await next(tester, stood());
     await tester.tap(find.byKey(InterpretationPage.micKey));
     await tester.pump();
     await tester.pump();
@@ -633,7 +656,7 @@ void main() {
     await tester.showKeyboard(find.byKey(InterpretationPage.fieldKey));
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
-    await next(tester, Turn(TurnKind.question, line: '[q]'));
+    await next(tester, Turn(TurnKind.round, questions: ['[q2]']));
     expect(mic.running, isFalse);
     expect(tester.widget<TextField>(find.byKey(InterpretationPage.fieldKey)).controller!.text, '');
     expect((await h.journal.night(n.id))!.opening!.turns.first.answer, '[spoken words]');
@@ -647,7 +670,7 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, Turn(TurnKind.stoodOut));
+    await next(tester, stood());
     await tester.tap(find.byKey(InterpretationPage.micKey));
     await tester.pump();
     await tester.pump();
@@ -675,7 +698,7 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, Turn(TurnKind.stoodOut));
+    await next(tester, stood());
     expect(find.byKey(InterpretationPage.micKey), findsNothing);
   });
 
@@ -687,7 +710,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, Turn(TurnKind.stoodOut));
+    await next(tester, stood());
     expect(tester.takeException(), isNull);
   });
 }

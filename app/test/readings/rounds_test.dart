@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:souldreams/journal/journal.dart';
 import 'package:souldreams/journal/journal_store.dart';
 import 'package:souldreams/journal/night.dart';
@@ -48,6 +49,8 @@ Close metClose({
 
 void main() {
   late List<Night> nights;
+  // The dates that return are written from the phone's own date data (journal/returning.dart).
+  setUpAll(() => initializeDateFormatting());
   setUp(() => nights = nightsFromFixtures());
   Night several() => nights.firstWhere((n) => n.dreams.length >= 3);
 
@@ -146,14 +149,22 @@ void main() {
         ((json['readings']! as List).first as Map)['dream'] = bad;
         expect(readFile(json), isNull, reason: '$bad');
       }
-      // Two questions, a response with no questions, more responses than answers.
+      // One to three questions stand (head's message 70); four or a blank one do not.
       json = copy();
       ((json['close']! as Map)['questions'] as List).removeLast();
+      expect(readFile(json), isNotNull);
+      json = copy();
+      ((json['close']! as Map)['questions'] as List).add('[c4]');
       expect(readFile(json), isNull);
+      json = copy();
+      ((json['close']! as Map)['questions'] as List)[0] = ' ';
+      expect(readFile(json), isNull);
+      // More responses than writes.
       json = copy();
       ((json['close']! as Map)['responses'] as List).add(Reflection('[p]', t0.add(const Duration(minutes: 40))).toJson());
       ((json['close']! as Map)['responses'] as List).add(Reflection('[q]', t0.add(const Duration(minutes: 41))).toJson());
       expect(readFile(json), isNull);
+      // Questions and responses are written together: one without the other is damage.
       json = copy();
       (json['close']! as Map).remove('responses');
       expect(readFile(json), isNull);
@@ -194,11 +205,15 @@ void main() {
 
     test('a close holds questions once met, responses with them', () {
       expect(() => Close(last: t0, questions: ['a', 'b', 'c']), throwsArgumentError);
-      expect(() => metClose(questions: ['a', 'b']), throwsArgumentError);
+      expect(metClose(questions: ['a']).questions, ['a']);
+      expect(metClose(questions: ['a', 'b']).questions, ['a', 'b']);
+      expect(() => metClose(questions: ['a', 'b', 'c', 'd']), throwsArgumentError);
       expect(() => metClose(questions: ['a', 'b', ' ']), throwsArgumentError);
-      expect(() => metClose(responses: [Reflection('[p]', t0)]), throwsArgumentError);
       final w = Write('[w]', t0.add(const Duration(minutes: 1)));
-      expect(() => metClose(writes: [w], responses: [Reflection('[p]', t0)]), throwsArgumentError);
+      // A response answers a write: never more of them than writes, with questions or without (head's message 72).
+      expect(() => metClose(responses: [Reflection('[p]', t0)]), throwsArgumentError);
+      expect(() => metClose(writes: [w], responses: [Reflection('[p]', t0), Reflection('[q]', t0)]), throwsArgumentError);
+      expect(metClose(writes: [w], responses: [Reflection('[p]', t0)]).responses.length, 1);
       expect(() => metClose(questions: ['a', 'b', 'c'], writes: [w], responses: [Reflection('[p]', t0), Reflection('[q]', t0)]), throwsArgumentError);
       expect(() => metClose(questions: ['a', 'b', 'c'], responses: [Reflection('[p]', t0)]), throwsArgumentError);
     });
@@ -253,7 +268,7 @@ void main() {
 
     Map<String, Object?> opening(Object? next) => {'next': next, 'usage': <Object>[]};
     Map<String, Object?> round(List<Map<String, Object?>> qs, {Object? ack}) =>
-        {'kind': 'round', 'line': null, 'image': null, 'questions': qs, 'acknowledgement': ack};
+        {'kind': 'round', 'questions': qs, 'acknowledgement': ack};
 
     test("/opening's round: its questions with their kinds, its acknowledgement or none", () async {
       server.reply = jsonEncode(opening(round([
@@ -287,16 +302,26 @@ void main() {
 
     Map<String, Object?> questionsAnswer(Object? q) => {'questions': q, 'usage': <Object>[]};
 
-    test('/questions: three questions, or none; nothing else', () async {
-      server.reply = jsonEncode(questionsAnswer(['[a]', '[b]', '[c]']));
-      expect(await postQuestions(server.url, beta, {'lang': 'en'}), ['[a]', '[b]', '[c]']);
+    test('/questions: one to three questions, or none, and grounding', () async {
+      Future<void> gives(Map<String, Object?> reply, List<String> questions, bool grounding) async {
+        server.reply = jsonEncode(reply);
+        final got = await postQuestions(server.url, beta, {'lang': 'en'});
+        expect(got!.questions, questions);
+        expect(got.grounding, grounding);
+      }
+
+      await gives(questionsAnswer(['[a]', '[b]', '[c]']), ['[a]', '[b]', '[c]'], false);
       expect(server.requests.single.path, '/questions');
+      await gives({...questionsAnswer(['[a]']), 'grounding': true}, ['[a]'], true);
+      await gives({...questionsAnswer(['[a]', '[b]']), 'grounding': false}, ['[a]', '[b]'], false);
       server.reply = jsonEncode(questionsAnswer(null));
       expect(await postQuestions(server.url, beta, {'lang': 'en'}), isNull);
-      for (final bad in [['[a]', '[b]'], ['[a]', '[b]', ' '], ['[a]', '[b]', 3], 'x']) {
+      for (final bad in [<String>[], ['[a]', '[b]', ' '], ['[a]', '[b]', 3], ['[a]', '[b]', '[c]', '[d]'], 'x']) {
         server.reply = jsonEncode(questionsAnswer(bad));
         await expectLater(() => postQuestions(server.url, beta, {'lang': 'en'}), throwsA(isA<ReadingFailure>()), reason: '$bad');
       }
+      server.reply = jsonEncode({...questionsAnswer(['[a]']), 'grounding': 'yes'});
+      await expectLater(() => postQuestions(server.url, beta, {'lang': 'en'}), throwsA(isA<ReadingFailure>()));
       server.reply = jsonEncode({...questionsAnswer(['[a]', '[b]', '[c]']), 'extra': 1});
       await expectLater(() => postQuestions(server.url, beta, {'lang': 'en'}), throwsA(isA<ReadingFailure>()));
     });
@@ -346,8 +371,8 @@ void main() {
       final back = returningFor(n, others);
       // "foxlike" is not the word; its spelling is the latest earlier night's; three dates at most, latest first.
       expect(returningJson(back), [
-        {'word': 'FOX', 'dates': ['2020-09-11', '2020-09-09', '2020-09-07']},
-        {'word': 'door', 'dates': ['2020-09-05']},
+        {'word': 'FOX', 'dates': ['11 september 2020', '9 september 2020', '7 september 2020']},
+        {'word': 'door', 'dates': ['5 september 2020']},
       ]);
     });
 
@@ -366,8 +391,8 @@ void main() {
       expect(returningFor(itself, [itself]), isEmpty);
       expect(returningFor(several(), [earlier(n, 'a', ['a fox'], 3)]), isEmpty);
       expect(openingRequest(n).containsKey('returning'), isFalse);
-      expect(openingRequest(n, [(word: 'fox', dates: ['2020-09-03'])])['returning'], [
-        {'word': 'fox', 'dates': ['2020-09-03']},
+      expect(openingRequest(n, [(word: 'fox', dates: ['3 september 2020'])])['returning'], [
+        {'word': 'fox', 'dates': ['3 september 2020']},
       ]);
     });
 
@@ -383,7 +408,7 @@ void main() {
         dreams: ['a fox again'],
       );
       expect(returningFor(n, [later]), isEmpty);
-      expect(returningFor(n, [later, earlier(n, 'a', ['a fox'], 3)]).single.dates, ['2020-09-03']);
+      expect(returningFor(n, [later, earlier(n, 'a', ['a fox'], 3)]).single.dates, ['3 september 2020']);
     });
 
     test('at most ten words return, each date once', () {
@@ -408,22 +433,57 @@ void main() {
           .withReadings([Reading(0, '[x]'), Reading(1, '[d]', kind: ReadingKind.decline)])
           .withOpening(Opening(state: images, turns: [Turn(TurnKind.round, questions: ['[q]'], answer: '[a]')]))
           .withClose(close);
-      final body = questionsRequest(n, [(word: 'fox', dates: ['2020-09-03'])])!;
+      final body = questionsRequest(n, [(word: 'fox', dates: ['3 september 2020'])])!;
       expect(body['readings'], [
         {'lens': 0, 'text': '[x]', 'kind': 'reading'},
       ]);
+      expect(body.containsKey('series'), isFalse);
+      expect(body['grounding_offered'], isFalse);
+      expect(body.containsKey('kept'), isFalse);
       expect(body['writes'], ['[a]', '[w]']);
       expect((body['turns']! as List).single, containsPair('answer', '[a]'));
       expect(body['reflection'], '[r1]');
       expect(body['returning'], [
-        {'word': 'fox', 'dates': ['2020-09-03']},
+        {'word': 'fox', 'dates': ['3 september 2020']},
       ]);
       expect(body['inventory'], ['fox', 'door']);
       expect(questionsRequest(several(), const []), isNull, reason: 'a night not read');
+      // Nothing written (the invitation passed): V follows the readings all the same (head's message 70).
       final silent = several().withReadings([Reading(0, '[x]')]).withClose(
-        Close(asked: [Asked(AskKind.response), Asked(AskKind.night), Asked(AskKind.waking)], met: true, last: t0),
+        Close(asked: [Asked(AskKind.response)], met: true, last: t0),
       );
-      expect(questionsRequest(silent, const []), isNull, reason: 'nothing the dreamer said: no request');
+      final none = questionsRequest(silent, const [])!;
+      expect(none['writes'], <String>[]);
+      expect(none['reflection'], isNull);
+      // A night whose readings are all declines has nothing to draw on.
+      final declines = several().withReadings([Reading(0, '[d]', kind: ReadingKind.decline)]).withClose(
+        Close(asked: [Asked(AskKind.response)], met: true, last: t0),
+      );
+      expect(questionsRequest(declines, const []), isNull);
+    });
+
+    test("the questions' request: concepts, offer so far, kept words", () {
+      final n = several()
+          .withReadings([Reading(0, '[x]', concepts: ['[k1]', '[k2]'])])
+          .withClose(Close(asked: [Asked(AskKind.response, answer: '[a]')], met: true, grounding: Grounding.offered, last: t0));
+      const kept = [
+        {'text': '[kept]', 'date': '3 December'},
+      ];
+      final body = questionsRequest(n, const [], kept: kept)!;
+      expect((body['readings']! as List).single, containsPair('concepts', ['[k1]', '[k2]']));
+      expect(body['grounding_offered'], isTrue);
+      expect(body['kept'], kept);
+    });
+
+    test('only round turns go in a request', () {
+      final opening = Opening(turns: [
+        Turn(TurnKind.round, questions: ['[q]'], kinds: ['figure'], acknowledgement: null, answer: '[a]'),
+        Turn(TurnKind.stance, line: '[old]', answer: '[b]'),
+      ]);
+      final sent = turnsOf(opening);
+      expect(sent, hasLength(1));
+      expect(sent.single['kind'], 'round');
+      expect(sent.single['answer'], '[a]');
     });
 
     test('a reflection request carries the questions a write answers, once asked', () {
@@ -435,7 +495,7 @@ void main() {
         metClose(questions: ['[c1]', '[c2]', '[c3]'], writes: [Write('[w]', t0.add(const Duration(minutes: 10)))]),
       );
       expect(reflectionRequest(asked)!['questions'], ['[c1]', '[c2]', '[c3]']);
-      // The server counts three at most (0 to 2 given): a close of three reflections still asks within it.
+      // No count of any kind goes with a read night's request: the responses so far, in order, and nothing else.
       final full = several().withReadings([Reading(0, '[x]')]).withClose(
         metClose(
           questions: ['[c1]', '[c2]', '[c3]'],
@@ -445,7 +505,9 @@ void main() {
           ],
         ),
       );
-      expect(reflectionRequest(full)!['given'], 2);
+      final body = reflectionRequest(full)!;
+      expect(body.containsKey('given'), isFalse);
+      expect(body['responses'], ['[r0]', '[r1]', '[r2]']);
     });
   });
 
@@ -583,7 +645,7 @@ void main() {
     });
   });
 
-  group('the close: three questions, a response to every answer after them', () {
+  group('the close: questions after the first response, then every write', () {
     late Journal journal;
     late DateTime clock;
     late List<Map<String, Object?>> bodies;
@@ -611,8 +673,8 @@ void main() {
         reflect: (body) async {
           bodies.add(jsonDecode(jsonEncode(body)) as Map<String, Object?>);
           return left
-              ? (text: null, quotes: const <Quote>[], usage: null, leftOut: true)
-              : (text: '[f${bodies.length}]', quotes: const <Quote>[], usage: null, leftOut: false);
+              ? (text: null, quotes: const <Quote>[], usage: null, leftOut: true, grounding: false)
+              : (text: '[f${bodies.length}]', quotes: const <Quote>[], usage: null, leftOut: false, grounding: false);
         },
         questions: questions,
         now: () => clock,
@@ -622,36 +684,35 @@ void main() {
       return s;
     }
 
-    Future<List<String>?> three(Night n, List<Returning> returning) async {
+    Future<QuestionsAnswer?> three(Night n, List<Returning> returning, List<Map<String, Object>> kept) async {
       asked.add(returning);
-      return ['[c1]', '[c2]', '[c3]'];
+      return (questions: ['[c1]', '[c2]', '[c3]'], grounding: false);
     }
 
     Future<void> meet(CloseSession s) async {
       await s.answer('[a]');
-      await s.next();
-      await s.next();
     }
 
     Future<Close> close() async => (await journal.night(nights[0].id))!.close!;
 
-    test('after the reflection the three questions are kept', () async {
+    test('after the first response the questions are kept', () async {
       final s = await open(questions: three);
       await meet(s);
       final c = await close();
       expect(c.questions, ['[c1]', '[c2]', '[c3]']);
       expect(c.reflections.length, 1);
       expect(bodies.length, 1);
-      expect(bodies.single.containsKey('questions'), isFalse, reason: 'the first reflection precedes them');
+      expect(bodies.single.containsKey('questions'), isFalse, reason: 'the first response precedes them');
     });
 
-    test('a source giving none, two or failing: the close has none', () async {
+    test('a source giving none, too many or failing: no questions', () async {
       for (final source in <QuestionSource?>[
         null,
-        (n, r) async => null,
-        (n, r) async => ['[a]', '[b]'],
-        (n, r) async => ['[a]', '[b]', ' '],
-        (n, r) async => throw StateError('x'),
+        (n, r, k) async => null,
+        (n, r, k) async => (questions: ['[a]', '[b]', ' '], grounding: false),
+        (n, r, k) async => (questions: ['[a]', '[b]', '[c]', '[d]'], grounding: false),
+        (n, r, k) async => (questions: <String>[], grounding: false),
+        (n, r, k) async => throw StateError('x'),
       ]) {
         final fresh = await JournalStore.open(MemoryJournalFiles());
         journal = Journal(fresh, zone: const FixedZone(1), random: Random(4), now: () => clock);
@@ -666,7 +727,21 @@ void main() {
       }
     });
 
-    test('every answer after them gets a response, no cap', () async {
+    test('one or two questions are kept as they come', () async {
+      for (final set in [['[a]'], ['[a]', '[b]']]) {
+        final fresh = await JournalStore.open(MemoryJournalFiles());
+        journal = Journal(fresh, zone: const FixedZone(1), random: Random(4), now: () => clock);
+        for (final n in nights) {
+          await fresh.save(n);
+        }
+        await journal.keepReadings(nights[0].id, [Reading(0, '[one]')], opening: Opening(), band: Band());
+        final s = await open(questions: (n, r, k) async => (questions: set, grounding: false));
+        await meet(s);
+        expect((await close()).questions, set);
+      }
+    });
+
+    test('every write after the first gets a response, no cap', () async {
       final s = await open(questions: three);
       await meet(s);
       for (var i = 1; i <= 6; i++) {
@@ -674,15 +749,15 @@ void main() {
         expect(await s.write('[w$i]'), isTrue);
         final c = await close();
         expect(c.writes.length, i);
-        expect(c.responses.length, i, reason: 'a response to answer $i');
-        expect(c.reflections.length, 1, reason: 'the three reflections are not spent');
+        expect(c.responses.length, i, reason: 'a response to write $i');
+        expect(c.reflections.length, 1, reason: 'the first response stands alone');
       }
       expect(bodies.length, 7);
-      // Each hand-over carries the three questions and only the writes not yet responded to.
+      // Each hand-over carries the questions and only the writes not yet responded to.
       expect([for (final b in bodies.skip(1)) b['from']], [1, 2, 3, 4, 5, 6]);
       expect(bodies.skip(1).every((b) => (b['questions']! as List).length == 3), isTrue);
-      // The server counts three at most (0 to 2 given).
-      expect(bodies.every((b) => (b['given']! as int) <= 2), isTrue);
+      // No count of any kind goes on the request.
+      expect(bodies.every((b) => !b.containsKey('given')), isTrue);
     });
 
     test('after Add to Journal or a lapse, a response comes', () async {
@@ -707,8 +782,8 @@ void main() {
           final out = first;
           first = false;
           return out
-              ? (text: null, quotes: const <Quote>[], usage: null, leftOut: true)
-              : (text: '[ok]', quotes: const <Quote>[], usage: null, leftOut: false);
+              ? (text: null, quotes: const <Quote>[], usage: null, leftOut: true, grounding: false)
+              : (text: '[ok]', quotes: const <Quote>[], usage: null, leftOut: false, grounding: false);
         },
         now: () => clock,
       );
@@ -724,10 +799,10 @@ void main() {
 
     test('questions never received are asked for once more', () async {
       var calls = 0;
-      Future<List<String>?> flaky(Night n, List<Returning> r) async {
+      Future<QuestionsAnswer?> flaky(Night n, List<Returning> r, List<Map<String, Object>> k) async {
         calls++;
         if (calls == 1) throw StateError('network');
-        return ['[c1]', '[c2]', '[c3]'];
+        return (questions: ['[c1]', '[c2]', '[c3]'], grounding: false);
       }
 
       final s = await open(questions: flaky);
@@ -744,7 +819,7 @@ void main() {
 
     test('the second try is the last', () async {
       var calls = 0;
-      Future<List<String>?> never(Night n, List<Returning> r) async {
+      Future<QuestionsAnswer?> never(Night n, List<Returning> r, List<Map<String, Object>> k) async {
         calls++;
         throw StateError('network');
       }
@@ -762,7 +837,7 @@ void main() {
 
     test('none from the server is an answer: not asked for again', () async {
       var calls = 0;
-      Future<List<String>?> none(Night n, List<Returning> r) async {
+      Future<QuestionsAnswer?> none(Night n, List<Returning> r, List<Map<String, Object>> k) async {
         calls++;
         return null;
       }
@@ -776,10 +851,10 @@ void main() {
 
     test('a kill mid-request leaves the mark: the next open asks', () async {
       var calls = 0;
-      final hung = Completer<List<String>?>();
-      Future<List<String>?> source(Night n, List<Returning> r) {
+      final hung = Completer<QuestionsAnswer?>();
+      Future<QuestionsAnswer?> source(Night n, List<Returning> r, List<Map<String, Object>> k) {
         calls++;
-        return calls == 1 ? hung.future : Future.value(['[c1]', '[c2]', '[c3]']);
+        return calls == 1 ? hung.future : Future.value((questions: ['[c1]', '[c2]', '[c3]'], grounding: false));
       }
 
       final s = await open(questions: source);
@@ -796,9 +871,9 @@ void main() {
 
     test('a night not met, or no source, is not asked', () async {
       var calls = 0;
-      Future<List<String>?> source(Night n, List<Returning> r) async {
+      Future<QuestionsAnswer?> source(Night n, List<Returning> r, List<Map<String, Object>> k) async {
         calls++;
-        return ['[c1]', '[c2]', '[c3]'];
+        return (questions: ['[c1]', '[c2]', '[c3]'], grounding: false);
       }
 
       await open(questions: source);

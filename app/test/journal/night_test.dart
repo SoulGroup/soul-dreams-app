@@ -349,7 +349,6 @@ void main() {
     expect((json['readings'] as List<Object?>).first, {'lens': 0, 'text': '[one]', 'kind': 'reading', 'why': '[why one]'});
     final back = decodeNight(encodeNight(n))!;
     expect(back, n);
-    expect(back.opening!.lines!.forTurn(TurnKind.stoodOut), '[w1]');
     expect(back.opening!.lines!.forAsk(AskKind.response), '[mp21]');
     expect(back.opening!.state, state);
     // Four readings with no arc among them, or a blank why-line, are not a night.
@@ -920,5 +919,79 @@ void main() {
             lang: n.lang,
             dreams: n.dreams),
         returnsNormally);
+  });
+  // Head's messages 73 and 75 (docs/workflow.md (c)): the opening now asks rounds and holds D's one line, and no
+  // stored night loses anything. The file's shape is unchanged: version 6, the six keys of the lines.
+  group('a night stored before the rounds, and one made after', () {
+    final earlierState = {'anchors': <Object?>[], 'markers': null, 'images': <Object?>[], 'judged': <Object?>[]};
+    final earlierLines = OpeningLines(w1: '[w1]', w3: '[w3]', w4: '[w4]', mp21: '[mp21]', mp22: '[mp22]', w17: '[w17]');
+    Night stored() => nightsFromFixtures().first.withOpening(Opening(
+      turns: [
+        Turn(TurnKind.stoodOut, line: '[w1]', answer: '[a]'),
+        Turn(TurnKind.question, line: '[q]', answer: '[b]'),
+        Turn(TurnKind.stance, line: '[w3]', answer: '[c]'),
+        Turn(TurnKind.asking, answer: '[d]'),
+        Turn(TurnKind.bridge, image: '[i]', answer: '[e]'),
+        Turn(TurnKind.round, questions: ['[q1]', '[q2]'], kinds: ['figure', 'bridge'], answer: '[f]'),
+      ],
+      lines: earlierLines,
+      state: earlierState,
+    ));
+
+    test('every turn, line and state key kept, counted', () {
+      final before = stored();
+      final json = (fields(before)['opening']! as Map<String, Object?>);
+      expect((json['turns']! as List<Object?>).length, 6);
+      expect((json['lines']! as Map<String, Object?>).values.whereType<String>().length, 6);
+      expect((json['state']! as Map<String, Object?>).keys.toSet(), earlierState.keys.toSet());
+      final after = decodeNight(encodeNight(before))!;
+      expect(after, before);
+      expect(fields(after)['opening'], json);
+      expect(after.opening!.retired, isTrue);
+      final lines = after.opening!.lines!;
+      expect([lines.w1, lines.w3, lines.w4, lines.mp21, lines.mp22, lines.w17], ['[w1]', '[w3]', '[w4]', '[mp21]', '[mp22]', '[w17]']);
+      expect(lines.forAsk(AskKind.night), '[mp22]');
+      expect(lines.forAsk(AskKind.waking), '[w17]');
+    });
+
+    test('a new night carries MP21 alone; six keys, five null', () {
+      final n = nightsFromFixtures().first.withOpening(Opening(lines: OpeningLines(mp21: '[mp21]')));
+      expect((fields(n)['opening']! as Map<String, Object?>)['lines'], {
+        'W1': null, 'W3': null, 'W4': null, 'MP21': '[mp21]', 'MP22': null, 'W17': null,
+      });
+      expect(decodeNight(encodeNight(n))!.opening!.lines, OpeningLines(mp21: '[mp21]'));
+      expect(OpeningLines.fromServer({'MP21': '[x]'}), OpeningLines(mp21: '[x]'));
+      expect(OpeningLines.fromServer({'MP21': null}), OpeningLines());
+      for (final bad in <Object?>[
+        {'W1': null, 'W3': null, 'W4': null, 'MP21': null, 'MP22': null, 'W17': null},
+        {'MP21': null, 'W17': null},
+        {'MP21': ''},
+        {'MP21': 3},
+        <String, Object?>{},
+        null,
+        'MP21',
+      ]) {
+        expect(OpeningLines.fromServer(bad), isNull, reason: '$bad');
+      }
+      // A stored file's lines are still the six keys, and only they.
+      expect(OpeningLines.fromJson({'MP21': '[x]'}), isNull);
+    });
+
+    test('the new question kinds are kept; an unknown one is damage', () {
+      final kinds = ['stood_out', 'session_asking', 'figure'];
+      final n = nightsFromFixtures().first.withOpening(Opening(
+        turns: [Turn(TurnKind.round, questions: ['[a]', '[b]', '[c]'], kinds: kinds, answer: '[x]')],
+      ));
+      expect(decodeNight(encodeNight(n))!.opening!.turns.single.kinds, kinds);
+      expect(() => Turn(TurnKind.round, questions: ['[a]'], kinds: ['press']), throwsArgumentError);
+      final good = fields(n);
+      final turn = ((good['opening']! as Map<String, Object?>)['turns']! as List<Object?>).single! as Map<String, Object?>;
+      Object? withKinds(List<String> k) => {
+        ...good,
+        'opening': {...(good['opening']! as Map<String, Object?>), 'turns': [{...turn, 'kinds': k}]},
+      };
+      expect(decodeNight(bytesOf(withKinds(['stood_out', 'session_asking', 'figure']) as Map<String, Object?>)), isNotNull);
+      expect(decodeNight(bytesOf(withKinds(['stood_out', 'session_asking', 'press']) as Map<String, Object?>)), isNull);
+    });
   });
 }

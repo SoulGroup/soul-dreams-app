@@ -2,6 +2,9 @@
 // and 66; steps.json's payload_never): a word of tonight's inventory found in an earlier night's dreams, as the
 // dreamer spelled it there, and the date or dates of those nights. The phone's own match, made when a request is
 // built; nothing about recurrence is stored (R11): delete a night and it no longer returns.
+import 'package:intl/intl.dart';
+
+import '../words/lines.g.dart' show Lang;
 import 'night.dart';
 
 /// A returning word as the dreamer spelled it on an earlier night, and the dates of the earlier nights that hold it.
@@ -34,13 +37,28 @@ String? _spelledIn(String word, String text) {
   return null;
 }
 
-String _day(Night n) =>
-    '${n.date.year.toString().padLeft(4, '0')}-${n.date.month.toString().padLeft(2, '0')}-${n.date.day.toString().padLeft(2, '0')}'; // not-dreamer-facing: a date as the server reads it
+/// [d] as people say it in [lang] (head's message 68): the day and the month's name as the phone's own date data
+/// gives it ("3 December", "3 december"), with the year after it only where it is not [thisYear], the year of the
+/// night being asked about. Letters, digits and single spaces, never an ISO date: that is what the server takes.
+String spokenDate(NightDate d, Lang lang, int thisYear) {
+  final said = DateFormat('d MMMM', lang.name).format(DateTime(d.year, d.month, d.day));
+  return d.year == thisYear ? said : '$said ${d.year}';
+}
 
 /// The words of [tonight]'s inventory (the images the opening's state kept) found in [others], never in tonight itself:
 /// each as spelled in the latest earlier night that holds it, with at most [maxReturningDates] dates, latest first;
-/// at most [maxReturning] words, in the inventory's order. Nothing of an earlier night but these.
+/// at most [maxReturning] words, in the inventory's order. Nothing of an earlier night but these. Each date is written
+/// as people say it in tonight's language ([spokenDate]); where the phone's date data for that language is not loaded
+/// (intl's LocaleDataException), none returns: a date is never sent in another form, and the opening goes on without.
 List<Returning> returningFor(Night tonight, Iterable<Night> others) {
+  try {
+    return _returningFor(tonight, others);
+  } on Exception {
+    return const [];
+  }
+}
+
+List<Returning> _returningFor(Night tonight, Iterable<Night> others) {
   final images = tonight.opening?.state?['images'];
   if (images is! List) return const [];
   final words = <String>[
@@ -59,7 +77,7 @@ List<Returning> returningFor(Night tonight, Iterable<Night> others) {
       final found = n.dreams.map((d) => _spelledIn(word, d)).whereType<String>().firstOrNull;
       if (found == null) continue;
       spelled ??= found;
-      final day = _day(n);
+      final day = spokenDate(n.date, tonight.lang, tonight.date.year);
       if (!dates.contains(day) && dates.length < maxReturningDates) dates.add(day);
     }
     if (spelled != null) out.add((word: spelled, dates: dates));

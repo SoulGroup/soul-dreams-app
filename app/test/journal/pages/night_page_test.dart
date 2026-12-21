@@ -1095,7 +1095,7 @@ void main() {
   testWidgets('no readings after Interpret Now: read, the close comes', (tester) async {
     final q = quick(const <Reading>[]);
     await open(tester, read: isRead, reader: q.reader, send: q.send, reflect: (_) async {
-      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false);
+      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false, grounding: false);
     });
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
@@ -1120,7 +1120,7 @@ void main() {
     final long = [for (final r in three) Reading(r.lens, '${r.text}\n[…]\n[…]')];
     final q = quick(long);
     await open(tester, key: 'long-dream-en', read: isRead, reader: q.reader, send: q.send, reflect: (_) async {
-      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false);
+      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false, grounding: false);
     });
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
@@ -1294,9 +1294,11 @@ void main() {
     );
     final q = quick();
     await open(tester, read: isRead, readings: three, opening: opening, close: close, reader: q.reader, send: q.send, reflect: (_) async {
-      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false);
+      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false, grounding: false);
     });
     await tall(tester);
+    // A stored stance turn has no line now (W3 and W4 are retired): no blank line stands for it, its answer does.
+    expect(find.byKey(NightPage.turnKey(2)), findsNothing);
     final order = <Finder>[
       find.text('[stood out]'),
       find.text('[answer one]'),

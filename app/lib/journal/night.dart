@@ -74,18 +74,27 @@ const _markKeys = {'reading', 'start', 'end'};
 const _beforeKeys = {'writes', 'reflections'};
 const _openKeys = {'mirror', 'built', 'turns', 'now', 'lines', 'state'};
 const _linesKeys = {'W1', 'W3', 'W4', 'MP21', 'MP22', 'W17'};
+const _serverLinesKeys = {'MP21'};
 const _turnKeys = {'kind', 'line', 'image', 'answer'};
 // A round's turn also holds its questions (the night's new shape; a file's other turns do not).
 const _roundKeys = {..._turnKeys, 'questions'};
 const _roundOptional = {'kinds', 'acknowledgement'};
 /// The kinds a round's question may have (E's output): kept so each answer is kept as what it is.
 const questionKinds = {
-  'figure', 'feeling', 'detail', 'image', 'follow_up', 'returning', 'stance', 'asking', 'bridge', 'danger_room',
+  'stood_out', 'figure', 'feeling', 'detail', 'image', 'follow_up', 'returning', 'stance', 'session_asking', 'asking',
+  'bridge', 'danger_room',
 };
-// A reading may name its dream; a close may hold its reflective questions and the responses to the answers.
-const _dreamedKeys = {..._whyKeys, 'dream'};
+
+/// The keys the server's opening state holds today (server/src/opening-live.ts, STATE_KEYS). The phone does not read
+/// the state's content; it only keeps it whole and sends it back, and it knows a state of another set of keys is one
+/// the server now refuses (head's message 75: a night begun under the old turn kinds restarts at its mirror).
+const openingStateKeys = {'chosen', 'images', 'judged', 'shape', 'stop'};
+// A close may hold its reflective questions and the responses to the answers (each response answers one write; the
+// two keys come together), where the plain possibility was offered or its absence was recorded (one optional key), and
+// how many times the questions were asked for.
 const _questionedKeys = {..._closedKeys, 'questions', 'responses'};
 const _triedKey = 'questionsTries';
+const _groundingKey = 'grounding';
 
 /// How many times the close's questions may be asked for: once when the close is met, once more on a later open
 /// when the first never came back (D206).
@@ -163,11 +172,13 @@ enum ReadingKind { reading, arc, decline }
 /// words, its [kind], and (from version 6, D183) its why-line, which W12
 /// heads, or null where it has none (a stand-in; a decline with no paragraph).
 final class Reading {
-  Reading(this.lens, this.text, {this.kind = ReadingKind.reading, this.why, this.dream}) {
+  Reading(this.lens, this.text, {this.kind = ReadingKind.reading, this.why, this.dream, List<String> concepts = const []})
+      : concepts = List.unmodifiable(concepts) {
     if (lens < 0) throw ArgumentError('lens');
     if (dream != null && dream! < 0) throw ArgumentError('dream');
     if (text.isEmpty) throw ArgumentError('text');
     if (why != null && why!.trim().isEmpty) throw ArgumentError('why');
+    if (concepts.any(_blank)) throw ArgumentError('concepts');
   }
 
   final int lens;
@@ -179,6 +190,10 @@ final class Reading {
   /// (an arc, an older night's reading). A one-dream night shows none whatever it holds.
   final int? dream;
 
+  /// The names of the concepts the reading listed (head's message 73): hidden, never shown, kept with the reading only
+  /// to be sent back to V's and U-read's floors; none on a night read before they came and on a stand-in's reading.
+  final List<String> concepts;
+
   @override
   bool operator ==(Object other) =>
       other is Reading &&
@@ -186,10 +201,11 @@ final class Reading {
       other.text == text &&
       other.kind == kind &&
       other.why == why &&
-      other.dream == dream;
+      other.dream == dream &&
+      listEquals(other.concepts, concepts);
 
   @override
-  int get hashCode => Object.hash(lens, text, kind, why, dream);
+  int get hashCode => Object.hash(lens, text, kind, why, dream, Object.hashAll(concepts));
 }
 
 // At most one arc, and it is last (D171); at most three readings besides it.
@@ -199,10 +215,12 @@ bool _arcLast(List<Reading> readings) {
   return (arc == -1 || arc == readings.length - 1) && others <= maxReadings;
 }
 
-/// The six lines D composed for a night (the orchestration, D182, D183),
-/// each null where its register stand-in shows: the stood-out line, the
-/// stance, the asking (W1, W3, W4), and the close's three invitations
-/// (MP·21, MP·22, W17). Kept in the opening as they came with the mirror.
+/// The line D composes for a night (head's messages 70 to 73): MP·21 alone,
+/// null where its register stand-in shows. Kept in the opening as it came
+/// with the mirror. A night opened before then holds six (W1, W3, W4, MP·21,
+/// MP·22, W17): those five others are kept as stored, so the file reads and
+/// writes back whole, but a new night never gets one and nothing shows W1, W3
+/// or W4 any more.
 final class OpeningLines {
   OpeningLines({this.w1, this.w3, this.w4, this.mp21, this.mp22, this.w17}) {
     for (final l in [w1, w3, w4, mp21, mp22, w17]) {
@@ -210,20 +228,13 @@ final class OpeningLines {
     }
   }
 
+  /// Only a stored night's: kept as it was written, never composed or shown for a new one.
   final String? w1;
   final String? w3;
   final String? w4;
   final String? mp21;
   final String? mp22;
   final String? w17;
-
-  /// The line for a turn of [kind], where D composes one.
-  String? forTurn(TurnKind kind) => switch (kind) {
-        TurnKind.stoodOut => w1,
-        TurnKind.stance => w3,
-        TurnKind.asking => w4,
-        _ => null,
-      };
 
   /// The line for the close's invitation [kind].
   String? forAsk(AskKind kind) => switch (kind) {
@@ -234,7 +245,20 @@ final class OpeningLines {
 
   Map<String, Object?> toJson() => {'W1': w1, 'W3': w3, 'W4': w4, 'MP21': mp21, 'MP22': mp22, 'W17': w17};
 
-  /// The lines in [x], six keys, each a line or null; null when it is not that.
+  /// The lines as our server's mirror answer gives them (D's output): the one key MP21, a line or null; null when it
+  /// is not that. Never the six of an earlier night.
+  static OpeningLines? fromServer(Object? x) {
+    if (x is! Map<String, Object?> || !setEquals(x.keys.toSet(), _serverLinesKeys)) return null;
+    final line = x['MP21'];
+    if (line != null && line is! String) return null;
+    try {
+      return OpeningLines(mp21: line as String?);
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  /// The lines in [x] as a file holds them, six keys, each a line or null; null when it is not that.
   static OpeningLines? fromJson(Object? x) {
     if (x is! Map<String, Object?> || !setEquals(x.keys.toSet(), _linesKeys)) return null;
     if (x.values.any((v) => v != null && v is! String)) return null;
@@ -333,8 +357,10 @@ final class ModelUsage {
   int get hashCode => Object.hashAll(toJson().values);
 }
 
-/// What the opening asks, in its order (O12; main-path.md, The Opening):
-/// what stood out, a question, the stance, the asking, the bridge.
+/// What the opening asks (head's message 73): a [round]. The other five are the
+/// kinds of turn a night begun before then holds (what stood out, a question,
+/// the stance, the asking, the bridge): they are read from a stored night and
+/// shown in a read one, but never asked, kept or sent again.
 enum TurnKind { stoodOut, question, stance, asking, bridge, round }
 
 bool _blank(String text) => text.trim().isEmpty;
@@ -470,6 +496,14 @@ final class Opening {
 
   /// Whether the last turn asked waits for its answer.
   bool get waiting => turns.isNotEmpty && turns.last.answer == null;
+
+  /// Whether this opening was begun under the retired turn kinds or the retired state (head's message 75): a turn
+  /// that is not a round, or a state whose keys are not the ones the server now holds ([openingStateKeys]). Our
+  /// server refuses such a state, so the phone never sends it: the opening restarts at its mirror. Only the keys of
+  /// the state are looked at, never what they hold.
+  bool get retired =>
+      turns.any((t) => t.kind != TurnKind.round) ||
+      (state != null && !setEquals(state!.keys.toSet(), openingStateKeys));
 
   Map<String, Object?> toJson() => {
     'mirror': mirror,
@@ -696,12 +730,17 @@ bool _marksFit(List<Mark> marks, List<Reading> readings) => marks.every((m) =>
     readings[m.reading].kind != ReadingKind.decline &&
     m.end <= readings[m.reading].text.length);
 
-/// A read night's close (D171; close-spec §2). [asked]: the invitations
-/// asked, in their order, each once; [met] once the dreamer has passed the
-/// last; [writes]: the space's, only once met; [reflections]: at most three,
-/// none before a response (an answer to the first two, or a write);
-/// [marks]; [added]: when Add to Journal was tapped, only once the waking
-/// invitation is asked; [last]: the dreamer's last action in the session.
+/// Whether the plain possibility (that a dream comes from the dreamer's waking life) was offered on a read night
+/// (steps.json, grounding_program): [offered] once a turn of U-read or V came back marked, [absent] where the night's
+/// close ended with none marked: the record and nothing more.
+enum Grounding { offered, absent }
+
+/// A read night's close (D171; close-spec §2; head's messages 70 to 72). [asked]: the invitations asked, in their
+/// order, each once (a new night's is MP·21 alone; a night closed before holds up to three); [met] once the dreamer has
+/// answered the invitation or passed it; [writes]: what the dreamer wrote after it, only once met (the invitation's
+/// answer is their first write); [reflections]: the app's response to the first write (up to three on a night closed
+/// before); [responses]: every later response, none of it counted; [marks]; [added]: when Add to Journal was tapped;
+/// [last]: the dreamer's last action in the session; [grounding]: see [Grounding].
 final class Close {
   Close({
     List<Asked> asked = const [],
@@ -714,6 +753,7 @@ final class Close {
     List<String> questions = const [],
     List<Reflection> responses = const [],
     this.questionsTries = 0,
+    this.grounding,
   })  : asked = List.unmodifiable(asked),
         writes = List.unmodifiable(writes),
         reflections = List.unmodifiable(reflections),
@@ -724,23 +764,21 @@ final class Close {
     for (final (i, a) in asked.indexed) {
       if (a.kind != AskKind.values[i]) throw ArgumentError('asked');
     }
-    final all = asked.length == AskKind.values.length;
-    if (met && !all) throw ArgumentError('met');
+    if (met && asked.isEmpty) throw ArgumentError('met');
     if (writes.isNotEmpty && !met || !_inTime(writes)) throw ArgumentError('writes');
     final responded = writes.isNotEmpty || asked.any((a) => a.kind != AskKind.waking && a.answer != null);
     if (reflections.length > maxReflections || reflections.isNotEmpty && !responded) {
       throw ArgumentError('reflections');
     }
-    if (added != null && (!all || !added!.isUtc)) throw ArgumentError('added');
+    if (added != null && (asked.isEmpty || !added!.isUtc)) throw ArgumentError('added');
+    if (grounding != null && asked.isEmpty) throw ArgumentError('grounding');
     if (!last.isUtc) throw ArgumentError('last');
     // The three reflective questions come once the close is met; each answer after them gets a response, none counted
     // among the three reflections (head's messages 65 and 65a).
-    if (questions.isNotEmpty && (questions.length != maxRound || !met || questions.any(_blank))) {
+    if (questions.isNotEmpty && (questions.length > maxRound || !met || questions.any(_blank))) {
       throw ArgumentError('questions');
     }
-    if (responses.isNotEmpty && (questions.isEmpty || responses.length > writes.length)) {
-      throw ArgumentError('responses');
-    }
+    if (responses.length > writes.length) throw ArgumentError('responses');
     if (questionsTries < 0 || questionsTries > maxQuestionsTries || questionsTries > 0 && !met) {
       throw ArgumentError('questionsTries');
     }
@@ -758,8 +796,11 @@ final class Close {
   /// without them); in order, numbered 1, 2, 3 where shown.
   final List<String> questions;
 
-  /// The responses to the answers given after the questions: no cap, not among [reflections].
+  /// The responses to every write after the first: no cap and no count, not among [reflections].
   final List<Reflection> responses;
+
+  /// Whether the plain possibility was offered, or the close ended without it; null until either.
+  final Grounding? grounding;
 
   /// How many times the questions were asked for, kept before the request goes so that a kill is counted (D206); 2
   /// also where the server answered with none. 0 where they were never asked for.
@@ -773,9 +814,10 @@ final class Close {
         'marks': [for (final m in marks) m.toJson()],
         'added': _iso(added),
         'last': last.toIso8601String(),
-        if (questions.isNotEmpty) 'questions': questions,
-        if (questions.isNotEmpty) 'responses': [for (final r in responses) r.toJson()],
+        if (questions.isNotEmpty || responses.isNotEmpty) 'questions': questions,
+        if (questions.isNotEmpty || responses.isNotEmpty) 'responses': [for (final r in responses) r.toJson()],
         if (questionsTries > 0) _triedKey: questionsTries,
+        if (grounding != null) _groundingKey: grounding!.name,
       };
 
   @override
@@ -790,11 +832,12 @@ final class Close {
       other.last == last &&
       listEquals(other.questions, questions) &&
       listEquals(other.responses, responses) &&
-      other.questionsTries == questionsTries;
+      other.questionsTries == questionsTries &&
+      other.grounding == grounding;
 
   @override
   int get hashCode => Object.hash(Object.hashAll(asked), met, Object.hashAll(writes), Object.hashAll(reflections),
-      Object.hashAll(marks), added, last, Object.hashAll(questions), Object.hashAll(responses), questionsTries);
+      Object.hashAll(marks), added, last, Object.hashAll(questions), Object.hashAll(responses), questionsTries, grounding);
 }
 
 /// What was written in a night's space before it was read, and the
@@ -1075,7 +1118,14 @@ Uint8List encodeNight(Night n) => utf8.encode(jsonEncode({
         null => null,
         final readings => [
           for (final r in readings)
-            {'lens': r.lens, 'text': r.text, 'kind': r.kind.name, 'why': r.why, if (r.dream != null) 'dream': r.dream},
+            {
+              'lens': r.lens,
+              'text': r.text,
+              'kind': r.kind.name,
+              'why': r.why,
+              if (r.dream != null) 'dream': r.dream,
+              if (r.concepts.isNotEmpty) 'concepts': r.concepts,
+            },
         ],
       },
       'usage': n.usage?.map((u) => u.toJson()).toList(),
@@ -1109,18 +1159,29 @@ Dream? _dreamOf(Object? x, int version) {
   final keys = version >= formatVersion ? _whyKeys : (version == _fifthVersion ? _kindKeys : _readingKeys);
   final readings = <Reading>[];
   for (final r in x) {
-    // A version-6 reading may also name its dream.
+    // A version-6 reading may also name its dream and the concepts it listed (each its own optional key).
     final named = version >= formatVersion && r is Map<String, Object?> && r.containsKey('dream');
-    if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), named ? _dreamedKeys : keys)) return null;
+    final listed = version >= formatVersion && r is Map<String, Object?> && r.containsKey('concepts');
+    if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), {...keys, if (named) 'dream', if (listed) 'concepts'})) {
+      return null;
+    }
     final lens = r['lens'];
     final text = r['text'];
     final why = r['why'];
     final dream = r['dream'];
+    final concepts = r['concepts'];
     if (named && (dream is! int || dream < 0)) return null;
+    if (listed && (concepts is! List<Object?> || concepts.isEmpty || concepts.any((c) => c is! String || _blank(c)))) {
+      return null;
+    }
     final kind = version >= _fifthVersion ? ReadingKind.values.where((k) => k.name == r['kind']).firstOrNull : ReadingKind.reading;
     if (lens is! int || lens < 0 || text is! String || text.isEmpty) return null;
     if (kind == null || (why != null && (why is! String || why.trim().isEmpty))) return null;
-    readings.add(Reading(lens, text, kind: kind, why: why as String?, dream: named ? dream as int : null));
+    readings.add(Reading(lens, text,
+        kind: kind,
+        why: why as String?,
+        dream: named ? dream as int : null,
+        concepts: listed ? (concepts as List<Object?>).cast<String>() : const []));
   }
   return _arcLast(readings) ? (readings,) : null;
 }
@@ -1226,9 +1287,10 @@ Mark? _markOf(Object? x) {
 (Close?,)? _closeOf(Object? x, List<Reading>? readings) {
   if (x == null) return (null,);
   if (readings == null) return null;
-  final questioned = x is Map<String, Object?> && x.containsKey('questions');
+  final questioned = x is Map<String, Object?> && (x.containsKey('questions') || x.containsKey('responses'));
   final tried = x is Map<String, Object?> && x.containsKey(_triedKey);
-  if (_exactly(x, {...(questioned ? _questionedKeys : _closedKeys), if (tried) _triedKey})
+  final grounded = x is Map<String, Object?> && x.containsKey(_groundingKey);
+  if (_exactly(x, {...(questioned ? _questionedKeys : _closedKeys), if (tried) _triedKey, if (grounded) _groundingKey})
       case {
         'asked': final Object? a,
         'met': final bool met,
@@ -1244,6 +1306,8 @@ Mark? _markOf(Object? x) {
     if (rs == null) return null;
     final tries = tried ? x[_triedKey] : 0;
     if (tries is! int || tried && tries < 1) return null;
+    final shown = grounded ? Grounding.values.where((g) => g.name == x[_groundingKey]).firstOrNull : null;
+    if (grounded && shown == null) return null;
     final asked = _listOf(a, _askedOf);
     final writes = _listOf(w, _writeOf);
     final reflections = _listOf(r, _reflectionOf);
@@ -1255,7 +1319,7 @@ Mark? _markOf(Object? x) {
     if (!_marksFit(marks, readings)) return null;
     final close = _made(() => Close(
         asked: asked, met: met, writes: writes, reflections: reflections, marks: marks, added: addedAt, last: lastAt,
-        questions: qs.cast<String>(), responses: rs, questionsTries: tries));
+        questions: qs.cast<String>(), responses: rs, questionsTries: tries, grounding: shown));
     return close == null ? null : (close,);
   }
   return null;

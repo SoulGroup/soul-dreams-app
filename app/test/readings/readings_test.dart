@@ -10,6 +10,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:souldreams/core/hosts.dart';
 import 'package:souldreams/core/safe_log.dart';
 import 'package:souldreams/journal/journal.dart';
@@ -20,6 +21,7 @@ import 'package:souldreams/readings/readings.dart';
 import 'package:souldreams/settings/consents.dart';
 import 'package:souldreams/settings/settings.dart';
 import 'package:souldreams/settings/settings_controller.dart';
+import 'package:souldreams/words/lines.g.dart' show Lang;
 
 import '../fixtures.dart';
 import '../journal/memory_journal_files.dart';
@@ -77,6 +79,8 @@ const band = {'press': '[press]', 'series': {'lens': 1, 'text': '[series]'}};
 const call = {'step': 'readings', 'model': 'stand-in', 'input': 40, 'output': 9, 'cacheRead': 30, 'cacheWrite': 0, 'cost': 290};
 
 void main() {
+  setUpAll(() => initializeDateFormatting());
+
   final beta = 'Ab0' * 16;
   final readings = [Reading(0, '[one]'), Reading(2, '[two]')];
   final usage = [ModelUsage.fromJson(call)!];
@@ -228,6 +232,50 @@ void main() {
       expect(a.readings, [Reading(1, '[x]')]);
     });
 
+    // Head's message 73: a reading names the concepts it listed (hidden); the phone keeps them to send them back.
+    test('a reading keeps its concepts and its dream', () async {
+      final server = await FakeServer.start();
+      addTearDown(server.stop);
+      server.reply = jsonEncode({
+        'readings': [
+          {'lens': 0, 'text': '[a]', 'kind': 'reading', 'why': null, 'dream': 1, 'concepts': ['[k1]', '[k2]']},
+          {'lens': 2, 'text': '[b]', 'kind': 'reading', 'why': null, 'concepts': ['[k3]']},
+          {'lens': 1, 'text': '[c]', 'kind': 'decline', 'why': null},
+        ],
+        'band': {'press': null, 'series': null},
+        'usage': [],
+      });
+      final got = await postReading(server.url, beta, {});
+      expect(got.readings, [
+        Reading(0, '[a]', dream: 1, concepts: ['[k1]', '[k2]']),
+        Reading(2, '[b]', concepts: ['[k3]']),
+        Reading(1, '[c]', kind: ReadingKind.decline),
+      ]);
+      expect(got.readings[0].concepts, ['[k1]', '[k2]']);
+      expect(got.readings[2].concepts, isEmpty);
+    });
+
+    test('bad concepts, or an arc, are no answer: -1', () async {
+      final server = await FakeServer.start();
+      addTearDown(server.stop);
+      Map<String, Object?> reading(Map<String, Object?> more) =>
+          {'lens': 0, 'text': '[a]', 'kind': 'reading', 'why': null, ...more};
+      for (final readings in [
+        [reading({'concepts': '[k]'})],
+        [reading({'concepts': [7]})],
+        [reading({'concepts': ['']})],
+        [reading({'concepts': [' ']})],
+        [reading({'concepts': null})],
+        // The arc left the server's kinds (message 73): a reading, or a decline.
+        [reading({}), reading({'kind': 'arc'})],
+        [reading({'kind': 'arc'})],
+        [reading({'kind': 'other'})],
+      ]) {
+        server.reply = jsonEncode({'readings': readings, 'band': {'press': null, 'series': null}, 'usage': []});
+        expect(await failure(postReading(server.url, beta, {})), -1, reason: '$readings');
+      }
+    });
+
     test("Dev's own: our server, with a well-shaped beta key", () async {
       final server = await FakeServer.start();
       addTearDown(server.stop);
@@ -241,7 +289,7 @@ void main() {
     });
   });
 
-  group('Life Context (D134)', () {
+  group('Life Context (D134; head\'s messages 72 and 73)', () {
     late DateTime now;
     final passages = [for (final n in inventedNights()) ...n.waking];
 
@@ -261,55 +309,80 @@ void main() {
       return (journal, settings, LifeContext(journal, settings), nights);
     }
 
-    test('On: the Recent list, in its order, word for word', () async {
+    test('On: kept words of other nights, each with a day', () async {
       final (_, _, life, nights) = await open();
       await life.capture(nights.first.id, passages.first.text);
       await life.capture(nights[1].id, passages[1].text);
-      final recent = [for (final k in await life.recent()) k.text];
-      expect(recent.toSet(), {...passages.first.sentences, ...passages[1].sentences});
-      expect(await keptFor(life), recent);
+      final words = await life.words(tonight: nights.first.id, lang: Lang.en);
+      expect(words, [for (final s in passages[1].sentences) {'text': s, 'date': '22 November'}]);
     });
 
-    test('On with nothing kept: an empty list, still sent', () async {
-      final (_, _, life, _) = await open();
-      expect(await keptFor(life), <String>[]);
+    test("tonight's own night is never among them", () async {
+      final (_, _, life, nights) = await open();
+      await life.capture(nights.first.id, passages.first.text);
+      expect(await life.words(tonight: nights.first.id, lang: Lang.en), isEmpty);
+      expect(await life.words(tonight: nights[1].id, lang: Lang.en), isNotEmpty);
+    });
+
+    test('On with nothing kept: none', () async {
+      final (_, _, life, nights) = await open();
+      expect(await life.words(tonight: nights.first.id, lang: Lang.en), isEmpty);
     });
 
     test('Off: nothing kept is sent, and it comes back On', () async {
       final (_, settings, life, nights) = await open();
       await life.capture(nights.first.id, passages.first.text);
       await settings.answer(Consent.lifeContext, false);
-      expect(await keptFor(life), isNull);
+      expect(await life.words(tonight: nights[1].id, lang: Lang.en), isEmpty);
       await settings.answer(Consent.lifeContext, true);
-      expect(await keptFor(life), passages.first.sentences);
+      expect(await life.words(tonight: nights[1].id, lang: Lang.en), hasLength(passages.first.sentences.length));
     });
 
     test('Off while the kept sentences are read: nothing is sent', () async {
       final (_, settings, life, nights) = await open();
       await life.capture(nights.first.id, passages.first.text);
-      final asked = keptFor(life);
+      final asked = life.words(tonight: nights[1].id, lang: Lang.en);
       final off = settings.answer(Consent.lifeContext, false);
-      expect(await asked, isNull);
+      expect(await asked, isEmpty);
       await off;
     });
 
-    test('no Life Context: nothing kept is sent', () async {
-      expect(await keptFor(null), isNull);
+    test("the request carries `kept`, or no key at all", () async {
+      final (_, _, _, nights) = await open();
+      const words = [
+        {'text': '[kept]', 'date': '3 December'},
+      ];
+      expect(requestOf(nights[1]).containsKey('kept'), isFalse);
+      expect(requestOf(nights[1], kept: const []).containsKey('kept'), isFalse);
+      expect(requestOf(nights[1], kept: words)['kept'], words);
     });
 
-    test("the Reader never sends Life Context's kept lines", () async {
+    test('the Reader gives kept words only while On, tonight left out', () async {
       final (_, settings, life, nights) = await open();
       await life.capture(nights.first.id, passages.first.text);
       final sent = <Map<String, Object?>>[];
       final reader = Reader((body) async {
         sent.add(body);
         return answer;
-      });
+      }, kept: (night, lang) => life.words(tonight: night, lang: lang));
       same(await reader.read(nights[1]), answer);
+      await reader.read(nights.first);
       await settings.answer(Consent.lifeContext, false);
       await reader.read(nights[1]);
-      expect(sent, [requestOf(nights[1]), requestOf(nights[1])]);
-      expect(sent.any((b) => b.containsKey('kept')), isFalse);
+      expect(sent[0]['kept'], [for (final s in passages.first.sentences) {'text': s, 'date': '22 November'}]);
+      expect(sent[1].containsKey('kept'), isFalse);
+      expect(sent[2].containsKey('kept'), isFalse);
+      expect(sent[2], requestOf(nights[1]));
+    });
+
+    test('a Reader with no source sends no kept words', () async {
+      final (_, _, _, nights) = await open();
+      final sent = <Map<String, Object?>>[];
+      await Reader((body) async {
+        sent.add(body);
+        return answer;
+      }).read(nights[1]);
+      expect(sent.single.containsKey('kept'), isFalse);
     });
   });
 

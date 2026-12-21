@@ -183,10 +183,12 @@ void main() {
     expect(passed.asked.every((a) => a.answer == null), isTrue);
   });
 
-  test('met needs all three asked', () {
-    final two = [Asked(AskKind.response), Asked(AskKind.night)];
-    expect(() => Close(asked: two, met: true, last: at(0)), refused('met'));
+  // Head's message 72: the close is one invitation; a night closed under three still reads.
+  test('met needs the invitation asked, and no more', () {
     expect(() => Close(met: true, last: at(0)), refused('met'));
+    expect(Close(asked: [Asked(AskKind.response)], met: true, last: at(0)).met, isTrue);
+    final two = [Asked(AskKind.response), Asked(AskKind.night)];
+    expect(Close(asked: two, met: true, last: at(0)).met, isTrue);
     expect(Close(asked: [...two, Asked(AskKind.waking)], met: true, last: at(0)).met, isTrue);
   });
 
@@ -245,10 +247,9 @@ void main() {
     ]);
   });
 
-  test('added only once waking is asked; all times in UTC', () {
-    expect(() => Close(asked: [Asked(AskKind.response), Asked(AskKind.night)], added: at(1), last: at(1)),
-        refused('added'));
-    final asked = [Asked(AskKind.response), Asked(AskKind.night), Asked(AskKind.waking)];
+  test('added once the invitation is asked; all times in UTC', () {
+    expect(() => Close(added: at(1), last: at(1)), refused('added'));
+    final asked = [Asked(AskKind.response)];
     expect(Close(asked: asked, added: at(1), last: at(1)).added, at(1));
     expect(() => Close(asked: asked, added: DateTime(2026), last: at(1)), refused('added'));
     expect(() => Close(last: DateTime(2026)), refused('last'));
@@ -318,7 +319,7 @@ void main() {
       (j) => (j['close']! as Map)['added'] = 7,
       // What was asked.
       (j) => (j['close']! as Map)['asked'] = '[x]',
-      (j) => ((j['close']! as Map)['asked'] as List).removeLast(),
+      (j) => (j['close']! as Map)['asked'] = <Object?>[],
       (j) => ((j['close']! as Map)['asked'] as List).add({'kind': 'waking', 'line': null, 'answer': null}),
       (j) => ((j['close']! as Map)['asked'] as List)[0] = {'kind': 'night', 'line': null, 'answer': null},
       (j) => ((j['close']! as Map)['asked'] as List)[0]['kind'] = 'stoodOut',
@@ -381,12 +382,13 @@ void main() {
       (j) => (j['close']! as Map)['marks'] = [{'reading': 0, 'start': 0}],
       (j) => (j['close']! as Map)['marks'] = [{'reading': 0, 'start': 0, 'end': 1, 'extra': 1}],
       (j) => (j['close']! as Map)['marks'] = ['[m]'],
-      // Added only once waking is asked.
+      // Added only once the invitation is asked.
       (j) {
         final c = j['close']! as Map;
-        (c['asked'] as List).removeLast();
+        c['asked'] = <Object?>[];
         c['met'] = false;
         c['writes'] = <Object?>[];
+        c['reflections'] = <Object?>[];
       },
       // Before.
       (j) => j['before'] = '[x]',
@@ -408,6 +410,101 @@ void main() {
       expect(decodeNight(bytesOf(json)), isNull, reason: 'case $i');
     }
     expect(decodeNight(bytesOf(good)), whole());
+  });
+
+  // The close's later responses (head's message 72): every one kept, no cap and no count, with or without questions.
+  test('responses stand without questions, in any number', () {
+    final asked = [Asked(AskKind.response, answer: '[r]')];
+    final writes = [for (var i = 0; i < 12; i++) Write('[w$i]', at(i))];
+    final responses = [for (var i = 0; i < 12; i++) Reflection('[g$i]', at(i, ))];
+    final c = Close(asked: asked, met: true, writes: writes, reflections: [Reflection('[f]', at(0))],
+        responses: responses, last: at(13));
+    expect(c.responses, hasLength(12));
+    final n = nightsFromFixtures().first.withReadings(readings).withClose(c);
+    final json = (fields(n)['close']! as Map);
+    expect(json['questions'], <Object?>[]);
+    expect((json['responses'] as List), hasLength(12));
+    expect(decodeNight(encodeNight(n)), n);
+    // Never more responses than writes.
+    expect(() => Close(asked: asked, met: true, writes: writes.take(2).toList(), responses: responses.take(3).toList(),
+        last: at(13)), refused('responses'));
+  });
+
+  test('the questions: one to three, once met', () {
+    final asked = [Asked(AskKind.response)];
+    for (final q in [['[a]'], ['[a]', '[b]'], ['[a]', '[b]', '[c]']]) {
+      expect(Close(asked: asked, met: true, questions: q, last: at(0)).questions, q);
+    }
+    expect(() => Close(asked: asked, met: true, questions: ['[a]', '[b]', '[c]', '[d]'], last: at(0)), refused('questions'));
+    expect(() => Close(asked: asked, questions: ['[a]'], last: at(0)), refused('questions'));
+    expect(() => Close(asked: asked, met: true, questions: ['[a]', ' '], last: at(0)), refused('questions'));
+  });
+
+  // grounding_program: a turn marked, or a night that ended with none; one optional key of the close.
+  test('grounding is kept and read back whole', () {
+    final base = nightsFromFixtures().first.withReadings(readings);
+    final asked = [Asked(AskKind.response, answer: '[r]')];
+    for (final g in Grounding.values) {
+      final c = Close(asked: asked, met: true, grounding: g, last: at(1));
+      final n = base.withClose(c);
+      expect((fields(n)['close']! as Map)['grounding'], g.name);
+      expect(decodeNight(encodeNight(n)), n);
+      expect(decodeNight(encodeNight(n))!.close!.grounding, g);
+    }
+    final none = base.withClose(Close(asked: asked, met: true, last: at(1)));
+    expect((fields(none)['close']! as Map).containsKey('grounding'), isFalse);
+    expect(() => Close(grounding: Grounding.absent, last: at(0)), refused('grounding'));
+    expect(Close(asked: asked, last: at(0)) == Close(asked: asked, grounding: Grounding.offered, last: at(0)), isFalse);
+  });
+
+  test('a damaged grounding decodes to null', () {
+    final base = nightsFromFixtures().first.withReadings(readings);
+    final good = fields(base.withClose(Close(asked: [Asked(AskKind.response)], met: true, grounding: Grounding.absent, last: at(1))));
+    for (final bad in <Object?>['offered ', 'present', 7, null, true]) {
+      final json = copy(good);
+      (json['close']! as Map)['grounding'] = bad;
+      expect(decodeNight(bytesOf(json)), isNull, reason: '$bad');
+    }
+    expect(decodeNight(bytesOf(good)), isNotNull);
+  });
+
+  // Head's message 73: a reading keeps the concepts it listed, one optional key beside `dream`; a file without it
+  // reads with none, counted.
+  test('a reading keeps its concepts and its dream, each optional', () {
+    final listed = [
+      Reading(0, '[a]', dream: 0, concepts: ['[k1]', '[k2]']),
+      Reading(1, '[b]', concepts: ['[k3]']),
+      Reading(2, '[c]', dream: 1),
+    ];
+    final n = nightsFromFixtures().first.withReadings(listed);
+    final json = (fields(n)['readings']! as List);
+    expect(json[0]['concepts'], ['[k1]', '[k2]']);
+    expect(json[1].containsKey('concepts'), isTrue);
+    expect(json[2].containsKey('concepts'), isFalse);
+    expect(json[1].containsKey('dream'), isFalse);
+    final back = decodeNight(encodeNight(n))!;
+    expect(back, n);
+    expect(back.readings, hasLength(3));
+    expect([for (final r in back.readings!) r.concepts.length], [2, 1, 0]);
+    // A file written before concepts came reads whole, with none.
+    final before = copy(fields(n));
+    for (final r in before['readings']! as List) {
+      (r as Map).remove('concepts');
+    }
+    final old = decodeNight(bytesOf(before))!;
+    expect(old.readings, hasLength(3));
+    expect(old.readings!.every((r) => r.concepts.isEmpty), isTrue);
+    expect([for (final r in old.readings!) r.text], ['[a]', '[b]', '[c]']);
+    expect(() => Reading(0, '[a]', concepts: [' ']), refused('concepts'));
+  });
+
+  test('damaged concepts decode to null', () {
+    final n = nightsFromFixtures().first.withReadings([Reading(0, '[a]', concepts: ['[k1]'])]);
+    for (final bad in <Object?>['[k]', [7], [''], [' '], <Object?>[], null, {'a': 1}]) {
+      final json = copy(fields(n));
+      ((json['readings']! as List)[0] as Map)['concepts'] = bad;
+      expect(decodeNight(bytesOf(json)), isNull, reason: '$bad');
+    }
   });
 
   test('a close as the dreamer leaves it partway reads whole', () {

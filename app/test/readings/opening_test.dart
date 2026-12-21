@@ -51,10 +51,18 @@ void main() {
     fail('no failure');
   }
 
-  final asked = Opening(turns: [
-    Turn(TurnKind.stoodOut, answer: '[stood out]'),
-    Turn(TurnKind.question, line: '[question]'),
-  ]);
+  // A round of one invented question, kind detail, as the server now asks them (head's message 73).
+  Turn round(int n, {String? answer}) =>
+      Turn(TurnKind.round, questions: ['[q$n]'], kinds: const ['detail'], answer: answer);
+  // The same round answered, as a request holds it.
+  Map<String, Object?> roundJson(int n, String answer) => {
+    'kind': 'round',
+    'questions': [{'n': 1, 'kind': 'detail', 'question': '[q$n]'}],
+    'acknowledgement': null,
+    'answer': answer,
+  };
+
+  final asked = Opening(turns: [round(1, answer: '[stood out]'), round(2)]);
 
   group('the requests', () {
     test("the mirror's: the night's language and dreams in words", () {
@@ -65,18 +73,14 @@ void main() {
 
     test("a turn's: the dreams and the turns answered only", () {
       final n = nightsFromFixtures()[0].withOpening(asked);
-      final turns = [
-        {'kind': 'stoodOut', 'line': null, 'image': null, 'answer': '[stood out]'},
-      ];
+      final turns = [roundJson(1, '[stood out]')];
       expect(openingRequest(n), {'lang': 'en', 'dreams': n.dreams, 'turns': turns});
     });
 
     test("the readings': the turns answered, only with an opening", () {
       final n = nightsFromFixtures()[0];
       expect(requestOf(n).containsKey('turns'), isFalse);
-      expect(requestOf(n.withOpening(asked))['turns'], [
-        {'kind': 'stoodOut', 'line': null, 'image': null, 'answer': '[stood out]'},
-      ]);
+      expect(requestOf(n.withOpening(asked))['turns'], [roundJson(1, '[stood out]')]);
       expect(requestOf(n.withOpening(Opening()))['turns'], isEmpty);
     });
   });
@@ -174,7 +178,7 @@ void main() {
       expect((await postMirror(server.url, beta, sent)).splits.map((s) => s.starts), [[], ['', 'a fox']]);
     });
 
-    test('POST /opening: the next turn, or the readings', () async {
+    test('POST /opening: a round, or the readings', () async {
       Future<Next> next(Map<String, Object?> n) async {
         server.reply = jsonEncode({'next': n, 'usage': [openingCall]});
         final answer = await postOpening(server.url, beta, {});
@@ -182,31 +186,79 @@ void main() {
         return answer.next;
       }
 
-      expect(await next({'kind': 'stoodOut', 'line': null, 'image': null}), Turn(TurnKind.stoodOut));
-      expect(await next({'kind': 'question', 'line': '[q]', 'image': null}), Turn(TurnKind.question, line: '[q]'));
-      expect(await next({'kind': 'bridge', 'line': null, 'image': '[i]'}), Turn(TurnKind.bridge, image: '[i]'));
-      expect(await next({'kind': 'readings', 'line': null, 'image': null}), isNull);
+      expect(
+        await next({
+          'kind': 'round',
+          'questions': [{'kind': 'stood_out', 'question': '[q1]'}, {'kind': 'session_asking', 'question': '[q2]'}],
+          'acknowledgement': null,
+        }),
+        Turn(TurnKind.round, questions: ['[q1]', '[q2]'], kinds: ['stood_out', 'session_asking']),
+      );
+      expect(
+        await next({'kind': 'round', 'questions': [{'kind': 'figure', 'question': '[q]'}], 'acknowledgement': '[ack]'}),
+        Turn(TurnKind.round, questions: ['[q]'], kinds: ['figure'], acknowledgement: '[ack]'),
+      );
+      // The readings hold their kind alone, as the server sends them (turns.ts, Next).
+      expect(await next({'kind': 'readings'}), isNull);
       expect(server.requests.last.path, '/opening');
     });
 
-    test('a next turn that is not one whole turn: -1', () async {
+    test('a next that is no round or readings, as sent: -1', () async {
+      const round = {'kind': 'figure', 'question': '[q]'};
       for (final n in [
-        {'kind': 'question', 'line': null, 'image': null},
-        {'kind': 'bridge', 'line': null, 'image': null},
-        {'kind': 'stance', 'line': null, 'image': '[i]'},
-        {'kind': 'press', 'line': null, 'image': null},
-        {'kind': 'readings', 'line': '[x]', 'image': null},
-        {'kind': 'stance', 'line': '', 'image': null},
-        {'kind': 'stance', 'line': null},
-        {'kind': 'stance', 'line': null, 'image': null, 'answer': '[a]'},
+        // The retired turns, and the old shapes of a round and of the readings.
+        {'kind': 'stoodOut', 'line': null, 'image': null},
+        {'kind': 'question', 'line': '[q]', 'image': null},
+        {'kind': 'stance', 'line': null, 'image': null},
+        {'kind': 'asking', 'line': null, 'image': null},
+        {'kind': 'bridge', 'line': null, 'image': '[i]'},
+        {'kind': 'readings', 'line': null, 'image': null},
+        {'kind': 'readings', 'line': '[x]'},
+        {'kind': 'round', 'line': null, 'image': null, 'questions': [round], 'acknowledgement': null},
+        // A round with no questions, a blank or unknown kind, a missing acknowledgement, an extra key.
+        {'kind': 'round', 'questions': <Object?>[], 'acknowledgement': null},
+        {'kind': 'round', 'questions': [{'kind': 'press', 'question': '[q]'}], 'acknowledgement': null},
+        {'kind': 'round', 'questions': [{'kind': 'figure', 'question': ' '}], 'acknowledgement': null},
+        {'kind': 'round', 'questions': [round]},
+        {'kind': 'round', 'questions': [round], 'acknowledgement': null, 'answer': '[a]'},
+        {'kind': 'press'},
       ]) {
         server.reply = jsonEncode({'next': n, 'usage': []});
         expect(await failure(postOpening(server.url, beta, {})), -1, reason: '$n');
       }
-      server.reply = jsonEncode({'next': {'kind': 'stance', 'line': null, 'image': null}});
+      server.reply = jsonEncode({'next': {'kind': 'readings'}});
       expect(await failure(postOpening(server.url, beta, {})), -1);
-      server.reply = jsonEncode({'next': {'kind': 'stance', 'line': null, 'image': null}, 'usage': [], 'extra': 1});
+      server.reply = jsonEncode({'next': {'kind': 'readings'}, 'usage': [], 'extra': 1});
       expect(await failure(postOpening(server.url, beta, {})), -1);
+    });
+
+    // The opening's state is the server's: kept whole, never read here, sent back as it came.
+    test("the opening's state: an object, handed back whole", () async {
+      final state = {'chosen': null, 'images': null, 'judged': <Object?>[], 'shape': null, 'stop': null, 'x': {'y': 1}};
+      server.reply = jsonEncode({'next': {'kind': 'readings'}, 'usage': [], 'state': state});
+      expect((await postOpening(server.url, beta, {})).state, state);
+      server.reply = jsonEncode({'next': {'kind': 'readings'}, 'usage': [], 'state': 'x'});
+      expect(await failure(postOpening(server.url, beta, {})), -1);
+    });
+
+    // D's one line (head's message 73): MP21 alone; the six of before are not an answer.
+    test("the mirror's lines: MP21 alone, a line or null", () async {
+      final sent = {'dreams': ['[a]']};
+      for (final line in ['[mp21]', null]) {
+        server.reply = jsonEncode({'dreams': ['[a]'], 'lines': {'MP21': line}, 'usage': []});
+        expect((await postMirror(server.url, beta, sent)).lines, OpeningLines(mp21: line));
+      }
+      for (final bad in [
+        {'W1': null, 'W3': null, 'W4': null, 'MP21': null, 'MP22': null, 'W17': null},
+        {'MP21': null, 'MP22': null},
+        {'MP21': ' '},
+        {'MP21': 4},
+        <String, Object?>{},
+        'x',
+      ]) {
+        server.reply = jsonEncode({'dreams': ['[a]'], 'lines': bad, 'usage': []});
+        expect(await failure(postMirror(server.url, beta, sent)), -1, reason: '$bad');
+      }
     });
 
     test("Dev's own: our server, with a well-shaped beta key", () async {
@@ -253,13 +305,21 @@ void main() {
     });
   });
 
-  group("the app's line at a turn", () {
-    test("the composed line, else its kind's stand-in", () {
+  group("the app's line at a turn of an earlier night", () {
+    test('the composed line, else the stand-in that still shows', () {
       expect(lineOf(Turn(TurnKind.question, line: '[q]'), Lang.en), '[q]');
       expect(lineOf(Turn(TurnKind.stance, line: '[s]'), Lang.en), '[s]');
       expect(lineOf(Turn(TurnKind.stoodOut), Lang.en), Lines.W1.text(Lang.en));
-      expect(lineOf(Turn(TurnKind.stance), Lang.sv), Lines.W3.text(Lang.sv));
-      expect(lineOf(Turn(TurnKind.asking), Lang.en), Lines.W4.text(Lang.en));
+    });
+
+    // W3 and W4 retire from the screens (head's message 74): no stand-in of theirs shows.
+    test('W3 and W4 show nothing: no composed line is empty', () {
+      for (final lang in Lang.values) {
+        expect(lineOf(Turn(TurnKind.stance), lang), '');
+        expect(lineOf(Turn(TurnKind.asking), lang), '');
+        expect(lineOf(Turn(TurnKind.stance), lang), isNot(Lines.W3.text(lang)));
+        expect(lineOf(Turn(TurnKind.asking), lang), isNot(Lines.W4.text(lang)));
+      }
     });
 
     test("the bridge's stand-in names its image", () {
@@ -383,12 +443,7 @@ void main() {
       sent = [];
       captured = [];
       fails = null;
-      script = [
-        Turn(TurnKind.stoodOut),
-        Turn(TurnKind.question, line: '[q]'),
-        Turn(TurnKind.bridge, image: '[i]'),
-        null,
-      ];
+      script = [round(1), round(2), round(3), null];
     });
 
     // When set, every step waits for it before it answers.
@@ -457,7 +512,7 @@ void main() {
               lines: null,
             );
           },
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
+          next: (body) async => (next: round(1), usage: null, state: null),
         ),
         reader: Reader((body) async => (readings: readings, band: band, usage: null)),
       );
@@ -622,7 +677,7 @@ void main() {
       expect(await s.looksRight(), isTrue);
       final night = await kept(nights[3]);
       expect(night.dreams, ['[edited]', ...s.mirror.skip(1)]);
-      expect(night.opening, Opening(turns: [Turn(TurnKind.stoodOut)]));
+      expect(night.opening, Opening(turns: [round(1)]));
       expect(night.usage, [...mirrorUsage, ...openingUsage]);
       expect(s.stage, Stage.turn);
       expect(sent.last.$1, 'opening');
@@ -635,26 +690,50 @@ void main() {
       await s.looksRight();
       expect(await s.answer('[stood out]'), isTrue);
       final night = await kept(nights[0]);
-      expect(night.opening!.turns, [
-        Turn(TurnKind.stoodOut, answer: '[stood out]'),
-        Turn(TurnKind.question, line: '[q]'),
-      ]);
-      expect((sent.last.$2['turns']! as List).single, {'kind': 'stoodOut', 'line': null, 'image': null, 'answer': '[stood out]'});
+      expect(night.opening!.turns, [round(1, answer: '[stood out]'), round(2)]);
+      expect((sent.last.$2['turns']! as List).single, roundJson(1, '[stood out]'));
       expect(await s.answer('  '), isFalse);
       expect(sent, hasLength(3));
     });
 
-    // D170 item 2: a night is never read without the dreamer having been
-    // asked anything: "readings" as the very first turn is a failure.
-    test('readings as the first turn: a failure, the night unread', () async {
+    // Head's message 73, Q63: where the server's first answer is the readings (no inventory, no round), the night
+    // goes straight to them: no round is shown, none is kept empty, and it is not a failure.
+    test('readings as the first answer: straight to them', () async {
       script = [null];
       final s = session(nights[0]);
       await s.start();
       await s.looksRight();
-      expect(s.stage, Stage.failed);
-      expect(sent.where((e) => e.$1 == 'reading'), isEmpty);
-      expect((await kept(nights[0])).readings, isNull);
-      expect((await kept(nights[0])).opening, isNull);
+      expect(s.stage, Stage.read);
+      expect([for (final (path, _) in sent) path], ['mirror', 'opening', 'reading']);
+      final night = await kept(nights[0]);
+      expect(night.readings, readings);
+      expect(night.opening!.turns, isEmpty);
+      expect(night.usage, [...mirrorUsage, ...openingUsage]);
+      expect(sent.last.$2, requestOf(night));
+      expect(sent.last.$2['turns'], isEmpty);
+      expect(captured, isEmpty);
+      expect(lines.last, 'readingRead 1');
+    });
+
+    test('readings first: the state goes to them whole', () async {
+      final state = {'chosen': null, 'images': null, 'judged': <Object?>[], 'shape': null, 'stop': null, 'x': 1};
+      final s = Session(
+        journal: journal,
+        id: nights[0].id,
+        send: OpeningSend(
+          mirror: (body) async => (dreams: nights[0].dreams, splits: const <MirrorSplit>[], usage: null, lines: null),
+          next: (body) async => (next: null, usage: null, state: state),
+        ),
+        reader: Reader((body) async {
+          sent.add(('reading', body));
+          return (readings: readings, band: band, usage: null);
+        }),
+      );
+      await s.start();
+      await s.looksRight();
+      expect(s.stage, Stage.read);
+      expect(sent.single.$2['state'], state);
+      expect((await kept(nights[0])).opening!.state, state);
     });
 
     test('the questions end: read, kept whole, the answers to Life Context', () async {
@@ -669,9 +748,9 @@ void main() {
       expect(night.readings, readings);
       expect(night.band, band);
       final opening = Opening(turns: [
-        Turn(TurnKind.stoodOut, answer: '[stood out]'),
-        Turn(TurnKind.question, line: '[q]', answer: '[answer]'),
-        Turn(TurnKind.bridge, image: '[i]', answer: '[bridge]'),
+        round(1, answer: '[stood out]'),
+        round(2, answer: '[answer]'),
+        round(3, answer: '[bridge]'),
       ]);
       expect(night.opening, opening);
       expect(night.usage, [...mirrorUsage, ...openingUsage, ...openingUsage, ...openingUsage, ...openingUsage]);
@@ -706,7 +785,7 @@ void main() {
         id: nights[0].id,
         send: OpeningSend(
           mirror: (body) async => (dreams: nights[0].dreams, splits: const <MirrorSplit>[], usage: null, lines: null),
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
+          next: (body) async => (next: round(1), usage: null, state: null),
         ),
         reader: Reader(liveReading(betaKey: beta, server: '${server.url}')),
       );
@@ -727,7 +806,7 @@ void main() {
       expect(await s.answer('[stood out], interpret now'), isTrue);
       expect(s.stage, Stage.read);
       final night = await kept(nights[0]);
-      expect(night.opening, Opening(turns: [Turn(TurnKind.stoodOut, answer: '[stood out]')], now: true));
+      expect(night.opening, Opening(turns: [round(1, answer: '[stood out]')], now: true));
       expect([for (final (path, _) in sent) path], ['mirror', 'opening', 'reading']);
       expect(captured, [(night.id, '[stood out]')]);
     });
@@ -749,7 +828,7 @@ void main() {
       await s.interpretNow(' ');
       expect(s.stage, Stage.read);
       final opening = (await kept(nights[0])).opening!;
-      expect(opening.turns.last, Turn(TurnKind.question, line: '[q]'));
+      expect(opening.turns.last, round(2));
       expect(opening.now, isTrue);
       expect(captured.map((c) => c.$2), ['[stood out]']);
     });
@@ -757,7 +836,7 @@ void main() {
     test('a failure anywhere: only the dreams as corrected stay', () async {
       for (final (path, at) in [('mirror', 0), ('opening', 1), ('reading', 2)]) {
         lines.clear();
-        script = [Turn(TurnKind.stoodOut), null];
+        script = [round(1), null];
         final s = session(nights[at], failing: {path});
         await s.start();
         if (s.stage == Stage.mirror) {
@@ -784,7 +863,7 @@ void main() {
     });
 
     test('left with a turn answered: the next asked on return', () async {
-      await journal.keepOpening(nights[0].id, Opening(turns: [Turn(TurnKind.stoodOut, answer: '[a]')]));
+      await journal.keepOpening(nights[0].id, Opening(turns: [round(1, answer: '[a]')]));
       final s = session(nights[0]);
       await s.start();
       expect(s.stage, Stage.turn);
@@ -801,11 +880,96 @@ void main() {
     });
 
     test('left after Interpret Now: the readings asked on return', () async {
-      await journal.keepOpening(nights[0].id, Opening(turns: [Turn(TurnKind.stoodOut)], now: true));
+      await journal.keepOpening(nights[0].id, Opening(turns: [round(1)], now: true));
       final s = session(nights[0]);
       await s.start();
       expect(s.stage, Stage.read);
       expect(sent.single.$1, 'reading');
+    });
+
+    // Head's message 75: our server refuses an opening of the old turn kinds or the old state (400), so a night begun
+    // under them restarts at its mirror when resumed: the old turns, state and lines go, the dreams stay.
+    group('an opening begun under the retired turns or state', () {
+      final current = {'chosen': null, 'images': <Object?>[], 'judged': <Object?>[], 'shape': null, 'stop': null};
+      final earlier = {...current, 'anchors': <Object?>[], 'markers': null};
+      final lost = OpeningLines(w1: '[w1]', w3: '[w3]', w4: '[w4]', mp21: '[mp21]', mp22: '[mp22]', w17: '[w17]');
+      for (final (name, opening) in <(String, Opening)>[
+        ('a stood-out turn', Opening(turns: [Turn(TurnKind.stoodOut, answer: '[a]')], lines: lost)),
+        ('a question turn', Opening(turns: [Turn(TurnKind.question, line: '[q]')])),
+        ('a stance turn', Opening(turns: [Turn(TurnKind.stance, answer: '[a]')])),
+        ('an asking turn', Opening(turns: [Turn(TurnKind.asking)])),
+        ('a bridge turn after a round', Opening(turns: [round(1, answer: '[a]'), Turn(TurnKind.bridge, image: '[i]')])),
+        ('a round under the earlier state', Opening(turns: [round(1)], state: earlier)),
+        ('the earlier state alone', Opening(state: earlier)),
+        ('Interpret Now chosen at an old turn', Opening(turns: [Turn(TurnKind.stoodOut)], now: true)),
+      ]) {
+        test('$name: begun again at the mirror, the dreams kept', () async {
+          await journal.keepOpening(nights[0].id, opening, usage: mirrorUsage, seed: 7);
+          final s = session(nights[0]);
+          await s.start();
+          expect(s.stage, Stage.mirror);
+          expect([for (final (path, _) in sent) path], ['mirror']);
+          final night = await kept(nights[0]);
+          final mirror = [for (final d in nights[0].dreams) '[mirrored] $d'];
+          expect(night.opening, Opening(mirror: mirror, built: nights[0].dreams));
+          expect(night.dreams, nights[0].dreams);
+          expect(night.seed, 7);
+          // What goes to the server after Looks right holds none of what was begun: no turn, no state.
+          await s.looksRight();
+          final request = sent.last.$2;
+          expect(sent.last.$1, 'opening');
+          expect(request['turns'], isEmpty);
+          expect(request.containsKey('state'), isFalse);
+          expect(sent.where((e) => e.$1 == 'reading'), isEmpty);
+        });
+      }
+
+      test('a current opening is resumed, its state sent whole', () async {
+        final held = {...current, 'images': [{'word': 'fox', 'dream': 1}]};
+        await journal.keepOpening(nights[0].id, Opening(turns: [round(1, answer: '[a]')], state: held));
+        final s = session(nights[0]);
+        await s.start();
+        expect(s.stage, Stage.turn);
+        expect(sent.single.$1, 'opening');
+        expect(sent.single.$2['state'], held);
+        expect(sent.single.$2['turns'], [roundJson(1, '[a]')]);
+      });
+
+      test('a round waiting under the current state is shown, nothing asked', () async {
+        await journal.keepOpening(nights[0].id, Opening(turns: [round(1)], state: current));
+        final s = session(nights[0]);
+        await s.start();
+        expect(s.stage, Stage.turn);
+        expect(sent, isEmpty);
+      });
+
+      test('a read night keeps the opening it was read with', () async {
+        final old = Opening(turns: [Turn(TurnKind.stoodOut, answer: '[a]')], state: earlier);
+        await journal.keepReadings(nights[0].id, readings, opening: old);
+        final s = session(nights[0]);
+        await s.start();
+        expect(s.stage, Stage.read);
+        expect(sent, isEmpty);
+        expect((await kept(nights[0])).opening, old);
+      });
+
+      test('what is retired: other turn kinds, other state keys', () {
+        for (final kind in TurnKind.values.where((k) => k != TurnKind.round)) {
+          final turn = switch (kind) {
+            TurnKind.question => Turn(kind, line: '[q]'),
+            TurnKind.bridge => Turn(kind, image: '[i]'),
+            _ => Turn(kind),
+          };
+          expect(Opening(turns: [turn]).retired, isTrue, reason: kind.name);
+        }
+        expect(Opening(turns: [round(1)]).retired, isFalse);
+        expect(Opening().retired, isFalse);
+        expect(Opening(state: current).retired, isFalse);
+        expect(Opening(state: earlier).retired, isTrue);
+        expect(Opening(state: {'chosen': null}).retired, isTrue);
+        expect(Opening(state: {...current, 'extra': 1}).retired, isTrue);
+        expect(Opening(mirror: ['[m]'], built: ['[b]']).retired, isFalse);
+      });
     });
 
     test('a read night, or with no dream in words: nothing sent', () async {
@@ -834,7 +998,7 @@ void main() {
         id: nights[0].id,
         send: OpeningSend(
           mirror: (body) async => (dreams: nights[0].dreams, splits: const <MirrorSplit>[], usage: null, lines: null),
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
+          next: (body) async => (next: round(1), usage: null, state: null),
         ),
         reader: Reader((body) async {
           files.failing = true;
@@ -996,7 +1160,7 @@ void main() {
           reader: Reader((body) async => (readings: readings, band: band, usage: null)),
           capture: life.capture,
         );
-        script = [Turn(TurnKind.stoodOut), null];
+        script = [round(1), null];
         await s.start();
         await s.looksRight();
         await s.answer(waking.text);

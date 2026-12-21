@@ -96,11 +96,9 @@ String lensLabel(Line line, int lens, Lang lang) {
 Line lensNames({String? flavor = appFlavor}) =>
     flavor == Flavour.dev.name || flavor == Flavour.founder.name ? EnglishOnlyLines.W13 : Lines.W13;
 
-/// A reading's label: its tradition's, or the arc's (MP·52) with it.
-String readingLabel(Reading r, Lang lang, {String? flavor = appFlavor}) {
-  final tradition = lensLabel(lensNames(flavor: flavor), r.lens, lang);
-  return r.kind == ReadingKind.arc ? Lines.MP_52(tradition: tradition).text(lang) : tradition;
-}
+/// A reading's label: its tradition's. The arc is gone from the readings (head's message 73), and MP·52 with it: a
+/// night stored with one shows it under its tradition's name like any other.
+String readingLabel(Reading r, Lang lang, {String? flavor = appFlavor}) => lensLabel(lensNames(flavor: flavor), r.lens, lang);
 
 /// The small label under a reading's tradition on a night of several dreams, naming its dream (head's message 65
 /// item 2): the pending line MP·110, "Dream" / "Dröm", a space, then the dream's number counted from 1 (D207). Null
@@ -142,6 +140,7 @@ class NightPage extends StatefulWidget {
     this.send,
     this.reflect,
     this.capture,
+    this.kept,
     this.personal = false,
     this.painter,
     this.atReadings = false,
@@ -200,6 +199,10 @@ class NightPage extends StatefulWidget {
 
   /// Life Context's capture for the answers (C159-I item 1), or null.
   final Future<int> Function(String night, String text)? capture;
+
+  /// Life Context's kept words for a night (life_context.dart `words`), given to the close's responses and questions
+  /// only (head's message 73); null: none are.
+  final KeptSource? kept;
 
   /// Whether Night images is Personal (D162): the night's own painting is
   /// shown, and asked for while it has none.
@@ -724,6 +727,7 @@ class _NightPageState extends State<NightPage> {
       recording: widget.recording,
       reflection: _reflection,
       questions: widget.send?.questions,
+      kept: widget.kept,
     );
   }
 
@@ -746,21 +750,25 @@ class _NightPageState extends State<NightPage> {
   // an unread night's, D200). None where it has begun none.
   List<Widget> _turns(Night n, Palette p, EdgeInsets side) => [
         for (final (i, t) in (n.opening?.turns ?? const <Turn>[]).indexed) ...[
-          const SizedBox(height: Spacing.turnApp),
-          if (t.kind == TurnKind.round)
+          // A stored stance or asking turn with no composed line shows no line (the opening's W3 and W4 are retired);
+          // the dreamer's own answer to it still shows.
+          if (t.kind == TurnKind.round) ...[
+            const SizedBox(height: Spacing.turnApp),
             KeyedSubtree(
               key: NightPage.turnKey(i),
               child: KeyedSubtree(
                 key: i == 0 ? _questions : null,
                 child: RoundTurn(t.questions, acknowledgement: t.acknowledgement),
               ),
-            )
-          else
+            ),
+          ] else if (lineOf(t, appLanguage).isNotEmpty) ...[
+            const SizedBox(height: Spacing.turnApp),
             Padding(
               key: NightPage.turnKey(i),
               padding: side,
               child: AppLine(key: i == 0 ? _questions : null, lineOf(t, appLanguage), style: StandIns.voiceApp(p.text)),
             ),
+          ],
           if (t.answer case final words?) ...[
             const SizedBox(height: StandIns.gap),
             DreamBubble(words, onTap: () {}),

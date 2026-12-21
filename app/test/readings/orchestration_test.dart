@@ -1,8 +1,8 @@
 // The opening and the readings composed by our server (the orchestration
-// plan's Task 14; D182, D183): D's lines come with the mirror and are kept;
-// a turn D composed a line for takes it; the server's state is kept whole
-// and sent back; a composed reading carries its kind and why-line, kept and
-// not shown (D199). Every word here is a placeholder (R2).
+// plan's Task 14; D182, D183; head's message 73): D's one line (MP·21) comes
+// with the mirror and is kept; no turn takes a line of D's; the server's state
+// is kept whole and sent back; a composed reading carries its kind and
+// why-line, kept and not shown (D199). Every word here is a placeholder (R2).
 import 'dart:convert';
 import 'dart:math';
 
@@ -20,8 +20,13 @@ import '../journal/memory_journal_files.dart';
 import '../journal/zones.dart';
 import 'readings_test.dart' show FakeServer, band;
 
-const _lines = {'W1': '[w1]', 'W3': null, 'W4': '[w4]', 'MP21': '[mp21]', 'MP22': null, 'W17': null};
-const _state = {'opaque': 3, 'judged': <Object?>[]};
+// What our server's mirror answer holds of D's: MP·21 alone.
+const _lines = {'MP21': '[mp21]'};
+// The server's opening state, by its keys today (night.dart, openingStateKeys); the phone only keeps it.
+const _state = {'chosen': null, 'images': <Object?>[], 'judged': <Object?>[], 'shape': null, 'stop': null};
+Map<String, Object?> _shaped(String shape) => {..._state, 'shape': shape};
+
+Turn round(int n) => Turn(TurnKind.round, questions: ['[q$n]'], kinds: const ['detail']);
 
 void main() {
   final beta = 'Ab0' * 16;
@@ -51,11 +56,14 @@ void main() {
       final answer = await postMirror(server.url, beta, {
         'dreams': ['[a]'],
       });
-      expect(answer.lines, OpeningLines(w1: '[w1]', w4: '[w4]', mp21: '[mp21]'));
+      expect(answer.lines, OpeningLines(mp21: '[mp21]'));
+      expect([answer.lines!.w1, answer.lines!.w3, answer.lines!.w4, answer.lines!.mp22, answer.lines!.w17], everyElement(isNull));
       for (final bad in [
+        // The six keys of before are not what the server sends now.
+        {'W1': null, 'W3': null, 'W4': null, 'MP21': '[mp21]', 'MP22': null, 'W17': null},
         {'W1': '[w1]'},
-        {..._lines, 'W1': ' '},
-        {..._lines, 'W1': 7},
+        {'MP21': ' '},
+        {'MP21': 7},
       ]) {
         server.reply = jsonEncode({
           'dreams': ['[a]'],
@@ -85,14 +93,14 @@ void main() {
     });
 
     test("a turn's state: an object kept whole, else -1", () async {
-      final next = {'kind': 'stance', 'line': null, 'image': null};
+      final next = {'kind': 'readings'};
       server.reply = jsonEncode({'next': next, 'usage': [], 'state': _state});
       expect((await postOpening(server.url, beta, {})).state, _state);
       server.reply = jsonEncode({'next': next, 'usage': [], 'state': '[s]'});
       expect(await failure(postOpening(server.url, beta, {})), -1);
     });
 
-    test('composed readings: kind, why-line, an arc after three', () async {
+    test('composed readings: kind and why-line; no arc', () async {
       Map<String, Object?> r(int lens, String kind, [String? why = '[why]']) => {
         'lens': lens,
         'text': '[t$lens]',
@@ -100,7 +108,7 @@ void main() {
         'why': why,
       };
       server.reply = jsonEncode({
-        'readings': [r(0, 'reading'), r(1, 'decline', null), r(2, 'reading'), r(6, 'arc')],
+        'readings': [r(0, 'reading'), r(1, 'decline', null), r(2, 'reading')],
         'band': band,
         'usage': [],
       });
@@ -109,11 +117,11 @@ void main() {
         Reading(0, '[t0]', why: '[why]'),
         Reading(1, '[t1]', kind: ReadingKind.decline),
         Reading(2, '[t2]', why: '[why]'),
-        Reading(6, '[t6]', kind: ReadingKind.arc, why: '[why]'),
       ]);
       for (final bad in [
         [r(0, 'reading'), r(1, 'reading'), r(2, 'reading'), r(3, 'reading')],
-        [r(6, 'arc'), r(0, 'reading')],
+        // The arc is gone from the server (head's message 73): it is no kind a reading may have.
+        [r(0, 'reading'), r(6, 'arc')],
         [r(0, 'reading', ' ')],
         [
           {'lens': 0, 'text': '[t]', 'kind': 'reading'},
@@ -142,9 +150,9 @@ void main() {
       }
       sent = [];
       script = [
-        (next: Turn(TurnKind.stoodOut), state: _state),
-        (next: Turn(TurnKind.stance), state: {..._state, 'opaque': 4}),
-        (next: null, state: {..._state, 'opaque': 5}),
+        (next: round(1), state: _state),
+        (next: round(2), state: _shaped('fragment')),
+        (next: null, state: _shaped('full')),
       ];
     });
 
@@ -159,7 +167,7 @@ void main() {
             dreams: [...(body['dreams']! as List<Object?>).cast<String>()],
             splits: const <MirrorSplit>[],
             usage: null,
-            lines: OpeningLines.fromJson(_lines),
+            lines: OpeningLines.fromServer(_lines),
           );
         },
         next: (body) async {
@@ -176,29 +184,27 @@ void main() {
 
     Future<Night> kept(Night n) async => (await journal.night(n.id))!;
 
-    test('lines kept, a composed turn takes its line, state sent back', () async {
+    test('the line kept, no turn takes one, state sent whole', () async {
       final n = nights[0];
       final s = session(n);
       await s.start();
-      expect((await kept(n)).opening!.lines, OpeningLines.fromJson(_lines));
+      expect((await kept(n)).opening!.lines, OpeningLines(mp21: '[mp21]'));
       expect(await s.looksRight(), isTrue);
       final first = await kept(n);
-      expect(first.opening!.lines, OpeningLines.fromJson(_lines));
-      // W1 as D composed it, kept with the turn (C128-I item 1).
-      expect(first.opening!.turns.single.line, '[w1]');
+      expect(first.opening!.lines, OpeningLines(mp21: '[mp21]'));
+      // A round shows its questions, never a line of D's (W1, W3 and W4 retired).
+      expect(first.opening!.turns.single.line, isNull);
       expect(first.opening!.state, _state);
       expect(sent[1].$2.containsKey('state'), isFalse);
       expect(await s.answer('[stood]'), isTrue);
-      // The stance: D's W3 was null, so its stand-in shows (no line kept).
       final second = await kept(n);
       expect(second.opening!.turns.last.line, isNull);
       expect(sent[2].$2['state'], _state);
       expect(await s.answer('[stance]'), isTrue);
-      expect(sent[3].$2['state'], {..._state, 'opaque': 4});
+      expect(sent[3].$2['state'], _shaped('fragment'));
       expect(sent.last.$1, 'reading');
-      expect(sent.last.$2['state'], {..._state, 'opaque': 5});
+      expect(sent.last.$2['state'], _shaped('full'));
       expect((await kept(n)).readings, [Reading(0, '[one]', why: '[why]')]);
-      expect(lineOf((await kept(n)).opening!.turns.first, Lang.en), '[w1]');
       // The night's seed: drawn once at Start Interpretation, kept, sent as a bare number.
       final seed = Random(9).nextInt(maxSeed + 1);
       expect((await kept(n)).seed, seed);
@@ -221,7 +227,7 @@ void main() {
     final drawn = Random(9).nextInt(maxSeed + 1);
 
     test('a night resumed at its mirror sends one seed, kept', () async {
-      final n = await resting(Opening(mirror: nights[0].dreams, built: nights[0].dreams, lines: OpeningLines.fromJson(_lines)));
+      final n = await resting(Opening(mirror: nights[0].dreams, built: nights[0].dreams, lines: OpeningLines.fromServer(_lines)));
       final s = session(n);
       await s.start();
       expect(await s.looksRight(), isTrue);
@@ -236,7 +242,7 @@ void main() {
     });
 
     test('a night resumed amid its turns sends one seed, kept', () async {
-      final n = await resting(Opening(turns: [Turn(TurnKind.stoodOut)], lines: OpeningLines.fromJson(_lines), state: _state));
+      final n = await resting(Opening(turns: [round(1)], lines: OpeningLines.fromServer(_lines), state: _state));
       final s = session(n);
       await s.start();
       expect(await s.answer('[stood]'), isTrue);
@@ -251,7 +257,7 @@ void main() {
     });
 
     test('a night resumed with Interpret Now set reads with one seed', () async {
-      final n = await resting(Opening(turns: [Turn(TurnKind.stoodOut).withAnswer('[stood]')], now: true));
+      final n = await resting(Opening(turns: [round(1).withAnswer('[stood]')], now: true));
       await session(n).start();
       expect(sent.map((r) => r.$1), ['reading']);
       expect(sent.single.$2['seed'], drawn);
@@ -262,7 +268,9 @@ void main() {
   test('a reading shown plainly: its words alone (D199)', () {
     expect(readingText(Reading(0, '[t]', why: '[why]')), '[t]');
     expect(readingText(Reading(0, '[t]')), '[t]');
+    // MP·52 retires from the screens (head's message 74): a stored arc is labelled by its tradition alone.
     final arc = Reading(6, '[t]', kind: ReadingKind.arc);
-    expect(readingLabel(arc, Lang.en), Lines.MP_52(tradition: readingLabel(Reading(6, '[t]'), Lang.en)).text(Lang.en));
+    expect(readingLabel(arc, Lang.en), readingLabel(Reading(6, '[t]'), Lang.en));
+    expect(readingLabel(arc, Lang.en), isNot(contains(Lines.MP_52(tradition: '').text(Lang.en).split('{').first.trim())));
   });
 }

@@ -2,8 +2,9 @@
 // D131; D134), in plain Dart: whether it is on, what its page shows, and what
 // the dreamer does there. On is consent (b), the Life Context row (MP·83):
 // Off PAUSES it (D134): nothing new is kept (a capture keeps nothing) and the
-// readings may not use what is kept (none do yet), but nothing is deleted, and
-// On again brings everything back as it was.
+// readings may not use what is kept (`words` gives none while Off), but nothing is deleted, and
+// On again brings everything back as it was. While On, `words` gives the kept sentences with their days to a read
+// night's N, U-read and V only (kept_words.dart; head's message 73).
 //
 // - The page shows what is kept, On or Off: the Recent list, every kept
 //   sentence inside the window (MP·84), newest first, and the Kept longer
@@ -23,7 +24,9 @@ import '../journal/night_rules.dart';
 import '../settings/consents.dart';
 import '../settings/settings.dart';
 import '../settings/settings_controller.dart';
+import '../words/lines.g.dart' show Lang;
 import 'kept.dart';
+import 'kept_words.dart';
 
 final class LifeContext extends ChangeNotifier {
   LifeContext(this._journal, this._settings);
@@ -62,6 +65,21 @@ final class LifeContext extends ChangeNotifier {
 
   /// The Kept longer list: empty until its rule exists (D131 item 5).
   List<Kept> get longer => const [];
+
+  /// The kept words a request for night [tonight] may carry (kept_words.dart): the Recent list and the Kept longer
+  /// list, tonight's own night left out; none while Off, or when Off came while they were read (D134). Only N's,
+  /// U-read's and V's requests take them.
+  Future<List<Map<String, Object>>> words({required String tonight, required Lang lang}) async {
+    if (!on) return const [];
+    final recent = await this.recent();
+    if (!on) return const [];
+    return keptWordsOf(
+      [...recent, ...longer],
+      tonight: tonight,
+      today: dateOf(_journal.now(), _journal.zone),
+      lang: lang,
+    );
+  }
 
   /// Deletes what is past the window, On or Off (D134 item 2).
   Future<void> sweep() async {

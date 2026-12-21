@@ -3,31 +3,25 @@
 // readings). SoulDreams Dev only: the night's page shows it only with the
 // means to read and to reflect.
 //
-// A read night: the band, fixed with the readings (the press, the app's
-// look, plain, centred, unlabelled, unmarkable; the series question under
-// AI·11 in the reading look, W13's label on its bubble); then the three
-// invitations as they flowed (MP·21, MP·22, and W17 under the heading
-// MP·53), each an app line, the dreamer's answer in their bubble. While one
-// waits: the field (MP·19's first part as its placeholder), sent with the
-// keyboard's send key and, in a build that records, holding the microphone
-// (MP·11, MP·64 while it records), as the interpretation's page does; Next
-// (MP·23) under it; Add to Journal (W24) from the waking invitation on,
-// until tapped. Once past the waking invitation, the space: what is
-// written and reflected, in time order, each write in the dreamer's bubble
-// and each reflection one paragraph in the app's look, the dreamer's words
-// it quotes in italics (How the AI Appears §2.3; a quoted span is clamped
-// to its text, and one that is not found stays upright); a stored reflection
-// with no text shows nothing (D201); AI·5, heard, while one is composed; W23 after the third. Above the
-// field (MP·19's second part), W21's part for where the app's part stands,
-// in the button type, and W20 while the dreamer writes. After the app's
-// part ends the space stays writable.
+// A read night (head's messages 70 to 73): the readings' close is ONE invitation (MP·21, an app line; its stand-in
+// shows while D's line is not composed), then the field (MP·19's first part as its placeholder, sent with the
+// keyboard's send key and, in a build that records, holding the microphone, MP·11, MP·64 while it records, as the
+// interpretation's page does), Next (MP·23) under it, and Add to Journal (W24), which shows from the start until
+// tapped. The dreamer's first write answers the invitation and sits in their bubble; the app's first response is one
+// paragraph in the app's look, the dreamer's words it quotes in italics (How the AI Appears §2.3; a quoted span is
+// clamped to its text, and one that is not found stays upright); then the reflective questions numbered (up to three),
+// and every later write in its bubble with its response, in time order, for as long as the dreamer writes: no cap, no
+// count, no line about either. A stored reflection with no text shows nothing (D201); AI·5, heard, while one is
+// composed. Above the field (MP·19's second part), W21's first part, "the app will still respond", and W20 while the
+// dreamer writes; W21's third part once Add to Journal is tapped. The press (W16) and the series question (AI·11, W18)
+// no longer show, and a night closed under the older three invitations shows what it holds as it flowed.
 //
 // An unread night (close-spec §1(c); task 9): only its space, below the
 // dreams; each send a write and a hand-over; AI·8 while a reflection is
 // composed; after the third, W23's and W21's parts for a night that can
 // still be read. No invitation, no Next, no Add to Journal, no promise
 // (Q12); Start Interpretation stays. Once read, what was written stays under
-// the dreams, and the close has its own three. Nothing counts or tracks
+// the dreams, and the close begins on its own. Nothing counts or tracks
 // progress.
 // Every word is a line, or the server's marked stand-in (R1).
 import 'dart:async';
@@ -42,12 +36,12 @@ import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
 import '../../readings/close.dart';
 import '../../readings/questions.dart' show QuestionSource;
+import '../../readings/readings.dart' show KeptSource;
 import '../../recording/recording.dart';
 import '../../words/lines.g.dart';
 import '../journal.dart';
 import '../night.dart';
 import '../night_rules.dart' show isEmptyText;
-import 'night_page.dart' show lensLabel, lensNames;
 import 'parts.dart';
 
 /// Invitation [kind]'s stand-in, shown while its line is not composed (Q7).
@@ -176,12 +170,10 @@ class CloseView extends StatefulWidget {
     this.recording,
     this.reflection,
     this.questions,
+    this.kept,
   });
 
   static const questionsKey = Key('close-questions');
-  static const pressKey = Key('close-press');
-  static const seriesLabelKey = Key('close-series-label');
-  static const seriesKey = Key('close-series');
   static const headingKey = Key('close-heading');
   static const fieldKey = Key('close-field');
   static const micKey = Key('close-mic');
@@ -224,8 +216,11 @@ class CloseView extends StatefulWidget {
   /// Set on the close's first reflection, for the Reflection jump.
   final GlobalKey? reflection;
 
-  /// Where the three reflective questions come from (head's message 65); null: the close has none.
+  /// Where the reflective questions come from (head's message 65); null: the close has none.
   final QuestionSource? questions;
+
+  /// Life Context's kept words for a night, given to a read night's responses and questions only (head's message 73).
+  final KeptSource? kept;
 
   @override
   State<CloseView> createState() => _CloseViewState();
@@ -271,6 +266,7 @@ class _CloseViewState extends State<CloseView> {
       reflect: widget.reflect,
       capture: widget.capture,
       questions: widget.questions,
+      kept: widget.kept,
     )..addListener(_changed);
     _atFoot = widget.atFoot;
     unawaited(_session.start());
@@ -321,12 +317,7 @@ class _CloseViewState extends State<CloseView> {
     if (_field.text == sending) _field.clear();
   }
 
-  AskKind? get _asking => switch (_session.stage) {
-        CloseStage.response => AskKind.response,
-        CloseStage.night => AskKind.night,
-        CloseStage.waking => AskKind.waking,
-        _ => null,
-      };
+  AskKind? get _asking => _session.stage == CloseStage.response ? AskKind.response : null;
 
   // Ends the recording for good: the words it still hears are dropped.
   Future<void> _stopVoice() async {
@@ -416,10 +407,8 @@ class _CloseViewState extends State<CloseView> {
         child: Semantics(key: key, liveRegion: true, child: AppLine(text, style: style)),
       );
 
-  // A read night's close: the band, the invitations, the space, the
-  // controls.
+  // A read night's close: the invitation, the flow of writes and responses, the controls.
   List<Widget> _read(Night n, Palette p) {
-    final band = n.band;
     final close = n.close;
     final space = _session.stage == CloseStage.space;
     final added = close?.added != null;
@@ -430,25 +419,6 @@ class _CloseViewState extends State<CloseView> {
         Asked(asking, line: n.opening?.lines?.forAsk(asking)),
     ];
     return [
-      if (band?.press case final press?) ...[
-        const SizedBox(height: Spacing.turnApp),
-        _app(press, p, key: CloseView.pressKey),
-      ],
-      if (band?.series case final series?) ...[
-        const SizedBox(height: Spacing.turnApp),
-        Center(
-          child: SectionLabel(
-            key: CloseView.seriesLabelKey,
-            Lines.AI_11(tradition: lensLabel(lensNames(), series.lens, appLanguage)).text(appLanguage),
-          ),
-        ),
-        const SizedBox(height: Spacing.labelReadings),
-        ReadingBubble(
-          key: CloseView.seriesKey,
-          label: lensLabel(lensNames(), series.lens, appLanguage),
-          text: series.text,
-        ),
-      ],
       for (final a in asked) ...[
         if (a.kind == AskKind.waking) ...[
           const SizedBox(height: Spacing.turnApp),
@@ -478,8 +448,8 @@ class _CloseViewState extends State<CloseView> {
         ],
       ],
       if (close != null && close.questions.isNotEmpty) ...[
-        // The reflection first, then the three questions numbered, then each answer with its response (head's
-        // messages 65 and 65a): the responses are not among the three reflections.
+        // The first response, then the questions numbered, then each later write with its response (head's messages
+        // 65, 65a and 72): no cap, no count.
         ...flowOf(p, writes: const [], reflections: close.reflections, dreams: n.dreams, sent: responseOf(close), first: widget.reflection),
         const SizedBox(height: Spacing.turnApp),
         KeyedSubtree(key: CloseView.questionsKey, child: NumberedQuestions(close.questions, response: true)),
@@ -495,7 +465,7 @@ class _CloseViewState extends State<CloseView> {
         ...flowOf(
           p,
           writes: close.writes,
-          reflections: close.reflections,
+          reflections: givenOf(close),
           dreams: n.dreams,
           sent: responseOf(close),
           first: widget.reflection,
@@ -504,9 +474,9 @@ class _CloseViewState extends State<CloseView> {
         const SizedBox(height: Spacing.turnApp),
         _heardLine(CloseView.waitKey, Lines.AI_5.text(appLanguage), StandIns.voiceApp(p.text)),
       ],
-      // W21: "will still respond" while reflections remain, "entered into the Journal" once added; its second
-      // state and W23's lines are retired (head's message 65a).
-      if (added || space && (close!.questions.isNotEmpty || !_session.ended)) ...[
+      // W21: "will still respond" in the space, "entered into the Journal" once added; its second state and W23's
+      // lines are retired (head's message 65a): the app's responses have no end.
+      if (added || space) ...[
         const SizedBox(height: Spacing.turnApp),
         _heardLine(
           CloseView.stateKey,

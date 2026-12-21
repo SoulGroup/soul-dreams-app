@@ -229,10 +229,17 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
     });
   }
 
-  // A night's reader: the night as it is, no kept lines of Life Context (D205).
+  // Life Context's kept words for a night, while it is on, tonight's own night left out (head's message 73): given to
+  // N's request here and to U-read's and V's in the close, and to no other.
+  KeptSource? get _kept => switch (widget.lifeContext) {
+    null => null,
+    final life => (night, lang) => life.words(tonight: night, lang: lang),
+  };
+
+  // A night's reader: the night as it is, with the kept words of Life Context while it is on.
   Reader? get _reader => switch (widget.readNight) {
     null => null,
-    final send => Reader(send),
+    final send => Reader(send, kept: _kept),
   };
 
   Future<void> _push(Widget page) async {
@@ -258,6 +265,7 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
     send: widget.openNight,
     reflect: widget.reflectNight,
     capture: widget.lifeContext?.capture,
+    kept: _kept,
     personal: widget.personal,
     painter: widget.painter,
     atReadings: atReadings,

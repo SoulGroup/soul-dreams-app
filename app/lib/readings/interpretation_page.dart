@@ -15,9 +15,10 @@
 // (Flutter cannot add a key to the phone's keyboard; Part 4). "Looks right"
 // (MP·16) ends the mirror.
 //
-// The opening: the dreams in the dreamer's voice, then each turn, the app's
-// line (composed, or its kind's stand-in: W1, W3, W4, W5) plain and centred,
-// the dreamer's answer in a bubble from the right; AI·1 before the first
+// The opening: the dreams in the dreamer's voice, then each round, its numbered
+// questions plain and centred, the dreamer's answer in a bubble from the right;
+// where the first answer is the readings, no round shows (head's message 73);
+// AI·1 before the first
 // turn, AI·2 between turns, AI·3 before the readings (labels; the shimmer
 // is not built). At the foot, while a turn waits for its answer, Interpret
 // Now (W2), a control, above the field, which sends with the keyboard's own
@@ -445,8 +446,10 @@ class _InterpretationPageState extends State<InterpretationPage> {
             key: InterpretationPage.turnKey(i),
             child: RoundTurn(t.questions, acknowledgement: t.acknowledgement, response: true),
           )
-        else
-          _app(lineOf(t, appLanguage), side, p, key: InterpretationPage.turnKey(i)),
+        else if (lineOf(t, appLanguage) case final line when line.isNotEmpty)
+          // Only a turn of a night begun before the rounds: such an opening restarts at its mirror (Session.start),
+          // so none is asked here; W3 and W4 show nothing.
+          _app(line, side, p, key: InterpretationPage.turnKey(i)),
         if (t.answer case final words?) ...[
           const SizedBox(height: StandIns.gap),
           KeyedSubtree(key: InterpretationPage.answerKey(i), child: DreamBubble(words, onTap: () {})),

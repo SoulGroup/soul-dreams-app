@@ -119,8 +119,9 @@ const _mirrorKeys = {'dreams', 'usage'};
 const _splitKeys = {'recording', 'starts'};
 const _nextKeys = {'next', 'usage'};
 const _correctionKeys = {'ops', 'unapplied', 'usage'};
-const _turnKeys = {'kind', 'line', 'image'};
-const _roundTurnKeys = {'kind', 'line', 'image', 'questions', 'acknowledgement'};
+// Our server's next: a round (its questions and acknowledgement) or the readings, and nothing else (turns.ts, Next).
+const _readingsKeys = {'kind'};
+const _roundTurnKeys = {'kind', 'questions', 'acknowledgement'};
 const _questionKeys = {'kind', 'question'};
 final _betaShape = RegExp(r'^[A-Za-z0-9]{48}$');
 
@@ -165,9 +166,9 @@ Future<MirrorAnswer> postMirror(
   if (json is! Map<String, Object?> || !setEquals(json.keys.toSet()..remove('splits')..remove('lines'), _mirrorKeys)) {
     throw const ReadingFailure(-1);
   }
-  // D's six lines, where our server composed them (the orchestration, D182):
-  // each a line or null, else the answer is not whole.
-  final lines = json.containsKey('lines') ? OpeningLines.fromJson(json['lines']) : null;
+  // D's one line (MP·21), where our server composed it (the orchestration,
+  // D182; head's message 73): a line or null, else the answer is not whole.
+  final lines = json.containsKey('lines') ? OpeningLines.fromServer(json['lines']) : null;
   if (json.containsKey('lines') && lines == null) throw const ReadingFailure(-1);
   final dreams = json['dreams'];
   final usage = usageOf(json['usage'], UsageRoute.mirror, strict: strictUsage);
@@ -180,26 +181,18 @@ Future<MirrorAnswer> postMirror(
 
 // The next turn in [x], or (null,) for the readings; null when it is
 // neither. A round holds its questions with their kinds and its plain
-// acknowledgement, or null (head's message 66).
+// acknowledgement, or null (head's messages 66 and 73); the readings hold
+// their kind alone. No other turn is asked (the bridge, the stance and the
+// asking are kinds of question now).
 (Next,)? _nextOf(Object? x) {
   if (x is! Map<String, Object?>) return null;
   if (x['kind'] == TurnKind.round.name) return _roundOf(x);
-  if (!setEquals(x.keys.toSet(), _turnKeys)) return null;
-  if (x case {'kind': final String kind, 'line': final String? line, 'image': final String? image}) {
-    if (kind == 'readings') return line == null && image == null ? (null,) : null;
-    final k = TurnKind.values.where((v) => v.name == kind).firstOrNull;
-    if (k == null || k == TurnKind.round) return null;
-    try {
-      return (Turn(k, line: line, image: image),);
-    } on ArgumentError {
-      return null;
-    }
-  }
+  if (x['kind'] == 'readings' && setEquals(x.keys.toSet(), _readingsKeys)) return (null,);
   return null;
 }
 
 (Next,)? _roundOf(Map<String, Object?> x) {
-  if (!setEquals(x.keys.toSet(), _roundTurnKeys) || x['line'] != null || x['image'] != null) return null;
+  if (!setEquals(x.keys.toSet(), _roundTurnKeys)) return null;
   final qs = x['questions'];
   final ack = x['acknowledgement'];
   if (qs is! List<Object?> || ack != null && ack is! String) return null;
@@ -271,8 +264,8 @@ OpeningSend liveOpening({
   final on = server.isNotEmpty && _betaShape.hasMatch(betaKey);
   Uri at() => on ? Uri.parse(server) : throw const ReadingFailure(-2);
   return OpeningSend(
-    questions: (night, returning) async {
-      final body = questionsRequest(night, returning);
+    questions: (night, returning, kept) async {
+      final body = questionsRequest(night, returning, kept: kept);
       if (body == null) return null;
       return postQuestions(at(), betaKey, body, strictUsage: strictUsage);
     },
@@ -309,15 +302,17 @@ final _wordEnd = RegExp(r'[\p{L}\p{N}]$', unicode: true);
   return (rest: before.replaceFirst(_before, '').trim(), now: true);
 }
 
-/// What the app says at [turn] in [lang]: its composed line, or the
-/// founder's stand-in for its kind (main-path.md, The Opening; handover §5):
-/// W1, W3, W4, and W5 naming the bridge's image.
+/// What the app said at a turn of an earlier night, in [lang]: its composed
+/// line, or the stand-in for its kind that still shows (W1; W5 naming the
+/// bridge's image). W3 and W4 retire from the screens (head's message 74): a
+/// stored stance or asking turn without a composed line shows nothing, the
+/// empty string. A round shows its questions, never one line; new nights ask
+/// only rounds, so this serves only a night stored before them.
 String lineOf(Turn turn, Lang lang) =>
     turn.line ??
     switch (turn.kind) {
       TurnKind.stoodOut => Lines.W1.text(lang),
-      TurnKind.stance => Lines.W3.text(lang),
-      TurnKind.asking => Lines.W4.text(lang),
+      TurnKind.stance || TurnKind.asking => '',
       TurnKind.bridge => Lines.W5(pointedImage: turn.image!).text(lang),
       // A question always has its line (Turn); a round shows its questions numbered, never one line.
       TurnKind.question || TurnKind.round => throw StateError('question'),
@@ -429,6 +424,15 @@ final class Session extends ChangeNotifier {
       }
       _mirror = [...mirror];
       return _to(Stage.mirror);
+    }
+    if (o.retired) {
+      // Begun under the retired turn kinds or state (head's message 75): our server refuses such a state, so none
+      // is sent. Its turns, state and lines go; the dreams as corrected stay, and the mirror is asked again from them.
+      if (n.dreams.isEmpty) {
+        if (await _keep(null, null)) _to(Stage.nothing);
+        return;
+      }
+      return _askMirror(n);
     }
     if (o.now) return _read();
     return o.waiting ? _to(Stage.turn) : _askNext();
@@ -597,17 +601,12 @@ final class Session extends ChangeNotifier {
         ? null
         : answer.next;
     if (next == null) {
-      // The order's first turn is always asked (O12); "readings" before it
-      // is not an opening, and the night is not read without one (D170).
-      if (o.turns.isEmpty) return _fail(LogEvent.openingFailed, [1, -4]);
+      // The readings, also as the very first answer (head's message 73, Q63): no round was asked, none is shown
+      // and none is kept empty; the night goes straight to its readings with the state the server gave.
       if (await _keep(o.next(state: answer.state), _plus(n.usage, answer.usage))) await _read();
       return;
     }
-    // A turn D composed a line for takes it, kept verbatim with its answer
-    // (C128-I item 1); where none, the register's stand-in shows (lineOf).
-    final composed = next.line ?? o.lines?.forTurn(next.kind);
-    final asked = composed == next.line ? next : Turn(next.kind, line: composed, image: next.image);
-    if (await _keep(o.next(turns: [...o.turns, asked], state: answer.state), _plus(n.usage, answer.usage))) {
+    if (await _keep(o.next(turns: [...o.turns, next], state: answer.state), _plus(n.usage, answer.usage))) {
       _to(Stage.turn);
     }
   }

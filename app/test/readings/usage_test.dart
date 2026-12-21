@@ -139,7 +139,7 @@ void main() {
         'turns': [],
       };
       server.reply = jsonEncode({
-        'next': {'kind': 'readings', 'line': null, 'image': null},
+        'next': {'kind': 'readings'},
         'usage': bad,
       });
       expect(await failure(postOpening(server.url, beta, body)), -1);
