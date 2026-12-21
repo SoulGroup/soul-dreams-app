@@ -1,6 +1,6 @@
 # Status — SoulDreams app
 
-Last updated: 2026-12-01, in branch `anthropic-api` (the readings' mirror and correction on Anthropic's own API, Cohort 0 only, from a second deployment of the server, D179 to D181; built, deployed, switched on and looked at by eye in SoulDreams Dev on invented nights; the full mutation runs (Task 20) and the merge, the owner's, next), by Claude Code.
+Last updated: 2026-12-21, in branch `orchestration` (the pruned set of head's messages 73 and 74, zip ade5acde, built on the server and the phone: the close as one invitation, Life Context's kept words to N, U-read and V, the rounds as the only turn; its mutation rows repaired; the redeploy, the six nights, the diagnosis and the owner's look next; the gate's entry, the founder's install steps and the merge are the owner's), by Claude Code.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -13,6 +13,18 @@ ruling D20 of 2026-11-09 for branch 2 is listed in `docs/plans/scaffold-2-app.md
 rulings given during each branch are listed in this file, one line each, under "Rulings during branch N".
 
 ## Current branch
+
+**Orchestration, 2026-12-21.** Built on `orchestration` since `92de6b9` (the zip ade5acde's intake): `831089d`
+(the depth score's budget leaves the inserts; the list less its in-the-night time words is made), `46c4bc6` (the
+server's pruned set: F, G, I, L, O, P, Q and their checks, the markers, the second paragraph and the bridge are gone;
+E, N, D (MP·21 alone), U-read and V on the new schemas; the floors read once from `steps.json`), `7c838de` (the phone:
+the close is one invitation, rounds are the only turn, an opening begun under the old turn kinds restarts at the
+mirror, a first answer of readings goes straight to them, kept words go to N, U-read and V with Life Context on and
+never tonight's night, returning dates are written as people say them) and `c1a0467` (the server's mutation rows,
+`tool/server_rows_73.py`; the six-night script sends concepts and the grounding flags). The questions for the head are
+in `.scratch/for-build-chat/orchestration-questions-7.md` (91 to 113). Not built: Y and Y-check (TECH·9's lists are the
+owner's, `.scratch/for-build-chat/hopeful-tech9.sh` files "hopeful"), and the phone side of Z (kept longer: a storage
+change that ships alone). THE GATE is shut (`Gate.anthropicTermsSaved` is false).
 
 `anthropic-api` (plan `docs/plans/anthropic-api.md`; D179, D180, D181; head's messages 46 and 47): the two steps that
 run one Draft 2 entry each, the mirror (A) and the correction (B), can call Claude through Anthropic's own Messages API,
@@ -2394,6 +2406,17 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
 - D207 (owner, on question 79, option (a)): MP·110 is filed as the word alone, "Dream" / "Dröm" (a pending line holds
   no slot); the label under a reading's tradition is that line, a space and the dream's number from 1. Its words show
   in SoulDreams Dev only, its handle elsewhere.
+- D208 (owner, 2026-12-21; head's message 69): Apple's paid enrolment is pending. The founder's Cohort 0 app
+  (`app.souldreams.founder`) is unlocked and installed on the free personal team for now, and moves to the paid team
+  once enrolled; the steps (signing on the free team, the 7-day profile, each re-signing installing over the app and
+  never deleting it, and the move to the paid team with a founder export of every night first) are given when the
+  gate's entry is pushed.
+- D209 (head's messages 73 and 74, zip ade5acde; the number is proposed by the build): the pruned set. F, G, I, L, O,
+  P and Q retire with their checks; E, N, D (MP·21 only), U-read and V take the new schemas and the floors; the plain
+  possibility (`grounding_due`) follows V; a night whose first opening call answers readings goes straight to them
+  (Q63); an opening begun under the old turn kinds restarts at the mirror (Q75); the close is one invitation with every
+  write answered; kept words go to N, U-read and V with Life Context on. The questions are numbers 91 to 113 of
+  `orchestration-questions-7.md`.
 
 ## Documents as last imported
 
