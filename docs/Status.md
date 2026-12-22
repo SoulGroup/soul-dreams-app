@@ -1,6 +1,6 @@
 # Status — SoulDreams app
 
-Last updated: 2026-12-22, in branch `orchestration` (the pruned set of head's messages 73 and 74, zip ade5acde, built on the server and the phone: the close as one invitation, Life Context's kept words to N, U-read and V, the rounds as the only turn; its mutation rows repaired; the redeploy, the six nights, the diagnosis and the owner's look next; the gate's entry, the founder's install steps and the merge are the owner's), by Claude Code.
+Last updated: 2026-12-22, in branch `practice-test`, from `orchestration` (D212: the practice test's script, the owner's to run; nothing deployed changes); before it, in branch `orchestration` (the pruned set of head's messages 73 and 74, zip ade5acde, built on the server and the phone: the close as one invitation, Life Context's kept words to N, U-read and V, the rounds as the only turn; its mutation rows repaired; the redeploy, the six nights, the diagnosis and the owner's look next; the gate's entry, the founder's install steps and the merge are the owner's), by Claude Code.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -13,6 +13,15 @@ ruling D20 of 2026-11-09 for branch 2 is listed in `docs/plans/scaffold-2-app.md
 rulings given during each branch are listed in this file, one line each, under "Rulings during branch N".
 
 ## Current branch
+
+**The practice test, 2026-12-22 (branch `practice-test`, from `orchestration`, which is not merged).** D212 (founder ruling,
+below) before any change to the deployed server: one local script, `server/scripts/practice-test.ts`, that tells three
+invented nights (`two-dreams-en`, `framed-opening-en`, `long-dream-en`) two ways to the same Opus model, X with the
+owner's `.scratch/original-practice.txt` as the only instruction in one continuing conversation, Y with today's
+instructions, K's top three composed once each and shown, no model check asked and no build refusal made, the opening and
+the close the same way. It writes `compare.md` (A and B, a random order per night) and `key.md` under
+`.scratch/practice-test/`, and stops when its total cost passes three dollars. It imports the server's pieces and
+changes none; `src/` does not name it and the build does not carry it (tested). The owner runs it.
 
 **The gate and the founder's build, 2026-12-22.** THE GATE's entry is pushed (C6-T, head's message 76): `Gate.anthropicTermsSaved` is
 `true` (commit `2a6ae62`) and the founder's Cohort 0 app (`main_founder.dart`) is SoulDreams Dev's journal on real nights, against the
@@ -2434,6 +2443,9 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
 - D211 (owner, 2026-12-22; question 122): before the move to the paid team the app gets a restore from the export, so
   that a forced delete never loses nights; planned as the next short branch after this merge
   (`docs/plans/restore-from-export.md`), not built on `orchestration`.
+- D212 (founder ruling, 2026-12-22): every night with an image shows the three top-ranked readings; no check hides a
+  reading. Not yet in the deployed server: first a practice test (`server/scripts/practice-test.ts`, above), whose
+  readings the owner reads against the original practice's.
 
 ## Documents as last imported
 
