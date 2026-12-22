@@ -15,6 +15,8 @@
 # happens. check_all.sh does not call it. It reports row codes only,
 # through the checks' own writer. Exit 0 when every row is caught, 1
 # otherwise.
+# The rows the close on one invitation, the opening in rounds and Life Context's kept words retired, repointed or added
+# (head's messages 70 to 75) are in app_rows_73.py, which ROWS takes after its own list (A1801 on are new).
 import math
 import os
 import queue
@@ -6879,6 +6881,13 @@ ROWS = [
      'PendingLines.MP_110.text(Lang.en, flavor: flavor)',
      'test/readings/rounds_test.dart', 'a dream label: several dreams only'),
 ]
+
+# Head's messages 70 to 75: the rows the close on one invitation, the opening in rounds, the questions and Life Context's
+# kept words retired, repointed or added (app_rows_73.py).
+sys.path.insert(0, TOOL)
+from app_rows_73 import applied  # noqa: E402
+
+ROWS = applied(ROWS)
 
 
 # D193 (extends D185): no job relies on anyone watching it. Each `flutter

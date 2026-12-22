@@ -666,6 +666,15 @@ void main() {
       expect(captured, [(n.id, '[b]')]);
     });
 
+    testWidgets('an unread night: nothing to respond to keeps nothing', (tester) async {
+      await open(tester, read: false);
+      server.empty = true;
+      await say(tester, '[b]');
+      expect(server.bodies, hasLength(1));
+      expect(find.byKey(CloseView.reflectionKey(0, before: true)), findsNothing);
+      expect((await h.journal.night(n.id))!.before!.reflections, isEmpty);
+    });
+
     testWidgets('after the third: W23 and W21, their unread parts', (tester) async {
       await open(tester, read: false);
       await say(tester, '[b]');

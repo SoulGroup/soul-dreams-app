@@ -411,6 +411,18 @@ void main() {
       expect((await closeOf()).added, isNotNull);
     });
 
+    test("once added, the close's last action stands", () async {
+      await readIt();
+      final s = await session();
+      await s.answer('[r]');
+      tick();
+      await s.addToJournal();
+      final addedAt = clock;
+      tick();
+      expect(await s.write('[c]'), isTrue);
+      expect((await closeOf()).last, addedAt);
+    });
+
     test('after it, every write is still kept and answered', () async {
       await readIt();
       final s = await session();
@@ -441,6 +453,24 @@ void main() {
     });
 
     // D201, question 31: the request carries the night's inventory words as the opening's state kept them.
+    test("an older night's waking answer is never sent", () async {
+      await readIt();
+      final was = Close(
+        asked: [
+          Asked(AskKind.response, answer: '[r]'),
+          Asked(AskKind.night, answer: '[n]'),
+          Asked(AskKind.waking, answer: '[w]'),
+        ],
+        met: true,
+        last: clock,
+      );
+      expect(await journal.keepClose(id0(), was), isTrue);
+      final s = await session();
+      tick();
+      expect(await s.write('[c]'), isTrue);
+      expect(reflect.bodies.single['writes'], ['[r]', '[n]', '[c]']);
+    });
+
     test('the inventory: the state\'s images\' words, none kept', () async {
       await readIt();
       final s = await session();
@@ -612,6 +642,12 @@ void main() {
   });
 
   group('the request to /reflection', () {
+    test('a met close with nothing written asks for nothing', () async {
+      await readIt();
+      expect(await journal.keepClose(id0(), Close(asked: [Asked(AskKind.response)], met: true, last: clock)), isTrue);
+      expect(reflectionRequest((await journal.night(id0()))!), isNull);
+    });
+
     test("a read night's: its whitelist, the response alone", () async {
       await journal.keepBefore(id0(), Before([Write('[b]', clock)]));
       await readIt();
@@ -743,6 +779,17 @@ void main() {
       await t.next();
       expect((await closeOf()).questions, isEmpty);
       expect((await closeOf()).questionsTries, 1);
+    });
+
+    test('after the questions the first write is answered among the responses', () async {
+      await readIt();
+      final s = await withQuestions();
+      await s.next();
+      tick();
+      expect(await s.write('[c]'), isTrue);
+      final c = await closeOf();
+      expect(c.reflections, isEmpty);
+      expect(c.responses.single.text, '[f1]');
     });
 
     test('the request carries the readings with their concepts, never a series', () async {
@@ -990,6 +1037,45 @@ void main() {
       expect(s.reflections, isEmpty);
     });
 
+    test('a reflection left out there keeps nothing', () async {
+      reflect.leftOut = true;
+      final s = await session();
+      expect(await s.write('[b]'), isTrue);
+      expect(reflect.bodies, hasLength(1));
+      expect((await journal.night(id0()))!.before!.reflections, isEmpty);
+      expect(s.reflecting, isFalse);
+      expect(lines.where((l) => l.startsWith('reflection')), isEmpty);
+    });
+
+    test('nothing to respond to there keeps nothing', () async {
+      reflect.empty = true;
+      final s = await session();
+      expect(await s.write('[b]'), isTrue);
+      expect(reflect.bodies, hasLength(1));
+      expect((await journal.night(id0()))!.before!.reflections, isEmpty);
+      expect(s.reflecting, isFalse);
+      expect(lines.where((l) => l.startsWith('reflection')), isEmpty);
+    });
+
+    test('each reflection there is logged by its code alone', () async {
+      final s = await session();
+      await s.write('[b1]');
+      tick();
+      await s.write('[b2]');
+      expect(lines.where((l) => l.startsWith('reflection')), ['reflectionRead', 'reflectionRead']);
+    });
+
+    test('a night deleted while its reflection is asked logs none', () async {
+      final s = await session();
+      reflect.gate = Completer();
+      final w = s.write('[b]');
+      await pumpUntil(() => reflect.bodies.isNotEmpty);
+      await journal.delete(id0());
+      reflect.gate!.complete();
+      await w;
+      expect(lines.where((l) => l.startsWith('reflectionRead')), isEmpty);
+    });
+
     test('no dreams in words: the write is kept, nothing asked', () async {
       await store.save(nights[0].withEntries([Waiting('e' * 32)]));
       final s = await session();
@@ -1045,6 +1131,23 @@ void main() {
       expect((await closeOf()).asked, [Asked(AskKind.response, answer: '[r]')]);
       expect(await s.next(), isFalse);
       expect(s.stage, CloseStage.space);
+    });
+
+    test('the same tap twice is one tap', () async {
+      await readIt();
+      final s = await session();
+      final a = s.answer('[r]');
+      expect(await s.answer('[r]'), isFalse);
+      expect(await a, isTrue);
+      expect(reflect.bodies, hasLength(1));
+    });
+
+    test('Next twice is one Next', () async {
+      await readIt();
+      final s = await session();
+      final a = s.next();
+      expect(await s.next(), isFalse);
+      expect(await a, isTrue);
     });
 
     CloseSession unwatched() => CloseSession(journal: journal, id: id0(), reflect: reflect.call, capture: (n, t) async {
@@ -1206,6 +1309,20 @@ void main() {
         final b = (await j.night(id0()))!.before!;
         expect([for (final w in b.writes) w.text], ['[b1]', '[b2]']);
         expect(captured, [(id0(), '[b1]'), (id0(), '[b2]')]);
+      });
+
+      test('a failed read-back, then the night gone: no write', () async {
+        expect(await j.keepReadings(id0(), readings), isTrue);
+        final s = await sessionOf(null);
+        await s.answer('[r]');
+        tick();
+        flaky.failOn = 2;
+        expect(await s.write('[b]'), isTrue);
+        expect(lines, contains('closeReadFailed'));
+        await j.delete(id0());
+        tick();
+        expect(await s.write('[c]'), isFalse);
+        expect(s.stage, CloseStage.gone);
       });
 
       test('a failed read-back: the answer stands; the next action refreshes', () async {

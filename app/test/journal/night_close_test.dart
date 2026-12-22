@@ -498,6 +498,11 @@ void main() {
     expect(() => Reading(0, '[a]', concepts: [' ']), refused('concepts'));
   });
 
+  test('readings that differ in their concepts differ', () {
+    expect(Reading(0, '[a]', concepts: ['[k]']) == Reading(0, '[a]'), isFalse);
+    expect(Reading(0, '[a]', concepts: ['[k]']), Reading(0, '[a]', concepts: ['[k]']));
+  });
+
   test('damaged concepts decode to null', () {
     final n = nightsFromFixtures().first.withReadings([Reading(0, '[a]', concepts: ['[k1]'])]);
     for (final bad in <Object?>['[k]', [7], [''], [' '], <Object?>[], null, {'a': 1}]) {
