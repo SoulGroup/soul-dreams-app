@@ -19,8 +19,7 @@ rulings given during each branch are listed in this file, one line each, under "
 Cohort 0 server with the beta key by define, signed under the owner's free personal team (D208). Proved by test: no tester build names
 the Cohort 0 server or holds a key or address, nothing built into the app names Anthropic, the testers' stack names Anthropic nowhere.
 The Opus review of the branch (D91): the server's partial kept quote in U-read and the `kept` key on `/opening` fixed (`f0f51f5`), the
-re-review's three gaps fixed (`f575722`); questions 114 to 123 are in the build chat's list. The founder's app shows the twelve pending
-lines as handles until they are filed (question 121). The install steps and the paid-team analysis are `founder-install-steps.md`.
+re-review's three gaps fixed (`f575722`); questions 114 to 123 are in the build chat's list. D209, D210 and D211 (owner, 2026-12-22) are below. The install steps and the paid-team analysis are `founder-install-steps.md`.
 
 **Orchestration, 2026-12-21.** Built on `orchestration` since `92de6b9` (the zip ade5acde's intake): `831089d`
 (the depth score's budget leaves the inserts; the list less its in-the-night time words is made), `46c4bc6` (the
@@ -2419,12 +2418,22 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
   once enrolled; the steps (signing on the free team, the 7-day profile, each re-signing installing over the app and
   never deleting it, and the move to the paid team with a founder export of every night first) are given when the
   gate's entry is pushed.
-- D209 (head's messages 73 and 74, zip ade5acde; the number is proposed by the build): the pruned set. F, G, I, L, O,
+- The pruned set (head's messages 73 and 74, zip ade5acde; the build had proposed the number D209 for it, which the owner's ruling below took). F, G, I, L, O,
   P and Q retire with their checks; E, N, D (MP·21 only), U-read and V take the new schemas and the floors; the plain
   possibility (`grounding_due`) follows V; a night whose first opening call answers readings goes straight to them
   (Q63); an opening begun under the old turn kinds restarts at the mirror (Q75); the close is one invitation with every
   write answered; kept words go to N, U-read and V with Life Context on. The questions are numbers 91 to 113 of
   `orchestration-questions-7.md`.
+- D209 (owner, 2026-12-22; question 91): N's hidden grounding follows head's message 61 item 2 exactly: the recorded words
+  it stands on, verified verbatim against the account. The check that the span stands inside the image's own word
+  (`grounding_span_not_inside_the_image`, 62 of the 65 exact refusals in the diagnosis of the six nights, five of which
+  showed no reading) is dropped; the span must still be words of the image's own dream (`403cc2e`).
+- D210 (owner, 2026-12-22; question 121): in the founder's build the pending lines show their words (Cohort 0 is the
+  owner alone); the testers' build keeps the handles. The words generator's pending template and its tests changed; the
+  owner makes `pending.g.dart` with `founder-pending-words.sh`.
+- D211 (owner, 2026-12-22; question 122): before the move to the paid team the app gets a restore from the export, so
+  that a forced delete never loses nights; planned as the next short branch after this merge
+  (`docs/plans/restore-from-export.md`), not built on `orchestration`.
 
 ## Documents as last imported
 

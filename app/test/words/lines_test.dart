@@ -37,13 +37,15 @@ void main() {
     expect(handles.toSet(), hasLength(handles.length));
   });
 
-  // D57 Q11: a pending line's words show in SoulDreams Dev only. Pinned on
-  // a line built here, so the rule stays proved while none is pending.
-  test('a pending line: its handle outside Dev, words in Dev', () {
+  // D57 Q11, D210: a pending line's words show in SoulDreams Dev and the
+  // founder's app (Cohort 0 is the owner alone); the testers' build shows the
+  // handle. Pinned on a line built here, so the rule stays proved while none is pending.
+  test('a pending line: words in Dev and founder, handle elsewhere', () {
     const line = PendingLine('X·1', ['en'], ['sv']);
     expect(line.text(Lang.en, flavor: null), '[X·1]');
     expect(line.text(Lang.en, flavor: 'tester'), '[X·1]');
-    expect(line.text(Lang.en, flavor: 'founder'), '[X·1]');
+    expect(line.text(Lang.en, flavor: 'founder'), 'en');
+    expect(line.text(Lang.sv, flavor: 'founder'), 'sv');
     expect(line.text(Lang.en, flavor: 'dev'), 'en');
     expect(line.text(Lang.sv, flavor: 'dev'), 'sv');
   });

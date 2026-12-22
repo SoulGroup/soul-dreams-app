@@ -106,7 +106,7 @@ class Pending(unittest.TestCase):
         self.assertIn("  static const MP_60 = PendingLine('MP" + DOT + "60', ['pa', 'pc'], ['pb', 'pd']);",
                       dart)
         self.assertIn('  static const all = <PendingLine>[MP_60];', dart)
-        self.assertIn("    if (flavor != 'dev') return ['[$handle]'];", dart)
+        self.assertIn("    if (flavor != 'dev' && flavor != 'founder') return ['[$handle]'];", dart)
         self.assertIn('(sha256 %s)' % wordsgen.sha256(body), dart)
         self.assertNotIn('Line(', dart.replace('PendingLine(', ''))
 

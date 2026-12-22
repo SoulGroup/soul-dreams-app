@@ -75,12 +75,14 @@ void main() {
     }
   });
 
-  test('the two buttons: their words in Dev, handles elsewhere', () {
+  test("the two buttons: words in Dev and founder, not testers", () {
     expect(PendingLines.MP_107.text(Lang.en, flavor: 'dev'), 'Back');
     expect(PendingLines.MP_107.text(Lang.sv, flavor: 'dev'), 'Tillbaka');
     expect(PendingLines.MP_108.text(Lang.en, flavor: 'dev'), 'Turn on');
     expect(PendingLines.MP_108.text(Lang.sv, flavor: 'dev'), 'Slå på');
     expect(PendingLines.MP_107.text(Lang.en, flavor: 'tester'), '[MP·107]');
-    expect(PendingLines.MP_108.text(Lang.en, flavor: 'founder'), '[MP·108]');
+    expect(PendingLines.MP_108.text(Lang.en, flavor: 'tester'), '[MP·108]');
+    expect(PendingLines.MP_107.text(Lang.en, flavor: 'founder'), 'Back');
+    expect(PendingLines.MP_108.text(Lang.sv, flavor: 'founder'), 'Slå på');
   });
 }

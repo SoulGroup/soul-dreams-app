@@ -203,6 +203,11 @@ MUTATIONS = [
     ('designgen.py', "    return doc + [",
      "    doc.append(comment('Noted: ' + '; '.join(notes) + '.'))\n    return doc + [",
      ['test_designgen.Generate.test_every_role_comment_is_a_role_name_only']),
+    # D210: a pending line's words show in Dev and the founder's app; the testers' build shows the handle.
+    ('wordsgen.py', "flavor != 'dev' && flavor != 'founder'", "flavor != 'dev'",
+     ['test_wordsgen.Pending.test_pending_lines_are_their_own_type']),
+    ('wordsgen.py', "flavor != 'dev' && flavor != 'founder'", "flavor != 'dev' && flavor != 'tester'",
+     ['test_wordsgen.Pending.test_pending_lines_are_their_own_type']),
     # journal-screens, Task 2 (D57 Q11): the pending lines.
     ('g1_words.py', "    findings += pending_findings(src)\n", "",
      ['test_g1_g2.G1.test_pending_lines_need_their_fingerprint']),
