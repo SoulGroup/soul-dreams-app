@@ -459,15 +459,16 @@ test('N refused for its shape: not the output', async () => {
   for (const first of stale) assert.deepEqual(await secondTold(first, { returning: [{ word: 'a door', dates: ['4 March'] }] }), ['not_the_output'], first);
 });
 
-test("the grounding: the image's dream, a span inside the image", async () => {
-  // The image is the door, in the first dream: the words 'a door in the field' stand in it.
+test("the grounding: the image's dream, a span from its dream", async () => {
+  // D209 (head's message 61, item 2): the recorded words it stands on, verified verbatim against the account. The
+  // image is the door, in the first dream: any words of that dream stand, whether or not they hold the image's word.
   assert.deepEqual(await secondTold(block('L1', undefined, { dream: 2 })), ['grounding_dream_not_the_images']);
   assert.deepEqual(await secondTold(block('L1', undefined, { dream: 3 })), ['grounding_dream_not_the_images']);
   assert.deepEqual(await secondTold(block('L1', undefined, { span: 'a lighthouse' })), ['grounding_span_not_in_its_dream']);
   assert.deepEqual(await secondTold(block('L1', undefined, { span: 'a boat' })), ['grounding_span_not_in_its_dream'], 'a span of the other dream');
-  assert.deepEqual(await secondTold(block('L1', undefined, { span: 'the field' })), ['grounding_span_not_inside_the_image'], 'in the dream, not in the image');
-  assert.deepEqual(await secondTold(block('L1', undefined, { span: 'a door in the field' })), ['grounding_span_not_inside_the_image'], 'wider than the image');
-  // A part of the image's own words stands, and is never required in the text.
+  assert.equal(await secondTold(block('L1', undefined, { span: 'the field' })), null, 'in the dream, beside the image');
+  assert.equal(await secondTold(block('L1', undefined, { span: 'a door in the field' })), null, 'wider than the image');
+  // Never required in the text, and a part of the image's own words stands.
   assert.equal(await secondTold(block('L1', undefined, { span: 'door' })), null);
 });
 

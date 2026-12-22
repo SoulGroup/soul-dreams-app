@@ -17,6 +17,8 @@ RETIRED = {
     'S1076', 'S1083', 'S1085', 'S1106',
     # Equivalent mutants since head's message 72: PROVISIONAL is empty, so provisional(table) returns the table as it is.
     'S850', 'S851',
+    # D209: the check that a grounding span stands inside the image's own word is dropped.
+    'S599',
     # The `kept` default of the opening's request went with the key (D91 review).
     'S244',
 }
@@ -109,7 +111,7 @@ REPOINTED = {row[0]: row for row in [
     ('S562', 'src/reading-live.ts',
      "if (!occursIn(span, dreams[image.dream - 1] ?? '')) " "return 'grounding_span_not_in_its_dream';",
      "if (!occursIn(span, dreams.join(' '))) return 'grounding_span_not_in_its_dream';",
-     'test', "the grounding: the image's dream, a span " 'inside the image'),
+     'test', "the grounding: the image's dream, a span " 'from its dream'),
     ('S578', 'src/reading-live.ts',
      'told = [made];\n        continue;',
      'told = [];\n        continue;',
@@ -122,10 +124,6 @@ REPOINTED = {row[0]: row for row in [
      'waking: waking as Waking | null',
      'waking: null',
      'test', 'the inserts: marks and lenses, refused on ' 'any doubt'),
-    ('S599', 'src/reading-live.ts',
-     "if (!occursIn(span, image.word)) return 'grounding_span_not_inside_the_image';",
-     'if (!occursIn(span, image.word) && span.length > 99) ' "return 'grounding_span_not_inside_the_image';",
-     'test', "the grounding: the image's dream, a span " 'inside the image'),
     ('S614', 'src/opening-live.ts',
      "id: 'C',\n    words: JSON.stringify({ account: numbered(night.dreams) }),",
      "id: 'C',\n    words: JSON.stringify({ account: numbered([...night.dreams, ...((night " 'as { kept?: string[] }).kept ?? [])]) ' '}),',
@@ -261,7 +259,7 @@ REPOINTED = {row[0]: row for row in [
     ('S924', 'src/reading-live.ts',
      "if (keysOf(a) !== 'concepts,grounding,kept_quotes,paragraphs,returning,sources') return 'not_the_output';",
      "if (keysOf(a) !== 'concepts,grounding,kept_quotes,paragraphs,sources') return 'not_the_output';",
-     'test', "the grounding: the image's dream, a span " 'inside the image'),
+     'test', "the grounding: the image's dream, a span " 'from its dream'),
     ('S929', 'src/reading-live.ts',
      "keysOf(c) !== (spans ? 'dreamer_span,name,tradition' : 'name,tradition')",
      'keysOf(c).length < 0',
@@ -941,7 +939,7 @@ NEW = [
     ('S1209', 'src/reading-live.ts',
      "if (dream !== image.dream) return 'grounding_dream_not_the_images';",
      'if (dream !== image.dream && false) return ' "'grounding_dream_not_the_images';",
-     'test', "the grounding: the image's dream, a span " 'inside the image'),
+     'test', "the grounding: the image's dream, a span " 'from its dream'),
     ('S1210', 'src/reading-live.ts',
      "if (!filled(span)) return 'not_the_output';",
      "if (typeof span !== 'string') return 'not_the_output';",
@@ -1611,6 +1609,12 @@ NEW = [
      "typeof q['text'] === 'string' && core(q['text']) " "!== '' ? [core(q['text'])] : [],",
      "typeof q['text'] === 'string' ? [core(q['text'])] : [],",
      'test', 'a kept quote of punctuation alone lists nothing'),
+    # D209: any words of the image's dream stand as the grounding; the image's word is not asked of them.
+    ('S1376', 'src/reading-live.ts',
+     "if (!occursIn(span, dreams[image.dream - 1] ?? '')) return 'grounding_span_not_in_its_dream';\n",
+     "if (!occursIn(span, dreams[image.dream - 1] ?? '')) return 'grounding_span_not_in_its_dream';\n"
+     "    if (!occursIn(span, image.word)) return 'grounding_span_not_in_its_dream';\n",
+     'test', "the grounding: the image's dream, a span " 'from its dream'),
 ]
 
 

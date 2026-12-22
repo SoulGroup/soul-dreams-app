@@ -134,7 +134,6 @@ export const N_FAILURES = [
   'not_the_output',
   'grounding_dream_not_the_images',
   'grounding_span_not_in_its_dream',
-  'grounding_span_not_inside_the_image',
   'reading_without_a_paragraph',
   'sources_not_empty',
   'image_not_named_in_the_text',
@@ -309,7 +308,6 @@ export async function readLive(
     if (dream !== image.dream) return 'grounding_dream_not_the_images';
     if (!filled(span)) return 'not_the_output';
     if (!occursIn(span, dreams[image.dream - 1] ?? '')) return 'grounding_span_not_in_its_dream';
-    if (!occursIn(span, image.word)) return 'grounding_span_not_inside_the_image';
     const list = a['paragraphs'];
     if (!Array.isArray(list)) return 'not_the_output';
     const paragraphs: { text: string }[] = [];
