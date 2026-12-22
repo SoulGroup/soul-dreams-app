@@ -1,6 +1,6 @@
 # Status — SoulDreams app
 
-Last updated: 2026-12-21, in branch `orchestration` (the pruned set of head's messages 73 and 74, zip ade5acde, built on the server and the phone: the close as one invitation, Life Context's kept words to N, U-read and V, the rounds as the only turn; its mutation rows repaired; the redeploy, the six nights, the diagnosis and the owner's look next; the gate's entry, the founder's install steps and the merge are the owner's), by Claude Code.
+Last updated: 2026-12-22, in branch `orchestration` (the pruned set of head's messages 73 and 74, zip ade5acde, built on the server and the phone: the close as one invitation, Life Context's kept words to N, U-read and V, the rounds as the only turn; its mutation rows repaired; the redeploy, the six nights, the diagnosis and the owner's look next; the gate's entry, the founder's install steps and the merge are the owner's), by Claude Code.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -13,6 +13,14 @@ ruling D20 of 2026-11-09 for branch 2 is listed in `docs/plans/scaffold-2-app.md
 rulings given during each branch are listed in this file, one line each, under "Rulings during branch N".
 
 ## Current branch
+
+**The gate and the founder's build, 2026-12-22.** THE GATE's entry is pushed (C6-T, head's message 76): `Gate.anthropicTermsSaved` is
+`true` (commit `2a6ae62`) and the founder's Cohort 0 app (`main_founder.dart`) is SoulDreams Dev's journal on real nights, against the
+Cohort 0 server with the beta key by define, signed under the owner's free personal team (D208). Proved by test: no tester build names
+the Cohort 0 server or holds a key or address, nothing built into the app names Anthropic, the testers' stack names Anthropic nowhere.
+The Opus review of the branch (D91): the server's partial kept quote in U-read and the `kept` key on `/opening` fixed (`f0f51f5`), the
+re-review's three gaps fixed (`f575722`); questions 114 to 123 are in the build chat's list. The founder's app shows the twelve pending
+lines as handles until they are filed (question 121). The install steps and the paid-team analysis are `founder-install-steps.md`.
 
 **Orchestration, 2026-12-21.** Built on `orchestration` since `92de6b9` (the zip ade5acde's intake): `831089d`
 (the depth score's budget leaves the inserts; the list less its in-the-night time words is made), `46c4bc6` (the
