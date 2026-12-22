@@ -253,7 +253,7 @@ async function oneNight(night: NightFixture, script: Scripted, seed: number, hop
   let rounds = 0;
   for (;;) {
     if (turns.length >= MAX_TURNS) return false;
-    const body: Record<string, unknown> = { lang, dreams, turns, kept: [], seed, ...(state === undefined ? {} : { state }) };
+    const body: Record<string, unknown> = { lang, dreams, turns, seed, ...(state === undefined ? {} : { state }) };
     const opened = await hop('opening', body, `opening-${turns.length + 1}`);
     if (opened === null || !record(opened['next'])) return false;
     if ('state' in opened) state = opened['state'];

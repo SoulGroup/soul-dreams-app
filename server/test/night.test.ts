@@ -118,7 +118,7 @@ test('the state comes back as given; seed and keys stay', async () => {
   const opening = server.seen.filter((s) => s.route === 'opening').map((s) => s.body);
   assert.equal('state' in (opening[0] ?? {}), false);
   assert.deepEqual(opening[2]?.['state'], { at: 1 });
-  assert.deepEqual(Object.keys(opening[2] ?? {}).sort(), ['dreams', 'kept', 'lang', 'seed', 'state', 'turns']);
+  assert.deepEqual(Object.keys(opening[2] ?? {}).sort(), ['dreams', 'lang', 'seed', 'state', 'turns']);
   const reading = server.seen.find((s) => s.route === 'reading')?.body ?? {};
   assert.deepEqual(Object.keys(reading).sort(), ['dreams', 'kept', 'lang', 'seed', 'state', 'turns']);
   assert.deepEqual(reading['state'], { at: 2 });

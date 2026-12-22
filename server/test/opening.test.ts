@@ -241,12 +241,14 @@ test('at most three rounds', () => {
   assert.equal(turnsOf(rounds(1))?.length, 1);
 });
 
-test("an opening's request: the night, its turns in order, kept", () => {
+test("an opening's request: night and turns, never kept words", () => {
   assert.deepEqual(parseOpening(opening()), { request: { lang: 'en', dreams: ['a'], turns: [], kept: [] } });
   const turns = [turn('round'), turn('round')];
-  assert.deepEqual(parseOpening(opening({ turns, kept: ['k'] })), {
-    request: { lang: 'en', dreams: ['a'], turns, kept: ['k'] },
-  });
+  assert.deepEqual(parseOpening(opening({ turns })), { request: { lang: 'en', dreams: ['a'], turns, kept: [] } });
+  // Kept words never reach an opening call (steps.json payload_never): the key is refused, whatever it holds.
+  for (const kept of [['k'], [], [{ text: 'k', date: '3 December' }]]) {
+    assert.deepEqual(parseOpening(opening({ turns, kept })), { refused: 400 });
+  }
   for (const body of ['', '[]', opening({ turns: undefined }), opening({ turns: [turn('round'), turn('bridge' as Kind)] }),
     opening({ turns: [turn('round', { answer: '' })] }), opening({ kept: 'k' }), opening({ dreams: [] }),
     opening({ lang: 'de' }), opening({ id: 'x' })]) {

@@ -22,7 +22,7 @@ export const RETURNING_WORD = 80;
 /** The longest date as written (characters). */
 export const RETURNING_DATE = 40;
 
-/** An ISO date anywhere in a text: it never reaches the model or the dreamer (E, N, U-read and V fail on it). */
+/** An ISO date anywhere in a text: [spokenDate] refuses it, so the phone's dates never reach a model as one (the table retired the checks that failed an answer on it). */
 export const ISO_DATE = /\d{4}-\d{2}-\d{2}/;
 
 /** Whether [x] is a date as the phone writes it for people: letters, digits and spaces, and no ISO date. */

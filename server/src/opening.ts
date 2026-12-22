@@ -68,11 +68,11 @@ export function parseMirror(body: string): Parsed<MirrorRequest> {
 
 /** One night's opening request, as sent; or the status that refuses it. */
 export function parseOpening(body: string): Parsed<OpeningRequest> {
-  const json = objectOf(body, ['lang', 'dreams', 'turns', 'kept', 'state', 'seed', 'returning']);
+  // No `kept`: kept words never reach an opening call (steps.json payload_never), so the key is refused.
+  const json = objectOf(body, ['lang', 'dreams', 'turns', 'state', 'seed', 'returning']);
   if (typeof json === 'number') return { refused: json };
   const turns = turnsOf(json['turns']);
-  const { kept = [] } = json;
-  if (turns === null || !strings(kept)) return { refused: 400 };
+  if (turns === null) return { refused: 400 };
   if ('seed' in json && !isSeed(json['seed'])) return { refused: 400 };
   const returning = 'returning' in json ? returningOf(json['returning']) : undefined;
   if (returning === null) return { refused: 400 };
@@ -80,7 +80,7 @@ export function parseOpening(body: string): Parsed<OpeningRequest> {
     lang: json['lang'] as Lang,
     dreams: json['dreams'] as string[],
     turns,
-    kept,
+    kept: [],
     ...('seed' in json ? { seed: json['seed'] as number } : {}),
     ...(returning === undefined ? {} : { returning }),
   };

@@ -17,6 +17,8 @@ RETIRED = {
     'S1076', 'S1083', 'S1085', 'S1106',
     # Equivalent mutants since head's message 72: PROVISIONAL is empty, so provisional(table) returns the table as it is.
     'S850', 'S851',
+    # The `kept` default of the opening's request went with the key (D91 review).
+    'S244',
 }
 
 REPOINTED = {row[0]: row for row in [
@@ -517,9 +519,17 @@ REPOINTED = {row[0]: row for row in [
      "'inventory', 'grounding_offered', 'kept'] as const;",
      'test', 'four routes take a returning match, no ' 'other does'),
     ('S1107', 'scripts/night.ts',
-     'from: script.writes.length, responses',
-     'from: 0, responses',
+     'from: script.writes.length,\n      responses: shown',
+     'from: 0,\n      responses: shown',
      'test', 'the write answering them is answered with ' 'the conversation'),
+    ('S243', 'src/opening.ts',
+     "const turns = turnsOf(json['turns']);",
+     "const turns = turnsOf(json['turns']) ?? [];",
+     'test', "an opening's request: night and turns, never " 'kept words'),
+    ('S995', 'src/opening.ts',
+     "['lang', 'dreams', 'turns', 'state', 'seed', 'returning']",
+     "['lang', 'dreams', 'turns', 'state', 'seed']",
+     'test', 'an opening may carry the returning match and ' 'nothing more'),
     # Taking LETTER_STEPS out of STEPS leaves its uses unable to compile: the compiler catches it.
     ('S453', 'src/models.ts',
      "  'correction',\n  ...LETTER_STEPS,\n",
@@ -696,8 +706,8 @@ NEW = [
      'LINE_KEYS.some((k) => part.trim().startsWith(`${k} `) || part.trim() !== ' "'')",
      'test', 'the retired lines of a row are ' 'neither made nor counted'),
     ('S1151', 'scripts/night.ts',
-     'responses: shown === null ? [] : ' '[shown], inventory',
-     'responses: [], inventory',
+     'responses: shown === null ? [] : ' '[shown],\n      inventory',
+     'responses: [],\n      inventory',
      'test', 'the write answering them is answered with ' 'the conversation'),
     ('S1152', 'scripts/night.ts',
      'from: 0, responses: [], inventory',
@@ -1281,8 +1291,8 @@ NEW = [
      "const quoteKeys = request.read ? 'from,label,sentence_id,text' : " "'from,label,sentence_id,text';",
      'test', 'U-unread: no tradition, no concept; its floor ' 'and layouts'),
     ('S1297', 'src/reflection-live.ts',
-     "const listed = [...list.map((q) => core(q['text'] as " 'string)), ...keptTexts];',
-     "const listed = [...list.map((q) => core(q['text'] as " 'string)), ...keptTexts.slice(0, 0)];',
+     "const listed = [...list.map((q) => core(q['text'] as " 'string)), ...keptTexts, ...keptListed];',
+     "const listed = [...list.map((q) => core(q['text'] as " 'string)), ...keptTexts.slice(0, 0), ...keptListed];',
      'test', 'kept words refused: each way, with its ' 'code'),
     ('S1298', 'src/kept-check.ts',
      "if (!Array.isArray(quotes)) return 'kept_quotes_not_the_kept_sentences';",
@@ -1576,6 +1586,21 @@ NEW = [
      'firstPerson: { exact, anyCase: lowerAll(anyCase) },',
      'firstPerson: { exact: lowerAll(exact), anyCase },',
      'test', 'the floors are read as the table ' 'words them'),
+    # D91 review: a part of a kept sentence, listed as kept, is a listed quotation in U-read.
+    ('S1371', 'src/reflection-live.ts',
+     '...keptTexts, ...keptListed];',
+     '...keptTexts, ...keptListed.slice(0, 0)];',
+     'test', 'a part of a kept sentence, ' 'listed, stands'),
+    # D91 review: kept words never reach an opening call; the key is refused.
+    ('S1372', 'src/opening.ts',
+     "['lang', 'dreams', 'turns', 'state', 'seed', 'returning']",
+     "['lang', 'dreams', 'turns', 'kept', 'state', 'seed', 'returning']",
+     'test', "an opening's request: night and turns, never " 'kept words'),
+    # D91 review: the six-night script's opening calls carry no kept key, as the server now refuses it.
+    ('S1373', 'scripts/night.ts',
+     '{ lang, dreams, turns, seed, ...(state',
+     '{ lang, dreams, turns, kept: [], seed, ...(state',
+     'test', 'the state comes back as given; seed and ' 'keys stay'),
 ]
 
 

@@ -207,7 +207,12 @@ export async function reflectLive(
     // (a full stop, a comma) is not part of the words.
     const core = (x: string): string => x.trim().replace(/^[\s.,;:!?\u2026]+|[\s.,;:!?\u2026]+$/gu, '');
     const keptTexts = kept.map((k) => core(k.text));
-    const listed = [...list.map((q) => core(q['text'] as string)), ...keptTexts];
+    // What the answer lists as kept quotes stands too (a part of a kept sentence, as the kept-words check allows); the
+    // kept-words check below holds that each is from a kept sentence.
+    const keptListed = (Array.isArray(a['kept_quotes']) ? (a['kept_quotes'] as unknown[]) : []).flatMap((q) =>
+      isRecord(q) && typeof q['text'] === 'string' ? [core(q['text'])] : [],
+    );
+    const listed = [...list.map((q) => core(q['text'] as string)), ...keptTexts, ...keptListed];
     if (quotedIn(text).some((seg) => !listed.includes(core(seg)))) return refuse('quoted_words_not_listed', ...counted);
     // The concepts (messages 63 and 64): each name in the text, none directly after "your" outside quotation marks,
     // each tradition one shown tonight, each span in what the dreamer wrote after the readings.

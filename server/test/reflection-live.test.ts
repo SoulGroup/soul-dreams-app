@@ -508,6 +508,19 @@ test("kept words refused: each way, with its code", async () => {
   assert.notEqual((await reflectLive(ask, read, on, 1)).reflection, null);
 });
 
+test('a part of a kept sentence, listed, stands', async () => {
+  const on = { ...ctx, kept: KEPT_U };
+  const part = [{ text: 'My aunt died', date: '3 December' }];
+  const body = 'On 3 December, "My aunt died" ' + 'sits beside the door. You wrote "I keep walking."';
+  const listed = scripted({ 'U-read': [answer([response], body, [], { kept_quotes: part })], 'U-check': [pass] });
+  assert.notEqual((await reflectLive(listed.ask, { ...read, kept: KEPT }, on, 1)).reflection, null);
+  // Not listed as kept, a part of a kept sentence is still words quoted without being listed.
+  const bare = answer([response], body, [], {});
+  const refused = scripted({ 'U-read': [bare, bare] });
+  assert.equal((await reflectLive(refused.ask, { ...read, kept: KEPT }, on, 1)).leftOut, true);
+  assert.deepEqual(toldOf(refused.asked[1]?.words ?? ''), ['quoted_words_not_listed']);
+});
+
 test('the conversation is given and the write to answer marked', async () => {
   const later: ReflectionRequest = { ...read, writes: ['I keep walking', 'It was dark'], responses: ['The door stands open.'], from: 1 };
   const u = answer([{ text: 'It was dark', from: 'response' }], 'The dark stays. "It was dark".');
