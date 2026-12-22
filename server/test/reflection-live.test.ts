@@ -521,6 +521,16 @@ test('a part of a kept sentence, listed, stands', async () => {
   assert.deepEqual(toldOf(refused.asked[1]?.words ?? ''), ['quoted_words_not_listed']);
 });
 
+test('a kept quote of punctuation alone lists nothing', async () => {
+  const on = { ...ctx, kept: KEPT_U };
+  const dot = [{ text: '.', date: '3 December' }];
+  const body = 'On 3 December, "." ' + 'sits beside the door. You wrote "I keep walking."';
+  const u = answer([response], body, [], { kept_quotes: dot });
+  const { ask, asked } = scripted({ 'U-read': [u, u] });
+  assert.equal((await reflectLive(ask, { ...read, kept: KEPT }, on, 1)).leftOut, true);
+  assert.deepEqual(toldOf(asked[1]?.words ?? ''), ['quoted_words_not_listed']);
+});
+
 test('the conversation is given and the write to answer marked', async () => {
   const later: ReflectionRequest = { ...read, writes: ['I keep walking', 'It was dark'], responses: ['The door stands open.'], from: 1 };
   const u = answer([{ text: 'It was dark', from: 'response' }], 'The dark stays. "It was dark".');

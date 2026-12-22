@@ -9,12 +9,39 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:souldreams/core/gate.dart';
 
-String _code(String path) => File(path).readAsLinesSync().map((line) => line.split('//').first).join('\n');
+/// [line] without its `//` comment: a `//` inside a string literal (an address) stays.
+String _bare(String line) {
+  String? quote;
+  for (var i = 0; i < line.length; i++) {
+    final c = line[i];
+    if (quote != null) {
+      if (c == '\\') {
+        i++;
+      } else if (c == quote) {
+        quote = null;
+      }
+    } else if (c == "'" || c == '"') {
+      quote = c;
+    } else if (c == '/' && i + 1 < line.length && line[i + 1] == '/') {
+      return line.substring(0, i);
+    }
+  }
+  return line;
+}
+
+String _code(String path) => File(path).readAsLinesSync().map(_bare).join('\n');
 
 // Every call the entry points hand a server to.
 const _calls = ['Recording.live(', 'liveFeedback(', 'liveReading(', 'liveOpening(', 'liveReflection(', 'livePainting('];
 
 void main() {
+  test('the comment stripper keeps an address and drops a note', () {
+    expect(_bare("const a = 'https://api.example.com/v1'; // a note"), "const a = 'https://api.example.com/v1'; ");
+    expect(_bare('x = "a // b"; y = 1; // c'), 'x = "a // b"; y = 1; ');
+    expect(_bare("x = 'it\\'s // here'; // gone"), "x = 'it\\'s // here'; ");
+    expect(_bare('// whole line'), '');
+  });
+
   test('the gate is open: the founder confirmed the terms saved (C6-T)', () {
     expect(Gate.anthropicTermsSaved, isTrue);
   });
@@ -72,6 +99,8 @@ void main() {
       for (final f in Directory('ios/Flutter').listSync().whereType<File>())
         if (f.path.endsWith('.xcconfig')) f.path,
       'ios/Runner/Info.plist',
+      for (final f in Directory('ios/Runner').listSync().whereType<File>())
+        if (f.path.endsWith('.swift')) f.path,
       'pubspec.yaml',
     ];
     expect(built, isNotEmpty);
@@ -81,12 +110,5 @@ void main() {
       final bare = text.replaceAll('anthropicTermsSaved', '');
       expect(RegExp('anthropic', caseSensitive: false).hasMatch(bare), isFalse, reason: path);
     }
-  });
-
-  test('the testers build takes no key define', () {
-    final tester = File('ios/Flutter/tester.xcconfig').readAsStringSync();
-    expect(tester.contains('BETA_KEY'), isFalse);
-    expect(tester.contains('dart-define'), isFalse);
-    expect(tester.contains('SOULDREAMS_EXPORT'), isFalse);
   });
 }

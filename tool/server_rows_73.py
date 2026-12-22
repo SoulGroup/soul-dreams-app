@@ -1606,6 +1606,11 @@ NEW = [
      'resources: PARAMETERS_OF[props.deployment].map((name) =>',
      "resources: PARAMETERS_OF['cohort0'].map((name) =>",
      'test', "the testers' stack names Anthropic nowhere"),
+    # Re-review (D91): a kept quote that is punctuation alone lists nothing.
+    ('S1375', 'src/reflection-live.ts',
+     "typeof q['text'] === 'string' && core(q['text']) " "!== '' ? [core(q['text'])] : [],",
+     "typeof q['text'] === 'string' ? [core(q['text'])] : [],",
+     'test', 'a kept quote of punctuation alone lists nothing'),
 ]
 
 

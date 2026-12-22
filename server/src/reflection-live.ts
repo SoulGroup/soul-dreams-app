@@ -210,7 +210,7 @@ export async function reflectLive(
     // What the answer lists as kept quotes stands too (a part of a kept sentence, as the kept-words check allows); the
     // kept-words check below holds that each is from a kept sentence.
     const keptListed = (Array.isArray(a['kept_quotes']) ? (a['kept_quotes'] as unknown[]) : []).flatMap((q) =>
-      isRecord(q) && typeof q['text'] === 'string' ? [core(q['text'])] : [],
+      isRecord(q) && typeof q['text'] === 'string' && core(q['text']) !== '' ? [core(q['text'])] : [],
     );
     const listed = [...list.map((q) => core(q['text'] as string)), ...keptTexts, ...keptListed];
     if (quotedIn(text).some((seg) => !listed.includes(core(seg)))) return refuse('quoted_words_not_listed', ...counted);
