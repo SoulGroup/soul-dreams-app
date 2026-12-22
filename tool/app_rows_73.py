@@ -7,7 +7,7 @@
 
 RETIRED = {
     # The founder's app reaches the journal now (THE GATE is open, head's message 76): A317's test and A1662's are gone.
-    'A317', 'A1662', 'A1863',
+    'A317', 'A1662',
     'A873', 'A877', 'A1001', 'A1057', 'A1109', 'A1256', 'A1257', 'A1262', 'A1278', 'A1279', 'A1281', 'A1284', 'A1291',
     'A1296', 'A1303', 'A1304', 'A1306', 'A1307', 'A1314', 'A1684', 'A1691', 'A1693', 'A1749', 'A1758', 'A1762',
     'A1767', 'A1779',
@@ -805,10 +805,6 @@ NEW = [
      ".on.aws/';\n}",
      ".on.aws/';\n  static const anthropicHost = 'x';\n}",
      'test/server_per_flavour_test.dart', 'nothing the app is built from names Anthropic'),
-    ('A1863', 'ios/Flutter/tester.xcconfig',
-     'FLAVOR = tester\n',
-     'FLAVOR = tester\nSWIFT_ACTIVE_COMPILATION_CONDITIONS = SOULDREAMS_EXPORT\n',
-     'test/server_per_flavour_test.dart', 'the testers build takes no key define'),
     # Re-review (D91): an address naming Anthropic is seen in Dart code (the comment stripper keeps `//` in a string).
     ('A1864', 'lib/core/hosts.dart',
      ".on.aws/';\n}",
