@@ -1601,6 +1601,11 @@ NEW = [
      '{ lang, dreams, turns, seed, ...(state',
      '{ lang, dreams, turns, kept: [], seed, ...(state',
      'test', 'the state comes back as given; seed and ' 'keys stay'),
+    # Head's message 76 (C6-T): the testers' stack grants nothing of Anthropic's key.
+    ('S1374', 'infra/stack.ts',
+     'resources: PARAMETERS_OF[props.deployment].map((name) =>',
+     "resources: PARAMETERS_OF['cohort0'].map((name) =>",
+     'test', "the testers' stack names Anthropic nowhere"),
 ]
 
 

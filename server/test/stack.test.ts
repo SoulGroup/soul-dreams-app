@@ -244,6 +244,12 @@ test("the Cohort 0 server's keys: its own beta key, and Anthropic's", () => {
   assert.deepEqual(grants(template), ['beta-key', 'soniox-key', 'bfl-key'].map(arn));
 });
 
+// C6-T (head's message 76): the testers' deployment holds no part of Anthropic's key: no grant, no variable, no name.
+test("the testers' stack names Anthropic nowhere", () => {
+  assert.equal(/anthropic/i.test(JSON.stringify(template.toJSON())), false);
+  assert.equal(/anthropic/i.test(JSON.stringify(cohort0.toJSON())), true);
+});
+
 test('the Cohort 0 server names itself; the testers one sets nothing', () => {
   const variables = (t: Template) =>
     (Object.values(t.findResources('AWS::Lambda::Function'))[0] as { Properties: { Environment: { Variables: Record<string, unknown> } } })
