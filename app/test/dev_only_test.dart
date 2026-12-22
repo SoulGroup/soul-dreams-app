@@ -59,27 +59,38 @@ Set<String> reached(String entry, {String Function(String path) read = _readFile
 void main() {
   const pending = 'lib/words/pending.g.dart';
 
-  for (final entry in ['lib/main.dart', 'lib/main_founder.dart']) {
-    // Nor the founder's export (R8): the founder's app gains it with its
-    // journal, by a later ruling (D108); the testers' app never.
-    test('$entry reaches no journal, onboarding or recording code, no pending line', () {
-      final files = reached(entry);
-      expect(files, contains('lib/app.dart'));
-      expect(files.where((f) => f.startsWith('lib/founder/')), isEmpty);
-      expect(files.where((f) => f.startsWith('lib/journal/')), isEmpty);
-      expect(files.where((f) => f.startsWith('lib/recording/')), isEmpty);
-      expect(files.where((f) => f.startsWith('lib/onboarding/')), isEmpty);
-      // Settings and the consents (D122): SoulDreams Dev only.
-      expect(files.where((f) => f.startsWith('lib/settings/')), isEmpty);
-      // Life Context, its page and Dev's invented sentences (D131): Dev only.
-      expect(files.where((f) => f.startsWith('lib/life_context/')), isEmpty);
-      // Feedback (D152 item 5): Dev only for now.
-      expect(files.where((f) => f.startsWith('lib/feedback/')), isEmpty);
-      // The readings (head's message 33): SoulDreams Dev only.
-      expect(files.where((f) => f.startsWith('lib/readings/')), isEmpty);
-      expect(files, isNot(contains(pending)));
-    });
-  }
+  // The testers' app reaches none of it, and never the export (R8).
+  test('lib/main.dart reaches no journal, onboarding or recording code, no pending line', () {
+    final files = reached('lib/main.dart');
+    expect(files, contains('lib/app.dart'));
+    expect(files.where((f) => f.startsWith('lib/founder/')), isEmpty);
+    expect(files.where((f) => f.startsWith('lib/journal/')), isEmpty);
+    expect(files.where((f) => f.startsWith('lib/recording/')), isEmpty);
+    expect(files.where((f) => f.startsWith('lib/onboarding/')), isEmpty);
+    // Settings and the consents (D122): not the testers'.
+    expect(files.where((f) => f.startsWith('lib/settings/')), isEmpty);
+    // Life Context, its page and Dev's invented sentences (D131).
+    expect(files.where((f) => f.startsWith('lib/life_context/')), isEmpty);
+    // Feedback (D152 item 5).
+    expect(files.where((f) => f.startsWith('lib/feedback/')), isEmpty);
+    // The readings (head's message 33).
+    expect(files.where((f) => f.startsWith('lib/readings/')), isEmpty);
+    expect(files, isNot(contains(pending)));
+  });
+
+  // THE GATE is open (head's message 76): the founder's Cohort 0 app is SoulDreams Dev's journal, with the export,
+  // on real nights. Its pending lines show their handles there (pending.g.dart: the words show in Dev only, R1).
+  test("the founder's app reaches the journal and the export", () {
+    final files = reached('lib/main_founder.dart');
+    expect(files, containsAll(['lib/journal/pages/journal_page.dart', 'lib/journal/pages/night_page.dart']));
+    expect(files, containsAll(['lib/onboarding/onboarding.dart', 'lib/onboarding/disclosure_page.dart']));
+    expect(files, contains('lib/recording/record_microphone.dart'));
+    expect(files, containsAll(['lib/settings/settings_page.dart', 'lib/settings/consent_page.dart']));
+    expect(files, containsAll(['lib/founder/founder_export.dart', 'lib/founder/export_text.dart']));
+    expect(files, containsAll(['lib/readings/readings.dart', 'lib/readings/opening.dart', 'lib/readings/painting.dart']));
+    expect(files, containsAll(['lib/life_context/life_context.dart', 'lib/life_context/life_context_page.dart']));
+    expect(files, containsAll(['lib/feedback/feedback.dart', 'lib/feedback/feedback_section.dart']));
+  });
 
   // C17-P filed every pending line; MP·107 and MP·108 (D125 item 9; D161 item 1) are pending
   // again, on Life Context's consent page: SoulDreams Dev reaches them.

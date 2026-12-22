@@ -1,6 +1,8 @@
 // SoulDreams, the owner's Cohort 0 app (D20). Release builds only, built
-// by the CLI command (D20 Q8). It includes no signing: it waits for the
-// paid membership (D20 Q9b). See dev.xcconfig for the include order.
+// by the CLI command (D20 Q8). It is signed under the owner's free personal
+// team for now (D208), through the same untracked file as SoulDreams Dev,
+// included last; the paid membership replaces the team later (D20 Q9b).
+// See dev.xcconfig for the include order.
 #include "Generated.xcconfig"
 #include "words.g.xcconfig"
 PRODUCT_BUNDLE_IDENTIFIER = app.souldreams.founder
@@ -10,3 +12,5 @@ FLUTTER_TARGET = lib/main_founder.dart
 FLAVOR = founder
 // The founder's export, compiled in (D108; R8): dev and founder only.
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) SOULDREAMS_EXPORT
+// The owner's Team ID, in an untracked file (D20 Q9a; D208).
+#include? "Signing.xcconfig"
