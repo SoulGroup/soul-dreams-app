@@ -1,6 +1,6 @@
 # Status — SoulDreams app
 
-Last updated: 2026-12-25, in branch `one-conversation`, from `main` (D213: a night is one conversation; the founder app's install made safe; the plan written, nothing of it built; questions 129 to 145 wait for the owner), by Claude Code. Before it: 2026-12-22, in branch `practice-test`, from `orchestration` (D212: the practice test's script, the owner's to run; nothing deployed changes); before it, in branch `orchestration` (the pruned set of head's messages 73 and 74, zip ade5acde, built on the server and the phone: the close as one invitation, Life Context's kept words to N, U-read and V, the rounds as the only turn; its mutation rows repaired; the redeploy, the six nights, the diagnosis and the owner's look next; the gate's entry, the founder's install steps and the merge are the owner's), by Claude Code.
+Last updated: 2026-12-25, in branch `one-conversation`, from `main` (D213: a night is one conversation, built on the server and the phone; nothing deployed or installed), by Claude Code. Before it: 2026-12-25, the same branch (the founder app's install made safe; the plan written); 2026-12-22, in branch `practice-test`, from `orchestration` (D212: the practice test's script, the owner's to run; nothing deployed changes); before it, in branch `orchestration` (the pruned set of head's messages 73 and 74, zip ade5acde, built on the server and the phone: the close as one invitation, Life Context's kept words to N, U-read and V, the rounds as the only turn; its mutation rows repaired; the redeploy, the six nights, the diagnosis and the owner's look next; the gate's entry, the founder's install steps and the merge are the owner's), by Claude Code.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -15,9 +15,14 @@ rulings given during each branch are listed in this file, one line each, under "
 ## Current branch
 
 **One conversation, 2026-12-25 (branch `one-conversation`, from `main`, which now holds `orchestration` and
-`practice-test`).** D213 (founder ruling, below). Built: `tool/install_founder.sh`, its test, and the rule in CLAUDE.md R12
-that the founder app is only ever installed in place (`f3cf804`); the install steps are corrected. Written, not built: the
-plan, `docs/plans/one-conversation.md`. Its questions 129 to 131 block the build.
+`practice-test`).** D213 (founder ruling, below), with the owner's answers to questions 129 to 145
+(`docs/plans/one-conversation.md`). Built: the founder app is installed in place only (`tool/install_founder.sh`, R12);
+storage version 7, the night's conversation; the server with three routes for a night (`/mirror`, `/correction`,
+`/night`) under the owner's four texts, the old steps, lenses and scripts deleted; the phone's mirror, rounds, readings,
+the passage across, the three questions back, writing and replies; `server/scripts/rehearsal.ts`; the words script in
+`.scratch/add_conversation_lines.sh`; `tool/import_text.sh`. Not done: the words script, the deploy, the live run of two
+invented nights, the Dev rehearsal, the install. All are the owner's, in that order. Until the deploy and the new build,
+the installed founder app and the new server do not match.
 
 **The practice test, 2026-12-22 (branch `practice-test`, from `orchestration`, which is not merged).** D212 (founder ruling,
 below) before any change to the deployed server: one local script, `server/scripts/practice-test.ts`, that tells three

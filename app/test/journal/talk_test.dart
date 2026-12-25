@@ -6,9 +6,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:souldreams/journal/journal_store.dart';
 import 'package:souldreams/journal/night.dart';
+import 'package:souldreams/journal/night_rules.dart';
 
 import 'memory_journal_files.dart';
 import 'v6_files.dart';
+import '../readings/night_fixtures.dart';
 
 void main() {
   final at = DateTime.utc(2026, 12, 25, 7);
@@ -23,6 +25,23 @@ void main() {
   final readings = [Reading(0, '[one]'), Reading(1, '[two]'), Reading(2, '[three]')];
 
   Night night(String name) => decodeNight(v6Bytes(v6Files()[name]!))!;
+
+  test('kept with its dreams: blanks dropped, a later arrival stays', () async {
+    final (journal, _, nights) = await journalOfNights();
+    final n = nights[3];
+    final was = n.dreams;
+    await journal.addDream(IntoNight(n.id), '[arrived]', n.lang);
+    expect(await journal.keepTalk(n.id, Talk(), dreams: ['[a]', '  '], was: was), isTrue);
+    expect((await journal.night(n.id))!.dreams, ['[a]', '[arrived]']);
+  });
+
+  test('a read night keeps its conversation from a late turn', () async {
+    final (journal, store, nights) = await journalOfNights();
+    final read = nights[3].withReadings(readings).withTalk(full);
+    await store.save(read);
+    await journal.keepTalk(read.id, Talk());
+    expect((await journal.night(read.id))!.talk, full);
+  });
 
   test('a conversation is kept and read back whole', () {
     final kept = night('unread').withTalk(full, readings: readings);

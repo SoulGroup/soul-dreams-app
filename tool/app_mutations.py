@@ -6889,6 +6889,11 @@ from app_rows_73 import applied  # noqa: E402
 
 ROWS = applied(ROWS)
 
+# One conversation a night (D213): the rows that change left (app_rows_213.py).
+from app_rows_213 import applied as conversation  # noqa: E402
+
+ROWS = conversation(ROWS)
+
 
 # D193 (extends D185): no job relies on anyone watching it. Each `flutter
 # test` has its own limit, ROW_SECONDS; one that passes it is a TIMEOUT,

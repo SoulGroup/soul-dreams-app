@@ -130,12 +130,20 @@ void main() {
     }
   });
 
+  test('Interpret Now with nothing typed answers with nothing', () async {
+    final s = await atFirstRound();
+    server.answers = [readings];
+    await s.interpretNow();
+    expect((await kept()).talk!.rounds.single.answer, '');
+  });
+
   test('a failed turn: tried thrice, kept, asked at next start', () async {
     final s = await atFirstRound();
     server.answers = [const SendFailure(502)];
     await s.answer('[one]');
     expect(s.stage, Stage.failed);
-    expect(server.bodies, hasLength(1 + tries));
+    // The first turn, then this one made three times.
+    expect(server.bodies, hasLength(4));
     expect((await kept()).talk!.rounds.single.answer, '[one]');
     expect(lines.last, 'openingFailed 1 502');
     server.answers = [const Asks(['[q2]'], instruction: '')];

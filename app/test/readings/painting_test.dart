@@ -176,6 +176,18 @@ void main() {
       expect(lines, ['paintingMade ${jpeg.length}']);
     });
 
+    test('the setting kept with the readings is sent', () async {
+      final scenery = Scenery(landscape: 'l', light: 'li', weather: 'w', colour: ['c'], mood: 'm');
+      final night = read.withTalk(Talk(alongside: Alongside(scenery: scenery)));
+      await journal.keepRead(night.id, night.readings!, night.talk!);
+      Scenery? sent;
+      await paintNight(journal, (s) async {
+        sent = s;
+        return jpeg;
+      }, night, NightImages.personal);
+      expect(sent, scenery);
+    });
+
     test('Random, Off, or an unread night: nothing asked', () async {
       final s = sender([jpeg]);
       for (final images in [NightImages.random, NightImages.off]) {

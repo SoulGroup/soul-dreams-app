@@ -136,4 +136,41 @@ void main() {
       expect(returningFor(n, const []), isEmpty);
     });
   });
+
+  group('what returns', () {
+    test('a whole word, as spelled latest, three dates at most', () {
+      final n = tonightOf(Lang.en);
+      final back = returningFor(n, [
+        earlier(n, 'a', ['I met a Fox at the gate.'], 2020, 9, 3),
+        earlier(n, 'b', ['A foxlike dream.'], 2020, 9, 5, images: const []),
+        earlier(n, 'c', ['the fox again, and the fox'], 2020, 9, 7),
+        earlier(n, 'd', ['Fox.'], 2020, 9, 9),
+        earlier(n, 'e', ['FOX!'], 2020, 9, 11),
+        earlier(n, 'f', ['a foxlike thing, no more'], 2020, 9, 12, images: const []),
+        earlier(n, '1', ['an outfox of it'], 2020, 9, 13, images: const []),
+      ]);
+      expect(returningJson(back), [
+        {'word': 'FOX', 'dates': ['11 September 2020', '9 September 2020', '7 September 2020']},
+      ]);
+    });
+
+    test('a night recorded after tonight is not an earlier night', () {
+      final n = tonightOf(Lang.en);
+      final later = earlier(n, 'c', ['a fox again'], n.firstRecorded.year + 1, 1, 1);
+      expect(returningFor(n, [later]), isEmpty);
+      expect(returningFor(n, [later, earlier(n, 'a', ['a fox'], 2020, 9, 3)]).single.dates, ['3 September 2020']);
+    });
+
+    test('at most ten words return, each date once', () {
+      final words = [for (var i = 0; i < 12; i++) 'word${String.fromCharCode(97 + i)}'];
+      final n = tonightOf(Lang.en).withEntries([Told(words.join(' '))]);
+      // Two earlier nights of one day hold every word: one date each.
+      final back = returningFor(n, [
+        earlier(n, 'a', [words.join(' ')], 2020, 9, 3, images: words),
+        earlier(n, 'b', [words.join(' ')], 2020, 9, 3, images: words),
+      ]);
+      expect([for (final r in back) r.word], words.take(10));
+      expect(back.every((r) => r.dates.length == 1), isTrue);
+    });
+  });
 }
