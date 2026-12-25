@@ -578,7 +578,7 @@ ROWS = [
     ('S1531', 'src/texts.ts', "const night = [read('practice.md'), fillFrame(read('frame.md'), lists)];", "const night = [fillFrame(read('frame.md'), lists), read('practice.md')];", 'test', "the night's instruction: the practice, then the frame filled"),
     ('S1532', 'src/texts.ts', "correction: parts.join(read(preface)),", "correction: parts.join(''),", 'test', 'mirror and correction: their own files, preface put in'),
     ('S1540', 'src/door.ts', "'/correction', '/night']);", "'/correction']);", 'test', 'a night: 200 with the answer, numbers logged'),
-    ('S1541', 'src/door.ts', "safeLog('mirrorGiven', [mirrored.dreams.length, mirrored.spoken]);", "safeLog('mirrorGiven', [mirrored.dreams.length]);", 'test', 'a mirror: 200 with the dreams and the call alone'),
+    ('S1541', 'src/door.ts', "safeLog('mirrorGiven', [mirrored.dreams.length, mirrored.spoken, mirrored.dropped]);", "safeLog('mirrorGiven', [mirrored.dreams.length]);", 'test', 'a mirror: 200 with the dreams and the call alone'),
     ('S1542', 'src/door.ts', 'return json({ dreams: mirrored.dreams, usage: mirrored.usage });', 'return json(mirrored);', 'test', 'a mirror: 200 with the dreams and the call alone'),
     ('S1543', 'src/door.ts', "safeLog('nightFailed', [failureCode(failure)]);", "safeLog('nightFailed');", 'test', 'a failure: 502 to retry, 422 where hopeless, a code'),
     ('S1544', 'src/door.ts', "safeLog('correctionGiven', [corrected.ops.length, corrected.invalid ? 1 : 0]);", "safeLog('correctionGiven', [corrected.ops.length]);", 'test', 'a correction: 200 with the operations and the words left'),
