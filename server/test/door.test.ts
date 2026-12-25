@@ -73,7 +73,7 @@ function deps(over: Partial<DoorDeps> = {}): { deps: DoorDeps; calls: Calls } {
       },
       mirrorNight: async (request) => {
         calls.mirrored.push(request);
-        return { dreams: request.dreams, spoken: 0, usage: MIRROR_USAGE };
+        return { dreams: request.dreams, spoken: 0, dropped: 2, usage: MIRROR_USAGE };
       },
       correctNight: async (request) => {
         calls.corrected.push(request);
@@ -322,7 +322,7 @@ test('a night: 200 with the answer, numbers logged', async () => {
 test('a mirror: 200 with the dreams and the call alone', async () => {
   const d = deps();
   assert.deepEqual(await post(d, '/mirror', MIRROR), ok({ dreams: ['Ett hus vid vattnet.'], usage: MIRROR_USAGE }));
-  assert.deepEqual(lines, ['mirrorGiven 1 0']);
+  assert.deepEqual(lines, ['mirrorGiven 1 0 2']);
 });
 
 test('a correction: 200 with the operations and the words left', async () => {

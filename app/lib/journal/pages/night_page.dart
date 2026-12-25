@@ -672,8 +672,8 @@ class _NightPageState extends State<NightPage> {
                     if (!n.hasReading) ..._turns(n, p, side),
                     ..._before(n, p),
                     ..._readings(n, p, side),
-                    // A read night's close, below its readings.
-                    if (n.hasReading) ?_close(n),
+                    // The close, below the readings; on a night not read, only what an old one holds.
+                    if (n.hasReading || n.close != null) ?_close(n),
                   ],
                 ),
               ),
@@ -707,11 +707,13 @@ class _NightPageState extends State<NightPage> {
     final send = widget.send;
     if (send == null) return null;
     return CloseView(
+      // Made anew when the night is read, so it opens the night as it then stands.
+      key: ValueKey(n.hasReading),
       journal: widget.journal,
       id: widget.id,
       send: send,
       scroll: _scroll,
-      atFoot: !_landing,
+      atFoot: n.hasReading && !_landing,
       capture: widget.capture,
       recording: widget.recording,
       reflection: _reflection,

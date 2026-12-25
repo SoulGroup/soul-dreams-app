@@ -161,6 +161,7 @@ RENAMED = {
 }
 
 EDITED = {
+    'A1409': ('      atFoot: n.hasReading && !_landing,\n', '      atFoot: true,\n'),
     'A1743': ('if (out.length >= maxReturning) break;\n', ''),
     'A1123': ('formatVersion => _talkKeys,',
      'formatVersion => _openingKeys,'),
@@ -502,6 +503,10 @@ NEW = [
      'test/readings/painting_test.dart', 'the setting kept with the readings is sent'),
     ('A1891', 'lib/journal/returning.dart', '      ...?n.talk?.alongside?.images,\n', '', 'test/journal/returning_test.dart',
      'a whole word, as spelled latest, three dates at most'),
+    ('A1892', _J, 'readings: [...?n.readings, ...readings], usage', 'readings: readings, usage', _T,
+     'one journal of version 6 nights keeps everything'),
+    ('A1893', _P, 'if (n.hasReading || n.close != null) ?_close(n),', 'if (n.hasReading) ?_close(n),', _VT,
+     "declines only: an old close's writing stays, no field"),
 ]
 
 

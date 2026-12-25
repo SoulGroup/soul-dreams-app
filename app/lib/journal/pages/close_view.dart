@@ -413,8 +413,10 @@ class _CloseViewState extends State<CloseView> {
   @override
   Widget build(BuildContext context) {
     final n = _session.night;
-    if (n == null || !n.hasReading) return const SizedBox.shrink();
+    if (n == null) return const SizedBox.shrink();
     final p = Palette.of(context);
+    // A night with only declines counts as not read: what its close holds stays shown, with nothing to send (Q139).
+    if (!n.hasReading) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _stored(n, p));
     final added = n.close?.added != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

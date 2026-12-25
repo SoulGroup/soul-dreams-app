@@ -56,7 +56,7 @@ export function wire(
     paintNight: (bflKey, scenery) => paintNight(sceneFor(scenery, all().lists), (scene) => paint(send, bflKey, clock, scene)),
     // The stand-ins give the telling back as spoken and place nothing.
     mirrorNight: async (request) =>
-      live ? mirrorNight(all().mirror, request, ask) : { dreams: request.dreams, spoken: request.dreams.length, usage: [] },
+      live ? mirrorNight(all().mirror, request, ask) : { dreams: request.dreams, spoken: request.dreams.length, dropped: 0, usage: [] },
     correctNight: async (request) =>
       live ? correctNight(all().correction, request, ask) : { ops: [], unapplied: request.utterance, invalid: false, usage: [] },
     converse: async (request) => (live ? converse(all(), request, ask) : standInNight(request)),

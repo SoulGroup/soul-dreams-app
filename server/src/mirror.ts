@@ -68,25 +68,30 @@ export interface Mirrored {
   readonly dreams: readonly string[];
   /** How many recordings are given back as spoken. */
   readonly spoken: number;
+  /** How many words the cleaning left out. */
+  readonly dropped: number;
   readonly usage: readonly Call[];
 }
 
 /** The model's text as each recording's dreams, or null where it is not the shape. */
-export function parseMirrored(text: string, request: MirrorRequest): { dreams: string[]; spoken: number } | null {
+export function parseMirrored(text: string, request: MirrorRequest): { dreams: string[]; spoken: number; dropped: number } | null {
   const answer = objectIn(text)?.['dreams'];
   if (!Array.isArray(answer) || !answer.every((d) => isRecord(d) && Number.isInteger(d['recording']) && filled(d['text']))) return null;
   const given = answer as { recording: number; text: string }[];
   const dreams: string[] = [];
   let spoken = 0;
+  let dropped = 0;
   for (const [i, told] of request.dreams.entries()) {
     const own = given.filter((d) => d.recording === i + 1).map((d) => d.text.trim());
-    if (own.length > 0 && cleaned(told, own.join(' '))) dreams.push(...own);
-    else {
+    if (own.length > 0 && cleaned(told, own.join(' '))) {
+      dreams.push(...own);
+      dropped += wordsIn(told).length - wordsIn(own.join(' ')).length;
+    } else {
       dreams.push(told);
       spoken++;
     }
   }
-  return { dreams, spoken };
+  return { dreams, spoken, dropped };
 }
 
 /** Mirrors one night: one call; an answer not the shape fails. */

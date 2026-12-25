@@ -87,6 +87,7 @@ void main() {
     int hour = 12,
     Recording? recording,
     Object? failing,
+    bool declined = false,
   }) async {
     tester.view.physicalSize = Size(1170, phone ? 2532 : 12000);
     tester.view.devicePixelRatio = 3;
@@ -95,6 +96,7 @@ void main() {
     n = await keep(h, 'two-dreams-en', stockholm(2026, 6, 2, 23));
     if (before != null) n = n.withBefore(before);
     if (read) n = n.withReadings(three).withClose(close);
+    if (declined) n = n.withReadings([Reading(4, '[no]', kind: ReadingKind.decline)]).withClose(close);
     if (talk != null) n = n.withTalk(talk);
     await h.store.save(n);
     server = Server()..fail = failing;
@@ -296,6 +298,26 @@ void main() {
     expect(find.byKey(CloseView.fieldKey), findsNothing);
     expect(find.widgetWithText(DreamBubble, '[before]'), findsOneWidget);
     expect(find.byKey(NightPage.startKey), findsOneWidget);
+    expect(server.bodies, isEmpty);
+  });
+
+  // Plan §4, Q139: a night with only declines counts as not read; what was written stays shown.
+  testWidgets("declines only: an old close's writing stays, no field", (tester) async {
+    await open(
+      tester,
+      read: false,
+      declined: true,
+      close: Close(
+        asked: [Asked(AskKind.response, answer: '[response]')],
+        met: true,
+        writes: [Write('[b]', ago(40))],
+        last: ago(30),
+      ),
+    );
+    expect(find.byKey(CloseView.answerKey(AskKind.response)), findsOneWidget);
+    expect(find.byKey(CloseView.writeKey(0)), findsOneWidget);
+    expect(find.byKey(CloseView.fieldKey), findsNothing);
+    expect(find.byKey(CloseView.addKey), findsNothing);
     expect(server.bodies, isEmpty);
   });
 

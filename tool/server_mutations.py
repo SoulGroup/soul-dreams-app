@@ -583,6 +583,7 @@ ROWS = [
     ('S1543', 'src/door.ts', "safeLog('nightFailed', [failureCode(failure)]);", "safeLog('nightFailed');", 'test', 'a failure: 502 to retry, 422 where hopeless, a code'),
     ('S1544', 'src/door.ts', "safeLog('correctionGiven', [corrected.ops.length, corrected.invalid ? 1 : 0]);", "safeLog('correctionGiven', [corrected.ops.length]);", 'test', 'a correction: 200 with the operations and the words left'),
     ('S1545', 'src/door.ts', "safeLog('nightRefused', [parsed.refused]);", '', 'test', 'a bad request: its status, logged, nothing asked'),
+    ('S1580', 'src/mirror.ts', "dropped += wordsIn(told).length - wordsIn(own.join(' ')).length;", 'dropped += 0;', 'test', 'each recording: its dreams, or itself as spoken'),
     ('S1546', 'src/failure-code.ts', 'LASTING.includes(failure.code) ? 422 : 502', 'LASTING.includes(failure.code) ? 502 : 502', 'test', 'what trying again cannot help is 422, anything else 502'),
     ('S1550', 'src/handler.ts', "const live = deployment === 'cohort0' && cohort0.models === 'anthropic';", "const live = cohort0.models === 'anthropic';", 'test', "the testers' server never reaches Anthropic, whatever the setting"),
     ('S1551', 'src/handler.ts', "const live = deployment === 'cohort0' && cohort0.models === 'anthropic';", "const live = deployment === 'cohort0';", 'test', 'Cohort 0, Anthropic off: the stand-ins, nothing sent'),

@@ -201,7 +201,7 @@ async function giveMirror(event: DoorEvent, deps: DoorDeps): Promise<Reply> {
     safeLog('mirrorFailed', [failureCode(failure)]);
     return { statusCode: failureStatus(failure) };
   }
-  safeLog('mirrorGiven', [mirrored.dreams.length, mirrored.spoken]);
+  safeLog('mirrorGiven', [mirrored.dreams.length, mirrored.spoken, mirrored.dropped]);
   return json({ dreams: mirrored.dreams, usage: mirrored.usage });
 }
 

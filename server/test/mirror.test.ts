@@ -45,6 +45,7 @@ test('each recording: its dreams, or itself as spoken', () => {
   assert.deepEqual(parseMirrored(text, request), {
     dreams: ['so there was a red door.', 'A cat.', 'a long field. a jar', '[third]'],
     spoken: 2,
+    dropped: 2,
   });
 });
 
@@ -62,7 +63,7 @@ test('one call: the instruction, the recordings numbered, the schema', async () 
     seen.push([step, prompt]);
     return { text: answer([1, TOLD]), call: CALL };
   });
-  assert.deepEqual(out, { dreams: [TOLD], spoken: 0, usage: [CALL] });
+  assert.deepEqual(out, { dreams: [TOLD], spoken: 0, dropped: 0, usage: [CALL] });
   assert.deepEqual(seen, [['mirror', { fixed: ['the mirror text'], words: JSON.stringify({ recordings: [{ recording: 1, text: TOLD }] }), schema: MIRROR_SCHEMA }]]);
   await assert.rejects(
     mirrorNight('m', REQUEST, async () => ({ text: 'x', call: CALL })),

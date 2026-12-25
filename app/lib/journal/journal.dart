@@ -179,7 +179,9 @@ final class Journal {
       id,
       (n) => n.hasReading
           ? n
-          : n.withTalk(talk, readings: readings, usage: usage, dropOpening: n.opening?.mirror != null));
+          : n.withTalk(talk,
+              // A night that held only declines keeps them, before what it gets now (version 7).
+              readings: [...?n.readings, ...readings], usage: usage, dropOpening: n.opening?.mirror != null));
 
   /// Keeps [talk] as read night [id]'s conversation: what was written after
   /// its readings, and the replies. Returns whether it was kept: a night

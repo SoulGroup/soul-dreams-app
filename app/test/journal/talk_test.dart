@@ -4,12 +4,14 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:souldreams/journal/journal.dart';
 import 'package:souldreams/journal/journal_store.dart';
 import 'package:souldreams/journal/night.dart';
 import 'package:souldreams/journal/night_rules.dart';
 
 import 'memory_journal_files.dart';
 import 'v6_files.dart';
+import 'zones.dart';
 import '../readings/night_fixtures.dart';
 
 void main() {
@@ -131,7 +133,7 @@ void main() {
     // The empty night, and the one with only declines, are read again.
     for (final name in ['readEmpty', 'readDeclines']) {
       final id = frozen[name]!['id']! as String;
-      await store.update(id, (n) => n.withTalk(full, readings: [...?n.readings, ...readings]));
+      expect(await Journal(store, zone: const FixedZone(1)).keepRead(id, readings, full), isTrue);
     }
     expect(await store.nights(), hasLength(frozen.length));
     final after = await held(store);

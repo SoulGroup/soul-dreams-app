@@ -30,8 +30,8 @@ export const LOG_EVENTS = [
   'paintingGiven',
   'paintingRefused',
   'paintingFailed',
-  // The mirror (D213): given (with its count of dreams and how many recordings
-  // went back as spoken); refused (with its status); failed (with its code).
+  // The mirror (D213): given (with its count of dreams, how many recordings
+  // went back as spoken and how many words were left out); refused (with its status); failed (with its code).
   'mirrorGiven',
   'mirrorRefused',
   'mirrorFailed',
