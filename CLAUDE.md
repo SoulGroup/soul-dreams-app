@@ -70,7 +70,10 @@ deletes it. Any change to how it is stored follows `docs/workflow.md`, "On-phone
 **R12 · Running apps and the Flutter tools.** You never run the app on a simulator or a device. The Dart and Flutter MCP
 server's tools that look at a running app (screenshot, widget tree, runtime errors, hot reload) are used only on
 **SoulDreams Dev**, and **never while a real night is on screen**. Ask the owner before every screenshot. His Cohort 0
-app is a release build, which debugging tools cannot attach to.
+app is a release build, which debugging tools cannot attach to. **Never `flutter install` or `flutter run` on the
+founder app (`app.souldreams.founder`), and never write either in a step for the owner:** `flutter install` uninstalls
+the app first, which deletes the journal, and the journal has no backup. It is installed in place only, with
+`xcrun devicectl device install app`, through `tool/install_founder.sh`, which the owner runs and you never do.
 
 **R13 · What is the owner's.** Never `git push`, `merge`, `rebase`, `reset --hard`, `branch -D` or `config`; never
 `--no-verify`. Never deploy, never run `aws`, never touch the live server or its data. Your settings refuse these.
