@@ -20,10 +20,8 @@ import 'package:souldreams/journal/pages/journal_home.dart';
 import 'package:souldreams/journal/pages/journal_page.dart';
 import 'package:souldreams/journal/pages/typing_page.dart';
 import 'package:souldreams/onboarding/onboarding.dart';
-import 'package:souldreams/readings/close.dart';
-import 'package:souldreams/readings/opening.dart';
 import 'package:souldreams/readings/painting.dart';
-import 'package:souldreams/readings/readings.dart';
+import 'package:souldreams/readings/send.dart';
 import 'package:souldreams/recording/recording.dart';
 import 'package:souldreams/settings/consents.dart';
 import 'package:souldreams/settings/settings.dart';
@@ -165,47 +163,30 @@ void main() {
     expect(tester.widget<JournalPage>(find.byType(JournalPage)).read, same(allRead));
   });
 
-  testWidgets("SoulDreams Dev's reading is handed to the journal; by default none", (tester) async {
+  testWidgets("Dev's sender is handed to the journal; by default none", (tester) async {
     JournalStore.newQueueForTests();
-    Future<({List<Reading> readings, Band band, List<ModelUsage>? usage})> send(Map<String, Object?> body) async =>
-        (readings: <Reading>[], band: Band(), usage: null);
-    await tester.pumpWidget(SoulDreamsApp(home: JournalHome(files: agreed(MemoryJournalFiles()), readNight: send)));
+    final send = NightSend(
+      mirror: (body) async => throw const SendFailure(0),
+      night: (body) async => throw const SendFailure(0),
+    );
+    await tester.pumpWidget(SoulDreamsApp(home: JournalHome(files: agreed(MemoryJournalFiles()), send: send)));
     await tester.pumpAndSettle();
-    expect(tester.widget<JournalPage>(find.byType(JournalPage)).readNight, same(send));
+    expect(tester.widget<JournalPage>(find.byType(JournalPage)).send, same(send));
     await tester.pumpWidget(SoulDreamsApp(home: JournalHome(key: UniqueKey(), files: agreed(MemoryJournalFiles()))));
     await tester.pumpAndSettle();
-    expect(tester.widget<JournalPage>(find.byType(JournalPage)).readNight, isNull);
+    expect(tester.widget<JournalPage>(find.byType(JournalPage)).send, isNull);
   });
 
   // D162; D160: Night images starts as Personal; the page is told so, and
   // is handed SoulDreams Dev's painter.
   testWidgets("Personal is handed to the journal, with Dev's painter", (tester) async {
     JournalStore.newQueueForTests();
-    final painter = Painter(() async => throw const PaintingFailure(0));
+    final painter = Painter((_) async => throw const PaintingFailure(0));
     await tester.pumpWidget(SoulDreamsApp(home: JournalHome(files: agreed(MemoryJournalFiles()), painter: painter)));
     await tester.pumpAndSettle();
     final page = tester.widget<JournalPage>(find.byType(JournalPage));
     expect(page.personal, isTrue);
     expect(page.painter, same(painter));
-  });
-
-  testWidgets("Dev's sender for the opening is handed to the journal", (tester) async {
-    JournalStore.newQueueForTests();
-    final send = OpeningSend(
-      mirror: (body) async => throw const ReadingFailure(0),
-      next: (body) async => throw const ReadingFailure(0),
-    );
-    await tester.pumpWidget(SoulDreamsApp(home: JournalHome(files: agreed(MemoryJournalFiles()), openNight: send)));
-    await tester.pumpAndSettle();
-    expect(tester.widget<JournalPage>(find.byType(JournalPage)).openNight, same(send));
-  });
-
-  testWidgets("Dev's sender for the close is handed to the journal", (tester) async {
-    JournalStore.newQueueForTests();
-    Future<ReflectAnswer> send(Map<String, Object?> body) async => throw const ReadingFailure(0);
-    await tester.pumpWidget(SoulDreamsApp(home: JournalHome(files: agreed(MemoryJournalFiles()), reflectNight: send)));
-    await tester.pumpAndSettle();
-    expect(tester.widget<JournalPage>(find.byType(JournalPage)).reflectNight, same(send));
   });
 
   testWidgets('by default no night is read', (tester) async {
@@ -302,8 +283,8 @@ void main() {
       text,
       contains(
         'JournalHome(files: files, after: check, recording: recording, nightAction: const FounderExport().action, '
-        "read: read, preview: const String.fromEnvironment('PREVIEW_KEPT'), feedback: feedback, readNight: readNight, "
-        'openNight: openNight, reflectNight: reflectNight, painter: painter)',
+        "read: read, preview: const String.fromEnvironment('PREVIEW_KEPT'), feedback: feedback, send: send, "
+        'painter: painter)',
       ),
     );
     // Every night read only in a build made for the by-eye preview (D110).
@@ -313,15 +294,9 @@ void main() {
     // Feedback, to our server with the same beta key (D152 item 5): the
     // Cohort 0 server's (D180).
     expect(text, contains("final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'), server: server);"));
-    // The readings, through our server with the same beta key (head's
-    // message 33: SoulDreams Dev only).
-    // Each night's calls' counts kept beside it (head's message 34); a usage
-    // not whole fails the call in Dev alone (head's message 48, item 176 (a)).
-    expect(text, contains("liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);"));
-    // The mirror and each turn, the same way (D164).
-    expect(text, contains("liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);"));
-    // The close's reflections, the same way (D171).
-    expect(text, contains("liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);"));
+    // The night, through our server with the same beta key (D213). Its calls' counts kept beside each night
+    // (head's message 34); a usage not whole fails the call in Dev (head's message 48, item 176 (a)).
+    expect(text, contains("liveNight(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);"));
     // A read night's own painting, through our server with the same key (D162).
     expect(text, contains("final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY'), server: server));"));
   });

@@ -4,6 +4,7 @@
 // read and has none yet; a failure counted silently, three at most; nothing
 // of a night logged (R3).
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -80,7 +81,7 @@ void main() {
     test('one POST to /painting: the beta key and nothing else', () async {
       final server = await FakeServer.start();
       addTearDown(server.stop);
-      expect(await postPainting(server.url, beta), jpeg);
+      expect(await postPainting(server.url, beta, null), jpeg);
       final r = server.requests.single;
       expect(r.method, 'POST');
       expect(r.path, '/painting');
@@ -89,15 +90,23 @@ void main() {
       expect(r.headers.keys.toSet(), {'authorization', 'host', 'content-length', 'content-type', 'accept-encoding'});
     });
 
+    test("the setting chosen goes as its words and nothing else", () async {
+      final server = await FakeServer.start();
+      addTearDown(server.stop);
+      final scenery = Scenery(landscape: '[land]', light: '[light]', weather: '[weather]', colour: ['[one]'], mood: '[mood]');
+      await postPainting(server.url, beta, scenery);
+      expect(jsonDecode(utf8.decode(server.requests.single.body)), {'scenery': scenery.toJson()});
+    });
+
     test("not 200: the server's status; no answer: 0", () async {
       final server = await FakeServer.start();
       for (final status in [204, 400, 401, 413, 500, 502]) {
         server.status = status;
-        expect(await failure(postPainting(server.url, beta)), status);
+        expect(await failure(postPainting(server.url, beta, null)), status);
       }
       final gone = server.url;
       await server.stop();
-      expect(await failure(postPainting(gone, beta)), 0);
+      expect(await failure(postPainting(gone, beta, null)), 0);
     });
 
     test('an answer that is no whole JPEG, or too big: -1', () async {
@@ -113,16 +122,16 @@ void main() {
         [...jpeg.sublist(0, 4), ...List.filled(maxPaintingBytes, 0), 0xff, 0xd9],
       ]) {
         server.reply = reply;
-        expect(await failure(postPainting(server.url, beta)), -1, reason: '${reply.length}');
+        expect(await failure(postPainting(server.url, beta, null)), -1, reason: '${reply.length}');
       }
     });
 
     test("Dev's own: our server, with a well-shaped beta key", () async {
       final server = await FakeServer.start();
       addTearDown(server.stop);
-      expect(await livePainting(betaKey: beta, server: server.url.toString())(), jpeg);
+      expect(await livePainting(betaKey: beta, server: server.url.toString())(null), jpeg);
       for (final (key, url) in [('short', server.url.toString()), (beta, ''), ('${beta}x', server.url.toString())]) {
-        expect(await failure(livePainting(betaKey: key, server: url)()), -2);
+        expect(await failure(livePainting(betaKey: key, server: url)(null)), -2);
       }
       expect(server.requests, hasLength(1));
       expect(Hosts.server, isNotEmpty);
@@ -149,7 +158,7 @@ void main() {
       final calls = <int>[];
       return (
         calls: calls,
-        send: () async {
+        send: (_) async {
           calls.add(calls.length);
           final answer = answers[min(calls.length - 1, answers.length - 1)];
           if (answer is Uint8List) return answer;
@@ -218,7 +227,7 @@ void main() {
 
     test('a night deleted while painted keeps nothing', () async {
       final gate = Completer<Uint8List>();
-      final painting = paintNight(journal, () => gate.future, read, NightImages.personal);
+      final painting = paintNight(journal, (_) => gate.future, read, NightImages.personal);
       await pumpEventQueue();
       await journal.delete(read.id);
       gate.complete(jpeg);
@@ -229,7 +238,7 @@ void main() {
     test('the Painter asks once for a night being painted', () async {
       final gate = Completer<Uint8List>();
       var asked = 0;
-      final painter = Painter(() {
+      final painter = Painter((_) {
         asked++;
         return gate.future;
       });

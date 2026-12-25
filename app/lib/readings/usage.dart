@@ -3,12 +3,12 @@
 // SoulDreams Dev a usage record that is not whole fails the call loudly, as
 // any answer of the wrong shape does; in any other build it is ignored and
 // counted (usageMalformed: the route and how many), and never fails a
-// mirror, a turn, a correction, a reading or a reflection.
+// mirror, a correction or a turn of the night.
 import '../core/safe_log.dart';
 import '../journal/night.dart';
 
 /// The routes whose answers carry calls, numbered as usageMalformed logs them.
-enum UsageRoute { mirror, opening, correction, reading, reflection, questions }
+enum UsageRoute { mirror, opening, correction, reading, reflection, questions, night }
 
 /// The calls in [x], an answer's usage for [route]. Whole: every call. Not
 /// whole and [strict]: null, so the call fails. Not whole and not strict:

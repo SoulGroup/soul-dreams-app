@@ -35,11 +35,9 @@ import '../../design/palette.dart';
 import '../../design/stand_ins.dart';
 import '../../design/tokens.g.dart';
 import '../../feedback/feedback.dart';
-import '../../readings/close.dart';
-import '../../readings/opening.dart';
 import '../../readings/painting.dart';
 import '../../readings/interpretation_page.dart';
-import '../../readings/readings.dart';
+import '../../readings/send.dart';
 import '../../words/lines.g.dart';
 import '../../recording/recording.dart';
 import '../../life_context/life_context.dart';
@@ -71,9 +69,7 @@ class JournalPage extends StatefulWidget {
     this.images = true,
     this.agreed = true,
     this.feedback,
-    this.readNight,
-    this.openNight,
-    this.reflectNight,
+    this.send,
     this.personal = false,
     this.painter,
   });
@@ -119,17 +115,9 @@ class JournalPage extends StatefulWidget {
   /// Sends feedback from Settings (D152), or null: no Feedback section.
   final SendFeedback? feedback;
 
-  /// Reads a night through our server (head's message 33), or null: Start
-  /// Interpretation does nothing. SoulDreams Dev's only.
-  final SendNight? readNight;
-
-  /// Asks our server for a night's mirror and each turn (D164), or null:
-  /// Start Interpretation does nothing. SoulDreams Dev's only.
-  final OpeningSend? openNight;
-
-  /// Asks our server for a reflection in a night's close (D171), or null:
-  /// no reflection is asked. SoulDreams Dev's only.
-  final ReflectSend? reflectNight;
+  /// How a night is mirrored, read and replied to (D213), or null: Start
+  /// Interpretation does nothing.
+  final NightSend? send;
 
   /// Whether Night images is Personal (D162): a read night's row shows its
   /// own painting once it has come.
@@ -229,19 +217,6 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
     });
   }
 
-  // Life Context's kept words for a night, while it is on, tonight's own night left out (head's message 73): given to
-  // N's request here and to U-read's and V's in the close, and to no other.
-  KeptSource? get _kept => switch (widget.lifeContext) {
-    null => null,
-    final life => (night, lang) => life.words(tonight: night, lang: lang),
-  };
-
-  // A night's reader: the night as it is, with the kept words of Life Context while it is on.
-  Reader? get _reader => switch (widget.readNight) {
-    null => null,
-    final send => Reader(send, kept: _kept),
-  };
-
   Future<void> _push(Widget page) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     await _load();
@@ -261,11 +236,8 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
     images: widget.images,
     agreed: widget.agreed,
     query: query,
-    reader: _reader,
-    send: widget.openNight,
-    reflect: widget.reflectNight,
+    send: widget.send,
     capture: widget.lifeContext?.capture,
-    kept: _kept,
     personal: widget.personal,
     painter: widget.painter,
     atReadings: atReadings,
@@ -293,7 +265,7 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
         // Start Interpretation on the typing screen hands back the night it
         // saved into, and the interpretation of that night opens (D170).
         // Not into a night already read: it has nothing to interpret.
-        final canStart = _reader != null && widget.openNight != null && await _unread(target);
+        final canStart = widget.send != null && await _unread(target);
         if (!mounted) return;
         final id = await Navigator.of(context).push<String>(
           MaterialPageRoute<String>(
@@ -317,17 +289,16 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
 
   // Whether [target] is a night not yet read, or a new one.
   Future<bool> _unread(Target target) async => switch (target) {
-    IntoNight(:final id) => (await widget.journal.night(id))?.readings == null,
+    IntoNight(:final id) => !((await widget.journal.night(id))?.hasReading ?? false),
     NewNight() => true,
   };
 
-  // The interpretation of night [id]: the mirror, the opening, the readings;
+  // The interpretation of night [id]: the mirror, the rounds, the readings;
   // read, the night's page at its readings takes its place in one step, so
   // the list never shows between them (D173 and its review).
   Future<void> _interpret(String id) async {
-    final reader = _reader;
-    final send = widget.openNight;
-    if (reader == null || send == null) return;
+    final send = widget.send;
+    if (send == null) return;
     MaterialPageRoute<void>? night;
     await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
@@ -335,7 +306,6 @@ class _JournalPageState extends State<JournalPage> with WidgetsBindingObserver {
           journal: widget.journal,
           id: id,
           send: send,
-          reader: reader,
           capture: widget.lifeContext?.capture,
           recording: widget.recording,
           readThen: () => night = MaterialPageRoute<void>(builder: (_) => _nightPage(id, null, true)),

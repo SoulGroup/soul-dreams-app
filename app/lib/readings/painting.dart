@@ -1,6 +1,7 @@
 // A read night's personal painting, in plain Dart (D162; D143; D145): one
 // POST to our server's /painting with the beta key and nothing of the night
-// (`{}`), and the answer is the JPEG our server had Black Forest Labs paint,
+// but the setting the night's model chose from the five lists (D213), or
+// `{}` where it chose none, and the answer is the JPEG our server had Black Forest Labs paint,
 // with the invisible AI tag in it (D123). Only while Night images is
 // Personal, only for a read night with no painting yet, and only while
 // fewer than three tries have failed (D162 item 2): a failure is counted,
@@ -8,6 +9,7 @@
 // is kept beside its night on the phone and deleted with it (D162 item 3).
 // Nothing of a night is ever logged: a failure logs its status alone (R3).
 // SoulDreams Dev only, as the readings are.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -26,8 +28,9 @@ final class PaintingFailure implements Exception {
   final int status;
 }
 
-/// Asks our server for a painting; completes with its JPEG.
-typedef SendPainting = Future<Uint8List> Function();
+/// Asks our server for a painting of [scenery], or of its one default scene;
+/// completes with its JPEG.
+typedef SendPainting = Future<Uint8List> Function(Scenery? scenery);
 
 /// How many tries of a night's painting may fail before none is asked for
 /// again (D162 item 2).
@@ -48,9 +51,10 @@ bool isJpeg(Uint8List bytes) =>
     bytes[bytes.length - 2] == 0xff &&
     bytes[bytes.length - 1] == 0xd9;
 
-/// Sends one painting's request to [server]'s /painting: nothing of the
-/// night, `{}`; completes with the JPEG (200).
-Future<Uint8List> postPainting(Uri server, String betaKey) async {
+/// Sends one painting's request to [server]'s /painting: [scenery]'s words
+/// from the lists, or `{}`; completes with the JPEG (200).
+Future<Uint8List> postPainting(Uri server, String betaKey, Scenery? scenery) async {
+  final body = utf8.encode(jsonEncode({'scenery': ?scenery?.toJson()}));
   final client = HttpClient()
     ..userAgent = null
     ..connectionTimeout = _wait;
@@ -59,8 +63,8 @@ Future<Uint8List> postPainting(Uri server, String betaKey) async {
     final request = await client.postUrl(server.resolve('painting')).timeout(_wait);
     request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $betaKey');
     request.headers.contentType = ContentType.json;
-    request.contentLength = 2;
-    request.write('{}');
+    request.contentLength = body.length;
+    request.add(body);
     final reply = await request.close().timeout(_wait);
     if (reply.statusCode != 200) throw PaintingFailure(reply.statusCode);
     await for (final chunk in reply.timeout(_wait)) {
@@ -83,9 +87,9 @@ Future<Uint8List> postPainting(Uri server, String betaKey) async {
 /// server or a beta key not of its shape, every painting fails (-2).
 SendPainting livePainting({required String betaKey, String server = Hosts.server}) {
   final on = server.isNotEmpty && _betaShape.hasMatch(betaKey);
-  return () async {
+  return (scenery) async {
     if (!on) throw const PaintingFailure(-2);
-    return postPainting(Uri.parse(server), betaKey);
+    return postPainting(Uri.parse(server), betaKey, scenery);
   };
 }
 
@@ -104,7 +108,7 @@ Future<Painted> paintNight(
   NightImages images, {
   void Function()? sending,
 }) async {
-  if (images != NightImages.personal || night.readings == null) return Painted.nothing;
+  if (images != NightImages.personal || !night.hasReading) return Painted.nothing;
   try {
     if (await journal.painting(night.id) != null) return Painted.nothing;
     if (await journal.paintTries(night.id) >= maxPaintTries) return Painted.nothing;
@@ -115,7 +119,7 @@ Future<Painted> paintNight(
   sending?.call();
   final Uint8List jpeg;
   try {
-    jpeg = await send();
+    jpeg = await send(night.talk?.alongside?.scenery);
   } on Object catch (e) {
     SafeLog.event(LogEvent.paintingFailed, [e is PaintingFailure ? e.status : -3]);
     try {

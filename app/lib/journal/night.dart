@@ -997,7 +997,10 @@ final class Night {
       before: before,
       readings: readings ?? this.readings,
       opening: dropOpening ? null : opening ?? this.opening,
-      usage: usage ?? this.usage,
+      // Counts are kept only beside what they made.
+      usage: talk == null && (readings ?? this.readings) == null && (dropOpening ? null : opening ?? this.opening) == null
+          ? null
+          : usage ?? this.usage,
       seed: seed,
       talk: talk);
 

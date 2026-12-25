@@ -21,22 +21,24 @@
 // and sender, SoulDreams Dev's only, where the night's interpretation
 // stands, and does nothing without them (P3, as D71 Q3); a read night has
 // neither (main-path; close-spec Q14), and a dream is still tapped to edit.
-// A read night shows, under its dreams, its opening's turns (the app's
-// lines plain and centred, the dreamer's answers in their bubbles), which
-// the Questions jump brings into view; then MP·20, "The Readings" (MP·36) and its
-// readings, each in the readings' bubble under its tradition's label (W13:
-// its English name in Dev and the founder's app, D188, else its handle until
-// it has a line). A recording that
+// A read night shows, under its dreams, its conversation's rounds (and, on a
+// night begun before version 7, its opening's turns: the app's lines plain and
+// centred, the dreamer's answers in their bubbles), which the Questions jump
+// brings into view; then MP·20, "The Readings" (MP·36) and its readings, each
+// in the readings' bubble under its tradition's label (W13: its English name
+// in Dev and the founder's app, D188, else its handle until it has a line);
+// after the third, the passage across under its heading (MP·112, pending) and
+// the three questions back, numbered (D213). A recording that
 // waits to be turned into text shows nothing in its place and cannot be
 // tapped; while it is being turned into text, AI·6 shows in its place,
 // heard by a screen reader (D93 Q3; the shimmer is not built, a stand-in).
 // When its words come, the page shows them. On a read night, under the
 // header, four jump buttons (MP·77: Dreams, Questions, Readings,
 // Reflection; D119 item 4); Dreams brings "Dreams" into view and Readings
-// "The Readings", Questions the opening's first turn, Reflection the close's
-// first reflection. In SoulDreams Dev, with the means to read and to
-// reflect, a read night's close follows its readings (close_view.dart,
-// D171). Opened from a search, the night's first match shows in
+// "The Readings", Questions the first round, Reflection the close's first
+// response. With the means to reply, a read night's close follows its
+// readings (close_view.dart); what was written on a night's space before it
+// was read stays shown. Opened from a search, the night's first match shows in
 // Bold in its dream, found again on each read; gone when the page goes
 // (main-path.md, Search; D117 Q6). While Night images is Personal, a read
 // night with no painting of its own yet asks our server for one, once each
@@ -63,10 +65,8 @@ import '../../design/tokens.g.dart';
 import '../../words/lines.g.dart';
 import '../../words/pending.g.dart';
 import '../../readings/interpretation_page.dart';
-import '../../readings/close.dart';
-import '../../readings/opening.dart';
 import '../../readings/painting.dart';
-import '../../readings/readings.dart';
+import '../../readings/send.dart';
 import '../../recording/recording.dart';
 import '../journal.dart';
 import '../night.dart';
@@ -114,6 +114,10 @@ String? dreamLabel(Reading r, int dreams, Lang lang, {String? flavor = appFlavor
 /// kept in the night's record and not shown, and nothing heads it (W12 is not used).
 String readingText(Reading r) => r.text;
 
+/// The heading over the passage across, or its handle while the words are not filed (R1).
+String acrossHeading(Lang lang) =>
+    PendingLines.all.where((l) => l.handle == 'MP·112').firstOrNull?.text(lang) ?? '[MP·112]';
+
 /// A read night's jump buttons, in MP·77's order (C18-P; D119 item 4).
 enum Jump {
   dreams,
@@ -136,11 +140,8 @@ class NightPage extends StatefulWidget {
     this.images = true,
     this.agreed = true,
     this.query,
-    this.reader,
     this.send,
-    this.reflect,
     this.capture,
-    this.kept,
     this.personal = false,
     this.painter,
     this.atReadings = false,
@@ -156,8 +157,11 @@ class NightPage extends StatefulWidget {
   static const readingsKey = Key('night-readings');
   static const paintingKey = Key('night-painting-made');
 
-  /// A read night's opening: the app's line at turn [index].
+  /// The app's turn [index]: an old opening's turns, then the rounds.
   static Key turnKey(int index) => ValueKey('night-turn-$index');
+
+  static const acrossKey = Key('night-across');
+  static const backKey = Key('night-back');
 
   /// The night's reading at [index].
   static Key readingKey(int index) => ValueKey('reading-$index');
@@ -187,22 +191,12 @@ class NightPage extends StatefulWidget {
   /// The search this night was opened from, as searched, or null.
   final String? query;
 
-  /// How the interpretation's page reads the night: SoulDreams Dev's only
-  /// (head's message 33); null, and Start Interpretation does nothing.
-  final Reader? reader;
-
-  /// How it asks for the mirror and each turn (D164): Dev's only, as [reader].
-  final OpeningSend? send;
-
-  /// How its close asks for a reflection (D171): Dev's only, as [reader].
-  final ReflectSend? reflect;
+  /// How the night is mirrored, read and replied to (D213): SoulDreams Dev's
+  /// and the founder's only; null, and Start Interpretation does nothing.
+  final NightSend? send;
 
   /// Life Context's capture for the answers (C159-I item 1), or null.
   final Future<int> Function(String night, String text)? capture;
-
-  /// Life Context's kept words for a night (life_context.dart `words`), given to the close's responses and questions
-  /// only (head's message 73); null: none are.
-  final KeptSource? kept;
 
   /// Whether Night images is Personal (D162): the night's own painting is
   /// shown, and asked for while it has none.
@@ -348,7 +342,7 @@ class _NightPageState extends State<NightPage> {
       edit: edit,
       recording: widget.recording,
       agreed: widget.agreed,
-      canStart: widget.reader != null && widget.send != null && _night?.readings == null,
+      canStart: widget.send != null && !(_night?.hasReading ?? false),
     );
     // Start Interpretation on the typing screen hands back the night it
     // saved into, and the interpretation of that night opens (D170).
@@ -389,7 +383,7 @@ class _NightPageState extends State<NightPage> {
   }
 
   // Start Interpretation: the popup before agreeing (D128); else, with a
-  // reader and a sender, the interpretation's page, where it stands (D164).
+  // sender, the interpretation's page, where it stands (D164).
   Future<void> _start() async {
     if (!widget.agreed) {
       showAgreementPopup(context);
@@ -399,16 +393,14 @@ class _NightPageState extends State<NightPage> {
     await _interpret(widget.id);
   }
 
-  // The interpretation of night [id], with the page's reader and sender.
+  // The interpretation of night [id], with the page's sender.
   Future<void> _interpret(String id) async {
-    final reader = widget.reader;
     final send = widget.send;
-    if (reader == null || send == null) return;
+    if (send == null) return;
     final page = InterpretationPage(
       journal: widget.journal,
       id: id,
       send: send,
-      reader: reader,
       capture: widget.capture,
       recording: widget.recording,
     );
@@ -642,7 +634,7 @@ class _NightPageState extends State<NightPage> {
                     top: Spacing.nightHeader.top,
                     // A read night has no foot: its last part keeps clear of
                     // the phone's edge.
-                    bottom: n.readings == null ? 0 : MediaQuery.paddingOf(context).bottom,
+                    bottom: !n.hasReading ? 0 : MediaQuery.paddingOf(context).bottom,
                   ),
                   children: [
                     // A read night's jump buttons head the part that scrolls.
@@ -675,18 +667,18 @@ class _NightPageState extends State<NightPage> {
                         ),
                         const SizedBox(height: StandIns.bubbleGap),
                       ],
-                    // An unread night's space, below its dreams (D171); once
-                    // read, what was written there stays.
-                    // An unread night whose opening has begun shows the turns so far above its space (D200).
-                    if (n.readings == null) ...[..._turns(n, p, side), ?_close(n)] else ..._before(n, p),
+                    // What was written in the night's space before it was read stays shown (Q139); an unread night
+                    // whose conversation has begun shows it so far (D200).
+                    if (!n.hasReading) ..._turns(n, p, side),
+                    ..._before(n, p),
                     ..._readings(n, p, side),
                     // A read night's close, below its readings.
-                    if (n.readings != null) ?_close(n),
+                    if (n.hasReading) ?_close(n),
                   ],
                 ),
               ),
               // Gone once the night is read (Q14).
-              if (n.readings == null)
+              if (!n.hasReading)
                 SafeArea(
                   top: false,
                   child: Padding(
@@ -710,32 +702,26 @@ class _NightPageState extends State<NightPage> {
     );
   }
 
-  // The close (D171), or an unread night's space: only with the means to
-  // read and to reflect, SoulDreams Dev's. A night read since the page
-  // opened gets a close of its own.
+  // A read night's close, with the means to reply.
   Widget? _close(Night n) {
-    final reflect = widget.reflect;
-    if (reflect == null || widget.reader == null || widget.send == null) return null;
+    final send = widget.send;
+    if (send == null) return null;
     return CloseView(
-      key: ValueKey(n.readings != null),
       journal: widget.journal,
       id: widget.id,
-      reflect: reflect,
+      send: send,
       scroll: _scroll,
       atFoot: !_landing,
       capture: widget.capture,
       recording: widget.recording,
       reflection: _reflection,
-      questions: widget.send?.questions,
-      kept: widget.kept,
     );
   }
 
-  // What was written in a read night's space before its readings, as it
-  // flowed (C127-I I3), where the close is shown.
+  // What was written in a night's space before its readings, as it flowed (C127-I I3).
   List<Widget> _before(Night n, Palette p) {
     final before = n.before;
-    if (before == null || _close(n) == null) return const [];
+    if (before == null || widget.send == null) return const [];
     return flowOf(
       p,
       writes: before.writes,
@@ -746,48 +732,60 @@ class _NightPageState extends State<NightPage> {
     );
   }
 
-  // An opening's turns so far, in order: the app's question, then the dreamer's answer in a bubble (D164 item 2;
-  // an unread night's, D200). None where it has begun none.
-  List<Widget> _turns(Night n, Palette p, EdgeInsets side) => [
-        for (final (i, t) in (n.opening?.turns ?? const <Turn>[]).indexed) ...[
-          // A stored stance or asking turn with no composed line shows no line (the opening's W3 and W4 are retired);
-          // the dreamer's own answer to it still shows.
-          if (t.kind == TurnKind.round) ...[
-            const SizedBox(height: Spacing.turnApp),
-            KeyedSubtree(
-              key: NightPage.turnKey(i),
-              child: KeyedSubtree(
-                key: i == 0 ? _questions : null,
-                child: RoundTurn(t.questions, acknowledgement: t.acknowledgement),
-              ),
-            ),
-          ] else if (lineOf(t, appLanguage).isNotEmpty) ...[
-            const SizedBox(height: Spacing.turnApp),
-            Padding(
-              key: NightPage.turnKey(i),
-              padding: side,
-              child: AppLine(key: i == 0 ? _questions : null, lineOf(t, appLanguage), style: StandIns.voiceApp(p.text)),
-            ),
-          ],
-          if (t.answer case final words?) ...[
+  // The conversation so far, in order: a night begun before version 7's turns, then each round, the app's questions
+  // and the dreamer's answer in a bubble (D164 item 2; an unread night's, D200). None where it has begun none.
+  List<Widget> _turns(Night n, Palette p, EdgeInsets side) {
+    final old = n.opening?.turns ?? const <Turn>[];
+    Widget round(int i, List<String> questions, String? acknowledgement) => KeyedSubtree(
+          key: NightPage.turnKey(i),
+          child: KeyedSubtree(
+            key: i == 0 ? _questions : null,
+            child: RoundTurn(questions, acknowledgement: acknowledgement),
+          ),
+        );
+    List<Widget> answered(String? words) => [
+          if (words != null && words.isNotEmpty) ...[
             const SizedBox(height: StandIns.gap),
             DreamBubble(words, onTap: () {}),
           ],
+        ];
+    return [
+      for (final (i, t) in old.indexed) ...[
+        // A stored stance or asking turn with no composed line shows no line (the opening's W3 and W4 are retired);
+        // the dreamer's own answer to it still shows.
+        if (t.kind == TurnKind.round) ...[
+          const SizedBox(height: Spacing.turnApp),
+          round(i, t.questions, t.acknowledgement),
+        ] else if (lineOf(t, appLanguage).isNotEmpty) ...[
+          const SizedBox(height: Spacing.turnApp),
+          Padding(
+            key: NightPage.turnKey(i),
+            padding: side,
+            child: AppLine(key: i == 0 ? _questions : null, lineOf(t, appLanguage), style: StandIns.voiceApp(p.text)),
+          ),
         ],
-      ];
+        ...answered(t.answer),
+      ],
+      for (final (i, r) in (n.talk?.rounds ?? const <Round>[]).indexed) ...[
+        const SizedBox(height: Spacing.turnApp),
+        round(old.length + i, r.questions, null),
+        ...answered(r.answer),
+      ],
+    ];
+  }
 
-  // Under the dreams: a read night's opening, each turn's line and answer
-  // (D164 item 2), then its readings (MP·20, "The Readings", each reading).
+  // Under the dreams: a read night's conversation, then its readings (MP·20, "The Readings", each reading), the
+  // passage across and the questions back.
   List<Widget> _readings(Night n, Palette p, EdgeInsets side) {
     if (n.readings case final kept?) {
       // No decline ever shows (D195): one a stored night holds is left out, and nothing marks its place.
       final readings = kept.where((r) => r.kind != ReadingKind.decline).toList();
-      final turns = _turns(n, p, side);
       // No reading at all (head's message 42 item 3, D194): the readings' place shows nothing, no line, label or
-      // decline, and nothing says the dream held nothing.
-      if (readings.isEmpty) return turns;
+      // decline, and nothing says the dream held nothing. The night is then unread, its turns shown above.
+      if (readings.isEmpty) return const [];
+      final alongside = n.talk?.alongside;
       return [
-        ...turns,
+        ..._turns(n, p, side),
         const SizedBox(height: Spacing.turnApp),
         Padding(padding: side, child: AppLine(Lines.MP_20.text(appLanguage), style: StandIns.voiceApp(p.text))),
         const SizedBox(height: StandIns.gap),
@@ -809,8 +807,38 @@ class _NightPageState extends State<NightPage> {
           ),
           const SizedBox(height: StandIns.bubbleGap),
         ],
+        if (alongside != null && alongside.across.isNotEmpty) ...[
+          const SizedBox(height: Spacing.turnApp),
+          Padding(
+            padding: side,
+            child: Align(alignment: Alignment.center, child: SectionLabel(acrossHeading(appLanguage))),
+          ),
+          const SizedBox(height: Spacing.labelReadings),
+          Padding(
+            key: NightPage.acrossKey,
+            padding: side,
+            child: AppLine(alongside.across, style: StandIns.voiceApp(p.text)),
+          ),
+        ],
+        if (alongside != null && alongside.back.isNotEmpty) ...[
+          const SizedBox(height: Spacing.turnApp),
+          KeyedSubtree(key: NightPage.backKey, child: NumberedQuestions(alongside.back)),
+        ],
       ];
     }
     return const [];
   }
 }
+
+/// What the app said at a turn of a night begun before the rounds, in [lang]: its composed line, or the stand-in for
+/// its kind that still shows (W1; W5 naming the bridge's image). W3 and W4 retire from the screens (head's message
+/// 74): a stored stance or asking turn without a composed line shows nothing, the empty string.
+String lineOf(Turn turn, Lang lang) =>
+    turn.line ??
+    switch (turn.kind) {
+      TurnKind.stoodOut => Lines.W1.text(lang),
+      TurnKind.stance || TurnKind.asking => '',
+      TurnKind.bridge => Lines.W5(pointedImage: turn.image!).text(lang),
+      // A question always has its line (Turn); a round shows its questions numbered, never one line.
+      TurnKind.question || TurnKind.round => throw StateError('question'),
+    };

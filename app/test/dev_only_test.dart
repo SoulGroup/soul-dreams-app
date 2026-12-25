@@ -87,7 +87,7 @@ void main() {
     expect(files, contains('lib/recording/record_microphone.dart'));
     expect(files, containsAll(['lib/settings/settings_page.dart', 'lib/settings/consent_page.dart']));
     expect(files, containsAll(['lib/founder/founder_export.dart', 'lib/founder/export_text.dart']));
-    expect(files, containsAll(['lib/readings/readings.dart', 'lib/readings/opening.dart', 'lib/readings/painting.dart']));
+    expect(files, containsAll(['lib/readings/send.dart', 'lib/readings/session.dart', 'lib/readings/painting.dart']));
     expect(files, containsAll(['lib/life_context/life_context.dart', 'lib/life_context/life_context_page.dart']));
     expect(files, containsAll(['lib/feedback/feedback.dart', 'lib/feedback/feedback_section.dart']));
   });
@@ -115,8 +115,8 @@ void main() {
       ]),
     );
     expect(files, containsAll(['lib/feedback/feedback.dart', 'lib/feedback/feedback_section.dart']));
-    expect(files, containsAll(['lib/readings/readings.dart', 'lib/readings/painting.dart']));
-    expect(files, containsAll(['lib/readings/opening.dart', 'lib/readings/interpretation_page.dart']));
+    expect(files, containsAll(['lib/readings/send.dart', 'lib/readings/painting.dart']));
+    expect(files, containsAll(['lib/readings/session.dart', 'lib/readings/interpretation_page.dart', 'lib/readings/after.dart']));
   });
 
   // R8, D108: the journal's pages, which testers will get, carry only the

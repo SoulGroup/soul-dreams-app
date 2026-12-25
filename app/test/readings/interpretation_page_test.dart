@@ -3,10 +3,11 @@
 // mirror's line, W6 on a night of several dreams, each dream in its box
 // with its tag, held and dragged to reorder (or moved by VoiceOver's
 // actions), merge between boxes, the scissor while a box is edited,
-// "Looks right"; then the dreams in the dreamer's voice and each turn, the app's line and the dreamer's answer; AI·1, AI·2 and AI·3
-// while each is asked; the field at the foot, typed or spoken, and
-// Interpret Now above it; C4-P·6 alone on a failure. Back pauses. Every
-// word on screen is a line or an invented night's (R1, R2).
+// "Looks right"; then the dreams in the dreamer's voice and each round, its
+// questions and the dreamer's answer; AI·1, AI·2 and AI·3 while each is
+// asked; the field at the foot, typed or spoken, and Interpret Now above it;
+// C4-P·6 alone on a failure, what was said kept. Back pauses. Every word on
+// screen is a line or an invented night's (R1, R2).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,8 +20,7 @@ import 'package:souldreams/design/tokens.g.dart';
 import 'package:souldreams/journal/night.dart';
 import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/readings/interpretation_page.dart';
-import 'package:souldreams/readings/opening.dart';
-import 'package:souldreams/readings/readings.dart';
+import 'package:souldreams/readings/send.dart';
 import 'package:souldreams/recording/recording.dart';
 import 'package:souldreams/words/lines.g.dart';
 
@@ -45,12 +45,10 @@ final class Held {
   void answer(Object answer) => _answers.removeAt(0).complete(answer);
   void fail(Object error) => _answers.removeAt(0).completeError(error);
 
-  OpeningSend get send => OpeningSend(
+  NightSend get send => NightSend(
     mirror: (body) async => await _next('mirror', body).future as MirrorAnswer,
-    next: (body) async => await _next('opening', body).future as NextAnswer,
+    night: (body) async => await _next('night', body).future as NightAnswer,
   );
-
-  Reader get reader => Reader((body) async => await _next('reading', body).future as NightAnswer);
 }
 
 void main() {
@@ -58,6 +56,7 @@ void main() {
   late Night n;
   late Held server;
   late List<(String, String)> captured;
+  const read = Reads([(lens: 0, text: '[STAND-IN · 1]', standsOn: <String>[])], instruction: '');
   final readings = [Reading(0, '[STAND-IN · 1]')];
 
   // A window tall enough for every box, or a phone's.
@@ -83,7 +82,6 @@ void main() {
           journal: h.journal,
           id: n.id,
           send: server.send,
-          reader: server.reader,
           capture: (night, text) async {
             captured.add((night, text));
             return 1;
@@ -100,15 +98,15 @@ void main() {
 
   // The mirror read back as sent: the stand-in's way (Part 4).
   Future<void> mirror(WidgetTester tester) async {
-    server.answer((dreams: n.dreams, splits: const <MirrorSplit>[], usage: null, lines: null));
+    server.answer((dreams: n.dreams, usage: null));
     await tester.pumpAndSettle();
   }
 
-  // A round of one invented question, as the server now asks them (head's message 73).
-  Turn stood() => Turn(TurnKind.round, questions: ['[q1]'], kinds: ['stood_out']);
+  // A round of invented questions.
+  Asks asks([List<String> questions = const ['[q1]']]) => Asks(questions, instruction: '');
 
-  Future<void> next(WidgetTester tester, Turn? turn) async {
-    server.answer((next: turn, usage: null, state: null));
+  Future<void> next(WidgetTester tester, NightAnswer answer) async {
+    server.answer(answer);
     await tester.pumpAndSettle();
   }
 
@@ -171,7 +169,7 @@ void main() {
   testWidgets('AI·7 while the mirror is asked, heard as it comes', (tester) async {
     await open(tester);
     expect(server.sent.single.$1, 'mirror');
-    expect(server.sent.single.$2, mirrorRequest(n));
+    expect(server.sent.single.$2, {'lang': n.lang.name, 'dreams': n.dreams});
     expect(lineIn(tester, InterpretationPage.waitingKey), Lines.AI_7.text(Lang.en));
     expect(tester.widget<Semantics>(find.byKey(InterpretationPage.waitingKey)).properties.liveRegion, isTrue);
   });
@@ -190,16 +188,15 @@ void main() {
     expect(find.byKey(InterpretationPage.fieldKey), findsNothing);
   });
 
-  // D176: a recording told as several dreams, cut at step A's phrases.
-  testWidgets("one recording cut at step A's phrase: a box each", (tester) async {
+  testWidgets('a recording split in two dreams: a box each', (tester) async {
     await open(tester, key: 'one-dream-sv');
     final told = n.dreams.single;
     final at = told.indexOf(' ', told.indexOf(' ') + 1);
-    final phrase = told.substring(at + 1);
-    server.answer((dreams: n.dreams, splits: [(recording: 0, starts: [phrase])], usage: null, lines: null));
+    final parts = [told.substring(0, at), told.substring(at + 1)];
+    server.answer((dreams: parts, usage: null));
     await tester.pumpAndSettle();
     expect(find.text(Lines.W6.text(Lang.en)), findsOneWidget);
-    for (final (i, d) in [told.substring(0, at), phrase].indexed) {
+    for (final (i, d) in parts.indexed) {
       expect(find.text(Lines.MP_34(n: i + 1).text(Lang.en)), findsOneWidget);
       expect(find.descendant(of: find.byKey(InterpretationPage.boxKey(i)), matching: find.text(d)), findsOneWidget);
     }
@@ -222,10 +219,10 @@ void main() {
     await mirror(tester);
     final [a, b, c] = n.dreams;
     await drag(tester, 0, 2, const Duration(milliseconds: 400));
-    expect((await h.journal.night(n.id))!.opening!.mirror, [b, c, a]);
+    expect((await h.journal.night(n.id))!.talk!.mirror, [b, c, a]);
     expect(find.descendant(of: find.byKey(InterpretationPage.boxKey(2)), matching: find.text(a)), findsOneWidget);
     await drag(tester, 1, 0, const Duration(milliseconds: 400));
-    expect((await h.journal.night(n.id))!.opening!.mirror, [c, b, a]);
+    expect((await h.journal.night(n.id))!.talk!.mirror, [c, b, a]);
   });
 
   // D173 review: a box dragged to the screen's edge scrolls the page, so
@@ -248,7 +245,7 @@ void main() {
     }
     await g.up();
     await tester.pumpAndSettle();
-    expect((await h.journal.night(n.id))!.opening!.mirror, [b, c, a]);
+    expect((await h.journal.night(n.id))!.talk!.mirror, [b, c, a]);
   });
 
   testWidgets('a drag after a shorter hold does not reorder', (tester) async {
@@ -257,7 +254,7 @@ void main() {
     await drag(tester, 0, 2, const Duration(milliseconds: 350));
     expect(find.descendant(of: find.byKey(InterpretationPage.boxKey(0)), matching: find.text(n.dreams[0])),
         findsOneWidget);
-    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+    expect((await h.journal.night(n.id))!.talk!.mirror, n.dreams);
   });
 
   // D174: held anywhere but on the words, a box is reordered; held on a
@@ -268,11 +265,11 @@ void main() {
     await mirror(tester);
     final [a, b, c] = n.dreams;
     await drag(tester, 0, 2, StandIns.reorderHold, at: tag(tester, 0));
-    expect((await h.journal.night(n.id))!.opening!.mirror, [b, c, a]);
+    expect((await h.journal.night(n.id))!.talk!.mirror, [b, c, a]);
     await drag(tester, 0, 2, StandIns.reorderHold, at: padding(tester, 0));
-    expect((await h.journal.night(n.id))!.opening!.mirror, [c, a, b]);
+    expect((await h.journal.night(n.id))!.talk!.mirror, [c, a, b]);
     await drag(tester, 0, 2, StandIns.reorderHold, at: margin(tester, 0));
-    expect((await h.journal.night(n.id))!.opening!.mirror, [a, b, c]);
+    expect((await h.journal.night(n.id))!.talk!.mirror, [a, b, c]);
   }, variant: ios);
 
   testWidgets('held briefly on the padding or margin, no reorder', (tester) async {
@@ -281,7 +278,7 @@ void main() {
     const brief = Duration(milliseconds: 350);
     await drag(tester, 0, 2, brief, at: padding(tester, 0));
     await drag(tester, 0, 2, brief, at: margin(tester, 0));
-    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+    expect((await h.journal.night(n.id))!.talk!.mirror, n.dreams);
   }, variant: ios);
 
   testWidgets('a long press on a word selects it, no reorder', (tester) async {
@@ -293,7 +290,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(field.controller!.selection.isValid, isTrue);
     expect(field.controller!.selection.isCollapsed, isFalse);
-    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+    expect((await h.journal.night(n.id))!.talk!.mirror, n.dreams);
   }, variant: ios);
 
   // D175: the empty space after a short last line is not text. A point
@@ -322,7 +319,7 @@ void main() {
     final (i, at, _) = afterWords(tester);
     final was = [...n.dreams];
     await drag(tester, i, i == 2 ? 0 : 2, StandIns.reorderHold, at: at);
-    expect((await h.journal.night(n.id))!.opening!.mirror, isNot(was));
+    expect((await h.journal.night(n.id))!.talk!.mirror, isNot(was));
   }, variant: ios);
 
   testWidgets('held on a word of the last line, no reorder', (tester) async {
@@ -330,7 +327,7 @@ void main() {
     await mirror(tester);
     final (i, _, on) = afterWords(tester);
     await drag(tester, i, i == 2 ? 0 : 2, StandIns.reorderHold, at: on);
-    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+    expect((await h.journal.night(n.id))!.talk!.mirror, n.dreams);
   }, variant: ios);
 
   testWidgets('held past the last line, briefly, no reorder', (tester) async {
@@ -338,16 +335,16 @@ void main() {
     await mirror(tester);
     final (i, at, _) = afterWords(tester);
     await drag(tester, i, i == 2 ? 0 : 2, const Duration(milliseconds: 350), at: at);
-    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+    expect((await h.journal.night(n.id))!.talk!.mirror, n.dreams);
   }, variant: ios);
 
   testWidgets('a hold and drag from a word does not reorder', (tester) async {
     await open(tester);
     await mirror(tester);
     await drag(tester, 0, 2, const Duration(milliseconds: 600), at: word(tester, 0));
-    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+    expect((await h.journal.night(n.id))!.talk!.mirror, n.dreams);
     await drag(tester, 0, 2, StandIns.reorderHold, at: word(tester, 0));
-    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+    expect((await h.journal.night(n.id))!.talk!.mirror, n.dreams);
   }, variant: ios);
 
   testWidgets('a word selected, a tap places the caret, the scissor splits', (tester) async {
@@ -374,7 +371,7 @@ void main() {
     expect(field.controller!.selection.baseOffset, cut);
     await tester.tap(find.byKey(InterpretationPage.splitKey));
     await tester.pumpAndSettle();
-    expect((await h.journal.night(n.id))!.opening!.mirror!.take(2), [
+    expect((await h.journal.night(n.id))!.talk!.mirror!.take(2), [
       dream.substring(0, cut),
       dream.substring(cut + 1),
     ]);
@@ -388,7 +385,7 @@ void main() {
     expect(find.byIcon(Icons.arrow_downward), findsNothing);
     await tester.tap(find.byKey(InterpretationPage.mergeKey(0)));
     await tester.pumpAndSettle();
-    expect((await h.journal.night(n.id))!.opening!.mirror, ['$a\n$b', c]);
+    expect((await h.journal.night(n.id))!.talk!.mirror, ['$a\n$b', c]);
     expect(find.byKey(InterpretationPage.mergeKey(1)), findsNothing);
   });
 
@@ -407,10 +404,10 @@ void main() {
     expect(actionsOf(tester, 2).keys, [up]);
     perform(tester, 0, down);
     await tester.pumpAndSettle();
-    expect((await h.journal.night(n.id))!.opening!.mirror, [b, a, c]);
+    expect((await h.journal.night(n.id))!.talk!.mirror, [b, a, c]);
     perform(tester, 2, up);
     await tester.pumpAndSettle();
-    expect((await h.journal.night(n.id))!.opening!.mirror, [b, c, a]);
+    expect((await h.journal.night(n.id))!.talk!.mirror, [b, c, a]);
     handle.dispose();
   });
 
@@ -420,13 +417,13 @@ void main() {
     expect(find.byKey(InterpretationPage.splitKey), findsNothing);
     await tester.enterText(find.byKey(InterpretationPage.fieldOf(0)), '[one] [two]');
     await tester.pumpAndSettle();
-    expect((await h.journal.night(n.id))!.opening!.mirror!.first, '[one] [two]');
+    expect((await h.journal.night(n.id))!.talk!.mirror!.first, '[one] [two]');
     final field = tester.widget<TextField>(find.byKey(InterpretationPage.fieldOf(0)));
     field.controller!.selection = const TextSelection.collapsed(offset: 5);
     await tester.pump();
     await tester.tap(find.byKey(InterpretationPage.splitKey));
     await tester.pumpAndSettle();
-    expect((await h.journal.night(n.id))!.opening!.mirror!.take(2), ['[one]', '[two]']);
+    expect((await h.journal.night(n.id))!.talk!.mirror!.take(2), ['[one]', '[two]']);
     expect(find.text(Lines.MP_34(n: 4).text(Lang.en)), findsOneWidget);
   });
 
@@ -454,7 +451,7 @@ void main() {
       await mirror(tester);
       await tester.tap(find.byKey(InterpretationPage.looksRightKey));
       await tester.pump();
-      await next(tester, stood());
+      await next(tester, asks());
       expectSharedField(tester, find.byKey(InterpretationPage.fieldKey), p);
     });
   }
@@ -466,7 +463,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(lineIn(tester, InterpretationPage.waitingKey), Lines.AI_1.text(Lang.en));
-    await next(tester, stood());
+    await next(tester, asks());
     expect(find.byKey(InterpretationPage.looksRightKey), findsNothing);
     for (final d in n.dreams) {
       expect(find.widgetWithText(DreamBubble, d), findsOneWidget);
@@ -483,7 +480,7 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, stood());
+    await next(tester, asks());
     await tester.enterText(find.byKey(InterpretationPage.fieldKey), '[stood out]');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pump();
@@ -491,24 +488,19 @@ void main() {
     expect(lineIn(tester, InterpretationPage.waitingKey), Lines.AI_2.text(Lang.en));
     expect(find.descendant(of: find.byKey(InterpretationPage.answerKey(0)), matching: find.text('[stood out]')),
         findsOneWidget);
-    await next(tester, Turn(TurnKind.round, questions: ['[q2]']));
+    await next(tester, asks(['[q2]']));
     expect(tester.widget<TextField>(find.byKey(InterpretationPage.fieldKey)).controller!.text, isEmpty);
     expect(find.descendant(of: find.byKey(InterpretationPage.turnKey(1)), matching: find.text('[q2]')), findsOneWidget);
   });
 
-  testWidgets('a round: acknowledgement, numbered questions, one answer', (tester) async {
+  testWidgets('a round: numbered questions, one field, one answer', (tester) async {
     await open(tester);
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
     await next(
       tester,
-      Turn(
-        TurnKind.round,
-        questions: ['[q1]', '[q2]', '[q3]'],
-        kinds: ['figure', 'feeling', 'detail'],
-        acknowledgement: '[ack]',
-      ),
+      asks(['[q1]', '[q2]', '[q3]']),
     );
     final turn = find.byKey(InterpretationPage.turnKey(0));
     expect(turn, findsOneWidget);
@@ -516,9 +508,7 @@ void main() {
       expect(find.descendant(of: turn, matching: find.text('${i + 1}.')), findsOneWidget);
       expect(find.descendant(of: turn, matching: find.text('[q${i + 1}]')), findsOneWidget);
     }
-    // The acknowledgement first, then the numbered questions, in the app's look from the page's margin.
-    final ack = tester.getRect(find.byKey(RoundTurn.acknowledgementKey));
-    expect(tester.getRect(find.byKey(NumberedQuestions.questionKey(0))).top, greaterThan(ack.bottom));
+    // The numbered questions, in the app's look from the page's margin.
     expect(tester.getRect(find.byKey(NumberedQuestions.questionKey(1))).top, greaterThan(tester.getRect(find.byKey(NumberedQuestions.questionKey(0))).bottom));
     expect(tester.getRect(find.byKey(NumberedQuestions.questionKey(0))).left, greaterThan(Spacing.pageSide));
     // Interpret Now and the field at every round; no skip control, no count, no mark.
@@ -531,27 +521,12 @@ void main() {
     expect(find.byKey(InterpretationPage.answerKey(0)), findsOneWidget);
     expect(find.byKey(InterpretationPage.answerKey(1)), findsNothing);
     expect(find.descendant(of: find.byKey(InterpretationPage.answerKey(0)), matching: find.text('[one reply to all]')), findsOneWidget);
-    await next(tester, Turn(TurnKind.round, questions: ['[q4]', '[q5]']));
+    await next(tester, asks(['[q4]', '[q5]']));
     expect(find.byKey(InterpretationPage.turnKey(1)), findsOneWidget);
-    expect(find.byKey(RoundTurn.acknowledgementKey), findsOneWidget, reason: 'only the first round carried one');
     expect(find.byKey(InterpretationPage.nowKey), findsOneWidget);
     // The first round's questions stay above its answer.
     expect(tester.getRect(find.byKey(InterpretationPage.turnKey(0))).bottom, lessThan(tester.getRect(find.byKey(InterpretationPage.answerKey(0))).top));
   });
-
-  // W3 and W4 retire from the screens (head's message 74): a stance or an asking turn, which a night begun
-  // before the rounds holds, shows no line of the register's.
-  for (final (kind, line) in [(TurnKind.stance, Lines.W3), (TurnKind.asking, Lines.W4)]) {
-    testWidgets('${kind.name} turn: ${line.handle} does not show', (tester) async {
-      await open(tester);
-      await mirror(tester);
-      await tester.tap(find.byKey(InterpretationPage.looksRightKey));
-      await tester.pump();
-      await next(tester, Turn(kind));
-      expect(find.text(line.text(Lang.en)), findsNothing);
-      expect(find.byKey(InterpretationPage.turnKey(0)), findsNothing);
-    });
-  }
 
   // Q63: the readings as the very first answer: no round shows, the page leaves for the readings.
   testWidgets('readings as the first answer: no round, to the readings', (tester) async {
@@ -559,11 +534,27 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, null);
-    expect(find.byKey(InterpretationPage.turnKey(0)), findsNothing);
-    expect(find.byKey(InterpretationPage.fieldKey), findsNothing);
-    expect(lineIn(tester, InterpretationPage.waitingKey), Lines.AI_3.text(Lang.en));
-    expect(server.sent.last.$1, 'reading');
+    await tester.pump();
+    expect(server.sent.last.$2['want'], 'ask or read');
+    await next(tester, read);
+    expect(find.byType(InterpretationPage), findsNothing);
+    expect((await h.journal.night(n.id))!.talk!.rounds, isEmpty);
+  });
+
+  testWidgets('an empty answer is sent empty, no bubble', (tester) async {
+    await open(tester);
+    await mirror(tester);
+    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
+    await tester.pump();
+    await next(tester, asks());
+    await tester.showKeyboard(find.byKey(InterpretationPage.fieldKey));
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(InterpretationPage.answerKey(0)), findsNothing);
+    expect(server.sent.last.$2['said'], [
+      {'questions': ['[q1]'], 'answer': ''},
+    ]);
   });
 
   testWidgets('Interpret Now: what is typed kept, AI·3, then back, read', (tester) async {
@@ -571,35 +562,39 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, stood());
+    await next(tester, asks());
     await tester.enterText(find.byKey(InterpretationPage.fieldKey), '[typed]');
     await tester.tap(find.byKey(InterpretationPage.nowKey));
     await tester.pump();
     await tester.pump();
     expect(lineIn(tester, InterpretationPage.waitingKey), Lines.AI_3.text(Lang.en));
-    expect(server.sent.last.$1, 'reading');
-    server.answer((readings: readings, band: Band(), usage: null));
+    expect(server.sent.last.$2['want'], 'read');
+    server.answer(read);
     await tester.pumpAndSettle();
     expect(find.byType(InterpretationPage), findsNothing);
-    final read = (await h.journal.night(n.id))!;
-    expect(read.readings, readings);
-    expect(read.opening!.turns.single.answer, '[typed]');
+    final night = (await h.journal.night(n.id))!;
+    expect(night.readings, readings);
+    expect(night.talk!.rounds.single.answer, '[typed]');
     expect(captured, [(n.id, '[typed]')]);
   });
 
-  testWidgets('a failure: C4-P·6 alone, heard; nothing else kept', (tester) async {
+  testWidgets('three failures: C4-P·6 alone; what was said kept', (tester) async {
     await open(tester);
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    server.fail(const ReadingFailure(502));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    for (var made = 0; made < tries; made++) {
+      server.fail(const SendFailure(502));
+      await tester.pumpAndSettle();
+    }
+    expect(server.sent.where((s) => s.$1 == 'night'), hasLength(tries));
     expect(lineIn(tester, InterpretationPage.failedKey), Lines.C4_P_6.text(Lang.en));
     expect(tester.widget<Semantics>(find.byKey(InterpretationPage.failedKey)).properties.liveRegion, isTrue);
     expect(find.byKey(InterpretationPage.waitingKey), findsNothing);
     expect(find.byKey(InterpretationPage.fieldKey), findsNothing);
     expect(find.byType(DreamBubble), findsNothing);
-    expect((await h.journal.night(n.id))!.opening, isNull);
+    expect((await h.journal.night(n.id))!.talk, Talk());
   });
 
   testWidgets('Back pauses: the page goes, the opening stays', (tester) async {
@@ -608,7 +603,7 @@ void main() {
     await tester.tap(find.byKey(BackControl.buttonKey));
     await tester.pumpAndSettle();
     expect(find.byType(InterpretationPage), findsNothing);
-    expect((await h.journal.night(n.id))!.opening!.mirror, n.dreams);
+    expect((await h.journal.night(n.id))!.talk!.mirror, n.dreams);
   });
 
   testWidgets('a spoken answer: the words heard go into the field', (tester) async {
@@ -619,7 +614,7 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, stood());
+    await next(tester, asks());
     await tester.tap(find.byKey(InterpretationPage.micKey));
     await tester.pump();
     await tester.pump();
@@ -634,7 +629,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(mic.running, isFalse);
     expect(tester.widget<TextField>(find.byKey(InterpretationPage.fieldKey)).controller!.text, '[spoken words]');
-    expect((await h.journal.night(n.id))!.opening!.turns.single.answer, isNull);
+    expect((await h.journal.night(n.id))!.talk!.rounds.single.answer, isNull);
   });
 
   // D91 review of the opening's flow: a sent answer ends the recording and
@@ -647,7 +642,7 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, stood());
+    await next(tester, asks());
     await tester.tap(find.byKey(InterpretationPage.micKey));
     await tester.pump();
     await tester.pump();
@@ -656,10 +651,10 @@ void main() {
     await tester.showKeyboard(find.byKey(InterpretationPage.fieldKey));
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.pumpAndSettle();
-    await next(tester, Turn(TurnKind.round, questions: ['[q2]']));
+    await next(tester, asks(['[q2]']));
     expect(mic.running, isFalse);
     expect(tester.widget<TextField>(find.byKey(InterpretationPage.fieldKey)).controller!.text, '');
-    expect((await h.journal.night(n.id))!.opening!.turns.first.answer, '[spoken words]');
+    expect((await h.journal.night(n.id))!.talk!.rounds.first.answer, '[spoken words]');
   });
 
   testWidgets('Back while recording: nothing written to the field gone', (tester) async {
@@ -670,7 +665,7 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, stood());
+    await next(tester, asks());
     await tester.tap(find.byKey(InterpretationPage.micKey));
     await tester.pump();
     await tester.pump();
@@ -687,10 +682,10 @@ void main() {
     await open(tester);
     await tester.tap(find.byKey(BackControl.buttonKey));
     await tester.pumpAndSettle();
-    server.answer((dreams: n.dreams, splits: const <MirrorSplit>[], usage: null, lines: null));
+    server.answer((dreams: n.dreams, usage: null));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect((await h.journal.night(n.id))!.opening, isNull);
+    expect((await h.journal.night(n.id))!.talk, isNull);
   });
 
   testWidgets('no microphone in a build that does not record', (tester) async {
@@ -698,7 +693,7 @@ void main() {
     await mirror(tester);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, stood());
+    await next(tester, asks());
     expect(find.byKey(InterpretationPage.micKey), findsNothing);
   });
 
@@ -710,7 +705,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
     await tester.pump();
-    await next(tester, stood());
+    await next(tester, asks());
     expect(tester.takeException(), isNull);
   });
 }

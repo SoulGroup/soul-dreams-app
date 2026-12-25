@@ -25,11 +25,9 @@ import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/journal/pages/sky_mark.dart';
 import 'package:souldreams/journal/pages/typing_page.dart';
 import 'package:souldreams/journal/row_text.dart';
-import 'package:souldreams/readings/close.dart';
 import 'package:souldreams/readings/interpretation_page.dart';
-import 'package:souldreams/readings/opening.dart';
 import 'package:souldreams/readings/painting.dart';
-import 'package:souldreams/readings/readings.dart';
+import 'package:souldreams/readings/send.dart';
 import 'package:souldreams/journal/sky.dart';
 import 'package:souldreams/words/lines.g.dart';
 import 'package:souldreams/words/pending.g.dart';
@@ -72,6 +70,24 @@ final class BrokenFiles extends MemoryJournalFiles {
 /// The greeting's words at Stockholm's wall [hour] on [day] June 2026.
 String greeted(int hour, {int day = 10}) =>
     greetingText(greetingAt((year: 2026, month: 6, day: day, hour: hour)), Lang.en);
+
+/// Our server at once: the mirror as sent, one round, then [readings]; each turn's request kept in [sent], each
+/// route in [paths].
+NightSend fakeSend({List<Reading>? readings, List<Map<String, Object?>>? sent, List<String>? paths}) => NightSend(
+  mirror: (body) async {
+    paths?.add('mirror');
+    return (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null);
+  },
+  night: (body) async {
+    paths?.add('night');
+    sent?.add(body);
+    if (body['want'] == 'ask or read') return const Asks(['[q1]'], instruction: '');
+    return Reads(
+      [for (final r in readings ?? [Reading(0, '[STAND-IN · 1]')]) (lens: r.lens, text: r.text, standsOn: const <String>[])],
+      instruction: '',
+    );
+  },
+);
 
 void main() {
   testWidgets('the empty journal: the greeting, New Dream and C4-P·5', (tester) async {
@@ -511,7 +527,7 @@ void main() {
     final n = await keep(h, 'two-dreams-en', stockholm(2026, 6, 2, 23));
     final own = File('assets/paintings/02.jpg').readAsBytesSync();
     await h.journal.keepPainting(n.id, own);
-    final painter = Painter(() async => throw const PaintingFailure(0));
+    final painter = Painter((_) async => throw const PaintingFailure(0));
     await h.pump(tester, JournalPage(journal: h.journal, read: (_) => true, personal: true, painter: painter));
     final row = find.byKey(JournalPage.rowKey(n.id));
     final art = tester.widget<NightArt>(find.descendant(of: row, matching: find.byType(NightArt)));
@@ -523,14 +539,14 @@ void main() {
     expect(page.painter, same(painter));
   });
 
-  testWidgets("a night's page is handed the close's sender (D171)", (tester) async {
+  testWidgets("a night's page is handed the journal's sender", (tester) async {
     final h = await Harness.make();
     final n = await keep(h, 'two-dreams-en', stockholm(2026, 6, 2, 23));
-    Future<ReflectAnswer> send(Map<String, Object?> body) async => throw const ReadingFailure(0);
-    await h.pump(tester, JournalPage(journal: h.journal, reflectNight: send));
+    final send = fakeSend();
+    await h.pump(tester, JournalPage(journal: h.journal, send: send));
     await tester.tap(find.byKey(JournalPage.rowKey(n.id)));
     await tester.pumpAndSettle();
-    expect(tester.widget<NightPage>(find.byType(NightPage)).reflect, same(send));
+    expect(tester.widget<NightPage>(find.byType(NightPage)).send, same(send));
   });
 
   testWidgets("Random: a read row shows the set's painting, not its own", (tester) async {
@@ -695,14 +711,7 @@ void main() {
       JournalPage(
         journal: h.journal,
         read: isRead,
-        readNight: (body) async {
-          sent.add(body);
-          return (readings: [Reading(0, '[STAND-IN · 1]')], band: Band(), usage: null);
-        },
-        openNight: OpeningSend(
-          mirror: (body) async => (dreams: n.dreams, splits: const <MirrorSplit>[], usage: null, lines: null),
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
-        ),
+        send: fakeSend(sent: sent),
       ),
     );
     final look = lookOf(n, read: true, paintings: NightArt.paintings);
@@ -716,10 +725,17 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(InterpretationPage.nowKey));
     await tester.pumpAndSettle();
-    // Life Context absent: nothing kept is sent.
-    // The night's seed, drawn once at Start Interpretation, goes with it (head's message 50, item 5).
-    final seed = (await h.journal.night(n.id))!.seed!;
-    expect(sent, [requestOf(n.withOpening(Opening(turns: [Turn(TurnKind.stoodOut)], now: true)).withSeed(seed))]);
+    // The turn's request holds the night, what was said and what comes next, nothing else (R4).
+    expect([for (final body in sent) body['want']], ['ask or read', 'read']);
+    expect(sent.last, {
+      'lang': n.lang.name,
+      'dreams': n.dreams,
+      'returning': <Object>[],
+      'said': [
+        {'questions': ['[q1]'], 'answer': ''},
+      ],
+      'want': 'read',
+    });
     expect((await h.journal.night(n.id))!.readings, [Reading(0, '[STAND-IN · 1]')]);
     await tester.tap(find.byKey(BackControl.buttonKey));
     await tester.pumpAndSettle();
@@ -736,14 +752,7 @@ void main() {
       tester,
       JournalPage(
         journal: h.journal,
-        readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], band: Band(), usage: null),
-        openNight: OpeningSend(
-          mirror: (body) async {
-            sent.add('mirror');
-            return (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null, lines: null);
-          },
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
-        ),
+        send: fakeSend(paths: sent),
       ),
     );
     await tester.tap(find.byKey(JournalPage.newDreamKey));
@@ -776,12 +785,7 @@ void main() {
       JournalPage(
         journal: h.journal,
         read: isRead,
-        readNight: (body) async => (readings: long, band: Band(), usage: null),
-        openNight: OpeningSend(
-          mirror: (body) async => (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null, lines: null),
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
-        ),
-        reflectNight: (_) async => (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false, grounding: false),
+        send: fakeSend(readings: long),
       ),
     );
     await tester.tap(find.byKey(JournalPage.newDreamKey));
@@ -817,11 +821,7 @@ void main() {
       JournalPage(
         journal: h.journal,
         read: isRead,
-        readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], band: Band(), usage: null),
-        openNight: OpeningSend(
-          mirror: (body) async => (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null, lines: null),
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
-        ),
+        send: fakeSend(),
       ),
     );
     await tester.tap(find.byKey(JournalPage.newDreamKey));
@@ -864,14 +864,7 @@ void main() {
       tester,
       JournalPage(
         journal: h.journal,
-        readNight: (body) async => (readings: [Reading(0, '[STAND-IN · 1]')], band: Band(), usage: null),
-        openNight: OpeningSend(
-          mirror: (body) async {
-            sent.add('mirror');
-            return (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null, lines: null);
-          },
-          next: (body) async => (next: Turn(TurnKind.stoodOut), usage: null, state: null),
-        ),
+        send: fakeSend(paths: sent),
       ),
     );
     await tester.tap(find.byKey(JournalPage.newDreamKey));

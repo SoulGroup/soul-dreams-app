@@ -31,11 +31,9 @@ import 'package:souldreams/journal/pages/parts.dart';
 import 'package:souldreams/journal/pages/typing_page.dart';
 import 'package:souldreams/journal/row_text.dart';
 import 'package:souldreams/journal/search.dart';
-import 'package:souldreams/readings/close.dart';
 import 'package:souldreams/readings/interpretation_page.dart';
-import 'package:souldreams/readings/opening.dart';
 import 'package:souldreams/readings/painting.dart';
-import 'package:souldreams/readings/readings.dart';
+import 'package:souldreams/readings/send.dart';
 import 'package:souldreams/recording/recording.dart';
 import 'package:souldreams/words/lines.g.dart';
 import 'package:souldreams/words/pending.g.dart';
@@ -98,13 +96,11 @@ void main() {
     String? query,
     bool images = true,
     bool agreed = true,
-    Reader? reader,
-    OpeningSend? send,
+    NightSend? send,
     List<Reading>? readings,
     Opening? opening,
     bool personal = false,
     Painter? painter,
-    ReflectSend? reflect,
     Close? close,
   }) async {
     // The test's own 800 by 600, where the foot's two buttons do not fill
@@ -147,11 +143,9 @@ void main() {
           images: images,
           query: query,
           agreed: agreed,
-          reader: reader,
           send: send,
           personal: personal,
           painter: painter,
-          reflect: reflect,
         ),
       ),
       hour: hour,
@@ -1041,26 +1035,26 @@ void main() {
   // the server's stand-in gives them: no tradition's words.
   final three = [Reading(0, '[STAND-IN · 1]'), Reading(1, '[STAND-IN · 2]'), Reading(2, '[STAND-IN · 3]')];
 
-  // Our server's stand-in, at once: the mirror as sent, the first turn
-  // (what stood out), then, on Interpret Now, [readings]; each request kept.
-  ({Reader reader, OpeningSend send, List<String> sent}) quick([List<Reading>? readings]) {
+  // Our server, at once: the mirror as sent, one round, then, on Interpret Now, [readings]; each request kept.
+  ({NightSend send, List<String> sent}) quick([List<Reading>? readings]) {
     final sent = <String>[];
     return (
       sent: sent,
-      send: OpeningSend(
+      send: NightSend(
         mirror: (body) async {
           sent.add('mirror');
-          return (dreams: (body['dreams']! as List<Object?>).cast<String>(), splits: const <MirrorSplit>[], usage: null, lines: null);
+          return (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null);
         },
-        next: (body) async {
-          sent.add('opening');
-          return (next: Turn(TurnKind.stoodOut), usage: null, state: null);
+        night: (body) async {
+          sent.add(body['want']! as String);
+          if (body['want'] == 'reply') return const Replies('[reply]', instruction: '');
+          if (body['want'] == 'ask or read') return const Asks(['[q1]'], instruction: '');
+          return Reads(
+            [for (final r in readings ?? three) (lens: r.lens, text: r.text, standsOn: const <String>[])],
+            instruction: '',
+          );
         },
       ),
-      reader: Reader((body) async {
-        sent.add('reading');
-        return (readings: readings ?? three, band: Band(), usage: null);
-      }),
     );
   }
 
@@ -1068,7 +1062,7 @@ void main() {
   // the readings are kept, the night's page shows them.
   testWidgets('Start Interpretation opens the mirror; read, the readings show', (tester) async {
     final q = quick();
-    await open(tester, reader: q.reader, send: q.send);
+    await open(tester, send: q.send);
     expect(find.byKey(NightPage.readingsKey, skipOffstage: false), findsNothing);
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
@@ -1078,7 +1072,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(InterpretationPage.nowKey));
     await tester.pumpAndSettle();
-    expect(q.sent, ['mirror', 'opening', 'reading']);
+    expect(q.sent, ['mirror', 'ask or read', 'read']);
     expect(find.byType(InterpretationPage), findsNothing);
     expect(find.byKey(NightPage.readingsKey, skipOffstage: false), findsOneWidget);
     for (final x in three) {
@@ -1091,37 +1085,12 @@ void main() {
     expect(find.byKey(NightPage.addKey), findsNothing);
   });
 
-  // D194: Interpret Now with an answer of no readings keeps the night as read; the close still comes.
-  testWidgets('no readings after Interpret Now: read, the close comes', (tester) async {
-    final q = quick(const <Reading>[]);
-    await open(tester, read: isRead, reader: q.reader, send: q.send, reflect: (_) async {
-      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false, grounding: false);
-    });
-    await tester.tap(find.byKey(NightPage.startKey));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(InterpretationPage.looksRightKey));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(InterpretationPage.nowKey));
-    await tester.pumpAndSettle();
-    expect(q.sent, ['mirror', 'opening', 'reading']);
-    expect(find.byType(NightPage), findsOneWidget);
-    expect((await h.journal.night(n.id))!.readings, isEmpty);
-    expect(find.byKey(NightPage.readingsKey, skipOffstage: false), findsNothing);
-    expect(find.byKey(NightPage.jumpKey(Jump.readings)), findsNothing);
-    // What the opening asked stays on the page.
-    expect(find.byKey(NightPage.turnKey(0), skipOffstage: false), findsOneWidget);
-    expect(find.byKey(NightPage.startKey), findsNothing);
-    expect(find.byType(CloseView, skipOffstage: false), findsOneWidget);
-  });
-
   // D173: read, the dreamer lands on this night's page with the readings at
   // the top, the close below them not pulling the page to its foot.
   testWidgets('Interpret Now lands here, the readings at the top', (tester) async {
     final long = [for (final r in three) Reading(r.lens, '${r.text}\n[…]\n[…]')];
     final q = quick(long);
-    await open(tester, key: 'long-dream-en', read: isRead, reader: q.reader, send: q.send, reflect: (_) async {
-      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false, grounding: false);
-    });
+    await open(tester, key: 'long-dream-en', read: isRead, send: q.send);
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(InterpretationPage.looksRightKey));
@@ -1138,7 +1107,7 @@ void main() {
   // this night and goes into the flow for it.
   testWidgets('Start Interpretation on the typing screen: saved here, then the mirror', (tester) async {
     final q = quick();
-    await open(tester, reader: q.reader, send: q.send);
+    await open(tester, send: q.send);
     await tester.tap(find.byKey(NightPage.addKey));
     await tester.pumpAndSettle();
     final added = invented('one-dream-sv').dreams.single;
@@ -1155,8 +1124,11 @@ void main() {
   // has no Add dreams (Q14); a dream is still tapped to edit.
   testWidgets('a read night: Start on the typing screen does nothing', (tester) async {
     final q = quick();
-    await open(tester, readings: three, read: isRead, reader: q.reader, send: q.send);
+    await open(tester, readings: three, read: isRead, send: q.send);
     expect(find.byKey(NightPage.addKey), findsNothing);
+    // The page opens at its close's foot: up to the dream.
+    await tester.ensureVisible(find.text(n.dreams.first, skipOffstage: false));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(n.dreams.first));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(TypingPage.fieldKey), invented('one-dream-sv').dreams.single);
@@ -1169,7 +1141,7 @@ void main() {
 
   testWidgets('read while the typing screen was open: saved, no interpretation', (tester) async {
     final q = quick();
-    await open(tester, reader: q.reader, send: q.send);
+    await open(tester, send: q.send);
     await tester.tap(find.byKey(NightPage.addKey));
     await tester.pumpAndSettle();
     await h.journal.keepReadings(n.id, three);
@@ -1185,7 +1157,7 @@ void main() {
 
   testWidgets('left at the mirror: Start Interpretation resumes it there', (tester) async {
     final q = quick();
-    await open(tester, reader: q.reader, send: q.send);
+    await open(tester, send: q.send);
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(BackControl.buttonKey));
@@ -1198,17 +1170,15 @@ void main() {
   });
 
   testWidgets('without a sender, Start Interpretation opens nothing', (tester) async {
-    final q = quick();
-    await open(tester, reader: q.reader);
+    await open(tester);
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
     expect(find.byType(InterpretationPage), findsNothing);
-    expect(q.sent, isEmpty);
   });
 
   testWidgets('before agreeing, with a reader: the popup, nothing sent', (tester) async {
     final q = quick();
-    await open(tester, wide: true, agreed: false, reader: q.reader, send: q.send);
+    await open(tester, wide: true, agreed: false, send: q.send);
     await tester.tap(find.byKey(NightPage.startKey));
     await tester.pumpAndSettle();
     expect(find.text(PendingLines.MP_101.text(Lang.en)), findsOneWidget);
@@ -1293,9 +1263,7 @@ void main() {
       last: at.add(const Duration(minutes: 5)),
     );
     final q = quick();
-    await open(tester, read: isRead, readings: three, opening: opening, close: close, reader: q.reader, send: q.send, reflect: (_) async {
-      return (text: '[r]', quotes: const <Quote>[], usage: null, leftOut: false, grounding: false);
-    });
+    await open(tester, read: isRead, readings: three, opening: opening, close: close, send: q.send);
     await tall(tester);
     // A stored stance turn has no line now (W3 and W4 are retired): no blank line stands for it, its answer does.
     expect(find.byKey(NightPage.turnKey(2)), findsNothing);
@@ -1459,7 +1427,7 @@ void main() {
       final asked = <Completer<Uint8List>>[];
       return (
         asked: asked,
-        painter: Painter(() {
+        painter: Painter((_) {
           final c = Completer<Uint8List>();
           asked.add(c);
           return c.future;
@@ -1567,7 +1535,7 @@ void main() {
     testWidgets('read by Start Interpretation, then painted', (tester) async {
       final q = quick();
       final p = painting();
-      await open(tester, read: isRead, reader: q.reader, send: q.send, personal: true, painter: p.painter);
+      await open(tester, read: isRead, send: q.send, personal: true, painter: p.painter);
       expect(p.asked, isEmpty);
       await tester.tap(find.byKey(NightPage.startKey));
       await tester.pumpAndSettle();

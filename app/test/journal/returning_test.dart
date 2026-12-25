@@ -18,22 +18,21 @@ bool _server(String d) => d.length <= 40 && _spoken.hasMatch(d) && !_iso.hasMatc
 void main() {
   setUpAll(() => initializeDateFormatting());
 
-  Night earlier(Night tonight, String id, List<String> dreams, int year, int month, int day) => Night(
-    id: id * 32,
-    firstRecorded: DateTime.utc(year, month, day, 6),
-    date: (year: year, month: month, day: day),
-    closes: DateTime.utc(year, month, day, 20),
-    lang: tonight.lang,
-    name: null,
-    dreams: dreams,
-  );
+  // An earlier night whose conversation kept 'fox' among its images.
+  Night earlier(Night tonight, String id, List<String> dreams, int year, int month, int day, {List<String> images = const ['fox']}) =>
+      Night(
+        id: id * 32,
+        firstRecorded: DateTime.utc(year, month, day, 6),
+        date: (year: year, month: month, day: day),
+        closes: DateTime.utc(year, month, day, 20),
+        lang: tonight.lang,
+        dreams: dreams,
+        readings: [Reading(0, '[reading]')],
+        talk: Talk(alongside: Alongside(images: images)),
+      );
 
-  Night tonightOf(Lang lang) {
-    final n = nightsFromFixtures().firstWhere((n) => n.lang == lang);
-    return n.withOpening(Opening(state: {
-      'images': [{'word': 'fox', 'dream': 1}],
-    }));
-  }
+  Night tonightOf(Lang lang) =>
+      nightsFromFixtures().firstWhere((n) => n.lang == lang).withEntries([const Told('a Fox by the door')]);
 
   group('spokenDate', () {
     test('English: the day, then the month by name', () {
@@ -100,6 +99,41 @@ void main() {
       ]);
       expect(years.single.dates, hasLength(2));
       expect(years.single.dates.toSet(), hasLength(2));
+    });
+
+    test('an image tonight does not say does not return', () {
+      final n = tonightOf(Lang.en);
+      expect(returningFor(n, [earlier(n, 'a', ['a heron'], 2026, 9, 3, images: ['heron'])]), isEmpty);
+    });
+
+    test('as spelled on the latest earlier night that holds it', () {
+      final n = tonightOf(Lang.en);
+      final back = returningFor(n, [
+        earlier(n, 'a', ['the FOX'], 2026, 9, 2, images: []),
+        earlier(n, 'b', ['a Fox there'], 2026, 9, 3),
+      ]);
+      expect(back.single.word, 'Fox');
+      expect(back.single.dates, ['3 September', '2 September']);
+    });
+
+    test('a list kept by an old opening takes part', () {
+      final n = tonightOf(Lang.en);
+      final old = Night(
+        id: 'c' * 32,
+        firstRecorded: DateTime.utc(2026, 9, 3, 6),
+        date: (year: 2026, month: 9, day: 3),
+        closes: DateTime.utc(2026, 9, 3, 20),
+        lang: n.lang,
+        dreams: ['a fox'],
+        opening: Opening(state: {
+          'images': [
+            {'word': 'fox', 'dream': 1},
+          ],
+        }),
+      );
+      expect(returningFor(n, [old]).single.word, 'fox');
+      // Deleted, it no longer returns: nothing about recurrence is stored (R11).
+      expect(returningFor(n, const []), isEmpty);
     });
   });
 }

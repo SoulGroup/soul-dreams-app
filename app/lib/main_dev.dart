@@ -27,10 +27,8 @@ import 'journal/channel_journal_files.dart';
 import 'journal/night_look.dart';
 import 'journal/pages/journal_home.dart';
 import 'journal/self_check.dart';
-import 'readings/close.dart';
-import 'readings/opening.dart';
 import 'readings/painting.dart';
-import 'readings/readings.dart';
+import 'readings/send.dart';
 import 'recording/connection.dart';
 import 'recording/record_microphone.dart';
 import 'recording/recording.dart';
@@ -56,9 +54,7 @@ void main() {
   );
   final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'), server: server);
   // Each night's calls' counts and cost kept beside it (head's message 34).
-  final readNight = liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);
-  final openNight = liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);
-  final reflectNight = liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);
+  final send = liveNight(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);
   const read = bool.fromEnvironment('PREVIEW_READ') ? allRead : isRead;
   final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY'), server: server));
   // The keyboard check (D50 1): only in a build made with
@@ -67,7 +63,7 @@ void main() {
     SoulDreamsApp(
       home: const bool.fromEnvironment('KEYBOARD_CHECK')
           ? const KeyboardCheck()
-          : JournalHome(files: files, after: check, recording: recording, nightAction: const FounderExport().action, read: read, preview: const String.fromEnvironment('PREVIEW_KEPT'), feedback: feedback, readNight: readNight, openNight: openNight, reflectNight: reflectNight, painter: painter),
+          : JournalHome(files: files, after: check, recording: recording, nightAction: const FounderExport().action, read: read, preview: const String.fromEnvironment('PREVIEW_KEPT'), feedback: feedback, send: send, painter: painter),
     ),
   );
   if (check != null) unawaited(check);

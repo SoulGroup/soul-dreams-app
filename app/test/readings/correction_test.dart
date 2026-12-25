@@ -12,13 +12,13 @@ import 'package:souldreams/journal/journal.dart';
 import 'package:souldreams/journal/journal_store.dart';
 import 'package:souldreams/journal/night.dart';
 import 'package:souldreams/readings/correction.dart';
-import 'package:souldreams/readings/opening.dart';
-import 'package:souldreams/readings/readings.dart';
+import 'package:souldreams/readings/send.dart';
+import 'package:souldreams/readings/session.dart';
 
 import '../fixtures.dart';
 import '../journal/memory_journal_files.dart';
 import '../journal/zones.dart';
-import 'readings_test.dart' show FakeServer;
+import 'fake_server.dart' show FakeServer;
 
 const _call = {'step': 'mirror', 'model': 'stand-in-mirror', 'input': 0, 'output': 0, 'cacheRead': 0, 'cacheWrite': 0, 'cost': 0};
 
@@ -950,7 +950,7 @@ void main() {
     Future<int> failure(Future<void> f) async {
       try {
         await f;
-      } on ReadingFailure catch (e) {
+      } on SendFailure catch (e) {
         return e.status;
       }
       fail('no failure');
@@ -1009,19 +1009,19 @@ void main() {
 
     test('the live send: the same request, counts kept only when asked', () async {
       server.reply = jsonEncode({'ops': [], 'unapplied': '[left]', 'usage': [_call]});
-      final off = liveOpening(betaKey: beta, server: server.url.toString());
+      final off = liveNight(betaKey: beta, server: server.url.toString());
       final a = await off.correct!(body);
       expect(a.ops, isEmpty);
       expect(a.unapplied, '[left]');
       expect(a.usage, isNull);
-      final on = liveOpening(betaKey: beta, server: server.url.toString(), keepUsage: true);
+      final on = liveNight(betaKey: beta, server: server.url.toString(), keepUsage: true);
       expect((await on.correct!(body)).usage, [ModelUsage.fromJson(_call)]);
       expect(server.requests.map((r) => r.path), ['/correction', '/correction']);
     });
 
     test('with no server or a key not of its shape: -2', () async {
-      expect(await failure(liveOpening(betaKey: beta, server: '').correct!(body)), -2);
-      expect(await failure(liveOpening(betaKey: 'short', server: server.url.toString()).correct!(body)), -2);
+      expect(await failure(liveNight(betaKey: beta, server: '').correct!(body)), -2);
+      expect(await failure(liveNight(betaKey: 'short', server: server.url.toString()).correct!(body)), -2);
       expect(server.requests, isEmpty);
     });
   });
@@ -1058,9 +1058,9 @@ void main() {
     Session session(Night n, {bool withCorrect = true}) => Session(
       journal: journal,
       id: n.id,
-      send: OpeningSend(
-        mirror: (body) async => (dreams: body['dreams']! as List<String>, splits: const <MirrorSplit>[], usage: null, lines: null),
-        next: (body) async => (next: Turn(TurnKind.round, questions: ['[q]']), usage: null, state: null),
+      send: NightSend(
+        mirror: (body) async => (dreams: (body['dreams']! as List<Object?>).cast<String>(), usage: null),
+        night: (body) async => const Asks(['[q]'], instruction: ''),
         correct: withCorrect
             ? (body) async {
                 sent.add(body);
@@ -1070,7 +1070,6 @@ void main() {
               }
             : null,
       ),
-      reader: Reader((body) async => throw const ReadingFailure(502)),
     );
 
     Future<Night> kept(Night n) async => (await journal.night(n.id))!;
@@ -1087,8 +1086,8 @@ void main() {
       expect(s.mirror, ['$b $c', a]);
       expect(s.stage, Stage.mirror);
       final night = await kept(n);
-      expect(night.opening!.mirror, ['$b $c', a]);
-      expect(night.opening!.built, n.dreams);
+      expect(night.talk!.mirror, ['$b $c', a]);
+      expect(night.talk!.built, n.dreams);
       expect(night.dreams, n.dreams);
       expect(night.usage, usage);
     });
@@ -1160,15 +1159,15 @@ void main() {
       final s = session(n);
       await s.start();
       final before = s.mirror;
-      final opening = (await kept(n)).opening;
-      failure = const ReadingFailure(502);
+      final talk = (await kept(n)).talk;
+      failure = const SendFailure(422);
       expect(await s.correct('[said]'), isNull);
       failure = StateError('invented failure text');
       expect(await s.correct('[said]'), isNull);
       expect(s.mirror, before);
       expect(s.stage, Stage.mirror);
-      expect((await kept(n)).opening, opening);
-      expect(lines, ['openingFailed 2 502', 'openingFailed 2 -3']);
+      expect((await kept(n)).talk, talk);
+      expect(lines, ['openingFailed 2 422', 'openingFailed 2 -3']);
       // A tap after a failure sends again.
       failure = null;
       expect(await s.correct('[said]'), isEmpty);
@@ -1205,7 +1204,7 @@ void main() {
       final n = nights[3];
       final s = session(n);
       await s.start();
-      final opening = (await kept(n)).opening;
+      final talk = (await kept(n)).talk;
       gate = Completer<void>();
       answer = (body) => (ops: [MoveOp(dream: 1, to: 3)], unapplied: '', usage: usage);
       final first = s.correct('[said]');
@@ -1213,7 +1212,7 @@ void main() {
       s.dispose();
       gate!.complete();
       expect(await first, isNull);
-      expect((await kept(n)).opening, opening);
+      expect((await kept(n)).talk, talk);
       expect(await s.correct('[said]'), isNull);
       expect(sent, hasLength(1));
     });

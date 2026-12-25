@@ -32,7 +32,7 @@ String _bare(String line) {
 String _code(String path) => File(path).readAsLinesSync().map(_bare).join('\n');
 
 // Every call the entry points hand a server to.
-const _calls = ['Recording.live(', 'liveFeedback(', 'liveReading(', 'liveOpening(', 'liveReflection(', 'livePainting('];
+const _calls = ['Recording.live(', 'liveFeedback(', 'liveNight(', 'livePainting('];
 
 void main() {
   test('the comment stripper keeps an address and drops a note', () {

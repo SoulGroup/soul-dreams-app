@@ -20,10 +20,8 @@ import 'founder/founder_export.dart';
 import 'journal/channel_journal_files.dart';
 import 'journal/night_look.dart';
 import 'journal/pages/journal_home.dart';
-import 'readings/close.dart';
-import 'readings/opening.dart';
 import 'readings/painting.dart';
-import 'readings/readings.dart';
+import 'readings/send.dart';
 import 'recording/connection.dart';
 import 'recording/record_microphone.dart';
 import 'recording/recording.dart';
@@ -42,13 +40,11 @@ void main() {
   );
   final feedback = liveFeedback(betaKey: const String.fromEnvironment('BETA_KEY'), server: server);
   // Each night's calls' counts and cost kept beside it, as in Dev (head's message 34).
-  final readNight = liveReading(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);
-  final openNight = liveOpening(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);
-  final reflectNight = liveReflection(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);
+  final send = liveNight(betaKey: const String.fromEnvironment('BETA_KEY'), server: server, keepUsage: true, strictUsage: true);
   final painter = Painter(livePainting(betaKey: const String.fromEnvironment('BETA_KEY'), server: server));
   runApp(
     SoulDreamsApp(
-      home: JournalHome(files: files, recording: recording, nightAction: const FounderExport().action, read: isRead, feedback: feedback, readNight: readNight, openNight: openNight, reflectNight: reflectNight, painter: painter),
+      home: JournalHome(files: files, recording: recording, nightAction: const FounderExport().action, read: isRead, feedback: feedback, send: send, painter: painter),
     ),
   );
 }

@@ -1,7 +1,9 @@
-// What returns from earlier nights, and the only thing of one that ever leaves the phone (head's messages 65 item 4
-// and 66; steps.json's payload_never): a word of tonight's inventory found in an earlier night's dreams, as the
-// dreamer spelled it there, and the date or dates of those nights. The phone's own match, made when a request is
-// built; nothing about recurrence is stored (R11): delete a night and it no longer returns.
+// What returns from earlier nights, and the only thing of one that ever leaves
+// the phone (D213; docs/plans/one-conversation.md §2): a word an earlier night
+// keeps as one of its images, found again in tonight's dreams, as the dreamer
+// spelled it then, and the date or dates of those nights. The phone's own
+// match, made when a request is built; nothing about recurrence is stored
+// (R11): delete a night and it no longer returns.
 import 'package:intl/intl.dart';
 
 import '../words/lines.g.dart' show Lang;
@@ -13,6 +15,9 @@ typedef Returning = ({String word, List<String> dates});
 /// The most words that return in one request, and the most dates each carries.
 const maxReturning = 10;
 const maxReturningDates = 3;
+
+/// The longest word our server takes.
+const maxReturningWord = 80;
 
 final _letter = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
@@ -45,11 +50,25 @@ String spokenDate(NightDate d, Lang lang, int thisYear) {
   return d.year == thisYear ? said : '$said ${d.year}';
 }
 
-/// The words of [tonight]'s inventory (the images the opening's state kept) found in [others], never in tonight itself:
-/// each as spelled in the latest earlier night that holds it, with at most [maxReturningDates] dates, latest first;
-/// at most [maxReturning] words, in the inventory's order. Nothing of an earlier night but these. Each date is written
-/// as people say it in tonight's language ([spokenDate]); where the phone's date data for that language is not loaded
-/// (intl's LocaleDataException), none returns: a date is never sent in another form, and the opening goes on without.
+// A night's images: those of its conversation, or the word list an opening before version 7 kept.
+List<String> _imagesOf(Night n) {
+  final old = n.opening?.state?['images'];
+  return [
+    for (final w in [
+      ...?n.talk?.alongside?.images,
+      if (old is List)
+        for (final i in old)
+          if (i is Map && i['word'] is String) i['word'] as String,
+    ])
+      if (w.trim().isNotEmpty && w.trim().length <= maxReturningWord) w.trim(),
+  ];
+}
+
+/// The words of earlier nights' images found in [tonight]'s dreams: each as spelled on the latest earlier night whose
+/// dreams hold it, with at most [maxReturningDates] dates, latest first; at most [maxReturning] words, the latest
+/// nights' first. Nothing of an earlier night but these. Each date is written as people say it in tonight's language
+/// ([spokenDate]); where the phone's date data for that language is not loaded (intl's LocaleDataException), none
+/// returns: a date is never sent in another form, and the night goes on without.
 List<Returning> returningFor(Night tonight, Iterable<Night> others) {
   try {
     return _returningFor(tonight, others);
@@ -59,28 +78,26 @@ List<Returning> returningFor(Night tonight, Iterable<Night> others) {
 }
 
 List<Returning> _returningFor(Night tonight, Iterable<Night> others) {
-  final images = tonight.opening?.state?['images'];
-  if (images is! List) return const [];
-  final words = <String>[
-    for (final i in images)
-      if (i is Map && i['word'] is String && (i['word'] as String).trim().isNotEmpty) (i['word'] as String).trim(),
-  ];
   final earlier = [...others.where((n) => n.firstRecorded.isBefore(tonight.firstRecorded))]
     ..sort((a, b) => b.firstRecorded.compareTo(a.firstRecorded));
   final out = <Returning>[];
   final seen = <String>{};
-  for (final word in words) {
-    if (out.length >= maxReturning || !seen.add(word.toLowerCase())) continue;
+  for (final word in earlier.expand(_imagesOf)) {
+    if (out.length >= maxReturning) break;
+    if (!seen.add(word.toLowerCase())) continue;
+    final here = tonight.dreams.map((d) => _spelledIn(word, d)).whereType<String>().firstOrNull;
+    if (here == null) continue;
     String? spelled;
     final dates = <String>[];
     for (final n in earlier) {
       final found = n.dreams.map((d) => _spelledIn(word, d)).whereType<String>().firstOrNull;
-      if (found == null) continue;
+      // A night holds the word in its dreams, or as an image its own words no longer spell.
+      if (found == null && !_imagesOf(n).any((i) => i.toLowerCase() == word.toLowerCase())) continue;
       spelled ??= found;
       final day = spokenDate(n.date, tonight.lang, tonight.date.year);
       if (!dates.contains(day) && dates.length < maxReturningDates) dates.add(day);
     }
-    if (spelled != null) out.add((word: spelled, dates: dates));
+    out.add((word: spelled ?? here, dates: dates));
   }
   return out;
 }

@@ -15,17 +15,17 @@
 // (Flutter cannot add a key to the phone's keyboard; Part 4). "Looks right"
 // (MP·16) ends the mirror.
 //
-// The opening: the dreams in the dreamer's voice, then each round, its numbered
-// questions plain and centred, the dreamer's answer in a bubble from the right;
-// where the first answer is the readings, no round shows (head's message 73);
-// AI·1 before the first
-// turn, AI·2 between turns, AI·3 before the readings (labels; the shimmer
-// is not built). At the foot, while a turn waits for its answer, Interpret
-// Now (W2), a control, above the field, which sends with the keyboard's own
-// send key and, in a build that records, holds the microphone (MP·11, MP·64
-// while it records): the words heard go into the field, and no audio is
-// kept for an answer. A failure shows C4-P·6 alone (handover §5). When the
-// readings are kept, the page goes back to the night's page.
+// Then the conversation (D213): the dreams in the dreamer's voice, then each
+// round, its numbered questions plain and centred and one field to answer
+// them, the answer in a bubble from the right; AI·1 before the first round,
+// AI·2 between rounds, AI·3 before the readings (labels; the shimmer is not
+// built). At the foot, while a round waits for its answer, Interpret Now
+// (W2), a control, above the field, which sends with the keyboard's own send
+// key, empty or not, and, in a build that records, holds the microphone
+// (MP·11, MP·64 while it records): the words heard go into the field, and no
+// audio is kept for an answer. A failure shows C4-P·6 alone (handover §5);
+// what was said is kept. When the readings are kept, the page goes back to
+// the night's page.
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
@@ -39,12 +39,11 @@ import '../design/palette.dart';
 import '../design/stand_ins.dart';
 import '../design/tokens.g.dart';
 import '../journal/journal.dart';
-import '../journal/night.dart' show TurnKind;
 import '../journal/pages/parts.dart';
 import '../recording/recording.dart';
 import '../words/lines.g.dart';
-import 'opening.dart';
-import 'readings.dart';
+import 'send.dart';
+import 'session.dart';
 
 /// [line]'s handle as a visible placeholder (R1): MP·35 and MP·17 are one
 /// part each, so no control has words of its own yet (Part 4).
@@ -60,7 +59,6 @@ class InterpretationPage extends StatefulWidget {
     required this.journal,
     required this.id,
     required this.send,
-    required this.reader,
     this.capture,
     this.recording,
     this.readThen,
@@ -88,14 +86,13 @@ class InterpretationPage extends StatefulWidget {
   static final moveUpAction = CustomSemanticsAction(label: placeholder(Lines.MP_35));
   static final moveDownAction = CustomSemanticsAction(label: _unheard(placeholder(Lines.MP_35)));
 
-  /// The app's line at turn [i], and the dreamer's answer to it.
+  /// The round at [i], and the dreamer's answer to it.
   static Key turnKey(int i) => ValueKey('turn-$i');
   static Key answerKey(int i) => ValueKey('answer-$i');
 
   final Journal journal;
   final String id;
-  final OpeningSend send;
-  final Reader reader;
+  final NightSend send;
 
   /// Life Context's capture, which keeps nothing while Off (D134).
   final Future<int> Function(String night, String text)? capture;
@@ -141,7 +138,6 @@ class _InterpretationPageState extends State<InterpretationPage> {
       journal: widget.journal,
       id: widget.id,
       send: widget.send,
-      reader: widget.reader,
       capture: widget.capture,
     )..addListener(_changed);
     unawaited(_session.start());
@@ -429,28 +425,20 @@ class _InterpretationPageState extends State<InterpretationPage> {
     ];
   }
 
-  // Past the mirror: the dreams in the dreamer's voice, then each turn.
+  // Past the mirror: the dreams in the dreamer's voice, then each round.
   List<Widget> _opening(Palette p, EdgeInsets side) {
     final night = _session.night;
-    final opening = night?.opening;
-    if (night == null || opening == null || _session.stage == Stage.failed) return const [];
+    final talk = night?.talk;
+    if (night == null || talk == null || talk.mirror != null || _session.stage == Stage.failed) return const [];
     return [
       for (final d in night.dreams) ...[
         DreamBubble(d, onTap: () {}),
         const SizedBox(height: StandIns.bubbleGap),
       ],
-      for (final (i, t) in opening.turns.indexed) ...[
+      for (final (i, round) in talk.rounds.indexed) ...[
         const SizedBox(height: Spacing.turnApp),
-        if (t.kind == TurnKind.round)
-          KeyedSubtree(
-            key: InterpretationPage.turnKey(i),
-            child: RoundTurn(t.questions, acknowledgement: t.acknowledgement, response: true),
-          )
-        else if (lineOf(t, appLanguage) case final line when line.isNotEmpty)
-          // Only a turn of a night begun before the rounds: such an opening restarts at its mirror (Session.start),
-          // so none is asked here; W3 and W4 show nothing.
-          _app(line, side, p, key: InterpretationPage.turnKey(i)),
-        if (t.answer case final words?) ...[
+        KeyedSubtree(key: InterpretationPage.turnKey(i), child: RoundTurn(round.questions, response: true)),
+        if (round.answer case final words? when words.isNotEmpty) ...[
           const SizedBox(height: StandIns.gap),
           KeyedSubtree(key: InterpretationPage.answerKey(i), child: DreamBubble(words, onTap: () {})),
         ],

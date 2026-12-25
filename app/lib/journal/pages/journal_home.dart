@@ -32,10 +32,8 @@ import '../../core/app_line.dart' show wordAnimation;
 import '../../core/night_day.dart';
 import '../../core/safe_log.dart';
 import '../../feedback/feedback.dart';
-import '../../readings/close.dart';
-import '../../readings/opening.dart';
 import '../../readings/painting.dart';
-import '../../readings/readings.dart';
+import '../../readings/send.dart';
 import '../../life_context/life_context.dart';
 import '../../life_context/preview.dart';
 import '../../onboarding/onboarding.dart';
@@ -61,9 +59,7 @@ class JournalHome extends StatefulWidget {
     this.read = noneRead,
     this.preview = '',
     this.feedback,
-    this.readNight,
-    this.openNight,
-    this.reflectNight,
+    this.send,
     this.painter,
   });
 
@@ -89,14 +85,8 @@ class JournalHome extends StatefulWidget {
   /// Sends feedback from Settings (D152), or null: no Feedback section.
   final SendFeedback? feedback;
 
-  /// Reads a night through our server (head's message 33), or null.
-  final SendNight? readNight;
-
-  /// Asks our server for a night's mirror and each turn (D164), or null.
-  final OpeningSend? openNight;
-
-  /// Asks our server for a reflection in a night's close (D171), or null.
-  final ReflectSend? reflectNight;
+  /// How a night is mirrored, read and replied to (D213), or null.
+  final NightSend? send;
 
   /// Asks for a read night's own painting (D162), or null.
   final Painter? painter;
@@ -289,9 +279,7 @@ class _JournalHomeState extends State<JournalHome> with WidgetsBindingObserver {
         images: _settings?.settings.images != NightImages.off,
         agreed: _settings?.agreed ?? true,
         feedback: widget.feedback,
-        readNight: widget.readNight,
-        openNight: widget.openNight,
-        reflectNight: widget.reflectNight,
+        send: widget.send,
         personal: _settings?.settings.images == NightImages.personal,
         painter: widget.painter,
       ),

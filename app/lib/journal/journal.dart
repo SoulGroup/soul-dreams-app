@@ -150,6 +150,50 @@ final class Journal {
               ? n.withOpening(opening ?? (n.opening?.mirror == null ? n.opening : null)).withReadings(readings, usage: usage ?? n.usage, band: band)
               : n);
 
+  /// Keeps [talk] as unread night [id]'s conversation, null to drop it, with
+  /// the calls' [usage] where kept; with [dreams], the mirror is confirmed,
+  /// [was] the told dreams it was built from, as [keepOpening] does it. An
+  /// opening stopped at its mirror before version 7 stays stored. A night
+  /// with a reading keeps what it was read with. Returns whether the night
+  /// was there.
+  Future<bool> keepTalk(String id, Talk? talk, {List<ModelUsage>? usage, List<String>? dreams, List<String>? was}) =>
+      _store.update(id, (n) {
+        if (n.hasReading) return n;
+        final entries = dreams == null
+            ? n.entries
+            : [
+                for (final d in dreams)
+                  if (!isEmptyText(d)) Told(d),
+                ..._arrived(n.entries, was),
+                ...n.entries.whereType<Waiting>(),
+              ];
+        if (entries.isEmpty) return null;
+        return n.withTalk(talk, usage: usage, entries: entries);
+      });
+
+  /// Keeps [readings] and their conversation [talk] in night [id], which is
+  /// then read; a night already holding a reading keeps its first. An opening
+  /// still at its mirror is no part of a read night and is dropped. Returns
+  /// whether the night was there.
+  Future<bool> keepRead(String id, List<Reading> readings, Talk talk, {List<ModelUsage>? usage}) => _store.update(
+      id,
+      (n) => n.hasReading
+          ? n
+          : n.withTalk(talk, readings: readings, usage: usage, dropOpening: n.opening?.mirror != null));
+
+  /// Keeps [talk] as read night [id]'s conversation: what was written after
+  /// its readings, and the replies. Returns whether it was kept: a night
+  /// gone, or not read, keeps nothing; nor does a conversation that does not
+  /// extend what was written before, so a late one never undoes a write.
+  Future<bool> keepAfter(String id, Talk talk, {List<ModelUsage>? usage}) async {
+    var kept = false;
+    final there = await _store.update(id, (n) {
+      kept = n.hasReading && _begins(talk.after, n.talk?.after ?? const []);
+      return kept ? n.withTalk(talk, usage: usage) : n;
+    });
+    return there && kept;
+  }
+
   /// Keeps [close] as read night [id]'s close (D171), replacing the one
   /// before, nothing else changed. Returns whether it was kept: a night gone,
   /// or not read, keeps nothing and its file is untouched; so does a close
