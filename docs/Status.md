@@ -1,6 +1,6 @@
 # Status — SoulDreams app
 
-Last updated: 2026-12-22, in branch `practice-test`, from `orchestration` (D212: the practice test's script, the owner's to run; nothing deployed changes); before it, in branch `orchestration` (the pruned set of head's messages 73 and 74, zip ade5acde, built on the server and the phone: the close as one invitation, Life Context's kept words to N, U-read and V, the rounds as the only turn; its mutation rows repaired; the redeploy, the six nights, the diagnosis and the owner's look next; the gate's entry, the founder's install steps and the merge are the owner's), by Claude Code.
+Last updated: 2026-12-25, in branch `one-conversation`, from `main` (D213: a night is one conversation; the founder app's install made safe; the plan written, nothing of it built; questions 129 to 145 wait for the owner), by Claude Code. Before it: 2026-12-22, in branch `practice-test`, from `orchestration` (D212: the practice test's script, the owner's to run; nothing deployed changes); before it, in branch `orchestration` (the pruned set of head's messages 73 and 74, zip ade5acde, built on the server and the phone: the close as one invitation, Life Context's kept words to N, U-read and V, the rounds as the only turn; its mutation rows repaired; the redeploy, the six nights, the diagnosis and the owner's look next; the gate's entry, the founder's install steps and the merge are the owner's), by Claude Code.
 
 *No matter where you are on your journey, the steps you take are equally important.*
 
@@ -13,6 +13,11 @@ ruling D20 of 2026-11-09 for branch 2 is listed in `docs/plans/scaffold-2-app.md
 rulings given during each branch are listed in this file, one line each, under "Rulings during branch N".
 
 ## Current branch
+
+**One conversation, 2026-12-25 (branch `one-conversation`, from `main`, which now holds `orchestration` and
+`practice-test`).** D213 (founder ruling, below). Built: `tool/install_founder.sh`, its test, and the rule in CLAUDE.md R12
+that the founder app is only ever installed in place (`f3cf804`); the install steps are corrected. Written, not built: the
+plan, `docs/plans/one-conversation.md`. Its questions 129 to 131 block the build.
 
 **The practice test, 2026-12-22 (branch `practice-test`, from `orchestration`, which is not merged).** D212 (founder ruling,
 below) before any change to the deployed server: one local script, `server/scripts/practice-test.ts`, that tells three
@@ -2446,6 +2451,11 @@ Lines given and approved, shown in SoulDreams Dev only until Product registers t
 - D212 (founder ruling, 2026-12-22): every night with an image shows the three top-ranked readings; no check hides a
   reading. Not yet in the deployed server: first a practice test (`server/scripts/practice-test.ts`, above), whose
   readings the owner reads against the original practice's.
+
+- D213 (founder ruling, 2026-12-25): a night is one conversation with one Opus model, run from one instruction text. It
+  replaces the separate opening, ranking, reading and close steps, and every model check on them. The mirror's splitting
+  and corrections stay; nothing hides a reading or a reply; a technical failure is tried twice more, then said plainly;
+  Life Context stays out of the first version. The plan: `docs/plans/one-conversation.md`.
 
 ## Documents as last imported
 
