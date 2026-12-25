@@ -7,9 +7,8 @@
 # made from it. NOT ARMED while the awaiting-import marker exists;
 # refuses the marker beside SOURCES.
 import designgen
-import modelgen
 import wordsgen
-from guardlib import (CSV, DESIGN, INSERTS, INSTRUCTIONS, LENSES, FINGERPRINT, GENERATED, LISTS, MARKER, PENDING_CSV,
+from guardlib import (CSV, DESIGN, FINGERPRINT, GENERATED, LISTS, MARKER, PENDING_CSV,
                       PENDING_FINGERPRINT, PENDING_LISTS_CSV, PENDING_LISTS_FINGERPRINT, SOURCES, TOKENS, WORDS_ASSETS, WORDS_LIB, Finding,
                       parse_sources, sha256)
 
@@ -53,33 +52,6 @@ def design_findings(src):
     return []
 
 
-def model_findings(src):
-    # D182: the lens files and the inserts the model is given are exactly
-    # what modelgen makes from the checked copies and the step files, and
-    # nothing else sits beside them. A tree with none of the copies and
-    # none of the outputs (an invented one) has nothing to prove.
-    made = [p for p in src.paths if p.startswith((LENSES, INSERTS))]
-    present = [p for p in modelgen.copies() if src.has(p)]
-    if not made and not present:
-        return []
-    missing = [Finding(p, 0, 'model-source-missing') for p in modelgen.sources() if not src.has(p)]
-    if missing:
-        return missing
-    steps = {p[len(INSTRUCTIONS):]: src.read(p) for p in src.paths
-             if p.startswith(INSTRUCTIONS) and '/' not in p[len(INSTRUCTIONS):] and p.endswith('.md')}
-    try:
-        outputs = modelgen.generate(src.read, steps, src.read(PENDING_LISTS_CSV) if src.has(PENDING_LISTS_CSV) else None)
-    except modelgen.ModelError as e:
-        return [Finding(modelgen.INSERTS_FILE, 0, 'model-generator-refused:' + e.code)]
-    findings = [Finding(p, 0, 'model-unknown-file') for p in made if p not in outputs]
-    for path, data in sorted(outputs.items()):
-        if not src.has(path):
-            findings.append(Finding(path, 0, 'model-generated-missing'))
-        elif src.read(path) != data:
-            findings.append(Finding(path, 0, 'model-generated-differs'))
-    return findings
-
-
 def check(src):
     marker = src.has(MARKER)
     if marker and src.has(SOURCES):
@@ -88,7 +60,7 @@ def check(src):
         return [], ['NOT ARMED (awaiting import)']
     if not src.has(SOURCES):
         return [Finding(SOURCES, 0, 'no-sources')], []
-    design = design_findings(src) + model_findings(src)
+    design = design_findings(src)
     entries, findings = parse_sources(src)
     for path in (CSV, LISTS):
         if path not in entries:

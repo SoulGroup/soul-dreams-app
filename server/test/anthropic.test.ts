@@ -67,13 +67,13 @@ test('US-only inference, the API version, Anthropic offers two geos', () => {
   assert.equal(GEO, 'us');
   assert.deepEqual(GEOS, ['us', 'global']);
   assert.equal(ANTHROPIC_VERSION, '2026-10-21');
-  assert.equal(REQUEST_MS, 50000);
-  assert.equal(REQUEST_BYTES_LIMIT, 90000);
+  assert.equal(REQUEST_MS, 240000);
+  assert.equal(REQUEST_BYTES_LIMIT, 900000);
 });
 
 test('the request: system blocks first, the words last, nothing else', async () => {
   const f = fake(200, message());
-  const answer = await anthropicCaller(f.send, async () => KEY)(opus, prompt, false);
+  const answer = await anthropicCaller(f.send, async () => KEY)(opus, prompt);
   assert.equal(f.sent.length, 1);
   const [s] = f.sent;
   assert.equal(s?.url, ANTHROPIC_MESSAGES_URL);
@@ -97,17 +97,17 @@ test('the request: system blocks first, the words last, nothing else', async () 
 test('a schema is sent as the output format; none without one', async () => {
   const schema = { type: 'object', properties: { fail: { type: 'array' } }, required: ['fail'], additionalProperties: false };
   const f = fake(200, message());
-  await anthropicCaller(f.send, async () => KEY)(opus, { ...prompt, schema }, false);
+  await anthropicCaller(f.send, async () => KEY)(opus, { ...prompt, schema });
   assert.deepEqual(f.sent[0]?.body['output_config'], { effort: 'low', format: { type: 'json_schema', schema } });
   const g = fake(200, message());
-  await anthropicCaller(g.send, async () => KEY)(opus, prompt, false);
+  await anthropicCaller(g.send, async () => KEY)(opus, prompt);
   assert.deepEqual(g.sent[0]?.body['output_config'], { effort: 'low' });
   assert.equal(Object.keys(f.sent[0]?.headers ?? {}).includes('anthropic-beta'), false);
 });
 
 test('no identifier, no cache mark, no beta, no sampling field', async () => {
   const f = fake(200, message());
-  await anthropicCaller(f.send, async () => KEY)(opus, prompt, false);
+  await anthropicCaller(f.send, async () => KEY)(opus, prompt);
   const text = JSON.stringify(f.sent[0]?.body);
   for (const word of ['metadata', 'user_id', 'cache_control', 'temperature', 'top_p', 'top_k', 'service_tier', 'fallbacks']) {
     assert.equal(text.includes(word), false, word);
@@ -117,16 +117,16 @@ test('no identifier, no cache mark, no beta, no sampling field', async () => {
 
 test('global inference when asked, and the answer must say so', async () => {
   const f = fake(200, message({ usage: { input_tokens: 1, output_tokens: 1, inference_geo: 'global' } }));
-  await anthropicCaller(f.send, async () => KEY, 'global')(opus, prompt, false);
+  await anthropicCaller(f.send, async () => KEY, 'global')(opus, prompt);
   assert.equal(f.sent[0]?.body['inference_geo'], 'global');
-  await code(anthropicCaller(fake(200, message()).send, async () => KEY, 'global')(opus, prompt, false), -6);
+  await code(anthropicCaller(fake(200, message()).send, async () => KEY, 'global')(opus, prompt), -6);
 });
 
 test('inference anywhere but where asked, or not said, fails', async () => {
   const elsewhere = message({ usage: { input_tokens: 1, output_tokens: 1, inference_geo: 'global' } });
-  await code(anthropicCaller(fake(200, elsewhere).send, async () => KEY)(opus, prompt, false), -6);
+  await code(anthropicCaller(fake(200, elsewhere).send, async () => KEY)(opus, prompt), -6);
   const unsaid = message({ usage: { input_tokens: 1, output_tokens: 1 } });
-  await code(anthropicCaller(fake(200, unsaid).send, async () => KEY)(opus, prompt, false), -6);
+  await code(anthropicCaller(fake(200, unsaid).send, async () => KEY)(opus, prompt), -6);
 });
 
 test("the table's effort alone; its room for thinking", () => {
@@ -144,13 +144,12 @@ test("the table's effort alone; its room for thinking", () => {
   assert.throws(() => requestOf({ model: 'claude-opus-5-5', maxOutputTokens: 1 }, prompt, 'us'), /no-effort/);
 });
 
-test('refused before sending: no cap, no words, caching, not Claude', async () => {
+test('refused before sending: no cap, no words, not Claude', async () => {
   const f = fake(200, message());
   const call = anthropicCaller(f.send, async () => KEY);
-  await assert.rejects(call({ model: 'claude-opus-5-5' }, prompt, false), /no-max/);
-  await assert.rejects(call(opus, { fixed: ['x'], words: '' }, false), /no-words/);
-  await assert.rejects(call(opus, prompt, true), /no-caching/);
-  await assert.rejects(call({ model: 'stand-in', maxOutputTokens: 1 }, prompt, false), /no-model/);
+  await assert.rejects(call({ model: 'claude-opus-5-5' }, prompt), /no-max/);
+  await assert.rejects(call(opus, { fixed: ['x'], words: '' }), /no-words/);
+  await assert.rejects(call({ model: 'other' as 'claude-opus-5-5', maxOutputTokens: 1 }, prompt), /no-model/);
   assert.equal(f.sent.length, 0);
 });
 
@@ -161,7 +160,7 @@ test('a request over the byte limit: never sent, key unread', async () => {
     read++;
     return KEY;
   });
-  await code(call(opus, { fixed: ['x'.repeat(REQUEST_BYTES_LIMIT)], words: 'w' }, false), -7);
+  await code(call(opus, { fixed: ['x'.repeat(REQUEST_BYTES_LIMIT)], words: 'w' }), -7);
   assert.equal(f.sent.length, 0);
   assert.equal(read, 0);
 });
@@ -169,9 +168,9 @@ test('a request over the byte limit: never sent, key unread', async () => {
 test('a non-200 status is its code, its body a number', async () => {
   for (const status of [400, 401, 429, 500, 529]) {
     const send: AnthropicSend = async () => ({ status, json: async () => ({ error: { type: 'api_error', message: 'the dream of the door' } }) });
-    await code(anthropicCaller(send, async () => KEY)(opus, prompt, false), status);
+    await code(anthropicCaller(send, async () => KEY)(opus, prompt), status);
     // The reply's words are never kept: the failure carries a number and its message is the fixed word.
-    await assert.rejects(anthropicCaller(send, async () => KEY)(opus, prompt, false), (e: unknown) => e instanceof ModelFailure && !JSON.stringify(e).includes('door') && typeof e.why === 'number');
+    await assert.rejects(anthropicCaller(send, async () => KEY)(opus, prompt), (e: unknown) => e instanceof ModelFailure && !JSON.stringify(e).includes('door') && typeof e.why === 'number');
   }
 });
 
@@ -188,7 +187,7 @@ test('a refusal says why by a number, type and topic', async () => {
       },
     });
     try {
-      await anthropicCaller(send, async () => KEY)(opus, prompt, false);
+      await anthropicCaller(send, async () => KEY)(opus, prompt);
     } catch (e) {
       return (e as ModelFailure).why;
     }
@@ -218,13 +217,13 @@ test('no answer is code 0; an answer not JSON is -1', async () => {
   const lost: AnthropicSend = async () => {
     throw new Error('invented network text');
   };
-  await code(anthropicCaller(lost, async () => KEY)(opus, prompt, false), 0);
-  await code(anthropicCaller(fake(200, new Error('x')).send, async () => KEY)(opus, prompt, false), -1);
+  await code(anthropicCaller(lost, async () => KEY)(opus, prompt), 0);
+  await code(anthropicCaller(fake(200, new Error('x')).send, async () => KEY)(opus, prompt), -1);
 });
 
 test('the stop reasons: refusal, cut, any other, each a code', async () => {
   const run = (stop: unknown): Promise<unknown> =>
-    anthropicCaller(fake(200, message({ stop_reason: stop })).send, async () => KEY)(opus, prompt, false);
+    anthropicCaller(fake(200, message({ stop_reason: stop })).send, async () => KEY)(opus, prompt);
   await code(run('refusal'), -2);
   await code(run('max_tokens'), -3);
   await code(run('model_context_window_exceeded'), -3);
@@ -235,7 +234,7 @@ test('the stop reasons: refusal, cut, any other, each a code', async () => {
 
 test('no text block, or an empty one, is -5', async () => {
   const run = (content: unknown): Promise<unknown> =>
-    anthropicCaller(fake(200, message({ content })).send, async () => KEY)(opus, prompt, false);
+    anthropicCaller(fake(200, message({ content })).send, async () => KEY)(opus, prompt);
   await code(run([{ type: 'thinking', thinking: 'never read', signature: 's' }]), -5);
   await code(run([{ type: 'text', text: '' }]), -5);
   await code(run([]), -5);
@@ -243,7 +242,7 @@ test('no text block, or an empty one, is -5', async () => {
 
 test('an answer not as the pages give it is -1', async () => {
   const run = (over: Record<string, unknown>): Promise<unknown> =>
-    anthropicCaller(fake(200, message(over)).send, async () => KEY)(opus, prompt, false);
+    anthropicCaller(fake(200, message(over)).send, async () => KEY)(opus, prompt);
   await code(run({ content: 'text' }), -1);
   await code(run({ content: [null] }), -1);
   await code(run({ content: [{ type: 'text', text: 7 }] }), -1);
@@ -252,12 +251,12 @@ test('an answer not as the pages give it is -1', async () => {
   await code(run({ usage: { input_tokens: -1, output_tokens: 1, inference_geo: 'us' } }), -1);
   await code(run({ usage: { input_tokens: 1.5, output_tokens: 1, inference_geo: 'us' } }), -1);
   await code(run({ usage: { input_tokens: 1, output_tokens: 1, cache_read_input_tokens: 'x', inference_geo: 'us' } }), -1);
-  await code(anthropicCaller(fake(200, [1]).send, async () => KEY)(opus, prompt, false), -1);
+  await code(anthropicCaller(fake(200, [1]).send, async () => KEY)(opus, prompt), -1);
 });
 
 test('cache counts read when given, zero when null or absent', async () => {
   const usage = { input_tokens: 5, output_tokens: 6, cache_read_input_tokens: 7, cache_creation_input_tokens: null, inference_geo: 'us' };
-  const answer = await anthropicCaller(fake(200, message({ usage })).send, async () => KEY)(opus, prompt, false);
+  const answer = await anthropicCaller(fake(200, message({ usage })).send, async () => KEY)(opus, prompt);
   assert.deepEqual(answer.usage, { input: 5, output: 6, cacheRead: 7, cacheWrite: 0 });
 });
 
@@ -280,9 +279,9 @@ test('the prices as read, per million tokens, in millionths per token', () => {
 test('a refusal, a cut or another stop carries its tokens', async () => {
   const counts = { input: 120, output: 30, cacheRead: 0, cacheWrite: 0 };
   for (const stop of ['refusal', 'max_tokens', 'tool_use']) {
-    const run = anthropicCaller(fake(200, message({ stop_reason: stop })).send, async () => KEY)(opus, prompt, false);
+    const run = anthropicCaller(fake(200, message({ stop_reason: stop })).send, async () => KEY)(opus, prompt);
     await assert.rejects(run, (e: unknown) => e instanceof ModelFailure && JSON.stringify(e.usage) === JSON.stringify(counts), stop);
   }
-  const bare = anthropicCaller(fake(200, message({ stop_reason: 'max_tokens', usage: {} })).send, async () => KEY)(opus, prompt, false);
+  const bare = anthropicCaller(fake(200, message({ stop_reason: 'max_tokens', usage: {} })).send, async () => KEY)(opus, prompt);
   await assert.rejects(bare, (e: unknown) => e instanceof ModelFailure && e.code === -3 && e.usage === undefined);
 });

@@ -3,7 +3,7 @@
 // testers' never: door.ts routes by the key). One caller behind the one
 // interface (models.ts), beside the Bedrock adapter, with no package: it
 // posts with the runtime's fetch, as painting.ts does. Fixed text goes first
-// as the system and the dreamer's words last as the only user turn; nothing
+// as the system and the night last as the only user turn; nothing
 // is cached (no cache_control), no beta feature is asked for, and the request
 // carries no identifier: no metadata, no user id, only the key (R4). The
 // answer's text is read from its text blocks alone (a thinking block is never
@@ -25,15 +25,14 @@ export type Geo = (typeof GEOS)[number];
 /** The one setting: US-only inference (the plan's question 3). */
 export const GEO: Geo = 'us';
 
-/** Each request waits this long at most, inside the Lambda's 60 seconds. */
-export const REQUEST_MS = 50000;
+/** Each request waits this long at most, inside the Cohort 0 Lambda's 300 seconds. The phone makes the further tries. */
+export const REQUEST_MS = 240000;
 
 /**
- * The longest request sent, in UTF-8 bytes: a token is at least one byte, so
- * no prompt reaches Claude Haiku 5.5's dearer prices above 100,000 tokens
- * [READ, Pricing, long context] (an assumption; the plan's question 6).
+ * The longest request sent, in UTF-8 bytes: a night's whole conversation goes
+ * with each call, and the close has no cap. Far inside the models' windows.
  */
-export const REQUEST_BYTES_LIMIT = 90000;
+export const REQUEST_BYTES_LIMIT = 900000;
 
 /** The request's body for [choice] and [prompt], in [geo]. */
 export function requestOf(choice: ModelChoice, prompt: Prompt, geo: Geo): Record<string, unknown> {
@@ -136,8 +135,7 @@ async function whyRefused(reply: AnthropicReply): Promise<number | undefined> {
 
 /** The one caller for every Claude model on Anthropic's API, given the way to send and the key. */
 export function anthropicCaller(send: AnthropicSend, key: () => Promise<string>, geo: Geo = GEO): Caller {
-  return async (choice: ModelChoice, prompt: Prompt, cache: boolean): Promise<Answer> => {
-    if (cache) throw new Error('no-caching');
+  return async (choice: ModelChoice, prompt: Prompt): Promise<Answer> => {
     const body = JSON.stringify(requestOf(choice, prompt, geo));
     if (Buffer.byteLength(body, 'utf8') > REQUEST_BYTES_LIMIT) throw new ModelFailure(-7);
     const apiKey = await key();

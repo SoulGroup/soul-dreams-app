@@ -1,17 +1,17 @@
 // The correction (step B; head's message 42): what a request may hold, the
 // shape of each operation the model may answer with (the phone checks the
-// rest), the answer that fails whole, and the stand-in.
+// rest), and the answer that fails whole.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   type Op,
+  CORRECTION_SCHEMA,
   correctNight,
   parseCorrected,
   parseCorrection,
-  standInCorrectionCaller,
 } from '../src/correction.ts';
-import { MIRROR_LIMIT } from '../src/opening.ts';
 import type { Prompt } from '../src/models.ts';
+import { BODY_LIMIT } from '../src/request.ts';
 
 const UTTERANCE = 'It was a fox, and the corridor was wet.';
 const request = (over: Record<string, unknown> = {}): string =>
@@ -43,8 +43,8 @@ test("a correction's request: the language, dreams and utterance only", () => {
 
 test('a correction request over the limit: 413, unread', () => {
   const base = request({ utterance: '' }).length;
-  const at = request({ utterance: 'a'.repeat(MIRROR_LIMIT - base) });
-  assert.equal(at.length, MIRROR_LIMIT);
+  const at = request({ utterance: 'a'.repeat(BODY_LIMIT - base) });
+  assert.equal(at.length, BODY_LIMIT);
   assert.ok('request' in parseCorrection(at));
   assert.deepEqual(parseCorrection(`${at} `), { refused: 413 });
 });
@@ -138,9 +138,9 @@ test("the utterance goes through whole when the answer fails, as sent", () => {
 
 test("the correction: the correction step's call, its answer and its usage", async () => {
   const seen: { step: string; prompt: Prompt }[] = [];
-  const call = { step: 'correction', model: 'stand-in-correction', input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: 0 } as const;
+  const call = { step: 'correction', model: 'claude-opus-5-5', input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: 0 } as const;
   const corrected = await correctNight(
-    [{ name: 'B.md', text: 'instruction b' }],
+    'instruction b',
     { lang: 'en', dreams: ['a', 'b'], utterance: UTTERANCE },
     async (step, prompt) => {
       seen.push({ step, prompt });
@@ -151,12 +151,13 @@ test("the correction: the correction step's call, its answer and its usage", asy
   assert.equal(seen.length, 1);
   assert.equal(seen[0]?.step, 'correction');
   assert.deepEqual(seen[0]?.prompt.fixed, ['instruction b']);
+  assert.equal(seen[0]?.prompt.schema, CORRECTION_SCHEMA);
   assert.deepEqual(JSON.parse(seen[0]?.prompt.words ?? ''), { lang: 'en', dreams: ['a', 'b'], utterance: UTTERANCE });
 });
 
 test("the correction: an invalid answer still gives the call's usage", async () => {
-  const call = { step: 'correction', model: 'stand-in-correction', input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: 0 } as const;
-  const corrected = await correctNight([], { lang: 'sv', dreams: ['a'], utterance: UTTERANCE }, async () => ({
+  const call = { step: 'correction', model: 'claude-opus-5-5', input: 1, output: 2, cacheRead: 0, cacheWrite: 0, cost: 0 } as const;
+  const corrected = await correctNight('b', { lang: 'sv', dreams: ['a'], utterance: UTTERANCE }, async () => ({
     text: 'not json',
     call,
   }));
@@ -165,22 +166,16 @@ test("the correction: an invalid answer still gives the call's usage", async () 
 
 test("the correction: a model that fails fails the correction", async () => {
   await assert.rejects(
-    correctNight([], { lang: 'en', dreams: ['a'], utterance: UTTERANCE }, async () => {
+    correctNight('b', { lang: 'en', dreams: ['a'], utterance: UTTERANCE }, async () => {
       throw new Error('invented failure text');
     }),
     { message: 'invented failure text' },
   );
 });
 
-test("the stand-in: no operation, the utterance whole unplaced, nothing counted", async () => {
-  const prompt: Prompt = { fixed: [], words: JSON.stringify({ lang: 'en', dreams: ['a'], utterance: ' as  said ' }) };
-  const answered = await standInCorrectionCaller({ model: 'stand-in-correction' }, prompt, false);
-  assert.deepEqual(JSON.parse(answered.text), { ops: [], unapplied: ' as  said ' });
-  assert.deepEqual(answered.usage, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
-  assert.deepEqual(parseCorrected(answered.text, 'x'), { ops: [], unapplied: ' as  said ', invalid: false });
-});
 
-test("the stand-in: a prompt with no utterance fails", async () => {
-  const prompt: Prompt = { fixed: [], words: JSON.stringify({ lang: 'en', dreams: ['a'] }) };
-  await assert.rejects(standInCorrectionCaller({ model: 'stand-in-correction' }, prompt, false), { message: 'stand-in-unreadable' });
+test('the schema holds each operation with its own keys, closed', () => {
+  const items = (CORRECTION_SCHEMA.properties as { ops: { items: { anyOf: { required: string[]; additionalProperties: boolean }[] } } }).ops.items.anyOf;
+  assert.deepEqual(items.map((i) => i.required), GOOD.slice(0, 6).map((op) => Object.keys(op)));
+  assert.ok(items.every((i) => i.additionalProperties === false));
 });

@@ -1,32 +1,32 @@
 // The night's personal painting (D143, D145, D146, D123; D162), against a
 // fake of BFL's API: no key, no network. The key and every address are
-// invented; the scene is the stand-in's placeholder.
+// invented; the scene is the default one.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BFL_API_URL } from '../src/hosts.ts';
 import { aiTagged, jpegSize } from '../src/jpeg.ts';
-import { STAND_IN_SCENERY } from '../src/models.ts';
 import {
   type BflReply,
   type BflSend,
   type Clock,
+  DEFAULT_SCENE,
   fetchSend,
   FRAME,
   GIVE_UP_MS,
   MILLIONTHS_PER_CREDIT,
+  PAINTING_BODY_LIMIT,
   PAINTING_BYTES_LIMIT,
   PAINTING_MODEL,
   PAINTING_SIZE,
   PaintingFailure,
   paint,
-  paintingRefused,
   paintNight,
+  parsePainting,
   promptOf,
-  SCENE_LIMIT,
-  SCENERY_PROMPT,
-  sceneOf,
+  sceneFor,
   STYLE,
 } from '../src/painting.ts';
+import { readTexts } from '../src/texts.ts';
 import { STYLE as TRIAL_STYLE } from '../trial/measure.ts';
 import { FRAME as TRIAL_FRAME, SCENES } from '../trial/scenes.ts';
 import { fakeJpeg, segment } from './curated-fakes.ts';
@@ -108,34 +108,50 @@ async function failsWith(promise: Promise<unknown>, code: number): Promise<void>
   await assert.rejects(promise, (e) => e instanceof PaintingFailure && e.code === code);
 }
 
-test("style and framing are the set's, the placeholder its first scene", () => {
+test("style and framing are the set's, the default its first scene", () => {
   assert.equal(PAINTING_MODEL, 'flux-2-klein-4b');
   assert.equal(STYLE, TRIAL_STYLE);
   assert.equal(FRAME, TRIAL_FRAME);
-  assert.equal(STAND_IN_SCENERY, SCENES[0]);
+  assert.equal(DEFAULT_SCENE, SCENES[0]);
   assert.equal(promptOf('a calm sea'), `a calm sea, ${FRAME}, ${STYLE}`);
   assert.deepEqual(PAINTING_SIZE, { width: 1280, height: 960 });
 });
 
-test('a request holds nothing: only {} is taken', () => {
-  assert.equal(paintingRefused('{}'), null);
-  assert.equal(paintingRefused(' { } '), null);
+const lists = readTexts(new URL('../instructions/', import.meta.url)).lists;
+const chosen = {
+  landscape: lists.landscape[0] as string,
+  light: lists.light[0] as string,
+  weather: lists.weather[0] as string,
+  colour: [lists.colour[0] as string, lists.colour[1] as string],
+  mood: lists.mood[0] as string,
+};
+
+test('a request holds the setting or nothing, and no other key', () => {
+  assert.deepEqual(parsePainting('{}'), { scenery: null });
+  assert.deepEqual(parsePainting(JSON.stringify({ scenery: chosen })), { scenery: chosen });
   for (const body of ['', 'x', '[]', 'null', '1', '{"dreams":["a"]}', '{"a":1}']) {
-    assert.equal(paintingRefused(body), 400, body);
+    assert.deepEqual(parsePainting(body), { refused: 400 }, body);
   }
-  assert.equal(paintingRefused(`{${' '.repeat(63)}}`), 413);
+  assert.deepEqual(parsePainting(`{${' '.repeat(PAINTING_BODY_LIMIT)}}`), { refused: 413 });
 });
 
-test('the scenery step reads nothing of the night', () => {
-  assert.deepEqual(SCENERY_PROMPT, { fixed: [], words: '' });
-  assert.ok(Object.isFrozen(SCENERY_PROMPT));
+test("the scene is the lists' own words, in order", () => {
+  const words = [chosen.landscape, chosen.light, chosen.weather, ...chosen.colour, chosen.mood];
+  assert.equal(sceneFor(chosen, lists), words.join(', '));
 });
 
-test("a scene: one line, not blank, within its limit", () => {
-  assert.equal(sceneOf('  a calm sea '), 'a calm sea');
-  assert.equal(sceneOf('x'.repeat(SCENE_LIMIT)), 'x'.repeat(SCENE_LIMIT));
-  for (const text of ['', '   ', 'a\nb', 'a\rb', 'x'.repeat(SCENE_LIMIT + 1)]) {
-    assert.equal(sceneOf(text), null);
+test('a word off the lists, or half a shape: default', () => {
+  for (const sent of [
+    null,
+    'a calm sea',
+    { ...chosen, landscape: 'a house on fire' },
+    { ...chosen, mood: 3 },
+    { ...chosen, colour: [] },
+    { ...chosen, colour: [...chosen.colour, chosen.colour[0]] },
+    { ...chosen, colour: 'blue' },
+    { ...chosen, extra: 'x' },
+  ]) {
+    assert.equal(sceneFor(sent, lists), DEFAULT_SCENE, JSON.stringify(sent));
   }
 });
 
@@ -222,39 +238,15 @@ test('an image not as asked fails: size, kind, weight, a packet', async () => {
   }
 });
 
-test('a night: the scenery step, its scene painted, the cost', async () => {
-  const asked: unknown[] = [];
+test('a night: its scene painted, the cost in millionths', async () => {
   const painted: string[] = [];
-  const made = await paintNight(
-    async (step, prompt) => {
-      asked.push([step, prompt]);
-      return { text: ` ${STAND_IN_SCENERY}\n`, call: { step, model: 'stand-in-scenery', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 } };
-    },
-    async (scene) => {
-      painted.push(scene);
-      return { jpeg: JPEG, credits: 1.4 };
-    },
-  );
-  assert.deepEqual(asked, [['scenery', SCENERY_PROMPT]]);
-  assert.deepEqual(painted, [STAND_IN_SCENERY]);
+  const made = await paintNight('a calm sea', async (scene) => {
+    painted.push(scene);
+    return { jpeg: JPEG, credits: 1.4 };
+  });
+  assert.deepEqual(painted, ['a calm sea']);
   assert.deepEqual(made, { jpeg: JPEG, cost: 14000 });
   assert.equal(MILLIONTHS_PER_CREDIT, 10000);
-});
-
-test('a night whose scene is none: nothing painted', async () => {
-  let painted = 0;
-  const call = { step: 'scenery', model: 'stand-in-scenery', input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 } as const;
-  await failsWith(
-    paintNight(
-      async () => ({ text: 'a\nb', call }),
-      async () => {
-        painted += 1;
-        return { jpeg: JPEG, credits: 1 };
-      },
-    ),
-    -6,
-  );
-  assert.equal(painted, 0);
 });
 
 test('a redirect is never followed, so the key stays put', async () => {

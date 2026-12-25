@@ -2,15 +2,11 @@
 # copies (modelgen.py), and G1's proof of it. Every source here is
 # invented: placeholders in the copies' shapes, never a copy's words.
 import json
-import shutil
 import unittest
 from unittest import mock
 
-from helpers import make_tree, run
-import g1_words
 import guardlib
 import modelgen
-import test_g1_g2
 import wordsgen
 
 CSV = 'app/assets/words/places-register.csv'
@@ -94,21 +90,6 @@ def pending_refused(body):
     except modelgen.ModelError as e:
         return e.code
     return None
-
-
-def tree():
-    files = sources()
-    files[guardlib.INSTRUCTIONS + 'D.md'] = STEP
-    files.update(made(files))
-    return files
-
-
-def findings(files):
-    root = make_tree(files)
-    try:
-        return sorted(f.key() for f in g1_words.model_findings(guardlib.Source(root, 'walk')))
-    finally:
-        shutil.rmtree(root)
 
 
 class PendingLists(unittest.TestCase):
@@ -312,63 +293,6 @@ class Generate(unittest.TestCase):
             made(files)
         self.assertEqual(e.exception.code, 'copy-item-shape')
 
-
-class G1Model(unittest.TestCase):
-    def test_outputs_as_made_pass(self):
-        self.assertEqual(findings(tree()), [])
-
-    def test_no_copies_and_no_outputs_pass(self):
-        self.assertEqual(findings({}), [])
-
-    # D192: G1 makes the inserts from the owner's pending list words too.
-    def test_pending_words_are_in_the_inserts_g1_proves(self):
-        files = tree()
-        files[guardlib.PENDING_LISTS_CSV] = (PHEAD + 'TECH·5,,pw1,en\n').encode('utf-8')
-        self.assertEqual(findings(files), [(modelgen.INSERTS_FILE, 0, 'model-generated-differs')])
-        files.update(made(files))
-        self.assertEqual(findings(files), [])
-
-    def test_a_pending_file_not_of_the_shape_is_refused(self):
-        files = tree()
-        files[guardlib.PENDING_LISTS_CSV] = b'list,word\n'
-        self.assertEqual(findings(files), [(modelgen.INSERTS_FILE, 0, 'model-generator-refused:pending-lists-header')])
-
-    def test_an_output_changed_is_refused(self):
-        files = tree()
-        files[modelgen.INSERTS_FILE] = files[modelgen.INSERTS_FILE].replace(b'must one', b'must 1')
-        self.assertIn((modelgen.INSERTS_FILE, 0, 'model-generated-differs'), findings(files))
-
-    def test_an_output_missing_is_refused(self):
-        files = tree()
-        del files[guardlib.LENSES + 'sufi.md']
-        self.assertIn((guardlib.LENSES + 'sufi.md', 0, 'model-generated-missing'), findings(files))
-
-    def test_another_file_beside_them_is_refused(self):
-        files = tree()
-        files[guardlib.INSERTS + 'other.json'] = b'{}\n'
-        self.assertIn((guardlib.INSERTS + 'other.json', 0, 'model-unknown-file'), findings(files))
-
-    def test_a_copy_missing_is_refused(self):
-        files = tree()
-        del files[modelgen.CLOSE]
-        self.assertIn((modelgen.CLOSE, 0, 'model-source-missing'), findings(files))
-
-    def test_the_waking_pass_missing_is_refused(self):
-        files = tree()
-        del files[modelgen.WAKING]
-        self.assertIn((modelgen.WAKING, 0, 'model-source-missing'), findings(files))
-
-    def test_a_step_mark_added_needs_its_insert(self):
-        files = tree()
-        files[guardlib.INSTRUCTIONS + 'D.md'] = STEP + '⟨W1 Must⟩ ⟨TECH·4 English⟩'.encode('utf-8')
-        self.assertIn((modelgen.INSERTS_FILE, 0, 'model-generated-differs'), findings(files))
-
-
-    def test_g1_runs_it_on_the_whole_tree(self):
-        files = test_g1_g2.armed()
-        files[modelgen.OPENING] = copy_section(5)
-        found, _ = run(g1_words, files)
-        self.assertIn((modelgen.CLOSE, 0, 'model-source-missing'), found)
 
 if __name__ == '__main__':
     unittest.main()

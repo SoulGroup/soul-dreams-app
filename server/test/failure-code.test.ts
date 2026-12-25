@@ -2,7 +2,7 @@
 // or the place of a build failure in its closed list; never a message. Placeholders only (R2, R3).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BUILD_FAILURES, failureCode, UNLISTED_FAILURE } from '../src/failure-code.ts';
+import { BUILD_FAILURES, failureCode, failureStatus, LASTING, UNLISTED_FAILURE } from '../src/failure-code.ts';
 import { ModelFailure } from '../src/models.ts';
 
 test('a failed model call: its own code', () => {
@@ -16,10 +16,16 @@ test('a listed build failure: ten thousand and its place', () => {
   }
 });
 
-test('the readings and the mirror are listed, with the seed', () => {
-  for (const message of ['mirror-unreadable', 'opening-unreadable', 'reading-unreadable', 'reflection-unreadable', 'no-seed']) {
-    assert.ok((BUILD_FAILURES as readonly string[]).includes(message), message);
-  }
+test('the mirror and the night are listed', () => {
+  assert.deepEqual(BUILD_FAILURES, ['mirror-unreadable', 'night-unreadable', 'no-price']);
+});
+
+// 422 tells the phone not to try again; anything else it tries twice more.
+test('what trying again cannot help is 422, anything else 502', () => {
+  assert.deepEqual(LASTING, [-7, 400, 401, 403, 404, 413]);
+  for (const code of LASTING) assert.equal(failureStatus(new ModelFailure(code)), 422, String(code));
+  for (const code of [0, -1, -2, -3, -4, -5, -6, 429, 500, 529]) assert.equal(failureStatus(new ModelFailure(code)), 502, String(code));
+  assert.equal(failureStatus(new Error('night-unreadable')), 502);
 });
 
 test('any other failure: one code, and its message never read', () => {

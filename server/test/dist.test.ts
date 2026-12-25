@@ -13,47 +13,28 @@ test('the compiled files, the marker and the instructions, nothing else', () => 
   const shipped = readdirSync(SOURCE, { recursive: true }).map((name) => `instructions/${String(name)}`);
   assert.deepEqual(files, [
     'anthropic.js',
-    'bedrock.js',
     'beta-key.js',
-      'correction.js',
+    'correction.js',
     'door.js',
     'effort.js',
-    'exact.js',
     'failure-code.js',
     'feedback-store.js',
     'feedback.js',
     'handler.js',
     'hosts.js',
     'instructions',
-    'instructions.js',
     'jpeg.js',
-    'kept-check.js',
-    'kept-longer.js',
-    'kept.js',
+    'mirror.js',
     'models.js',
-    'opening-live.js',
-    'opening.js',
-    'orchestrate.js',
+    'night.js',
     'package.json',
     'painting.js',
     'parameter-names.js',
     'parameters.js',
-    'provisional.js',
-    'questions-live.js',
-    'reading-live.js',
-    'reading.js',
-    'returning.js',
-    'reflection-live.js',
-    'reflection.js',
-    'rounds-live.js',
-    'rule-ids.js',
+    'request.js',
     'safe-log.js',
-    'schemas.js',
-    'selection.js',
     'soniox.js',
-    'steps-table.js',
-    'steps.js',
-    'turns.js',
+    'texts.js',
     ...shipped,
   ].sort());
 });
@@ -79,8 +60,6 @@ test("imports: its own, Node's, and the two AWS clients", () => {
   assert.deepEqual([...outside].sort(), ['@aws-sdk/client-s3', '@aws-sdk/client-ssm', 'node:crypto', 'node:fs']);
 });
 
-// Its subfolders too: the lens files and the inserts made from the checked
-// copies (D182; tool/checks/modelgen.py).
 test('the instructions folder is copied whole, byte for byte', () => {
   for (const name of readdirSync(SOURCE, { recursive: true }).map(String)) {
     if (statSync(new URL(name, SOURCE)).isDirectory()) continue;

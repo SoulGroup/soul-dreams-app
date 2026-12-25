@@ -1,17 +1,17 @@
-// The night's personal painting (D143, D145, D146, D123; D162): the scenery
-// step names a neutral scene through the one model interface (models.ts),
-// and Black Forest Labs' flux-2-klein-4b on its EU endpoint paints it in the
-// one style. Until the readings' model writes the scene inside our chain,
-// the scenery step's stand-in names one fixed placeholder scene and reads
-// nothing of the night: the request holds nothing at all (D143). The image
-// comes back as a JPEG, gets the invisible AI tag written by our own code
-// (D123) and goes to the phone; nothing is kept here, and only numbers are
-// logged (R3). The key is the owner's, from Parameter Store, sent to BFL's
-// own hosts only, over https.
+// The night's personal painting (D162; D213): the setting the night's model
+// chose from the lists, put together as a neutral scene, which Black Forest
+// Labs' flux-2-klein-4b on its EU endpoint paints in the one style. A night
+// with no setting gets one fixed scene. Nothing of the dreamer's words is in
+// either: the request holds only the lists' words. The image comes back as a
+// JPEG, gets the invisible AI tag written by our own code (D123) and goes to
+// the phone; nothing is kept here, and only numbers are logged (R3). The key
+// is the owner's, from Parameter Store, sent to BFL's own hosts only, over
+// https.
 import { BFL_API_URL, BFL_HOST_SUFFIX } from './hosts.ts';
 import { aiTagged, jpegSize, withAiTag } from './jpeg.ts';
-import type { Prompt } from './models.ts';
-import type { Ask } from './reading.ts';
+import { type Scenery, sceneryOf } from './night.ts';
+import { objectIn } from './request.ts';
+import type { Lists } from './texts.ts';
 
 /** The model (D145). */
 export const PAINTING_MODEL = 'flux-2-klein-4b';
@@ -30,11 +30,12 @@ export const PAINTING_SIZE = Object.freeze({ width: 1280, height: 960 });
 /** The most a painting may weigh, on its way to the phone. */
 export const PAINTING_BYTES_LIMIT = 4194304;
 
-/** The longest scene the scenery step may name. */
-export const SCENE_LIMIT = 500;
+/** A request's body may be this long at most: it holds `{}` or the setting. */
+export const PAINTING_BODY_LIMIT = 1024;
 
-/** A request's body may be this long at most: it holds nothing (`{}`). */
-export const PAINTING_BODY_LIMIT = 64;
+/** The scene of a night with no setting. */
+// not-dreamer-facing: a scenery prompt for the image model, never shown.
+export const DEFAULT_SCENE = 'a wheat field at dawn under a pale gold sky';
 
 /** How long BFL may take, from the request to its last poll, and between polls. */
 export const GIVE_UP_MS = 30000;
@@ -77,26 +78,22 @@ export interface Clock {
   sleep(ms: number): Promise<void>;
 }
 
-/** The scenery step's prompt: nothing of the night (D143). */
-export const SCENERY_PROMPT: Prompt = Object.freeze({ fixed: Object.freeze([]), words: '' });
-
-/** Why a painting's request is refused (400 or 413), or null: it must hold nothing. */
-export function paintingRefused(body: string): 400 | 413 | null {
-  if (body.length > PAINTING_BODY_LIMIT) return 413;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(body);
-  } catch {
-    return 400;
-  }
-  const empty = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) && Object.keys(parsed).length === 0;
-  return empty ? null : 400;
+/** The setting sent, null where none was; or the status that refuses the request (400 or 413). */
+export function parsePainting(body: string): { readonly scenery: unknown } | { readonly refused: 400 | 413 } {
+  if (body.length > PAINTING_BODY_LIMIT) return { refused: 413 };
+  const json = objectIn(body);
+  if (json === null || !Object.keys(json).every((k) => k === 'scenery')) return { refused: 400 };
+  return { scenery: json['scenery'] ?? null };
 }
 
-/** The scenery step's text as a scene: one line, not blank, not too long; else null. */
-export function sceneOf(text: string): string | null {
-  const scene = text.trim();
-  return scene === '' || scene.length > SCENE_LIMIT || /[\r\n]/.test(scene) ? null : scene;
+/**
+ * The scene to paint: the setting's own words, in the frame's order; the one fixed scene where there is no setting or it
+ * is not of today's lists (a list swapped since that night).
+ */
+export function sceneFor(sent: unknown, lists: Lists): string {
+  const chosen: Scenery | null = sceneryOf(sent, lists);
+  if (chosen === null) return DEFAULT_SCENE;
+  return [chosen.landscape, chosen.light, chosen.weather, ...chosen.colour, chosen.mood].join(', ');
 }
 
 /** What BFL is asked to paint: the scene, the framing and the style, in that order. */
@@ -202,14 +199,11 @@ export interface Painted {
   readonly cost: number;
 }
 
-/** The scenery step through [ask], then [paintScene]; a scene that is none fails (-6). */
+/** [scene] painted by [paintScene], with its cost. */
 export async function paintNight(
-  ask: Ask,
+  scene: string,
   paintScene: (scene: string) => Promise<{ jpeg: Buffer; credits: number }>,
 ): Promise<Painted> {
-  const { text } = await ask('scenery', SCENERY_PROMPT);
-  const scene = sceneOf(text);
-  if (scene === null) throw new PaintingFailure(-6);
   const made = await paintScene(scene);
   return { jpeg: made.jpeg, cost: Math.round(made.credits * MILLIONTHS_PER_CREDIT) };
 }

@@ -7,18 +7,14 @@
 // each on its own (the exact check, steps.json B). An answer of any other
 // shape fails whole: nothing is applied and the utterance shows unplaced.
 // Nothing here logs or keeps anything (R3).
-import type { Instruction } from './instructions.ts';
-import type { Call, Caller } from './models.ts';
-import { MIRROR_LIMIT, type MirrorRequest, promptOf, objectOf, wordsOf } from './opening.ts';
-import type { Ask, Lang } from './reading.ts';
+import type { Call } from './models.ts';
+import { type Ask, type Lang, objectOf, type Parsed } from './request.ts';
 
-export { MIRROR_LIMIT };
-
-export interface CorrectionRequest extends MirrorRequest {
+export interface CorrectionRequest {
+  readonly lang: Lang;
+  readonly dreams: readonly string[];
   readonly utterance: string;
 }
-
-type Parsed<T> = { readonly request: T } | { readonly refused: 400 | 413 };
 
 /** One correction request, as sent; or the status that refuses it. */
 export function parseCorrection(body: string): Parsed<CorrectionRequest> {
@@ -65,6 +61,31 @@ const opOf = (x: unknown): x is Op => {
   );
 };
 
+const INTEGER = { type: 'integer' } as const;
+const STRING = { type: 'string' } as const;
+const SCHEMA_OF: Readonly<Record<Kind, unknown>> = { integer: INTEGER, string: STRING, 'integer-or-null': { anyOf: [INTEGER, { type: 'null' }] } };
+
+/** The answer's schema, from the same shapes the answer is checked by. */
+export const CORRECTION_SCHEMA = Object.freeze({
+  type: 'object',
+  properties: {
+    ops: {
+      type: 'array',
+      items: {
+        anyOf: Object.entries(SHAPES).map(([op, shape]) => ({
+          type: 'object',
+          properties: { op: { type: 'string', enum: [op] }, ...Object.fromEntries(Object.entries(shape).map(([k, kind]) => [k, SCHEMA_OF[kind]])) },
+          required: ['op', ...Object.keys(shape)],
+          additionalProperties: false,
+        })),
+      },
+    },
+    unapplied: STRING,
+  },
+  required: ['ops', 'unapplied'],
+  additionalProperties: false,
+});
+
 /** What the model answered: its operations and what it could not place. */
 export interface Edits {
   readonly ops: readonly Op[];
@@ -99,25 +120,10 @@ export interface Corrected extends Edits {
 }
 
 /**
- * Corrects one night: one call to the correction step (B's own), through [ask]; an answer not of the shape is given whole as unapplied.
+ * Corrects one night: one call to the correction step, through [ask]; an answer not of the shape is given whole as
+ * unapplied.
  */
-export async function correctNight(
-  instructions: readonly Instruction[],
-  request: CorrectionRequest,
-  ask: Ask,
-): Promise<Corrected> {
-  const { text, call } = await ask('correction', promptOf(instructions, request));
+export async function correctNight(instruction: string, request: CorrectionRequest, ask: Ask): Promise<Corrected> {
+  const { text, call } = await ask('correction', { fixed: [instruction], words: JSON.stringify(request), schema: CORRECTION_SCHEMA });
   return { ...parseCorrected(text, request.utterance), usage: [call] };
 }
-
-const ZERO = Object.freeze({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
-
-/**
- * The correction's stand-in: no operation, and the utterance whole unplaced,
- * so nothing of the account changes; it never imitates the model.
- */
-export const standInCorrectionCaller: Caller = async (_choice, prompt) => {
-  const utterance = wordsOf(prompt)['utterance'];
-  if (typeof utterance !== 'string') throw new Error('stand-in-unreadable');
-  return { text: JSON.stringify({ ops: [], unapplied: utterance }), usage: ZERO };
-};
