@@ -25,17 +25,23 @@
 // server's next opening call needs (its state, kept whole and read by
 // nothing on the phone); and the night holds its seed, drawn once on the
 // phone (head's message 50, item 5). Version 1 to 5 files still read, with what they
-// did not hold null and each reading a reading, and are written as version
-// 6 when next saved.
+// did not hold null and each reading a reading. Version 7 (D213; the one
+// conversation) adds one field, the night's conversation (talk.dart), null
+// until one begins; a night read with no reading among what it holds may be
+// read again, its declines kept before the new readings. Versions 1 to 6 are
+// written as version 7 when next saved.
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
 import '../words/lines.g.dart' show Lang;
+import 'talk.dart';
+
+export 'talk.dart';
 
 /// The file format's version, written in every night's file.
-const formatVersion = 6;
+const formatVersion = 7;
 
 /// The versions before it, still read (docs/workflow.md (c)).
 const _firstVersion = 1;
@@ -43,6 +49,7 @@ const _secondVersion = 2;
 const _thirdVersion = 3;
 const _fourthVersion = 4;
 const _fifthVersion = 5;
+const _sixthVersion = 6;
 
 /// At most three readings a night (L3), besides the arc, which may follow
 /// them (Lens Practice §9; the orchestration, D183).
@@ -56,6 +63,7 @@ const _readKeys = {..._keys, 'readings', 'usage'};
 const _openingKeys = {..._readKeys, 'opening'};
 const _closeKeys = {..._openingKeys, 'band', 'close', 'before'};
 const _seedKeys = {..._closeKeys, 'seed'};
+const _talkKeys = {..._seedKeys, 'talk'};
 
 /// The largest seed a night holds: 32 bits.
 const maxSeed = 0xFFFFFFFF;
@@ -208,11 +216,15 @@ final class Reading {
   int get hashCode => Object.hash(lens, text, kind, why, dream, Object.hashAll(concepts));
 }
 
-// At most one arc, and it is last (D171); at most three readings besides it.
+// At most one arc, and it is last (D171); at most three readings besides it,
+// and at most three declines: a night that held only declines keeps them
+// before the readings it gets later (version 7).
 bool _arcLast(List<Reading> readings) {
   final arc = readings.indexWhere((r) => r.kind == ReadingKind.arc);
-  final others = readings.where((r) => r.kind != ReadingKind.arc).length;
-  return (arc == -1 || arc == readings.length - 1) && others <= maxReadings;
+  int of(ReadingKind k) => readings.where((r) => r.kind == k).length;
+  return (arc == -1 || arc == readings.length - 1) &&
+      of(ReadingKind.reading) <= maxReadings &&
+      of(ReadingKind.decline) <= maxReadings;
 }
 
 /// The line D composes for a night (head's messages 70 to 73): MP·21 alone,
@@ -890,10 +902,14 @@ final class Night {
     this.close,
     this.before,
     this.seed,
+    this.talk,
   }) : entries = List.unmodifiable(entries ?? [for (final d in dreams) Told(d)]),
        readings = readings == null ? null : List.unmodifiable(readings),
        usage = usage == null ? null : List.unmodifiable(usage) {
-    if (usage != null && readings == null && opening == null) throw ArgumentError('usage');
+    if (usage != null && readings == null && opening == null && talk == null) throw ArgumentError('usage');
+    if (readings == null && talk != null && (talk!.alongside != null || talk!.after.isNotEmpty)) {
+      throw ArgumentError('talk');
+    }
     if (readings != null && opening?.mirror != null) throw ArgumentError('opening');
     if (entries != null && dreams.isNotEmpty) throw ArgumentError('dreams');
     if (readings != null && !_arcLast(readings)) throw ArgumentError('readings');
@@ -961,6 +977,30 @@ final class Night {
   /// readings. It identifies nothing and no other night reads it. Null before.
   final int? seed;
 
+  /// Its conversation (version 7); null before one begins.
+  final Talk? talk;
+
+  /// Whether it has been read: it holds a reading, not only declines or none.
+  bool get hasReading => readings?.any((r) => r.kind != ReadingKind.decline) ?? false;
+
+  /// The same night holding [talk], [usage] and [entries] where given.
+  Night withTalk(Talk? talk, {List<ModelUsage>? usage, List<Dream>? entries, List<Reading>? readings, Opening? opening, bool dropOpening = false}) => Night(
+      id: id,
+      firstRecorded: firstRecorded,
+      date: date,
+      closes: closes,
+      lang: lang,
+      name: name,
+      entries: entries ?? this.entries,
+      band: band,
+      close: close,
+      before: before,
+      readings: readings ?? this.readings,
+      opening: dropOpening ? null : opening ?? this.opening,
+      usage: usage ?? this.usage,
+      seed: seed,
+      talk: talk);
+
   /// The same night holding [seed]; a night keeps the first it was given.
   Night withSeed(int seed) => this.seed != null ? this : _copy(seed: seed);
 
@@ -978,7 +1018,8 @@ final class Night {
       readings: readings,
       opening: opening,
       usage: usage,
-      seed: seed ?? this.seed);
+      seed: seed ?? this.seed,
+      talk: talk);
 
   /// The dreams told in words, in order.
   List<String> get dreams => List.unmodifiable([for (final e in entries) if (e is Told) e.text]);
@@ -998,7 +1039,8 @@ final class Night {
       readings: readings,
       opening: opening,
       usage: usage,
-      seed: seed);
+      seed: seed,
+      talk: talk);
 
   /// The same night, read: holding [readings], and [usage] if kept; its
   /// opening as it was; its [band] if given, else the one it held.
@@ -1016,7 +1058,8 @@ final class Night {
       readings: readings,
       opening: opening,
       usage: usage,
-      seed: seed);
+      seed: seed,
+      talk: talk);
 
   /// The same night holding [opening] and [usage] (both replaced).
   Night withOpening(Opening? opening, {List<ModelUsage>? usage}) => Night(
@@ -1033,7 +1076,8 @@ final class Night {
       readings: readings,
       opening: opening,
       usage: usage,
-      seed: seed);
+      seed: seed,
+      talk: talk);
 
   /// The same night holding [close] instead (null for none).
   Night withClose(Close? close) => Night(
@@ -1050,7 +1094,8 @@ final class Night {
       readings: readings,
       opening: opening,
       usage: usage,
-      seed: seed);
+      seed: seed,
+      talk: talk);
 
   /// The same night holding [before] instead (null for none).
   Night withBefore(Before? before) => Night(
@@ -1067,7 +1112,8 @@ final class Night {
       readings: readings,
       opening: opening,
       usage: usage,
-      seed: seed);
+      seed: seed,
+      talk: talk);
 
   /// The same night holding [dreams], all told, instead.
   Night withDreams(List<String> dreams) => withEntries([for (final d in dreams) Told(d)]);
@@ -1088,12 +1134,13 @@ final class Night {
       other.close == close &&
       other.before == before &&
       other.seed == seed &&
+      other.talk == talk &&
       listEquals(other.usage, usage);
 
   @override
   int get hashCode => Object.hash(id, firstRecorded, date, closes, lang, name, Object.hashAll(entries),
       switch (readings) { null => null, final r => Object.hashAll(r) }, opening,
-      switch (usage) { null => null, final u => Object.hashAll(u) }, band, close, before, seed);
+      switch (usage) { null => null, final u => Object.hashAll(u) }, band, close, before, seed, talk);
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
@@ -1134,6 +1181,7 @@ Uint8List encodeNight(Night n) => utf8.encode(jsonEncode({
       'close': n.close?.toJson(),
       'before': n.before?.toJson(),
       'seed': n.seed,
+      'talk': n.talk?.toJson(),
     }));
 
 // One dream as its file holds it: words, or (from version 2) a waiting
@@ -1156,12 +1204,12 @@ Dream? _dreamOf(Object? x, int version) {
 (List<Reading>?,)? _readingsOf(Object? x, int version) {
   if (x == null) return (null,);
   if (x is! List<Object?>) return null;
-  final keys = version >= formatVersion ? _whyKeys : (version == _fifthVersion ? _kindKeys : _readingKeys);
+  final keys = version >= _sixthVersion ? _whyKeys : (version == _fifthVersion ? _kindKeys : _readingKeys);
   final readings = <Reading>[];
   for (final r in x) {
     // A version-6 reading may also name its dream and the concepts it listed (each its own optional key).
-    final named = version >= formatVersion && r is Map<String, Object?> && r.containsKey('dream');
-    final listed = version >= formatVersion && r is Map<String, Object?> && r.containsKey('concepts');
+    final named = version >= _sixthVersion && r is Map<String, Object?> && r.containsKey('dream');
+    final listed = version >= _sixthVersion && r is Map<String, Object?> && r.containsKey('concepts');
     if (r is! Map<String, Object?> || !setEquals(r.keys.toSet(), {...keys, if (named) 'dream', if (listed) 'concepts'})) {
       return null;
     }
@@ -1379,7 +1427,7 @@ Turn? _turnOf(Object? x) {
   if (x == null) return (null,);
   // `built` may be missing: a file written before D168 still reads whole.
   if (x is! Map<String, Object?> || !x.keys.every(_openKeys.contains)) return null;
-  if (version < formatVersion && (x.containsKey('lines') || x.containsKey('state'))) return null;
+  if (version < _sixthVersion && (x.containsKey('lines') || x.containsKey('state'))) return null;
   final linesJson = x['lines'];
   final lines = linesJson == null ? null : OpeningLines.fromJson(linesJson);
   if (linesJson != null && lines == null) return null;
@@ -1419,7 +1467,7 @@ Turn? _turnOf(Object? x) {
 }
 
 /// The night in [bytes], or null when they are not a whole night of
-/// version 1 to 6. Nothing is guessed or repaired.
+/// version 1 to 7. Nothing is guessed or repaired.
 Night? decodeNight(Uint8List bytes) {
   final Object? json;
   try {
@@ -1431,7 +1479,8 @@ Night? decodeNight(Uint8List bytes) {
   // Only versions 3 to 6 hold the readings' field (D155 item 2), only 4
   // to 6 the opening's (D164 item 2), only 5 and 6 the close's (D171).
   final keys = switch (json['version']) {
-    formatVersion => _seedKeys,
+    formatVersion => _talkKeys,
+    _sixthVersion => _seedKeys,
     _fifthVersion => _closeKeys,
     _fourthVersion => _openingKeys,
     _thirdVersion => _readKeys,
@@ -1454,6 +1503,7 @@ Night? decodeNight(Uint8List bytes) {
     final d = _date.firstMatch(date);
     final language = Lang.values.where((l) => l.name == lang).firstOrNull;
     if (version != formatVersion &&
+        version != _sixthVersion &&
         version != _fifthVersion &&
         version != _fourthVersion &&
         version != _thirdVersion && version != _secondVersion && version != _firstVersion) {
@@ -1471,7 +1521,13 @@ Night? decodeNight(Uint8List bytes) {
     if (read == null) return null;
     final opened = version >= _fourthVersion ? _openingOf(json['opening'], read.$1 != null, version) : (null,);
     if (opened == null) return null;
-    final used = version >= _thirdVersion ? _usageOf(json['usage'], read.$1 != null || opened.$1 != null) : (null,);
+    // Before version 7 the key set leaves the conversation absent, so null.
+    final talk = json['talk'] == null ? null : Talk.fromJson(json['talk']);
+    if (json['talk'] != null && talk == null) return null;
+    if (talk != null && read.$1 == null && (talk.alongside != null || talk.after.isNotEmpty)) return null;
+    final used = version >= _thirdVersion
+        ? _usageOf(json['usage'], read.$1 != null || opened.$1 != null || talk != null)
+        : (null,);
     if (used == null) return null;
     // Before version 5 the key set leaves these three absent, so null.
     final banded = _bandOf(json['band'], read.$1 != null);
@@ -1497,6 +1553,7 @@ Night? decodeNight(Uint8List bytes) {
       close: closed.$1,
       before: written.$1,
       seed: seed as int?,
+      talk: talk,
     );
   }
   return null;
